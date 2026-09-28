@@ -1,0 +1,32 @@
+/**
+ * routes/ActivityHistoryRoutes.js
+ *
+ * Express router for the `activityHistory` resource: Automatic schedule
+ * processing/reopening audit log (req 123-126). Mounted at
+ * /api/activityHistory by index.js.
+ *
+ * router.use(authenticate) makes every route below require a logged-in
+ * session. authorize(...) adds a role guard with the roles the Requirements
+ * sheet lists for that endpoint's req # (its "As a" column).
+ *
+ * Deliverable: keep this file as the one list of the resource's endpoints.
+ * When an endpoint is added or changed, update its line here, the matching
+ * stub comment in the controller and the Postman collection together. Keep
+ * literal paths (e.g. /mine) above parameterised ones (/:id), because
+ * Express matches routes in declaration order.
+ */
+
+const express = require("express");
+const { authenticate } = require("../middleware/AuthenticateMiddleware");
+const { authorize } = require("../middleware/AuthorizeMiddleware");
+const controller = require("../controllers/ActivityHistoryController");
+
+const router = express.Router();
+
+router.use(authenticate);
+
+router.get("/", authorize("Coordinator", "Administrator"), controller.listAllHistory); // req 123,124,125 — Global history — filter by action/date, search by student or staff.
+router.get("/export", authorize("Coordinator", "Administrator"), controller.exportHistory); // req 126 — Export the currently filtered view.
+router.get("/:studentId", authorize("Coordinator", "Administrator"), controller.listHistoryForStudent); // req 123 — One student's history.
+
+module.exports = router;

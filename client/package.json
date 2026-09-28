@@ -1,0 +1,9 @@
+{
+  "//": "package.json: NOT YET DECIDED — placeholder only, revisit once the frontend architecture decisions are made. The dev script only echoes until a build tool is chosen; add dependencies at that point.",
+  "name": "usms-client",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"TODO: build tool not yet decided\""
+  }
+}
