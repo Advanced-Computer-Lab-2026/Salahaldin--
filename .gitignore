@@ -1,0 +1,23 @@
+# .gitignore
+#
+# Keeps dependencies, local secrets and logs out of Git for both
+# sub-projects (client/ and server/ are installed and run independently).
+#
+# Deliverable: extend it as tooling is added, e.g. the client's build-output
+# folder once the frontend build tool is decided.
+
+# Dependencies
+node_modules/
+
+# Local environment files (only the .env.example templates are committed)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db

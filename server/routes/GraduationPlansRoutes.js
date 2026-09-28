@@ -1,0 +1,36 @@
+/**
+ * routes/GraduationPlansRoutes.js
+ *
+ * Express router for the `graduationPlans` resource: Advisor-authored
+ * graduation plans + Coordinator acceptance (req 103-114). Mounted at
+ * /api/graduationPlans by index.js.
+ *
+ * router.use(authenticate) makes every route below require a logged-in
+ * session. authorize(...) adds a role guard with the roles the Requirements
+ * sheet lists for that endpoint's req # (its "As a" column).
+ *
+ * Deliverable: keep this file as the one list of the resource's endpoints.
+ * When an endpoint is added or changed, update its line here, the matching
+ * stub comment in the controller and the Postman collection together. Keep
+ * literal paths (e.g. /mine) above parameterised ones (/:id), because
+ * Express matches routes in declaration order.
+ */
+
+const express = require("express");
+const { authenticate } = require("../middleware/AuthenticateMiddleware");
+const { authorize } = require("../middleware/AuthorizeMiddleware");
+const controller = require("../controllers/GraduationPlansController");
+
+const router = express.Router();
+
+router.use(authenticate);
+
+router.post("/", authorize("Advisor"), controller.createPlan); // req 103 — Assign every remaining course to a future term.
+router.patch("/:id", authorize("Advisor"), controller.updatePlan); // req 104 — Edit while still Draft.
+router.delete("/:id", authorize("Advisor"), controller.deletePlan); // req 105 — Delete while still Draft.
+router.post("/:id/submit", authorize("Advisor"), controller.submitPlan); // req 107 — Only when every course is assigned (or the one exception has an approved exit exam).
+router.get("/", authorize("Advisor", "Coordinator"), controller.listPlans); // req 110,111,112 — Advisor sees own; Coordinator sees all submitted; drafts stay private to their creator.
+router.post("/:id/decide", authorize("Coordinator"), controller.decidePlan); // req 113 — Accept, or reject — rejection resets status straight back to Draft, no persisted Rejected state.
+router.get("/mine", authorize("AdvisingStudent"), controller.getMyAcceptedPlan); // req 114 — Student's own accepted plan.
+
+module.exports = router;

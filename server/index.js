@@ -1,0 +1,36 @@
+/**
+ * index.js
+ *
+ * Route aggregator: mounts all 19 resource routers under /api/<resourceKey>
+ * (camelCase key, exactly as the URLs use it). It lives next to app.js, not
+ * inside routes/, which holds only the 19 individual resource router files.
+ * app.js mounts this router under /api.
+ *
+ * Deliverable: add a line here whenever a new resource router is created.
+ * Nothing else belongs in this file.
+ */
+
+const express = require("express");
+const router = express.Router();
+
+router.use("/auth", require("./routes/AuthRoutes"));
+router.use("/users", require("./routes/UsersRoutes"));
+router.use("/academicTerms", require("./routes/AcademicTermsRoutes"));
+router.use("/courses", require("./routes/CoursesRoutes"));
+router.use("/courseOfferings", require("./routes/CourseOfferingsRoutes"));
+router.use("/scheduleTemplates", require("./routes/ScheduleTemplatesRoutes"));
+router.use("/normalSchedules", require("./routes/NormalSchedulesRoutes"));
+router.use("/advisingSchedules", require("./routes/AdvisingSchedulesRoutes"));
+router.use("/swapRequests", require("./routes/SwapRequestsRoutes"));
+router.use("/slotChangeRequests", require("./routes/SlotChangeRequestsRoutes"));
+router.use("/mandatoryCourseRemovalRequests", require("./routes/MandatoryCourseRemovalRequestsRoutes"));
+router.use("/extraHoursRequests", require("./routes/ExtraHoursRequestsRoutes"));
+router.use("/graduationPlans", require("./routes/GraduationPlansRoutes"));
+router.use("/exitExamRequests", require("./routes/ExitExamRequestsRoutes"));
+router.use("/transcripts", require("./routes/TranscriptsRoutes"));
+router.use("/preferences", require("./routes/PreferencesRoutes"));
+router.use("/calendarIntegration", require("./routes/CalendarIntegrationRoutes"));
+router.use("/notifications", require("./routes/NotificationsRoutes"));
+router.use("/activityHistory", require("./routes/ActivityHistoryRoutes"));
+
+module.exports = router;
