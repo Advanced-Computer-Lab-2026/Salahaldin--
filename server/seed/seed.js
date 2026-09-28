@@ -17,8 +17,8 @@
  *   - Normal Students (req 30-34, 49 need them; there is no sign-up)
  *   - TranscriptEntry rows (completed courses + grades) for the advising
  *     students (req 54-56, 61)
- *   - at least one staff user who is not yet an advisor, so req 11
- *     (add an advisor by GUC email) can be demonstrated
+ *   - at least one Advisor-role user with inAdvisingSystem: false, so
+ *     req 11 (add an advisor by GUC email) can be demonstrated
  *
  * Notes from the sheet: staff emails end in @guc.edu.eg and student emails
  * in @student.guc.edu.eg (req 1). Student IDs look like 64-12345 (req 50;

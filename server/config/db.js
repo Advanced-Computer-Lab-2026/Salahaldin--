@@ -1,13 +1,13 @@
 /**
  * config/db.js
  *
- * Owns the one Mongoose connection for the whole server. server.js (and the
- * seed script) call connectDB() once at startup; nothing else should call
- * mongoose.connect().
+ * Owns the one Mongoose connection used by the whole server. server.js calls
+ * connectDB() exactly once at startup (the seed script, a separate process,
+ * calls it too); nothing else should call mongoose.connect().
  *
- * Deliverable: connect to config.mongoUri with mongoose.connect() and let a
- * failed connection reject, so server.js exits instead of running without a
- * database.
+ * Deliverable: an async connectDB() that calls mongoose.connect() with
+ * config.mongoUri, logs whether it succeeded, and lets a failure reject so
+ * server.js decides whether to exit the process.
  */
 
 const mongoose = require("mongoose");

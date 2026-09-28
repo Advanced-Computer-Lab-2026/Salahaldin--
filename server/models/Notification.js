@@ -2,18 +2,22 @@
  * models/Notification.js
  *
  * In-app notifications. `message` is pre-rendered text at creation time — no
- * generic deep-link fields.
+ * generic deep-link fields. Requirements: req 5, 117-121.
  *
- * Deliverable: fill in the schema fields from the team's Backend Data Model
- * doc (cross-check the Requirements sheet, req 5, 117-121), keeping {
- * timestamps: true }.
+ * Deliverable: keep these fields in step with the team's Backend Data Model
+ * doc, which this field list follows (via the scaffold zip). Business rules
+ * belong in controllers and services, not in the schema.
  */
 
 const mongoose = require("mongoose");
+const { Schema } = mongoose;
 
-const notificationSchema = new mongoose.Schema(
+const notificationSchema = new Schema(
   {
-    // TODO: fields per the Backend Data Model doc
+    recipient: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    type: { type: String, required: true }, // one of the ~15 trigger events in services/NotificationService.js
+    message: { type: String, required: true },
+    isRead: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

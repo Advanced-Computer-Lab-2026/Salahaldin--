@@ -26,11 +26,11 @@ const router = express.Router();
 router.use(authenticate);
 
 router.post("/", authorize("Advisor"), controller.createRequest); // req 83 — Advisor requests extra hours; server enforces probation/34-hour/graduating-within-year rules.
-router.get("/", authorize("Coordinator"), controller.listRequests); // req 84,85,86 — Coordinator list/search/filter.
+router.get("/", authorize("Coordinator", "Advisor"), controller.listRequests); // req 84,85,86 — Coordinator list/search/filter; an Advisor sees only their own requests (needed for req 96).
 router.get("/financial-records", authorize("Coordinator", "Administrator"), controller.listFinancialRecords); // req 98,99,100,101 — Coordinator/Administrator list/search/filter across ExtraHoursSettlement.
 router.post("/financial-records/:id/reverse", authorize("Coordinator", "Administrator"), controller.reverseRecord); // req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
 router.get("/mine/history", authorize("AdvisingStudent"), controller.getMyPaymentHistory); // req 97 — Student's own payment/deferred-charge history.
-router.get("/:id", authorize("AdvisingStudent"), controller.getRequest); // req 88 — Full itemized breakdown once approved.
+router.get("/:id", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getRequest); // req 88 — Full itemized breakdown once approved. (Advisor/Coordinator read access added for req 87, 96.)
 router.post("/:id/decide", authorize("Coordinator"), controller.decideRequest); // req 87 — Approve confirms eligibility + itemized cost; does NOT activate hours yet.
 router.post("/:id/withdraw", authorize("Advisor"), controller.withdrawRequest); // req 96 — Advisor withdraws before Coordinator decision.
 router.post("/:id/payment-choice", authorize("AdvisingStudent"), controller.choosePaymentPath); // req 90 — Pay now vs. defer to next installment.

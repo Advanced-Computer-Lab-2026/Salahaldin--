@@ -16,7 +16,14 @@
 
 <!-- Project Title: 0.5 marks. -->
 
-TODO: one-paragraph summary of the project.
+Monorepo for the CSEN 704 Advanced Computer Lab project (Winter 2026, GUC), built on the MERN stack. It holds two independent sub-projects, each with its own `package.json`, installed and run separately; they only talk to each other over HTTP:
+
+- `server/`: the Express + MongoDB (Mongoose) REST API.
+- `client/`: the React frontend. Placeholder files only until the frontend architecture is decided.
+
+The rationale behind every backend decision is in the team's **USMS Backend Data Model** and **USMS Repository Structure** docs. API testing is done with Postman, not an automated test framework (see `server/postman/README.md`).
+
+TODO: one-paragraph summary of what the system does for students, advisors, coordinators and administrators.
 
 ## Motivation
 

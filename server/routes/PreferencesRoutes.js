@@ -25,6 +25,6 @@ const router = express.Router();
 router.use(authenticate);
 
 router.put("/:studentId", authorize("AdvisingStudent"), controller.upsertPreferences); // req 57 — Submit or update — one document per student per term.
-router.get("/:studentId", authorize("Advisor", "Coordinator"), controller.getPreferences); // req 58 — Advisor/Coordinator view while building the draft.
+router.get("/:studentId", authorize("Advisor", "Coordinator", "AdvisingStudent"), controller.getPreferences); // req 58 — Advisor/Coordinator view while building the draft; an Advising Student may read only their own (to edit them, req 57).
 
 module.exports = router;

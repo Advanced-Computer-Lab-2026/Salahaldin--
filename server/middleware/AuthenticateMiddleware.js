@@ -3,13 +3,13 @@
  *
  * Session guard (express-session, not JWT — HANDOVER Decision 3). Runs
  * before every protected route: each resource router calls
- * router.use(authenticate), and AuthRoutes.js uses it on /logout only. Reads
- * req.session.userId, loads the User, attaches it as req.user, or responds
- * 401.
+ * router.use(authenticate), and AuthRoutes.js uses it on /logout only.
  *
- * Deliverable: implement the lookup above. Until then this stub calls next()
- * so the 501 controller stubs can be reached from Postman. It does NOT
- * protect anything yet.
+ * Deliverable: read req.session.userId; if it's missing, respond 401 in the
+ * { success, data, error } envelope; otherwise load that User and attach it
+ * as req.user so every controller downstream can rely on it. Until then this
+ * stub calls next() so the 501 controller stubs can be reached from Postman.
+ * It does NOT protect anything yet.
  */
 
 const User = require("../models/User");

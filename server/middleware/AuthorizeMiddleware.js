@@ -9,8 +9,9 @@
  * "Advisor", "Coordinator", "Administrator". Route files pass the roles the
  * Requirements sheet lists for each endpoint's req # (its "As a" column).
  *
- * Deliverable: respond 403 when req.user.role is not one of allowedRoles.
- * Until then this stub lets every request through.
+ * Deliverable: return a middleware that checks req.user.role against
+ * allowedRoles and responds 403 in the { success, data, error } envelope
+ * when it doesn't match. Until then this stub lets every request through.
  */
 
 function authorize(...allowedRoles) {

@@ -1,10 +1,10 @@
 # .gitignore
 #
-# Keeps dependencies, local secrets and logs out of Git for both
-# sub-projects (client/ and server/ are installed and run independently).
+# Keeps dependencies, local secrets, build output and logs out of Git for
+# both sub-projects (client/ and server/ are installed and run
+# independently).
 #
-# Deliverable: extend it as tooling is added, e.g. the client's build-output
-# folder once the frontend build tool is decided.
+# Deliverable: extend it as tooling is added.
 
 # Dependencies
 node_modules/
@@ -13,6 +13,10 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Build output (dist/ for Vite, build/ for Create React App — build tool not decided yet)
+dist/
+build/
 
 # Logs
 *.log
