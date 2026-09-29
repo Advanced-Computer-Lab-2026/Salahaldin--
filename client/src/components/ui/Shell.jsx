@@ -1,0 +1,110 @@
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { NAVIGATION, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
+import Floppy from './Floppy.jsx';
+
+export default function Shell({
+  path = [],
+  showBack = true,
+  backTo,
+  tip,
+  ticker,
+  term = 'WINTER 2026',
+  unread = 0,
+  navCounts = {},
+  keybar = [],
+  children
+}) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const roleKey = getRoleKey(user);
+  const links = NAVIGATION[roleKey] || [];
+  const parents = path.slice(0, -1);
+  const current = path[path.length - 1];
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  const handleBack = () => (backTo ? navigate(backTo) : navigate(-1));
+
+  return (
+    <div className="app">
+      <header className="menubar">
+        <div className="logo">
+          <span className="lg" />
+          CAMPUS/OS
+        </div>
+        <div className="term">{term}</div>
+        {ticker ? (
+          <div className="ticker" aria-hidden="true">
+            <span>{ticker}</span>
+          </div>
+        ) : (
+          <span className="sp" />
+        )}
+        <NavLink className="icon-btn" to="/profile" aria-label={`Notifications, ${unread} unread`}>
+          <i className="ic ic-bell" aria-hidden="true" />
+          {unread > 0 && <span className="bd">{unread}</span>}
+        </NavLink>
+        <div className="who">
+          <b>{user?.fullName}</b>
+          <span>{ROLE_LABELS[roleKey]}</span>
+        </div>
+        <button type="button" className="btn" onClick={handleLogout}>
+          <i className="ic ic-lock" aria-hidden="true" />
+          Log out
+        </button>
+      </header>
+
+      <aside className="side">
+        <nav className="win" aria-label="Main menu">
+          <div className="win-t">
+            <span className="t">Menu</span>
+          </div>
+          <div className="nav">
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} className={({ isActive }) => (isActive ? 'on' : '')}>
+                <i className={`ic ic-${link.icon}`} aria-hidden="true" />
+                {link.label}
+                {navCounts[link.to] > 0 && <span className="n">{navCounts[link.to]}</span>}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+        {tip && (
+          <div className="col" style={{ gap: 22 }}>
+            <div className="bubble">{tip}</div>
+            <Floppy size={64} />
+          </div>
+        )}
+      </aside>
+
+      <main className="main">
+        <div className="crumb">
+          {showBack && (
+            <button type="button" className="btn" onClick={handleBack}>
+              <i className="ic ic-left" aria-hidden="true" />
+              Back
+            </button>
+          )}
+          <div className="path">
+            C:\CAMPUS\{parents.map((segment) => `${segment}\\`).join('')}
+            <b>{current}</b>
+          </div>
+        </div>
+        {children}
+      </main>
+
+      <footer className="keybar">
+        {keybar.map((item) => (
+          <span key={item.label}>
+            <b>{item.label}</b>
+            {item.value}
+          </span>
+        ))}
+      </footer>
+    </div>
+  );
+}

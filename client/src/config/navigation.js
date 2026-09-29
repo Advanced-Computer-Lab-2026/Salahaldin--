@@ -1,9 +1,9 @@
-export const ROLE_LABELS = {
-  normalStudent: 'Normal Student',
-  advisingStudent: 'Advising Student',
-  advisor: 'Advisor',
-  coordinator: 'Coordinator',
-  administrator: 'Administrator'
+const ROLE_KEYS = {
+  NormalStudent: 'normalStudent',
+  AdvisingStudent: 'advisingStudent',
+  Advisor: 'advisor',
+  Coordinator: 'coordinator',
+  Administrator: 'administrator'
 };
 
 export const NAVIGATION = {
@@ -43,12 +43,7 @@ export const NAVIGATION = {
 };
 
 export function getRoleKey(user) {
-  if (!user) return null;
-  if (user.role === 'Student') return user.studentType === 'Advising' ? 'advisingStudent' : 'normalStudent';
-  if (user.role === 'Advisor') return 'advisor';
-  if (user.role === 'Coordinator') return 'coordinator';
-  if (user.role === 'Administrator') return 'administrator';
-  return null;
+  return ROLE_KEYS[user?.role] || null;
 }
 
 export function getHomePath(roleKey) {
