@@ -1,3 +1,11 @@
+export const ROLE_LABELS = {
+  normalStudent: 'Normal Student',
+  advisingStudent: 'Advising Student',
+  advisor: 'Advisor',
+  coordinator: 'Coordinator',
+  administrator: 'Administrator'
+};
+
 const ROLE_KEYS = {
   NormalStudent: 'normalStudent',
   AdvisingStudent: 'advisingStudent',
