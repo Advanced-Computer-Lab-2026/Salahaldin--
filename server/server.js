@@ -12,13 +12,24 @@
 
 const app = require("./app");
 const config = require("./config");
-const { connectDB } = require("./config/db");
+const { connectDB, disconnectDB } = require("./config/db");
 
 async function start() {
   await connectDB();
-  app.listen(config.port, () => {
+  const server = app.listen(config.port, () => {
     console.log(`USMS server listening on port ${config.port}`);
   });
+
+  // Ctrl+C (SIGINT) or a nodemon restart / host stop (SIGTERM): stop taking
+  // requests, close the Mongo connection, then exit.
+  const shutdown = async (signal) => {
+    console.log(`${signal} received, shutting down`);
+    server.close();
+    await disconnectDB();
+    process.exit(0);
+  };
+  process.once("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
 }
 
 start().catch((err) => {
