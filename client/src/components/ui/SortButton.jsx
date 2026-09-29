@@ -3,7 +3,7 @@ export default function SortButton({ label, active, direction, onClick }) {
   return (
     <button type="button" className="sort" onClick={onClick} aria-label={`Sort by ${label.toLowerCase()}`}>
       {label}
-      <i className="ic ic-${icon}" aria-hidden="true" />
+      <i className={`ic ic-${icon}`} aria-hidden="true" />
     </button>
   );
 }
