@@ -1,13 +1,16 @@
-/**
- * src/main.jsx
- *
- * NOT YET DECIDED — placeholder only, revisit once the frontend architecture decisions are made.
- *
- * Will become the client entry point (the ReactDOM root render of <App />
- * into #root). Its exact filename and contents depend on the Vite-vs-CRA
- * decision.
- *
- * Deliverable: mount <App /> once the build tool is decided.
- */
+import './theme.css';
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App.jsx';
+import { AuthProvider } from './state/AuthContext.jsx';
 
-// TODO: build tool not yet decided
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </BrowserRouter>
+  </React.StrictMode>
+);
