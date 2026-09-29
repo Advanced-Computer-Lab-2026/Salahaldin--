@@ -1,9 +1,20 @@
 {
-  "//": "package.json: NOT YET DECIDED — placeholder only, revisit once the frontend architecture decisions are made. The dev script only echoes until a build tool is chosen; add dependencies at that point.",
   "name": "usms-client",
-  "version": "0.0.0",
   "private": true,
+  "version": "0.1.0",
+  "type": "module",
   "scripts": {
-    "dev": "echo \"TODO: build tool not yet decided\""
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^5.4.21"
   }
 }

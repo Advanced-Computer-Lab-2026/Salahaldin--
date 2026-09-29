@@ -1,16 +1,45 @@
-/**
- * src/services/api.js
- *
- * NOT YET DECIDED — placeholder only, revisit once the frontend architecture decisions are made.
- *
- * Will be the single place the client talks to /api/*: the base URL,
- * credentials: 'include' so the session cookie is sent, and shared handling
- * of the server's { success, data, error } envelope. The HTTP client (fetch
- * vs axios) is not decided yet.
- *
- * Deliverable: once the HTTP client is decided, export the request helper(s)
- * the rest of the client uses to call the API.
- */
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
-// TODO: HTTP client (fetch vs axios) not yet decided
-export {};
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      credentials: 'include',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    throw new ApiError('The server did not respond. Check your connection and try again.', 0);
+  }
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok || !payload || payload.success === false) {
+    throw new ApiError(payload?.error || `The request failed (error ${response.status}). Try again.`, response.status);
+  }
+  return payload.data;
+}
+
+export const api = {
+  get: (path, options) => apiRequest(path, { ...options, method: 'GET' }),
+  post: (path, body, options) => apiRequest(path, { ...options, method: 'POST', body }),
+  put: (path, body, options) => apiRequest(path, { ...options, method: 'PUT', body }),
+  patch: (path, body, options) => apiRequest(path, { ...options, method: 'PATCH', body }),
+  delete: (path, options) => apiRequest(path, { ...options, method: 'DELETE' })
+};
