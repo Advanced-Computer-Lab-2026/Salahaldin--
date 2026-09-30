@@ -2,8 +2,11 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './state/AuthContext.jsx';
 import { getHomePath, getRoleKey } from './config/navigation.js';
 import FullPageStatus from './components/FullPageStatus.jsx';
+import RequireRole from './components/RequireRole.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
+import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
+import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 
 
 function HomeRedirect() {
@@ -18,6 +21,31 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      {/* req 6-9: students directory (Coordinator and Administrator "People") */}
+      <Route
+        path="/coordinator/people"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <StudentsDirectoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/people"
+        element={
+          <RequireRole roles={['administrator']}>
+            <StudentsDirectoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students"
+        element={
+          <RequireRole roles={['advisor']}>
+            <AdvisingStudentsPage />
+          </RequireRole>
+        }
+      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

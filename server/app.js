@@ -11,7 +11,7 @@
  * the /api mount, so AuthenticateMiddleware.js can read req.session.userId.
  * Sessions, not JWT (HANDOVER Decision 3).
  */
-
+const connectMongo = require("connect-mongo");
 const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
@@ -22,7 +22,8 @@ const app = express();
 
 app.use(cors({ origin: config.clientOrigin, credentials: true }));
 app.use(express.json());
-// TODO: app.use(session({ secret: config.sessionSecret, store: <connect-mongo>, ... }))
+app.use(session({secret: config.sessionSecret, store: connectMongo.MongoStore.create({mongoUrl: config.mongoUri}),resave: false, saveUninitialized: false, cookie:{httpOnly: true, sameSite: "lax", maxAge: 1000 * 60 * 60 * 24}}));
+
 
 app.use("/api", require("./index"));
 

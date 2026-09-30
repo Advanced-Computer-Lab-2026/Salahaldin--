@@ -16,8 +16,13 @@
 // Express only treats a middleware as an error handler if it declares all four
 // arguments, so `next` stays even though it is unused.
 function errorHandler(err, req, res, next) {
-  // TODO: log the error — see comment above
-  res.status(err.statusCode || 500).json({ success: false, data: null, error: err.message });
+  const statusCode = err.statusCode || 500;
+  if (statusCode >= 500) {
+    console.error(err);
+  } else {
+    console.warn(`[${statusCode}] ${req.method} ${req.originalUrl} — ${err.message}`);
+  }
+  res.status(statusCode).json({ success: false, data: null, error: err.message });
 }
 
 module.exports = { errorHandler };

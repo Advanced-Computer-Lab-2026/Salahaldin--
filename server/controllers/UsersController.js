@@ -14,6 +14,61 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const mongoose = require("mongoose");
+const User = require("../models/User");
+const WorkflowStatusService = require("../services/WorkflowStatusService");
+
+const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
+const STUDENT_TYPE_LABEL = { NormalStudent: "Normal", AdvisingStudent: "Advising" };
+const MAJORS = ["CS", "DMET"];
+const STANDINGS = ["Good Academic Standing", "Probation"];
+const ACCOUNT_STATUSES = ["active", "inactive"];
+const SORT_FIELDS = ["fullName", "studentId", "currentSemester", "workflowStatus", "lastUpdate"];
+const MAX_PAGE_SIZE = 100;
+
+function httpError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Reads one query param as a trimmed string; "" and missing both mean "not set".
+function param(req, name) {
+  const value = req.query[name];
+  if (value === undefined) return "";
+  if (typeof value !== "string") throw httpError(400, `Query parameter "${name}" must be a single value`);
+  return value.trim();
+}
+
+function oneOf(value, allowed, name) {
+  if (value && !allowed.includes(value)) throw httpError(400, `Invalid ${name}. Allowed values: ${allowed.join(", ")}`);
+  return value;
+}
+
+// One student as shown in the directory list and the detail view.
+function studentRow(student, workflow) {
+  const advisor = student.assignedAdvisor;
+  return {
+    id: student._id,
+    fullName: student.fullName,
+    gucEmail: student.gucEmail,
+    studentId: student.studentId || null,
+    role: student.role,
+    studentType: STUDENT_TYPE_LABEL[student.role],
+    major: student.major || null,
+    currentSemester: student.currentSemester ?? null,
+    academicStanding: student.academicStanding || null,
+    isActive: student.isActive !== false,
+    assignedAdvisor:
+      advisor && advisor.fullName ? { id: advisor._id, fullName: advisor.fullName, gucEmail: advisor.gucEmail } : null,
+    workflowStatus: workflow.status,
+    blockingStep: workflow.blockingStep,
+    lastUpdate: workflow.lastUpdate,
+  };
+}
+
 // GET /api/users/me — req 4 — Return the fields applicable to the caller's own role.
 async function getMyProfile(req, res) {
   // TODO: implement — see comment above
@@ -21,15 +76,156 @@ async function getMyProfile(req, res) {
 }
 
 // GET /api/users — req 6,7,8,9 — List/search/filter all students (Coordinator/Administrator). Query params: search, plus one per filterable field.
+// Query: search, studentType (NormalStudent|AdvisingStudent), advisor (user id or "unassigned"), major, semester,
+// standing, status, blockingStep, accountStatus (active|inactive), sortBy, sortDir (asc|desc), page, limit.
 async function listStudents(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const search = param(req, "search");
+  const studentType = oneOf(param(req, "studentType"), STUDENT_ROLES, "studentType");
+  const advisor = param(req, "advisor");
+  const major = oneOf(param(req, "major"), MAJORS, "major");
+  const standing = oneOf(param(req, "standing"), STANDINGS, "standing");
+  const status = oneOf(
+    param(req, "status"),
+    [...WorkflowStatusService.NORMAL_STATUSES, ...WorkflowStatusService.ADVISING_STATUSES],
+    "status"
+  );
+  const blockingStep = oneOf(param(req, "blockingStep"), WorkflowStatusService.BLOCKING_STEPS, "blockingStep");
+  const accountStatus = oneOf(param(req, "accountStatus"), ACCOUNT_STATUSES, "accountStatus");
+  const sortBy = oneOf(param(req, "sortBy") || "fullName", SORT_FIELDS, "sortBy");
+  const sortDir = oneOf(param(req, "sortDir") || "asc", ["asc", "desc"], "sortDir");
+
+  const semesterText = param(req, "semester");
+  const semester = semesterText === "" ? null : Number(semesterText);
+  if (semester !== null && !Number.isInteger(semester)) throw httpError(400, "semester must be a whole number");
+
+  const page = Math.max(1, parseInt(param(req, "page"), 10) || 1);
+  const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(param(req, "limit"), 10) || 25));
+
+  if (advisor && advisor !== "unassigned" && !mongoose.isValidObjectId(advisor)) {
+    throw httpError(400, 'advisor must be an advisor id or "unassigned"');
+  }
+
+  // Filters stored on the User document run in the database.
+  const query = { role: studentType || { $in: STUDENT_ROLES } };
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), "i");
+    query.$or = [{ studentId: pattern }, { fullName: pattern }, { gucEmail: pattern }];
+  }
+  if (advisor === "unassigned") query.assignedAdvisor = null;
+  else if (advisor) query.assignedAdvisor = advisor;
+  if (major) query.major = major;
+  if (semester !== null) query.currentSemester = semester;
+  if (standing) query.academicStanding = standing;
+  if (accountStatus === "active") query.isActive = { $ne: false };
+  if (accountStatus === "inactive") query.isActive = false;
+
+  const students = await User.find(query)
+    .select("-password -passwordResetOTP")
+    .populate("assignedAdvisor", "fullName gucEmail")
+    .lean();
+
+  // Workflow status and blocking step are computed, so they are filtered after the database step.
+  const workflow = await WorkflowStatusService.computeForStudents(students);
+  let rows = students.map((s) => studentRow(s, workflow.get(String(s._id))));
+  if (status) rows = rows.filter((r) => r.workflowStatus === status);
+  if (blockingStep) rows = rows.filter((r) => r.blockingStep === blockingStep);
+
+  const direction = sortDir === "desc" ? -1 : 1;
+  rows.sort((a, b) => {
+    const x = a[sortBy];
+    const y = b[sortBy];
+    if (x === y) return a.fullName.localeCompare(b.fullName);
+    if (x === null || x === undefined) return 1;
+    if (y === null || y === undefined) return -1;
+    if (sortBy === "lastUpdate") return (new Date(x) - new Date(y)) * direction;
+    if (typeof x === "number") return (x - y) * direction;
+    return String(x).localeCompare(String(y), undefined, { numeric: true }) * direction;
+  });
+
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const start = (page - 1) * limit;
+  res.json({
+    success: true,
+    data: { students: rows.slice(start, start + limit), total, page, limit, totalPages },
+    error: null,
+  });
+}
+
+// GET /api/users/studentFilters — req 8 — Every value the student filter dropdowns can offer.
+async function getStudentFilterOptions(req, res) {
+  const [semesters, advisors] = await Promise.all([
+    User.distinct("currentSemester", { role: { $in: STUDENT_ROLES }, currentSemester: { $ne: null } }),
+    User.find({ role: "Advisor" }).select("fullName gucEmail inAdvisingSystem").sort({ fullName: 1 }).lean(),
+  ]);
+  res.json({
+    success: true,
+    data: {
+      studentTypes: STUDENT_ROLES.map((role) => ({ value: role, label: STUDENT_TYPE_LABEL[role] })),
+      majors: MAJORS,
+      semesters: semesters.sort((a, b) => a - b),
+      standings: STANDINGS,
+      normalStatuses: WorkflowStatusService.NORMAL_STATUSES,
+      advisingStatuses: WorkflowStatusService.ADVISING_STATUSES,
+      blockingSteps: WorkflowStatusService.BLOCKING_STEPS,
+      accountStatuses: ACCOUNT_STATUSES,
+      advisors: advisors.map((a) => ({
+        id: a._id,
+        fullName: a.fullName,
+        gucEmail: a.gucEmail,
+        inAdvisingSystem: a.inAdvisingSystem !== false,
+      })),
+    },
+    error: null,
+  });
+}
+
+// GET /api/users/advisors — req 8,11,12,14,52 — List advisors (helper for the advisor dropdowns and filters).
+async function listAdvisors(req, res) {
+  const advisors = await User.find({ role: "Advisor" })
+    .select("fullName gucEmail isActive inAdvisingSystem")
+    .sort({ fullName: 1 })
+    .lean();
+  res.json({
+    success: true,
+    data: advisors.map((a) => ({
+      id: a._id,
+      fullName: a.fullName,
+      gucEmail: a.gucEmail,
+      isActive: a.isActive !== false,
+      inAdvisingSystem: a.inAdvisingSystem !== false,
+    })),
+    error: null,
+  });
 }
 
 // GET /api/users/:id — req 9 — Open one student from the search/filter results.
+// Coordinator/Administrator may open any student. An Advisor may open only advising students (req 53).
 async function getStudentDetail(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  if (!req.user) throw httpError(401, "Not logged in");
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid student id");
+
+  const student = await User.findOne({ _id: id, role: { $in: STUDENT_ROLES } })
+    .select("-password -passwordResetOTP")
+    .populate("assignedAdvisor", "fullName gucEmail")
+    .lean();
+  if (!student) throw httpError(404, "Student not found");
+  if (req.user.role === "Advisor" && student.role !== "AdvisingStudent") {
+    throw httpError(403, "Advisors can open advising students only");
+  }
+
+  const workflow = (await WorkflowStatusService.computeForStudents([student])).get(String(student._id));
+  const detail = {
+    ...studentRow(student, workflow),
+    faculty: student.faculty || null,
+    gpa: student.gpa ?? null,
+    completedHours: student.completedHours ?? null,
+    advisingReason: student.advisingReason || null,
+    academicTerm: workflow.academicTerm,
+    createdAt: student.createdAt,
+  };
+  res.json({ success: true, data: detail, error: null });
 }
 
 // PATCH /api/users/:id/status — req 10 — Activate/deactivate a user (Administrator).
@@ -65,6 +261,8 @@ async function listAdvisingStudentsForAdvisor(req, res) {
 module.exports = {
   getMyProfile,
   listStudents,
+  getStudentFilterOptions,
+  listAdvisors,
   getStudentDetail,
   setActiveStatus,
   addAdvisor,

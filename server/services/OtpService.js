@@ -11,4 +11,18 @@
  */
 
 // TODO: implement the functions this service needs to export.
-module.exports = {};
+function generateOtp() 
+{
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiry = new Date();
+    expiry.setMinutes(expiry.getMinutes() + 10); // OTP expires in 10 minutes
+    return { code: otp, expiresAt: expiry };
+}
+function checkOtp(inputOtp, storedOtp) 
+{
+    const now = new Date();
+    if (!storedOtp) return false;
+    if (now > storedOtp.expiresAt) return false;
+    return inputOtp === storedOtp.code;
+}
+module.exports = { generateOtp, checkOtp };

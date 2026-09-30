@@ -13,28 +13,94 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const User = require("../models/User");
+const otpservice = require("../services/OtpService");
+const emailservice = require("../services/EmailService");
+
 // POST /api/auth/login — req 1 — Check email/password against User, start a session.
 async function login(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const gucEmail = req.body.email?.toLowerCase().trim();
+  const password = req.body.password;
+  if (!gucEmail || !password) {
+    const err = new Error("Email and password are required");
+    err.statusCode = 400;
+    throw err;
+  }
+  const user = await User.findOne({ gucEmail });
+  if (!user || user.password !== password) {
+    const err = new Error("Invalid email or password");
+    err.statusCode = 401;
+    throw err;
+  }
+  if (!user.isActive) {
+    const err = new Error("Account is inactive");
+    err.statusCode = 403;
+    throw err;
+  }
+  await new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+  req.session.userId = user._id;
+  return res.json({ success: true, data: { userId: user._id }, error: null });
 }
 
 // POST /api/auth/logout — req 3 — Destroy the session.
 async function logout(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  await new Promise((resolve, reject) => {
+    req.session.destroy((err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+  res.clearCookie("connect.sid");
+  return res.json({ success: true, data: null, error: null });
 }
 
 // POST /api/auth/password-reset/request — req 2 — Generate a plaintext OTP, email it, store it with an expiry on the User doc.
 async function requestPasswordReset(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const gucEmail = req.body.email?.toLowerCase().trim();
+  if (!gucEmail) {
+    const err = new Error("Email is required");
+    err.statusCode = 400;
+    throw err;
+  }
+  const user = await User.findOne({ gucEmail });
+  if (user && user.isActive) {
+    const OTP = otpservice.generateOtp();
+    user.passwordResetOTP = OTP;
+    await user.save();
+    await emailservice.sendOtpEmail(user.gucEmail, OTP.code);
+  }
+  return res.json({ success: true, data: null, error: null });
 }
 
 // POST /api/auth/password-reset/verify — req 2 — Check the submitted OTP + expiry, then set the new password.
 async function verifyPasswordReset(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const gucEmail = req.body.email?.toLowerCase().trim();
+  const Otp = req.body.code;
+  if (!gucEmail){
+    const err = new Error("Email is Required");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!Otp){
+    const err = new Error("Otp is Required");
+    err.statusCode = 400;
+    throw err;
+  }
+  const user = await User.findOne({ gucEmail });
+  if (!user || !user.isActive || !user.passwordResetOTP || !otpservice.checkOtp(Otp, user.passwordResetOTP)) {
+    const err = new Error("Invalid User, Invalid OTP or expired");
+    err.statusCode = 400;
+    throw err;
+  }
+  user.password = req.body.newPassword;
+  user.passwordResetOTP = undefined;
+  await user.save();
+  return res.json({ success: true, data: null, error: null });
 }
 
 module.exports = {
