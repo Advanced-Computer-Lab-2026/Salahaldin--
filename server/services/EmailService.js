@@ -11,4 +11,41 @@
  */
 
 // TODO: implement the functions this service needs to export.
-module.exports = {};
+
+const nodemailer = require('nodemailer');
+const config = require('../config');
+
+let ActiveService = false;
+let transporter;
+if (config.gmailUser && config.gmailAppPassword) {
+  ActiveService = true;
+    transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: config.gmailUser,
+      pass: config.gmailAppPassword
+    }
+  });
+}
+
+async function sendOtpEmail(to, otp) 
+{
+    if (!ActiveService) {
+        console.log(`Email service is not active. Skipping sending OTP email to ${to}.`);
+        return;
+    }
+    try {
+        await transporter.sendMail({
+        from: config.gmailUser,
+        to: to,
+        subject: 'Your OTP Code',
+        text: `Your OTP code is: ${otp}`
+    });
+    } catch (error) {
+        console.error(`Failed to send OTP email to ${to}:`, error);
+    }
+}
+
+module.exports = {
+    sendOtpEmail
+};
