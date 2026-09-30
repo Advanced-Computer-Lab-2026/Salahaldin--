@@ -1,0 +1,25 @@
+.advising-row {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.advising-status {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.6;
+}
+
+.advising-step {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.advising-state {
+  min-height: 360px;
+  justify-content: center;
+}
+
+.tbl .tr .chip.advising-who {
+  white-space: nowrap;
+}
