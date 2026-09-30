@@ -1,0 +1,198 @@
+{
+  "info": {
+    "name": "USMS",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "One folder per resource. Set baseUrl (http://localhost:5000/api) and studentId as Postman variables; log in first so the session cookie is kept."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "users",
+      "item": [
+        {
+          "name": "Students directory (req 6-9)",
+          "item": [
+            {
+              "name": "List all students (req 6)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?page=1&limit=25",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "25"
+                    }
+                  ]
+                },
+                "description": "Coordinator/Administrator. Returns full name, email, student ID, type, major, semester, advisor, workflow status, blocking step, last update."
+              }
+            },
+            {
+              "name": "Search students (req 7)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=64-204",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "64-204"
+                    }
+                  ]
+                },
+                "description": "Search by student ID, full name or GUC email (partial, case-insensitive)."
+              }
+            },
+            {
+              "name": "Filter students (req 8)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?studentType=AdvisingStudent&major=CS&standing=Probation&accountStatus=active&status=Ready for Student Review",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "studentType",
+                      "value": "AdvisingStudent"
+                    },
+                    {
+                      "key": "major",
+                      "value": "CS"
+                    },
+                    {
+                      "key": "standing",
+                      "value": "Probation"
+                    },
+                    {
+                      "key": "accountStatus",
+                      "value": "active"
+                    },
+                    {
+                      "key": "status",
+                      "value": "Ready for Student Review"
+                    }
+                  ]
+                },
+                "description": "Filters combine. Also: advisor (id or unassigned), semester, blockingStep, sortBy, sortDir."
+              }
+            },
+            {
+              "name": "Filter: bad status -> 400 (req 8)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?status=Bogus",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Bogus"
+                    }
+                  ]
+                },
+                "description": "Expect 400 with the allowed values."
+              }
+            },
+            {
+              "name": "Open student details (req 9)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{studentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{studentId}}"
+                  ],
+                  "query": []
+                },
+                "description": "Coordinator/Administrator: any student. Advisor: advising students only (403 for normal students)."
+              }
+            },
+            {
+              "name": "Filter dropdown values (req 8)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/studentFilters",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "studentFilters"
+                  ],
+                  "query": []
+                },
+                "description": "Types, majors, semesters, standings, statuses, blocking steps, advisors."
+              }
+            },
+            {
+              "name": "List advisors",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors"
+                  ],
+                  "query": []
+                },
+                "description": "Coordinator/Administrator/Advisor."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
