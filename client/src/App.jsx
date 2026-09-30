@@ -4,6 +4,7 @@ import { getHomePath, getRoleKey } from './config/navigation.js';
 import FullPageStatus from './components/FullPageStatus.jsx';
 import RequireRole from './components/RequireRole.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 
@@ -19,6 +20,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
+      <Route path="/login" element={<LoginPage />} />
       {/* req 6-9: students directory (Coordinator and Administrator "People") */}
       <Route
         path="/coordinator/people"
