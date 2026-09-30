@@ -5,6 +5,7 @@ import FullPageStatus from './components/FullPageStatus.jsx';
 import RequireRole from './components/RequireRole.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
+import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 
 
 function HomeRedirect() {
@@ -32,6 +33,14 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <StudentsDirectoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students"
+        element={
+          <RequireRole roles={['advisor']}>
+            <AdvisingStudentsPage />
           </RequireRole>
         }
       />
