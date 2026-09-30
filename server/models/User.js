@@ -29,7 +29,7 @@ const { Schema } = mongoose;
 const userSchema = new Schema(
   {
     fullName: { type: String, required: true },
-    gucEmail: { type: String, required: true, unique: true },
+    gucEmail: { type: String, required: true, unique: true, lowercase: true, trim: true },
     // PLAINTEXT on purpose (HANDOVER Decision 4) — do not add bcrypt/argon2 here.
     password: { type: String, required: true },
     role: {
@@ -77,5 +77,15 @@ const userSchema = new Schema(
   },
   { timestamps: true }
 );
+
+// Never let password or the reset OTP leave the server, even by accident —
+// every res.json({ data: user }) in every controller relies on this.
+userSchema.set("toJSON", {
+  transform: (_doc, ret) => {
+    delete ret.password;
+    delete ret.passwordResetOTP;
+    return ret;
+  },
+});
 
 module.exports = mongoose.model("User", userSchema);

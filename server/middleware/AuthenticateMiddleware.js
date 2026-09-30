@@ -15,7 +15,18 @@
 const User = require("../models/User");
 
 async function authenticate(req, res, next) {
-  // TODO: implement — see comment above
+  if (!req.session.userId) {
+    return res.status(401).json({ success: false, data: null, error: "Not authenticated" });
+  }
+
+  const user = await User.findById(req.session.userId);
+  if (!user || !user.isActive) {
+    return req.session.destroy(() => {
+      res.status(401).json({ success: false, data: null, error: "Not authenticated" });
+    });
+  }
+
+  req.user = user;
   next();
 }
 
