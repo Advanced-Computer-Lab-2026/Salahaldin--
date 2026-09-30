@@ -13,9 +13,11 @@ export function AuthProvider({ children }) {
       const me = await api.get('/users/me');
       setUser(me);
       setStatus('ready');
+      return me;
     } catch (err) {
       setUser(null);
       setStatus(err instanceof ApiError && err.status === 401 ? 'signed-out' : 'error');
+      return null;
     }
   }, []);
 
