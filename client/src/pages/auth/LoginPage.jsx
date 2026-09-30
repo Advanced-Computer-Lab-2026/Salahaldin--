@@ -4,6 +4,8 @@ import { useAuth } from '../../state/AuthContext.jsx';
 import { api, ApiError } from '../../services/api.js';
 import { getHomePath, getRoleKey } from '../../config/navigation.js';
 import Floppy from '../../components/ui/Floppy.jsx';
+import Field from '../../components/ui/Field.jsx';
+import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import './LoginPage.css';
 
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
@@ -149,57 +151,28 @@ export default function LoginPage() {
               Use the GUC email and password the university gave you.
             </p>
 
-            {(summaryItems.length > 0 || formError) && (
-              <div className="alert" role="alert" tabIndex={-1} ref={summaryRef}>
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div>
-                  <b className="px">There is a problem</b>
-                  <ul>
-                    {summaryItems.map((item) => (
-                      <li key={item.id}>
-                        <a href={`#${item.id}`}>{item.text}</a>
-                      </li>
-                    ))}
-                    {formError && <li>{formError}</li>}
-                  </ul>
-                </div>
-              </div>
-            )}
+            <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[formError]} />
 
-            <div className={`field ${errors.email ? 'err' : ''}`}>
-              <label htmlFor="email">GUC email</label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="username"
-                value={form.email}
-                onChange={update('email')}
-                aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? 'email-help email-err' : 'email-help'}
-              />
-              <span id="email-help" className="help">
-                Students: @student.guc.edu.eg · Staff: @guc.edu.eg
-              </span>
-              {errors.email && (
-                <span id="email-err" className="msg-err">
-                  <i className="ic ic-warn" aria-hidden="true" />
-                  {errors.email}
-                </span>
-              )}
-            </div>
+            <Field
+              id="email"
+              label="GUC email"
+              type="email"
+              autoComplete="username"
+              value={form.email}
+              onChange={update('email')}
+              help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
+              error={errors.email}
+            />
 
-            <div className={`field ${errors.password ? 'err' : ''}`}>
-              <label htmlFor="password">Password</label>
-              <div className="row" style={{ gap: 8 }}>
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={form.password}
-                  onChange={update('password')}
-                  aria-invalid={!!errors.password}
-                  aria-describedby={errors.password ? 'password-err' : undefined}
-                />
+            <Field
+              id="password"
+              label="Password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={form.password}
+              onChange={update('password')}
+              error={errors.password}
+              addon={
                 <button
                   type="button"
                   className="btn"
@@ -209,14 +182,8 @@ export default function LoginPage() {
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
-              </div>
-              {errors.password && (
-                <span id="password-err" className="msg-err">
-                  <i className="ic ic-warn" aria-hidden="true" />
-                  {errors.password}
-                </span>
-              )}
-            </div>
+              }
+            />
 
             <div className="row" style={{ marginTop: 4 }}>
               <Link to="/reset-password">Forgot password?</Link>
