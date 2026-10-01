@@ -1,4 +1,8 @@
-.advising-row {
+.advising-table {
+  border-width: 0;
+}
+
+.advising-table .tr {
   align-items: start;
   padding-top: 12px;
   padding-bottom: 12px;
