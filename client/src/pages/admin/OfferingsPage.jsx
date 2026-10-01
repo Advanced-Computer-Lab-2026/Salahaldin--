@@ -28,12 +28,14 @@ function sortTerms(terms) {
   return [...terms].sort((a, b) => b.year - a.year || SEASON_ORDER[b.season] - SEASON_ORDER[a.season]);
 }
 
-// The term to open by default: the one running today, else the latest one that has started, else the newest.
-// Picking the newest alone would open a future term (e.g. Winter 2027) that has no offerings yet.
+// The term to open by default: the latest term whose termStart has passed, else the newest.
+// Same rule as getCurrentTerm() in server/services/WorkflowStatusService.js. Picking the newest alone
+// would open a future term (e.g. Winter 2027) that has no offerings yet.
 function defaultTerm(sortedTerms, now = new Date()) {
-  const started = sortedTerms.filter((t) => t.termStart && new Date(t.termStart) <= now);
-  const running = started.find((t) => !t.termEnd || now <= new Date(t.termEnd));
-  return running || started[0] || sortedTerms[0] || null;
+  const started = sortedTerms
+    .filter((t) => t.termStart && new Date(t.termStart) <= now)
+    .sort((a, b) => new Date(b.termStart) - new Date(a.termStart));
+  return started[0] || sortedTerms[0] || null;
 }
 
 function sortSlots(slots = []) {
