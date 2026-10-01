@@ -47,8 +47,19 @@ function slotSummary(slots = []) {
   return parts.length ? parts.join(' · ') : 'No slots';
 }
 
-function seatsLeft(slots = []) {
-  return slots.reduce((sum, slot) => sum + (slot.remainingCapacity ?? (slot.maxCapacity ?? 0) - (slot.assignedCount ?? 0)), 0);
+// The system-calculated remaining capacity (req 22); falls back to max - assigned if the API leaves it out.
+function slotLeft(slot) {
+  return slot.remainingCapacity ?? (slot.maxCapacity ?? 0) - (slot.assignedCount ?? 0);
+}
+
+// Seats left per slot type, e.g. "LEC 0 · TUT 5 · LAB 3". Types are kept apart because a student
+// needs a seat in each, so a full lecture must not be hidden by free tutorial seats.
+function seatsLeftByType(slots = []) {
+  const parts = SLOT_TYPES.filter((type) => slots.some((slot) => slot.type === type)).map((type) => {
+    const left = slots.filter((slot) => slot.type === type).reduce((sum, slot) => sum + slotLeft(slot), 0);
+    return `${SLOT_STYLE[type].tag} ${left}`;
+  });
+  return parts.length ? parts.join(' · ') : '—';
 }
 
 function statusChip(status) {
@@ -79,11 +90,11 @@ const TABLE_COLUMNS = [
     render: (o) => (o.instructors?.length ? o.instructors.join(', ') : <span className="mut">Not set</span>)
   },
   { key: 'slots', header: 'Slots', width: 'minmax(0,1fr)', render: (o) => slotSummary(o.slots) },
-  { key: 'seats', header: 'Seats left', width: '110px', render: (o) => seatsLeft(o.slots) },
+  { key: 'seats', header: 'Seats left', width: 'minmax(0,1fr)', render: (o) => seatsLeftByType(o.slots) },
   {
     key: 'status',
     header: 'Status',
-    width: '140px',
+    width: '160px',
     render: (o) => <span className={statusChip(o.publicationStatus)}>{o.publicationStatus || 'Unpublished'}</span>
   }
 ];
@@ -104,7 +115,8 @@ const SLOT_COLUMNS = [
     header: 'Seats taken',
     width: 'minmax(0,1.2fr)',
     render: (s) => <SeatBar assigned={s.assignedCount ?? 0} max={s.maxCapacity ?? 0} />
-  }
+  },
+  { key: 'left', header: 'Left', width: '72px', render: (s) => slotLeft(s) }
 ];
 
 function SeatBar({ assigned, max }) {
@@ -252,6 +264,8 @@ export default function OfferingsPage() {
   const hasFilters = activeFilters.length > 0;
   const currentTerm = terms.data.find((t) => t._id === termId);
   const isLoading = list.status === 'loading';
+  // When terms or offerings fail to load, the alert above explains it; the table must not also claim the term is empty.
+  const loadFailed = list.status === 'error' || terms.status === 'error';
   const publishedCount = offerings.filter((o) => o.publicationStatus === 'Published').length;
 
   return (
@@ -261,7 +275,7 @@ export default function OfferingsPage() {
       tip="Pick a term, then open an offering to see all its lecture, tutorial and lab slots."
       keybar={[
         { label: 'TERM', value: termLabel(currentTerm) },
-        { label: 'RESULTS', value: `${shown.length} of ${offerings.length} offerings` },
+        { label: 'RESULTS', value: loadFailed ? 'Not loaded' : `${shown.length} of ${offerings.length} offerings` },
         { label: 'PUBLISHED', value: `${publishedCount}` }
       ]}
     >
@@ -333,8 +347,8 @@ export default function OfferingsPage() {
           bodyClassName="win-b col"
           footer={
             <span className="mut" aria-live="polite">
-              {isLoading ? 'Loading…' : `${shown.length} ${shown.length === 1 ? 'offering' : 'offerings'}`}
-              {hasFilters && !isLoading && ` (of ${offerings.length})`}
+              {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'offering' : 'offerings'}`}
+              {hasFilters && !isLoading && !loadFailed && ` (of ${offerings.length})`}
             </span>
           }
         >
@@ -348,25 +362,31 @@ export default function OfferingsPage() {
             </div>
           )}
 
-          <DataTable
-            label="Course offerings"
-            className="offerings-table"
-            columns={TABLE_COLUMNS}
-            rows={shown}
-            getRowKey={(o) => o._id}
-            onRowClick={(o) => openOffering(o._id)}
-            getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
-            selectedKey={selectedId}
-            loading={isLoading}
-            emptyTitle={hasFilters ? 'No matches' : 'No offerings'}
-            emptyMessage={
-              hasFilters
-                ? 'Try clearing a filter or checking the spelling of your search.'
-                : termId
-                  ? 'No courses are offered in this term yet.'
-                  : 'Pick a term to see its offerings.'
-            }
-          />
+          {loadFailed ? (
+            <p className="mut" role="status">
+              The offerings list is not available right now.
+            </p>
+          ) : (
+            <DataTable
+              label="Course offerings"
+              className="offerings-table"
+              columns={TABLE_COLUMNS}
+              rows={shown}
+              getRowKey={(o) => o._id}
+              onRowClick={(o) => openOffering(o._id)}
+              getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
+              selectedKey={selectedId}
+              loading={isLoading}
+              emptyTitle={hasFilters ? 'No matches' : 'No offerings'}
+              emptyMessage={
+                hasFilters
+                  ? 'Try clearing a filter or checking the spelling of your search.'
+                  : termId
+                    ? 'No courses are offered in this term yet.'
+                    : 'Pick a term to see its offerings.'
+              }
+            />
+          )}
         </Window>
 
         {selectedId && (
@@ -432,13 +452,13 @@ function OfferingDetail({ offering }) {
           )}
         </dd>
         <dt>Seats left</dt>
-        <dd>{seatsLeft(slots)}</dd>
+        <dd>{seatsLeftByType(slots)}</dd>
       </dl>
 
       <div className="row wrap" aria-label="Slot type legend" style={{ gap: 8 }}>
-        <span className="chip blue">LEC lecture</span>
-        <span className="chip amber">TUT tutorial</span>
-        <span className="chip green">LAB lab</span>
+        <span className="chip blue">LEC · Lecture</span>
+        <span className="chip amber">TUT · Tutorial</span>
+        <span className="chip green">LAB · Lab session</span>
       </div>
 
       <DataTable

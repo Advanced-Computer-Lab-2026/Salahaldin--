@@ -46,3 +46,8 @@
     min-width: 760px;
   }
 }
+
+/* Status and type chips stay on one line ("UNPUBLISHED" must not break). */
+.offerings-table .tr .chip {
+  white-space: nowrap;
+}
