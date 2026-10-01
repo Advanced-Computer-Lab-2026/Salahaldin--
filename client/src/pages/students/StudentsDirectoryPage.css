@@ -34,3 +34,7 @@
     min-width: 1040px;
   }
 }
+
+.students-search {
+  flex: 1 1 320px;
+}

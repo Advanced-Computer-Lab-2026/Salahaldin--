@@ -3,15 +3,69 @@ import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import SortButton from '../../components/ui/SortButton.jsx';
+import DataTable from '../../components/ui/DataTable.jsx';
+import Field from '../../components/ui/Field.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime, formatRelative } from '../../utils/formatDate.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import './StudentsDirectoryPage.css';
 
-const COLUMNS = '104px minmax(0,1.5fr) 124px 110px minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr) 130px';
 const PAGE_SIZE = 10;
+
+// Columns for the shared DataTable. sortKey is the field the API sorts by (GET /api/users?sortBy=).
+const TABLE_COLUMNS = [
+  { key: 'studentId', header: 'ID', width: '104px', sortKey: 'studentId', render: (s) => s.studentId || '—' },
+  {
+    key: 'fullName',
+    header: 'Student',
+    width: 'minmax(0,1.5fr)',
+    sortKey: 'fullName',
+    render: (s) => (
+      <>
+        {s.fullName}
+        <span className="sub">{s.gucEmail}</span>
+      </>
+    )
+  },
+  {
+    key: 'studentType',
+    header: 'Type',
+    width: '124px',
+    render: (s) => (
+      <span className={`chip plain ${s.studentType === 'Normal' ? 'blue' : 'amber'}`} style={{ whiteSpace: 'nowrap' }}>
+        {s.studentType}
+      </span>
+    )
+  },
+  {
+    key: 'currentSemester',
+    header: 'Major · Sem',
+    width: '110px',
+    sortKey: 'currentSemester',
+    render: (s) => `${s.major || '—'} · S${s.currentSemester ?? '?'}`
+  },
+  {
+    key: 'advisor',
+    header: 'Advisor',
+    width: 'minmax(0,1fr)',
+    render: (s) => (s.assignedAdvisor ? s.assignedAdvisor.fullName : <span className="mut">—</span>)
+  },
+  {
+    key: 'workflowStatus',
+    header: 'Status',
+    width: 'minmax(0,1.1fr)',
+    sortKey: 'workflowStatus',
+    render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span>
+  },
+  {
+    key: 'blockingStep',
+    header: 'Blocking step',
+    width: 'minmax(0,1.2fr)',
+    render: (s) => (s.blockingStep === 'None' ? <span className="mut">None</span> : s.blockingStep)
+  },
+  { key: 'lastUpdate', header: 'Updated', width: '130px', sortKey: 'lastUpdate', render: (s) => formatRelative(s.lastUpdate) }
+];
 
 const EMPTY_FILTERS = {
   search: '',
@@ -38,12 +92,9 @@ const FILTER_LABELS = {
 
 function SelectField({ id, label, value, onChange, children }) {
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
-        {children}
-      </select>
-    </div>
+    <Field id={id} label={label} as="select" value={value} onChange={(event) => onChange(event.target.value)}>
+      {children}
+    </Field>
   );
 }
 
@@ -200,17 +251,16 @@ export default function StudentsDirectoryPage() {
           aria-label="Search and filter students"
         >
           <div className="row wrap students-filters">
-            <div className="field" style={{ flex: '1 1 320px' }}>
-              <label htmlFor="student-search">Search</label>
-              <input
-                id="student-search"
-                type="search"
-                value={filters.search}
-                onChange={(event) => setFilter('search', event.target.value)}
-                placeholder="Student ID (64-12345), name or GUC email"
-                autoComplete="off"
-              />
-            </div>
+            <Field
+              id="student-search"
+              label="Search"
+              type="search"
+              value={filters.search}
+              onChange={(event) => setFilter('search', event.target.value)}
+              placeholder="Student ID (64-12345), name or GUC email"
+              autoComplete="off"
+              className="students-search"
+            />
             <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={clearFilters} disabled={!hasFilters}>
               <i className="ic ic-x" aria-hidden="true" />
               Clear filters
@@ -343,64 +393,22 @@ export default function StudentsDirectoryPage() {
           </div>
         )}
 
-        <div className="tbl" role="table" aria-label="Students" aria-busy={isLoading}>
-          <div className="th" role="row" style={{ gridTemplateColumns: COLUMNS }}>
-            <SortButton label="ID" active={sort.sortBy === 'studentId'} direction={sort.sortDir} onClick={() => toggleSort('studentId')} />
-            <SortButton label="Student" active={sort.sortBy === 'fullName'} direction={sort.sortDir} onClick={() => toggleSort('fullName')} />
-            <span>Type</span>
-            <SortButton label="Major · Sem" active={sort.sortBy === 'currentSemester'} direction={sort.sortDir} onClick={() => toggleSort('currentSemester')} />
-            <span>Advisor</span>
-            <SortButton label="Status" active={sort.sortBy === 'workflowStatus'} direction={sort.sortDir} onClick={() => toggleSort('workflowStatus')} />
-            <span>Blocking step</span>
-            <SortButton label="Updated" active={sort.sortBy === 'lastUpdate'} direction={sort.sortDir} onClick={() => toggleSort('lastUpdate')} />
-          </div>
-
-          {isLoading && students.length === 0 && (
-            <div className="empty" role="status">
-              <p className="px">
-                Loading
-                <span className="cur" />
-              </p>
-            </div>
-          )}
-
-          {students.map((student) => (
-            <button
-              key={student.id}
-              type="button"
-              role="row"
-              className={`tr ${student.id === selectedId ? 'sel' : ''}`}
-              style={{ gridTemplateColumns: COLUMNS }}
-              onClick={() => openStudent(student.id)}
-              aria-pressed={student.id === selectedId}
-              aria-label={`Open details for ${student.fullName}`}
-            >
-              <span>{student.studentId || '—'}</span>
-              <span>
-                {student.fullName}
-                <span className="sub">{student.gucEmail}</span>
-              </span>
-              <span className={`chip plain ${student.studentType === 'Normal' ? 'blue' : 'amber'}`} style={{ whiteSpace: 'nowrap' }}>{student.studentType}</span>
-              <span>
-                {student.major || '—'} · S{student.currentSemester ?? '?'}
-              </span>
-              <span>{student.assignedAdvisor ? student.assignedAdvisor.fullName : <span className="mut">—</span>}</span>
-              <span>
-                <span className={statusChipClass(student.workflowStatus)}>{student.workflowStatus}</span>
-              </span>
-              <span>{student.blockingStep === 'None' ? <span className="mut">None</span> : student.blockingStep}</span>
-              <span>{formatRelative(student.lastUpdate)}</span>
-            </button>
-          ))}
-
-          {list.status === 'ready' && students.length === 0 && (
-            <div className="empty">
-              <b className="px">No matches</b>
-              <br />
-              {hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'There are no students in the system yet.'}
-            </div>
-          )}
-        </div>
+        <DataTable
+          label="Students"
+          columns={TABLE_COLUMNS}
+          rows={students}
+          getRowKey={(student) => student.id}
+          onRowClick={(student) => openStudent(student.id)}
+          getRowLabel={(student) => `Open details for ${student.fullName}`}
+          selectedKey={selectedId}
+          sort={sort}
+          onSort={toggleSort}
+          loading={isLoading}
+          emptyTitle="No matches"
+          emptyMessage={
+            hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'There are no students in the system yet.'
+          }
+        />
       </Window>
 
       {selectedId && (
