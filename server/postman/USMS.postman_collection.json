@@ -27,6 +27,111 @@
       "name": "users",
       "item": [
         {
+          "name": "My Profile (req 4)",
+          "item": [
+            {
+              "name": "Get my profile (Normal Student)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Log in as ali.hassan.test@student.guc.edu.eg first. Expect basic info + student fields + studentType: \"Normal\" + computed status."
+              }
+            },
+            {
+              "name": "Get my profile (Advising Student)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Log in as youssef.ali.test@student.guc.edu.eg first. Expect basic info + student fields + studentType: \"Advising\" + advisor details + computed status."
+              }
+            },
+            {
+              "name": "Get my profile (Staff)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Log in as admin.test@guc.edu.eg, coordinator.test@guc.edu.eg, or nour.hassan.test@guc.edu.eg first. Expect only fullName, gucEmail, and role."
+              }
+            },
+            {
+              "name": "Get my profile - Unauthorized -> 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Ensure no session is active. Expect 401."
+              }
+            },
+            {
+              "name": "Get my profile - Ownership check",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me?userId=some-other-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": [
+                    {
+                      "key": "userId",
+                      "value": "some-other-id"
+                    }
+                  ]
+                },
+                "description": "Verify that passing a different userId in query params does not change the returned profile (should still be the logged-in user)."
+              }
+            }
+          ]
+        },
+        {
           "name": "Students directory (req 6-9)",
           "item": [
             {
@@ -200,7 +305,8 @@
             }
           ]
         }
-      ]
+      ],
+      "name": "users"
     },
     {
       "name": "courses",
@@ -429,7 +535,8 @@
             }
           ]
         }
-      ]
+      ],
+      "name": "courses"
     }
   ]
 }

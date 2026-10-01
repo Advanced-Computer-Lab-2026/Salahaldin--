@@ -71,8 +71,27 @@ function studentRow(student, workflow) {
 
 // GET /api/users/me — req 4 — Return the fields applicable to the caller's own role.
 async function getMyProfile(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const user = await User.findById(req.user._id)
+    .select("-password -passwordResetOTP")
+    .populate("assignedAdvisor", "fullName gucEmail")
+    .lean();
+  if (!user) throw httpError(404, "User not found");
+
+  if (STUDENT_ROLES.includes(user.role)) {
+    const workflow = await WorkflowStatusService.computeForStudents([user]);
+    const profile = studentRow(user, workflow.get(String(user._id)));
+    return res.json({ success: true, data: profile, error: null });
+  }
+
+  res.json({
+    success: true,
+    data: {
+      fullName: user.fullName,
+      gucEmail: user.gucEmail,
+      role: user.role,
+    },
+    error: null,
+  });
 }
 
 // GET /api/users — req 6,7,8,9 — List/search/filter all students (Coordinator/Administrator). Query params: search, plus one per filterable field.
