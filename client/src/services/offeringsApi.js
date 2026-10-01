@@ -6,7 +6,7 @@ import { api } from './api.js';
  * Response shapes this client expects (inside the { success, data, error } envelope):
  *
  * GET /api/academicTerms
- *   [{ _id, year, season }]
+ *   [{ _id, year, season, termStart, termEnd }]  (dates pick the current term as the default)
  *
  * GET /api/courseOfferings?academicTerm=<termId>        (req 23)
  *   [{ _id, publicationStatus, instructors, eligibleGroups: [{ major, semester }],

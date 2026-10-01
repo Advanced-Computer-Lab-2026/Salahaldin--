@@ -28,6 +28,14 @@ function sortTerms(terms) {
   return [...terms].sort((a, b) => b.year - a.year || SEASON_ORDER[b.season] - SEASON_ORDER[a.season]);
 }
 
+// The term to open by default: the one running today, else the latest one that has started, else the newest.
+// Picking the newest alone would open a future term (e.g. Winter 2027) that has no offerings yet.
+function defaultTerm(sortedTerms, now = new Date()) {
+  const started = sortedTerms.filter((t) => t.termStart && new Date(t.termStart) <= now);
+  const running = started.find((t) => !t.termEnd || now <= new Date(t.termEnd));
+  return running || started[0] || sortedTerms[0] || null;
+}
+
 function sortSlots(slots = []) {
   return [...slots].sort(
     (a, b) =>
@@ -168,7 +176,7 @@ export default function OfferingsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const detailRef = useRef(null);
 
-  // Terms for the picker. With no term in the URL, open the newest one.
+  // Terms for the picker. With no term (or an unknown one) in the URL, open the current term.
   useEffect(() => {
     const controller = new AbortController();
     setTerms((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -177,7 +185,8 @@ export default function OfferingsPage() {
       .then((data) => {
         const sorted = sortTerms(data || []);
         setTerms({ status: 'ready', data: sorted, error: '' });
-        if (!termId && sorted.length) setSearchParams({ term: sorted[0]._id }, { replace: true });
+        const fallback = defaultTerm(sorted);
+        if (fallback && !sorted.some((t) => t._id === termId)) setSearchParams({ term: fallback._id }, { replace: true });
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
@@ -264,8 +273,9 @@ export default function OfferingsPage() {
   const hasFilters = activeFilters.length > 0;
   const currentTerm = terms.data.find((t) => t._id === termId);
   const isLoading = list.status === 'loading';
-  // When terms or offerings fail to load, the alert above explains it; the table must not also claim the term is empty.
-  const loadFailed = list.status === 'error' || terms.status === 'error';
+  // When loading fails, the alert above explains it; the table must not also claim the term is empty.
+  // A failed terms list only matters when no term is chosen yet, because the offerings can still load by URL.
+  const loadFailed = list.status === 'error' || (terms.status === 'error' && !termId);
   const publishedCount = offerings.filter((o) => o.publicationStatus === 'Published').length;
 
   return (
