@@ -20,6 +20,10 @@
     {
       "key": "adminPassword",
       "value": ""
+    },
+    {
+      "key": "advisorEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -196,6 +200,43 @@
                   "query": []
                 },
                 "description": "Coordinator/Administrator/Advisor."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Advisor management (req 11)",
+          "item": [
+            {
+              "name": "Add existing advisor by GUC email (req 11)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors"
+                  ]
+                },
+                "description": "Coordinator only. Send an existing Advisor's valid @guc.edu.eg email. Expect the Advisor's full name, email, and inAdvisingSystem=true. Invalid email, missing account, wrong role, and duplicate membership are rejected."
               }
             }
           ]

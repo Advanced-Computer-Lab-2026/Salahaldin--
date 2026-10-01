@@ -31,7 +31,7 @@ router.get("/studentFilters", authorize("Coordinator", "Administrator"), control
 router.get("/advisors", authorize("Coordinator", "Administrator", "Advisor"), controller.listAdvisors); // req 8,11,12,14,52 — List advisors for dropdowns and the advisor filter.
 router.get("/:id", authorize("Coordinator", "Administrator", "Advisor"), controller.getStudentDetail); // req 9, 53 — Open one student from the search/filter results.
 router.patch("/:id/status", authorize("Administrator"), controller.setActiveStatus); // req 10 — Activate/deactivate a user (Administrator).
-router.post("/advisors", authorize("Coordinator"), controller.addAdvisor); // req 11 — Add an advisor by GUC email.
+router.post("/advisors", authorize("Coordinator"), controller.addAdvisor); // req 11 — Coordinator adds an existing Advisor by valid GUC email and receives the full name.
 router.delete("/advisors/:id", authorize("Coordinator"), controller.removeAdvisor); // req 12 — Remove an advisor; keep their past actions in history.
 router.patch("/:studentId/advisor", authorize("Coordinator"), controller.assignAdvisor); // req 14 — Assign/reassign an advising student's advisor, preserving schedule/request history.
 router.get("/advisors/students", authorize("Advisor"), controller.listAdvisingStudentsForAdvisor); // req 50,51,52,53 — Advisor's list/search/filter of ALL advising students (not just their own).

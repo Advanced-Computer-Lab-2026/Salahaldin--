@@ -234,10 +234,43 @@ async function setActiveStatus(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
-// POST /api/users/advisors — req 11 — Add an advisor by GUC email.
+/**
+ * POST /api/users/advisors — req 11 — Add an advisor by GUC email.
+ * Features: accept a Coordinator's advisor email, validate the existing
+ * Advisor account, mark it as part of the advising system, and return the
+ * Advisor's full name and email without exposing credentials or OTP data.
+ */
 async function addAdvisor(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const rawEmail = req.body?.email;
+  if (typeof rawEmail !== "string" || rawEmail.trim() === "") {
+    throw httpError(400, "Advisor email is required");
+  }
+
+  const gucEmail = rawEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@guc\.edu\.eg$/.test(gucEmail)) {
+    throw httpError(400, "Advisor email must be a valid @guc.edu.eg address");
+  }
+
+  const advisor = await User.findOne({ gucEmail });
+  if (!advisor) throw httpError(404, "Advisor not found");
+  if (advisor.role !== "Advisor") throw httpError(400, "The supplied email does not belong to an Advisor");
+  if (advisor.inAdvisingSystem === true) throw httpError(409, "Advisor is already in the advising system");
+
+  advisor.inAdvisingSystem = true;
+  await advisor.save();
+
+  res.status(200).json({
+    success: true,
+    data: {
+      advisor: {
+        id: advisor._id,
+        fullName: advisor.fullName,
+        gucEmail: advisor.gucEmail,
+        inAdvisingSystem: true,
+      },
+    },
+    error: null,
+  });
 }
 
 // DELETE /api/users/advisors/:id — req 12 — Remove an advisor; keep their past actions in history.
