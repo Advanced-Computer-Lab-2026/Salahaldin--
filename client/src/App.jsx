@@ -7,6 +7,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
+import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 
 
 function HomeRedirect() {
@@ -43,6 +44,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <AdvisingStudentsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 23: course offerings of a term (Administrator "Offerings") */}
+      <Route
+        path="/admin/offerings"
+        element={
+          <RequireRole roles={['administrator']}>
+            <OfferingsPage />
           </RequireRole>
         }
       />
