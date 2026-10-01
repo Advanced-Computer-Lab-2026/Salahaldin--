@@ -113,11 +113,8 @@ export default function StudentsDirectoryPage() {
   const [detail, setDetail] = useState({ status: 'idle', data: null, error: '' });
   const detailRef = useRef(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [advisorEmail, setAdvisorEmail] = useState('');
-  const [advisorAdd, setAdvisorAdd] = useState({ status: 'idle', message: '', error: '' });
 
   const isAdmin = user?.role === 'Administrator';
-  const isCoordinator = user?.role === 'Coordinator';
   const roleSegment = isAdmin ? 'ADMINISTRATOR' : 'COORDINATOR';
 
   // Debounce the search box so we do not query on every keystroke.
@@ -207,35 +204,6 @@ export default function StudentsDirectoryPage() {
     setPage(1);
   };
 
-  const addAdvisor = async (event) => {
-    event.preventDefault();
-    const email = advisorEmail.trim().toLowerCase();
-    if (!/^[^\s@]+@guc\.edu\.eg$/.test(email)) {
-      setAdvisorAdd({ status: 'error', message: '', error: 'Enter a valid Advisor email ending in @guc.edu.eg.' });
-      return;
-    }
-
-    setAdvisorAdd({ status: 'loading', message: '', error: '' });
-    try {
-      const result = await studentsApi.addAdvisor(email);
-      const advisor = result?.advisor;
-      setAdvisorEmail('');
-      setAdvisorAdd({
-        status: 'success',
-        message: advisor?.fullName ? `${advisor.fullName} was added to the advising system.` : 'Advisor added to the advising system.',
-        error: ''
-      });
-      setOptions((current) => {
-        if (!current || !advisor) return current;
-        const advisors = [...(current.advisors || []).filter((item) => item.id !== advisor.id), { ...advisor, inAdvisingSystem: true }];
-        advisors.sort((first, second) => first.fullName.localeCompare(second.fullName));
-        return { ...current, advisors };
-      });
-    } catch (err) {
-      setAdvisorAdd({ status: 'error', message: '', error: err.message });
-    }
-  };
-
   const openStudent = (id) => setSearchParams({ student: id });
   const closeStudent = () => setSearchParams({});
 
@@ -274,36 +242,6 @@ export default function StudentsDirectoryPage() {
         title="Students"
         subtitle="All GUC students and where they are in the scheduling workflow."
       />
-
-      {isCoordinator && (
-        <Window title="Add advisor" icon="user">
-          <form className="col" onSubmit={addAdvisor} aria-label="Add advisor">
-            <div className="row wrap" style={{ alignItems: 'flex-end', gap: 12 }}>
-              <Field
-                id="advisor-email"
-                label="Advisor GUC email"
-                type="email"
-                value={advisorEmail}
-                onChange={(event) => setAdvisorEmail(event.target.value)}
-                placeholder="advisor@guc.edu.eg"
-                autoComplete="email"
-                help="The account must already exist with the Advisor role."
-                error={advisorAdd.status === 'error' ? advisorAdd.error : ''}
-                className="students-search"
-              />
-              <button type="submit" className="btn pri" disabled={advisorAdd.status === 'loading'}>
-                <i className="ic ic-user" aria-hidden="true" />
-                {advisorAdd.status === 'loading' ? 'Adding…' : 'Add advisor'}
-              </button>
-            </div>
-            {advisorAdd.status === 'success' && (
-              <span className="help" role="status" style={{ color: 'var(--green)' }}>
-                {advisorAdd.message}
-              </span>
-            )}
-          </form>
-        </Window>
-      )}
 
       <Window title="Search and filters" icon="search">
         <form

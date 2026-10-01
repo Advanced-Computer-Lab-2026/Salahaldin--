@@ -13,6 +13,5 @@ function toQuery(params) {
 export const studentsApi = {
   list: (params, options) => api.get(`/users${toQuery(params)}`, options),
   detail: (id, options) => api.get(`/users/${id}`, options),
-  filterOptions: (options) => api.get('/users/studentFilters', options),
-  addAdvisor: (email, options) => api.post('/users/advisors', { email }, options)
+  filterOptions: (options) => api.get('/users/studentFilters', options)
 };
