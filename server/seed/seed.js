@@ -1,40 +1,903 @@
 /**
  * seed/seed.js
  *
- * Populates MongoDB with the data the evaluations need (npm run seed). The
- * course brief forbids editing the database during an evaluation, and the
- * app has no sign-up or grade entry, so anything the UI can't create has to
- * come from here.
+ * Fills MongoDB with a complete, consistent test world for USMS (npm run seed).
+ * The course brief forbids editing the database during an evaluation, and the
+ * app has no sign-up or grade entry, so everything the UI can't create comes
+ * from here.
  *
- * Required by the Requirements sheet's "Evaluation DB" tab:
- *   - 10 advising students: studentId, fullName, gpa, faculty = MET,
- *     major = CS | DMET, academicStanding (Probation | Good Academic
- *     Standing), studyGroup (semester), enrollment status (active/inactive)
- *   - all CS and DMET courses ("MET and DMET Curriculum" tab)
- *   - 10 electives
- *   - 5 advisors, 1 coordinator, 1 administrator
- * Added when the skeleton was generated, because the app can't create them:
- *   - Normal Students (req 30-34, 49 need them; there is no sign-up)
- *   - TranscriptEntry rows (completed courses + grades) for the advising
- *     students (req 54-56, 61)
- *   - at least one Advisor-role user with inAdvisingSystem: false, so
- *     req 11 (add an advisor by GUC email) can be demonstrated
+ * ⚠ It WIPES every USMS collection (and all login sessions) first, then
+ * inserts fresh data, so it is safe to run again and again. Anything typed into
+ * the database by hand is lost each time you run it.
  *
- * Notes from the sheet: staff emails end in @guc.edu.eg and student emails
- * in @student.guc.edu.eg (req 1). Student IDs look like 64-12345 (req 50;
- * the sheet writes the pattern as "XX-XXXX" but its example has five
- * digits). The curriculum tab only lists "Elective I/II" with xxxx codes, so
- * the team has to choose the 10 electives' codes and names.
+ * What it creates (all passwords are SEED_PASSWORD below):
+ *   - Staff: 1 Administrator, 1 Coordinator, 7 Advisors (5 active in the
+ *     advising system, 1 never added for req 11, 1 removed for req 12 whose
+ *     past actions stay in the activity history).
+ *   - 10 Advising Students (the Evaluation DB tab), one in EACH advising
+ *     workflow status (req 6), with transcripts, failed/unattended courses,
+ *     probation cases, one deactivated account and one with no advisor yet.
+ *   - 17 Normal Students: 16 placed in standard schedule groups (one of them
+ *     deactivated) and one with no group yet.
+ *   - The full MET/DMET curriculum, the 8 English/German courses and 10
+ *     electives, with prerequisites linked (req 18-21).
+ *   - Academic terms from Winter 2025 to Winter 2027; Winter 2026 is the
+ *     current term (req 16-17).
+ *   - Clash-free course offerings with lecture/tutorial/lab slots for Spring
+ *     2026 and Winter 2026. Spring 2027 is deliberately left empty so req 24
+ *     (duplicate offerings) can be tested. One offering is unpublished (req 27),
+ *     one tutorial has exactly 1 seat left and one is full (req 76-78, 48).
+ *   - Standard schedule templates and Normal Student schedules, plus open,
+ *     completed, withdrawn and expired swap requests (req 28-39).
+ *   - Advising schedules, preferences, slot-change, mandatory-removal,
+ *     extra-hours, payment, deferral, refund, wallet, graduation-plan,
+ *     exit-exam, notification and activity-history records covering every
+ *     status the requirements mention (req 40-126).
  *
- * Deliverable: an idempotent script (wipe/upsert, safe to run more than
- * once) that uses the real Mongoose models, not mongoimport, so seed data
- * always respects the schema.
+ * Data conventions (decided here; change them in one place if the team disagrees):
+ *   - Credit hours = the curriculum sheet's "Total Hours" column. The sheet's
+ *     "0" for DMET 502 in semester 5 is a typo; its semester-7 row says 6.
+ *   - Odd recommended semesters are offered in Winter, even ones in Spring;
+ *     English/German in every season; electives in Winter and Spring.
+ *   - Course codes use capitals with one space (CHEMp 102 -> "CHEMP 102"),
+ *     matching what POST /api/courses (req 18) stores.
+ *   - DMET 502 is one course shared by both majors. Its recommendedSemester is 5
+ *     (DMET); CS students take it in semester 7 (see SEMESTER_OVERRIDES).
+ *   - Seminar has no code in the sheet, so it is "SEM 1001". English courses
+ *     are Core; German, Seminar, MNGT 601 and HUMA 1001 are Huma (req 60).
+ *   - Transcript: academicYear is the year the academic year starts (Winter 2025
+ *     and Spring 2026 are both 2025). Grades are GUC letters; an UNATTENDED
+ *     course is stored as grade "FA" with passed: false (req 61). A course whose
+ *     prerequisite was never passed is not in the transcript at all (still remaining).
+ *   - Extra hours cost EGP 1,000 per repeated-course hour, EGP 800 per new-course hour (req 83).
+ *   - Every email has ".test" before the @ (admin.test@guc.edu.eg) so emails sent while testing
+ *     req 2/13 can never reach a real GUC person. To demo them with a real inbox, change one
+ *     account's gucEmail in Atlas after seeding (before the evaluation; DB edits are banned during it).
+ *   - Winter 2026's advising and swap deadlines are 20 Dec 2026, so deadline-gated features
+ *     still work during every sprint evaluation.
+ *
+ * Deliverable: keep this script in step with the models. It must stay
+ * idempotent and must insert through the real Mongoose models so seed data
+ * passes the same schema validation as the app.
  */
 
-const { connectDB } = require("../config/db");
+const mongoose = require("mongoose");
+const { connectDB, disconnectDB } = require("../config/db");
+const User = require("../models/User");
+const AcademicTerm = require("../models/AcademicTerm");
+const Course = require("../models/Course");
+const CourseOffering = require("../models/CourseOffering");
+const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const NormalStudentSchedule = require("../models/NormalStudentSchedule");
+const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const SwapRequest = require("../models/SwapRequest");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
+const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
+const WalletTransaction = require("../models/WalletTransaction");
+const GraduationPlan = require("../models/GraduationPlan");
+const ExitExamRequest = require("../models/ExitExamRequest");
+const TranscriptEntry = require("../models/TranscriptEntry");
+const SchedulingPreference = require("../models/SchedulingPreference");
+const CalendarIntegration = require("../models/CalendarIntegration");
+const Notification = require("../models/Notification");
+const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
 
-async function seed() {
-  // TODO: implement — connect, wipe/upsert everything listed above through the models, disconnect.
+const ALL_MODELS = [
+  User, AcademicTerm, Course, CourseOffering, StandardScheduleTemplate, NormalStudentSchedule,
+  AdvisingStudentSchedule, SwapRequest, SlotChangeRequest, MandatoryCourseRemovalRequest,
+  ExtraHoursRequest, ExtraHoursSettlement, WalletTransaction, GraduationPlan, ExitExamRequest,
+  TranscriptEntry, SchedulingPreference, CalendarIntegration, Notification, ScheduleActivityHistory,
+];
+
+// Every seeded account uses this password (stored in plaintext on purpose — HANDOVER Decision 4).
+const SEED_PASSWORD = "usms1234";
+
+const oid = () => new mongoose.Types.ObjectId();
+const at = (iso) => new Date(iso);
+
+// =============================================================================
+// 1. Course catalogue — the "MET and DMET Curriculum" tab
+// =============================================================================
+// [code, name, [lectureHours, tutorialHours, labHours], creditHours, semester, majors, type, prerequisites]
+const BOTH = ["CS", "DMET"];
+const CS = ["CS"];
+const DMET = ["DMET"];
+
+const CURRICULUM = [
+  // Semester 1
+  ["CSEN 102", "Introduction to Computer Science", [2, 2, 2], 6, 1, BOTH, "Core", []],
+  ["MATH 103", "Maths", [4, 4, 0], 8, 1, BOTH, "Core", []],
+  ["CHEMP 102", "Chemistry (Practical)", [0, 0, 2], 2, 1, BOTH, "Core", []],
+  ["CHEMT 102", "Chemistry (Theory)", [2, 2, 0], 4, 1, BOTH, "Core", []],
+  ["PHYS 101", "Physics", [3, 2, 0], 5, 1, BOTH, "Core", []],
+  ["EDPT 201", "Production Technology", [1, 2, 0], 3, 1, BOTH, "Core", []],
+  // Semester 2
+  ["MATH 203", "Mathematics I", [4, 4, 0], 8, 2, BOTH, "Core", ["MATH 103"]],
+  ["PHYS 202", "Physics II", [3, 2, 0], 5, 2, BOTH, "Core", ["PHYS 101"]],
+  ["CSEN 202", "Introduction to Computer Programming", [2, 2, 2], 6, 2, BOTH, "Core", ["CSEN 102"]],
+  ["ENGD 301", "Engineering Drawing & Design", [1, 2, 0], 3, 2, BOTH, "Core", []],
+  ["ELCT 201", "Digital Logic Design", [2, 2, 0], 4, 2, BOTH, "Core", []],
+  // Semester 3
+  ["MATH 301", "Mathematics III", [4, 4, 0], 8, 3, BOTH, "Core", ["MATH 103", "MATH 203"]],
+  ["PHYSP 301", "Physics III (Practical)", [0, 0, 2], 2, 3, BOTH, "Core", []],
+  ["PHYST 301", "Physics III (Theory)", [3, 2, 0], 5, 3, BOTH, "Core", ["PHYS 101", "PHYS 202"]],
+  ["ELCT 301", "Electric Circuits I", [2, 2, 2], 6, 3, BOTH, "Core", []],
+  ["CSEN 301", "Data Structures and Algorithms", [2, 2, 2], 6, 3, BOTH, "Core", ["CSEN 102", "CSEN 202"]],
+  // Semester 4
+  ["MATH 401", "Mathematics IV Probability and Statistics", [2, 2, 0], 4, 4, BOTH, "Core", ["MATH 103", "MATH 203", "MATH 301"]],
+  ["CSEN 403", "Concepts of Programming Languages", [2, 2, 0], 4, 4, BOTH, "Core", ["CSEN 202"]],
+  ["CSIS 402", "Computer Organization and System Programming", [2, 2, 0], 4, 4, BOTH, "Core", ["ELCT 201"]],
+  ["CSEN 401", "Computer Programming Lab", [2, 0, 2], 4, 4, BOTH, "Core", ["CSEN 202", "CSEN 301"]],
+  ["ELCT 401", "Electric Circuits II", [2, 2, 2], 6, 4, BOTH, "Core", ["ELCT 301"]],
+  ["COMM 401", "Signal and System Theory", [2, 2, 2], 6, 4, BOTH, "Core", ["MATH 103"]],
+  // Semester 5
+  ["MATH 501", "Mathematics V (Discrete Math)", [2, 2, 0], 4, 5, BOTH, "Core", []],
+  ["DMET 501", "Introduction to Media Engineering", [2, 2, 0], 4, 5, BOTH, "Core", ["CSEN 202"]],
+  ["CSEN 501", "Data Base I", [2, 2, 2], 6, 5, BOTH, "Core", []],
+  ["CSEN 503", "Introduction to Communication Networks", [2, 2, 0], 4, 5, BOTH, "Core", ["CSEN 301"]],
+  ["CSEN 605", "Digital System Design", [2, 2, 0], 4, 5, BOTH, "Core", []],
+  ["CSEN 502", "Theory of Computation", [4, 2, 0], 6, 5, CS, "Core", ["CSEN 202"]],
+  ["DMET 502", "Computer Graphics", [2, 2, 2], 6, 5, BOTH, "Core", ["CSEN 202", "CSEN 301"]],
+  // Semester 6
+  ["CSEN 601", "Computer System Architecture", [2, 2, 2], 6, 6, BOTH, "Core", ["ELCT 201", "CSIS 402"]],
+  ["CSEN 602", "Operating Systems", [2, 2, 0], 4, 6, BOTH, "Core", ["CSEN 301"]],
+  ["MNGT 601", "Introduction to Management", [2, 0, 0], 2, 6, BOTH, "Huma", []],
+  ["DMET 602", "Network and Media Lab", [2, 0, 2], 4, 6, BOTH, "Core", ["CSEN 503"]],
+  ["CSEN 603", "Software Engineering", [2, 0, 2], 4, 6, CS, "Core", []],
+  ["CSEN 604", "Data Bases II", [2, 0, 2], 4, 6, CS, "Core", ["CSEN 501"]],
+  ["DMET 601", "Web Technologies and Usability", [2, 0, 2], 4, 6, DMET, "Core", ["CSEN 202"]],
+  ["DMET 603", "Digital Signal Processing", [2, 2, 0], 4, 6, DMET, "Core", ["COMM 401"]],
+  // Semester 7
+  ["CSEN 701", "Embedded System Architecture", [3, 2, 0], 5, 7, BOTH, "Core", []],
+  ["CSEN 703", "Analysis and Design of Algorithms", [2, 2, 0], 4, 7, CS, "Core", []],
+  ["CSEN 702", "Microprocessors", [3, 2, 0], 5, 7, CS, "Core", ["CSEN 601"]],
+  ["CSEN 704", "Advanced Computer Lab", [0, 0, 4], 4, 7, CS, "Core", []],
+  ["DMET 702", "Visualization and Animation", [3, 2, 2], 7, 7, DMET, "Core", ["CSEN 202", "CSEN 301", "DMET 502"]],
+  ["DMET 703", "Video and Audio Technology", [2, 2, 0], 4, 7, DMET, "Core", ["DMET 603"]],
+  ["DMET 704", "Multimedia & Networking", [2, 2, 0], 4, 7, DMET, "Core", ["CSEN 503"]],
+  ["DMET 706", "Advanced Media Lab", [0, 0, 4], 4, 7, DMET, "Core", []],
+  // Semester 9 (semester 8 is the bachelor project)
+  ["DMET 901", "Computer Vision", [2, 2, 0], 4, 9, BOTH, "Core", ["DMET 502"]],
+  ["CSEN 901", "Artificial Intelligence", [2, 2, 0], 4, 9, CS, "Core", ["CSEN 301"]],
+  ["CSEN 903", "Advanced Computer Lab", [0, 0, 4], 4, 9, CS, "Core", []],
+  ["DMET 902", "Advanced Video Processing", [2, 2, 0], 4, 9, DMET, "Core", ["DMET 603", "DMET 703"]],
+  ["DMET 904", "Advanced Media Lab", [0, 0, 4], 4, 9, DMET, "Core", []],
+  // Semester 10
+  ["HUMA 1001", "Project Management", [2, 2, 0], 4, 10, BOTH, "Huma", []],
+  ["SEM 1001", "Seminar", [2, 0, 0], 2, 10, BOTH, "Huma", []],
+  ["CSEN 1001", "Computer and Network Security", [2, 2, 0], 4, 10, CS, "Core", []],
+  ["CSEN 1002", "Advanced Computer Lab", [0, 0, 4], 4, 10, CS, "Core", []],
+  ["CSEN 1003", "Compiler", [2, 2, 0], 4, 10, CS, "Core", ["CSEN 502"]],
+  ["DMET 1001", "Image Processing", [2, 2, 0], 4, 10, DMET, "Core", ["DMET 603"]],
+  ["DMET 1002", "Advanced Media Lab", [0, 0, 4], 4, 10, DMET, "Core", []],
+  ["DMET 1003", "Audio and Acoustics", [2, 2, 0], 4, 10, DMET, "Core", ["DMET 603", "COMM 401"]],
+  // English and German courses ("usually assigned from semesters 1-4"); taught in small tutorial groups
+  ["AS 102", "English for Academic Purposes", [0, 2, 0], 2, 1, BOTH, "Core", []],
+  ["SM 101", "Scientific Methods", [0, 2, 0], 2, 2, BOTH, "Core", []],
+  ["RPW 401", "Research Paper Writing", [0, 2, 0], 2, 3, BOTH, "Core", []],
+  ["CPS 402", "Communication and Presentation Skills", [0, 2, 0], 2, 4, BOTH, "Core", []],
+  ["DE 101", "German 1", [0, 4, 0], 4, 1, BOTH, "Huma", []],
+  ["DE 202", "German 2", [0, 4, 0], 4, 2, BOTH, "Huma", ["DE 101"]],
+  ["DE 303", "German 3", [0, 4, 0], 4, 3, BOTH, "Huma", ["DE 202"]],
+  ["DE 404", "German 4", [0, 4, 0], 4, 4, BOTH, "Huma", ["DE 303"]],
+  // 10 electives (the sheet only says "Elective I/II", so the codes and names are ours)
+  ["CSEN 911", "Machine Learning", [2, 2, 0], 4, 9, BOTH, "Elective", ["MATH 401", "CSEN 301"]],
+  ["CSEN 912", "Natural Language Processing", [2, 2, 0], 4, 9, BOTH, "Elective", ["CSEN 301"]],
+  ["CSEN 913", "Cloud Computing", [2, 2, 0], 4, 9, BOTH, "Elective", ["CSEN 503"]],
+  ["CSEN 914", "Mobile Application Development", [2, 2, 0], 4, 9, BOTH, "Elective", ["CSEN 202"]],
+  ["CSEN 915", "Blockchain Technologies", [2, 2, 0], 4, 9, BOTH, "Elective", ["CSEN 503"]],
+  ["DMET 911", "Game Design and Development", [2, 2, 0], 4, 9, BOTH, "Elective", ["DMET 502"]],
+  ["DMET 912", "Augmented and Virtual Reality", [2, 2, 0], 4, 9, BOTH, "Elective", ["DMET 502"]],
+  ["DMET 913", "Human-Computer Interaction", [2, 2, 0], 4, 9, BOTH, "Elective", []],
+  ["DMET 914", "3D Modelling and Rendering", [2, 2, 0], 4, 9, BOTH, "Elective", ["DMET 502"]],
+  ["DMET 915", "Digital Audio Production", [2, 2, 0], 4, 9, BOTH, "Elective", ["DMET 603"]],
+];
+
+const LANGUAGE_CODES = ["AS 102", "SM 101", "RPW 401", "CPS 402", "DE 101", "DE 202", "DE 303", "DE 404"];
+
+function seasonsFor(code, semester, type) {
+  if (LANGUAGE_CODES.includes(code)) return ["Winter", "Spring", "Summer"];
+  if (type === "Elective") return ["Winter", "Spring"];
+  return semester % 2 === 1 ? ["Winter"] : ["Spring"];
 }
 
-seed();
+// code -> { _id, courseCode, ..., hours: [L, T, Lab] } (hours are only used to build slots)
+const courses = {};
+for (const [code, name, hours, creditHours, semester, majors, type] of CURRICULUM) {
+  courses[code] = {
+    _id: oid(),
+    courseCode: code,
+    courseName: name,
+    creditHours,
+    courseType: type,
+    facultyMajor: majors,
+    recommendedSemester: semester,
+    offeringSeason: seasonsFor(code, semester, type),
+    prerequisites: [],
+    hours,
+  };
+}
+for (const [code, , , , , , , prereqs] of CURRICULUM) {
+  courses[code].prerequisites = prereqs.map((p) => {
+    if (!courses[p]) throw new Error(`Curriculum: unknown prerequisite ${p} for ${code}`);
+    return courses[p]._id;
+  });
+}
+const course = (code) => {
+  if (!courses[code]) throw new Error(`Unknown course ${code}`);
+  return courses[code];
+};
+
+// The sheet lists DMET 502 twice: semester 5 for DMET, semester 7 for CS. The catalogue stores one
+// recommendedSemester (5), so this override decides when a CS student actually takes it.
+const SEMESTER_OVERRIDES = { "DMET 502": { CS: 7 } };
+const semesterFor = (c, major) => SEMESTER_OVERRIDES[c.courseCode]?.[major] ?? c.recommendedSemester;
+
+// Courses a student of `major` normally takes in `semester` (no electives).
+const coursesFor = (major, semester) =>
+  Object.values(courses).filter(
+    (c) => semesterFor(c, major) === semester && c.facultyMajor.includes(major) && c.courseType !== "Elective"
+  );
+
+// =============================================================================
+// 2. People
+// =============================================================================
+// Every seeded email gets ".test" before the @ ("nour.hassan.test@guc.edu.eg"). Real GUC addresses are
+// first.last@..., so without the tag an OTP (req 2) or advisor email (req 13) could reach a real person.
+const testEmail = (email) => email.replace("@", ".test@");
+
+const staff = (fullName, gucEmail, role, extra = {}) => ({
+  _id: oid(), fullName, gucEmail: testEmail(gucEmail), password: SEED_PASSWORD, role, isActive: true, ...extra,
+});
+
+const ADMIN = staff("Omar Sherif", "admin@guc.edu.eg", "Administrator");
+const COORDINATOR = staff("Laila Mansour", "coordinator@guc.edu.eg", "Coordinator");
+const ADVISORS = {
+  A1: staff("Nour Hassan", "nour.hassan@guc.edu.eg", "Advisor", { inAdvisingSystem: true }),
+  A2: staff("Karim Fawzy", "karim.fawzy@guc.edu.eg", "Advisor", { inAdvisingSystem: true }),
+  A3: staff("Mona Saleh", "mona.saleh@guc.edu.eg", "Advisor", { inAdvisingSystem: true }),
+  A4: staff("Tarek Adel", "tarek.adel@guc.edu.eg", "Advisor", { inAdvisingSystem: true }),
+  A5: staff("Salma Ibrahim", "salma.ibrahim@guc.edu.eg", "Advisor", { inAdvisingSystem: true }),
+  // Not in the advising system yet: use this email to test "add an advisor" (req 11).
+  A6: staff("Hany Mostafa", "hany.mostafa@guc.edu.eg", "Advisor", { inAdvisingSystem: false }),
+  // Removed from the advising system; their past actions remain in the activity history (req 12).
+  A7: staff("Rania Gaber", "rania.gaber@guc.edu.eg", "Advisor", { inAdvisingSystem: false }),
+};
+
+// Advising Students — one per workflow status (req 6). fails: code -> outcome
+//   "F"     failed, no makeup                 "F>F"   failed, failed the first makeup too
+//   "F>D"   failed, passed the makeup with D  "FA"    unattended
+//   "F>F>D" failed twice, passed the second makeup (only allowed with 1-2 failed courses)
+//   "F>F>F" failed the regular exam and both makeups      "F>S"  failed, retaken and passed in Summer
+const ADVISING = [
+  { key: "S1", studentId: "52-10101", fullName: "Youssef Ali", major: "CS", sem: 5, gpa: 3.85, standing: "Probation", reason: "Probation", advisor: null, active: true, probationRun: 2, fails: { "MATH 203": "F>F>D", "PHYS 202": "F>D" }, status: "Not Started" },
+  { key: "S2", studentId: "53-10202", fullName: "Mariam Adel", major: "DMET", sem: 5, gpa: 3.1, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A1", active: false, fails: { "MATH 301": "F>F", "CSEN 301": "F>F", "ELCT 301": "F>D" }, status: "Draft" },
+  { key: "S3", studentId: "52-10303", fullName: "Ahmed Samir", major: "CS", sem: 7, gpa: 2.45, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A2", previousAdvisor: "A1", active: true, fails: { "CSEN 503": "FA" }, status: "Ready for Student Review" },
+  { key: "S4", studentId: "54-10404", fullName: "Nada Khaled", major: "DMET", sem: 3, gpa: 3.75, standing: "Probation", reason: "Probation", advisor: "A2", active: true, probationRun: 1, fails: { "MATH 103": "F>D" }, status: "Change Request Pending" },
+  { key: "S5", studentId: "51-10505", fullName: "Omar Tamer", major: "CS", sem: 7, gpa: 2.9, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A3", active: true, fails: { "MATH 501": "F>F", "CSEN 501": "F>F", "CSEN 503": "F>D", "EDPT 201": "F" }, status: "Pending Approval" },
+  { key: "S6", studentId: "51-10606", fullName: "Farah Hesham", major: "DMET", sem: 7, gpa: 2.3, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A3", active: true, fails: { "DMET 501": "FA", "CHEMP 102": "FA" }, status: "Awaiting Payment Choice" },
+  { key: "S7", studentId: "50-10707", fullName: "Hassan Wael", major: "CS", sem: 9, gpa: 2.7, standing: "Good Academic Standing", reason: "Transfer", advisor: "A4", active: true, fails: { "CSEN 703": "F>F", "CSEN 602": "F>F>F" }, status: "Deferred to Next Installment" },
+  { key: "S8", studentId: "50-10808", fullName: "Salma Yasser", major: "CS", sem: 9, gpa: 3.2, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A4", active: true, fails: { "CSEN 701": "F>F", "CSEN 703": "F>D", "CSEN 704": "F>D", "CSEN 604": "F>F" }, status: "Ready to Process" },
+  { key: "S9", studentId: "49-10909", fullName: "Karim Nabil", major: "DMET", sem: 9, gpa: 1.9, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A5", active: true, fails: { "PHYST 301": "F>D", "ELCT 301": "F>S", "MATH 301": "F>D" }, status: "Processed" },
+  { key: "S10", studentId: "53-11010", fullName: "Layla Mahmoud", major: "CS", sem: 3, gpa: 3.4, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A5", active: true, fails: { "DE 202": "FA" }, status: "Reopened" },
+];
+
+const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
+
+const advising = {};
+for (const s of ADVISING) {
+  advising[s.key] = {
+    _id: oid(),
+    fullName: s.fullName,
+    gucEmail: studentEmail(s.fullName),
+    password: SEED_PASSWORD,
+    role: "AdvisingStudent",
+    isActive: s.active,
+    studentId: s.studentId,
+    faculty: "MET",
+    major: s.major,
+    currentSemester: s.sem,
+    academicStanding: s.standing,
+    gpa: s.gpa,
+    completedHours: 0, // filled from the transcript below
+    walletBalance: 0, // filled from the wallet ledger below
+    assignedAdvisor: s.advisor ? ADVISORS[s.advisor]._id : null,
+    advisorHistory: [],
+    advisingReason: s.reason,
+    consecutiveProbationSemesters: s.probationRun || 0,
+  };
+}
+// req 14: Ahmed Samir was moved from Nour Hassan to Karim Fawzy; the history keeps both.
+advising.S3.advisorHistory = [
+  { advisor: ADVISORS.A1._id, assignedAt: at("2025-09-10"), unassignedAt: at("2026-02-01") },
+  { advisor: ADVISORS.A2._id, assignedAt: at("2026-02-01") },
+];
+for (const s of ADVISING) {
+  if (s.advisor && s.key !== "S3") {
+    advising[s.key].advisorHistory = [{ advisor: ADVISORS[s.advisor]._id, assignedAt: at("2026-09-01") }];
+  }
+}
+
+// Normal Students: [key, studentId, fullName, major, semester, group or null, active]
+const NORMAL = [
+  ["N01", "58-20101", "Ali Hassan", "CS", 1, 1, true],
+  ["N02", "58-20102", "Hana Mostafa", "CS", 1, 1, true],
+  ["N03", "58-20103", "Seif Ahmed", "CS", 1, 2, true],
+  ["N04", "57-20104", "Malak Tarek", "CS", 3, 1, true],
+  ["N05", "57-20105", "Ziad Khaled", "CS", 3, 1, true],
+  ["N06", "57-20106", "Jana Walid", "CS", 3, 2, true], // moved from group 1 by a completed swap
+  ["N07", "57-20107", "Adam Fady", "CS", 3, 2, true],
+  ["N08", "57-20108", "Lina Sherif", "CS", 3, 1, true], // moved from group 2 by the same swap
+  ["N09", "57-20109", "Yara Nabil", "DMET", 3, 3, true],
+  ["N10", "57-20110", "Hamza Samy", "DMET", 3, 3, true],
+  ["N11", "56-20111", "Rana Amr", "CS", 5, 1, true],
+  ["N12", "56-20112", "Mostafa Gamal", "CS", 5, 1, true],
+  ["N13", "56-20113", "Habiba Essam", "CS", 5, 2, true],
+  ["N14", "56-20114", "Karim Ashraf", "DMET", 5, 3, true],
+  ["N15", "56-20115", "Nour Ehab", "DMET", 5, 3, true],
+  ["N16", "58-20116", "Omar Hatem", "CS", 1, null, true], // no schedule yet ("Schedule Not Assigned")
+  ["N17", "57-20117", "Salma Fathy", "CS", 3, 2, false], // deactivated account (req 10)
+];
+
+const normal = {};
+for (const [key, studentId, fullName, major, sem, group, active] of NORMAL) {
+  normal[key] = {
+    _id: oid(),
+    fullName,
+    gucEmail: studentEmail(fullName),
+    password: SEED_PASSWORD,
+    role: "NormalStudent",
+    isActive: active,
+    studentId,
+    faculty: "MET",
+    major,
+    currentSemester: sem,
+    academicStanding: "Good Academic Standing",
+    gpa: 1.3 + (Number(key.slice(1)) % 7) * 0.25,
+    completedHours: 0,
+    walletBalance: 0,
+    group, // not a User field; used below to place the student
+  };
+}
+
+// =============================================================================
+// 3. Academic terms (req 16-17) — today is early Winter 2026
+// =============================================================================
+const term = (year, season, dates) => ({ _id: oid(), year, season, ...dates });
+const TERMS = {
+  W25: term(2025, "Winter", { termStart: at("2025-09-13"), termEnd: at("2026-01-31"), teachingStart: at("2025-09-20"), teachingEnd: at("2025-12-31"), advisingDeadline: at("2025-10-15"), normalSwapDeadline: at("2025-10-20") }),
+  S26: term(2026, "Spring", { termStart: at("2026-02-07"), termEnd: at("2026-06-20"), teachingStart: at("2026-02-14"), teachingEnd: at("2026-05-28"), advisingDeadline: at("2026-02-26"), normalSwapDeadline: at("2026-03-03") }),
+  U26: term(2026, "Summer", { termStart: at("2026-07-04"), termEnd: at("2026-08-29"), teachingStart: at("2026-07-11"), teachingEnd: at("2026-08-20"), advisingDeadline: at("2026-07-09"), normalSwapDeadline: at("2026-07-14") }),
+  // Current term. Both deadlines are set to 20 Dec on purpose: later than a real term would use, so
+  // deadline-gated actions (req 35-40, 57) still work during the Sprint 1 (mid-Oct), Sprint 2 (late Nov)
+  // and Sprint 3 (mid-Dec) evaluations. To demo "blocked after the deadline", move it into the past with req 17.
+  W26: term(2026, "Winter", { termStart: at("2026-09-12"), termEnd: at("2027-01-30"), teachingStart: at("2026-09-19"), teachingEnd: at("2026-12-31"), advisingDeadline: at("2026-12-20"), normalSwapDeadline: at("2026-12-20") }),
+  // Future terms: no offerings yet (Spring 2027 is the target for req 24 duplication tests).
+  S27: term(2027, "Spring", { termStart: at("2027-02-06"), termEnd: at("2027-06-19"), teachingStart: at("2027-02-13"), teachingEnd: at("2027-05-27"), advisingDeadline: at("2027-02-25"), normalSwapDeadline: at("2027-03-02") }),
+  U27: term(2027, "Summer", { termStart: at("2027-07-03"), termEnd: at("2027-08-28"), teachingStart: at("2027-07-10"), teachingEnd: at("2027-08-19"), advisingDeadline: at("2027-07-08"), normalSwapDeadline: at("2027-07-13") }),
+  W27: term(2027, "Winter", { termStart: at("2027-09-11"), termEnd: at("2028-01-29"), teachingStart: at("2027-09-18"), teachingEnd: at("2027-12-30"), advisingDeadline: at("2027-10-14"), normalSwapDeadline: at("2027-10-19") }),
+};
+
+// =============================================================================
+// 4. Course offerings with slots (req 22-27)
+// =============================================================================
+// The week is 6 days x 5 GUC slots = 30 "cells". Every course of one semester
+// gets its lecture in its own cell and each study group's tutorials/labs in
+// different cells, so a standard schedule group never clashes. Each lecture is
+// offered twice (group 1 and group 2) so advising schedules can avoid clashes.
+const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+const PERIODS = [["08:15", "09:45"], ["10:00", "11:30"], ["11:45", "13:15"], ["13:45", "15:15"], ["15:45", "17:15"]];
+const CELLS = DAYS.length * PERIODS.length;
+const STUDY_GROUPS = 3;
+const ELECTIVE_GROUPS = 3;
+// Where each semester's block starts in the 30-cell week. Electives start at cell 11 so they sit
+// beside the semester-9 block (cells 3-10) — final-year students take both.
+const cohortBase = (key) => (key === "E" ? 11 : (key * 7) % 30);
+const CAPACITY = { Lecture: 120, Tutorial: 25, Lab: 20 };
+const INSTRUCTORS = ["Dr. Amr Talaat", "Dr. Heba Farouk", "Dr. Sherif Nabil", "Dr. Dina Mahmoud", "Dr. Wael Hany", "Dr. Yasmine Adel", "Dr. Ayman Zaki", "Dr. Reem Samir"];
+
+const wrap = (cell) => ((cell % CELLS) + CELLS) % CELLS;
+const cellTime = (cell) => {
+  const c = wrap(cell);
+  const [startTime, endTime] = PERIODS[c % PERIODS.length];
+  return { day: DAYS[Math.floor(c / PERIODS.length)], startTime, endTime };
+};
+const cellOf = (slot) => DAYS.indexOf(slot.day) * PERIODS.length + PERIODS.findIndex((p) => p[0] === slot.startTime);
+
+const offerings = {}; // termKey -> courseCode -> offering doc
+let roomCounter = 0;
+
+function buildOfferings(termKey, season) {
+  offerings[termKey] = {};
+  const cohorts = new Map(); // semester or "E" -> courses
+  for (const c of Object.values(courses).filter((x) => x.offeringSeason.includes(season))) {
+    const key = c.courseType === "Elective" ? "E" : c.recommendedSemester;
+    if (!cohorts.has(key)) cohorts.set(key, []);
+    cohorts.get(key).push(c);
+  }
+  for (const [key, list] of cohorts) {
+    list.sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+    const groups = key === "E" ? ELECTIVE_GROUPS : STUDY_GROUPS;
+    const base = cohortBase(key);
+    const lectureCourses = list.filter((c) => c.hours[0] > 0);
+    const items = []; // tutorials and labs, shared out between the study groups
+    for (const c of list) {
+      if (c.hours[1] > 0) items.push({ code: c.courseCode, type: "Tutorial" });
+      if (c.hours[2] > 0) items.push({ code: c.courseCode, type: "Lab" });
+    }
+    if (lectureCourses.length + items.length > CELLS) throw new Error(`Too many slots for cohort ${key}`);
+
+    const slotsByCode = new Map(list.map((c) => [c.courseCode, []]));
+    const addSlot = (code, type, groupNumber, cell) => {
+      roomCounter += 1;
+      const room = type === "Lecture" ? `H${(roomCounter % 18) + 1}` : type === "Lab" ? `C6.${200 + (roomCounter % 30)} (Lab)` : `C7.${100 + (roomCounter % 40)}`;
+      slotsByCode.get(code).push({ _id: oid(), type, groupNumber, ...cellTime(cell), room, maxCapacity: CAPACITY[type], assignedCount: 0, remainingCapacity: CAPACITY[type] });
+    };
+    lectureCourses.forEach((c, j) => {
+      addSlot(c.courseCode, "Lecture", 1, base + j);
+      addSlot(c.courseCode, "Lecture", 2, base + j + 15);
+    });
+    for (let g = 1; g <= groups; g += 1) {
+      items.forEach((item, m) => addSlot(item.code, item.type, g, base + lectureCourses.length + ((m + g - 1) % items.length)));
+    }
+
+    list.forEach((c, i) => {
+      offerings[termKey][c.courseCode] = {
+        _id: oid(),
+        course: c._id,
+        academicTerm: TERMS[termKey]._id,
+        instructors: [INSTRUCTORS[(i + (key === "E" ? 3 : key)) % INSTRUCTORS.length]],
+        eligibleGroups: c.facultyMajor.map((major) => ({ major, semester: c.recommendedSemester })),
+        publicationStatus: "Published",
+        slots: slotsByCode.get(c.courseCode),
+        code: c.courseCode, // helper only, removed before insert
+      };
+    });
+  }
+}
+buildOfferings("S26", "Spring");
+buildOfferings("W26", "Winter");
+// req 27: one unpublished Winter 2026 offering (can't be scheduled until published).
+offerings.W26["CSEN 915"].publicationStatus = "Unpublished";
+
+const W26 = offerings.W26;
+const slotOf = (offering, type, groupNumber) => {
+  const slot = offering.slots.find((s) => s.type === type && s.groupNumber === groupNumber);
+  if (!slot) throw new Error(`${offering.code} has no ${type} group ${groupNumber}`);
+  return slot;
+};
+const ref = (slot) => ({ slotId: slot._id, type: slot.type });
+
+// The slots a study group takes in one course: lecture group 1 + its own tutorial and lab.
+function groupSlots(offering, group) {
+  return offering.slots.filter((s) => (s.type === "Lecture" && s.groupNumber === 1) || (s.type !== "Lecture" && s.groupNumber === group));
+}
+
+// Every way to take one offering: one lecture group x one tutorial/lab group.
+function slotOptions(offering) {
+  if (offering.publicationStatus !== "Published") throw new Error(`${offering.code} is not published`);
+  const lectures = offering.slots.filter((s) => s.type === "Lecture");
+  const groups = [...new Set(offering.slots.filter((s) => s.type !== "Lecture").map((s) => s.groupNumber))];
+  const lectureOptions = lectures.length ? lectures.map((l) => [l]) : [[]];
+  const groupOptions = groups.length ? groups.map((g) => offering.slots.filter((s) => s.type !== "Lecture" && s.groupNumber === g)) : [[]];
+  return lectureOptions.flatMap((lecture) => groupOptions.map((groupSet) => [...lecture, ...groupSet]));
+}
+
+// For advising schedules: choose slots for all offerings at once so no two slots share a day and time.
+// Tries every combination (backtracking), so it finds a clash-free timetable whenever one exists.
+function chooseClashFree(offeringList) {
+  const options = offeringList.map(slotOptions);
+  const chosen = [];
+  const used = new Set();
+  const place = (i) => {
+    if (i === offeringList.length) return true;
+    for (const option of options[i]) {
+      const cells = option.map(cellOf);
+      if (new Set(cells).size === cells.length && cells.every((c) => !used.has(c))) {
+        cells.forEach((c) => used.add(c));
+        chosen[i] = option;
+        if (place(i + 1)) return true;
+        cells.forEach((c) => used.delete(c));
+      }
+    }
+    return false;
+  };
+  if (!place(0)) throw new Error(`No clash-free timetable for ${offeringList.map((o) => o.code).join(", ")}; adjust the seed's schedule lists`);
+  return chosen;
+}
+
+// =============================================================================
+// 5. Standard schedule templates + Normal Student schedules (req 28-39)
+// =============================================================================
+const TEMPLATE_GROUPS = [["CS", 1], ["CS", 2], ["DMET", 3]]; // [major, group number]
+const templates = {}; // `${major}-${sem}-${group}` -> template
+
+for (const sem of [1, 3, 5]) {
+  for (const [major, group] of TEMPLATE_GROUPS) {
+    templates[`${major}-${sem}-${group}`] = {
+      _id: oid(),
+      academicTerm: TERMS.W26._id,
+      major,
+      semester: sem,
+      groupNumber: group,
+      courses: coursesFor(major, sem).map((c) => {
+        const offering = W26[c.courseCode];
+        return { course: c._id, offering: offering._id, slots: groupSlots(offering, group).map(ref) };
+      }),
+    };
+  }
+}
+const courseCodeSet = (template) =>
+  template.courses.map((tc) => Object.values(courses).find((c) => c._id.equals(tc.course)).courseCode).sort();
+
+const normalSchedules = {};
+for (const n of Object.values(normal)) {
+  if (!n.group) continue;
+  const template = templates[`${n.major}-${n.currentSemester}-${n.group}`];
+  normalSchedules[n.gucEmail] = {
+    _id: oid(),
+    student: n._id,
+    academicTerm: TERMS.W26._id,
+    groupNumber: n.group,
+    courses: template.courses.map((tc) => ({ course: tc.course, offering: tc.offering, slots: tc.slots.map((s) => ({ ...s })) })),
+    status: "Schedule Assigned",
+  };
+}
+const nSched = (key) => normalSchedules[normal[key].gucEmail];
+
+const t3 = courseCodeSet(templates["CS-3-1"]);
+const t5cs = courseCodeSet(templates["CS-5-1"]);
+const swapRequests = [
+  // Open: Malak (CS semester 3, group 1) wants group 2 or 3; group 2/3 students with the same courses can see it (req 36).
+  { _id: oid(), requester: normal.N04._id, academicTerm: TERMS.W26._id, groupNumberAtSubmission: 1, courseCodeSet: t3, desiredGroupNumbers: [2, 3], status: "Open", createdAt: at("2026-09-25T10:00:00Z") },
+  // Completed: Jana (was group 1) swapped with Lina (was group 2); their schedules already show the new groups.
+  { _id: oid(), requester: normal.N06._id, academicTerm: TERMS.W26._id, groupNumberAtSubmission: 1, courseCodeSet: t3, desiredGroupNumbers: [2], status: "Completed", completedWith: normal.N08._id, completedGroupNumber: 2, createdAt: at("2026-09-21T09:00:00Z"), updatedAt: at("2026-09-23T12:30:00Z") },
+  // Withdrawn by the requester.
+  { _id: oid(), requester: normal.N11._id, academicTerm: TERMS.W26._id, groupNumberAtSubmission: 1, courseCodeSet: t5cs, desiredGroupNumbers: [2], status: "Withdrawn", createdAt: at("2026-09-22T08:00:00Z"), updatedAt: at("2026-09-24T08:00:00Z") },
+  // Expired last term (shows in "my requests" history, req 38).
+  { _id: oid(), requester: normal.N09._id, academicTerm: TERMS.S26._id, groupNumberAtSubmission: 3, courseCodeSet: t3, desiredGroupNumbers: [1], status: "Expired", createdAt: at("2026-02-20T08:00:00Z"), updatedAt: at("2026-03-04T00:00:00Z") },
+];
+nSched("N04").status = "Swap Request Open";
+nSched("N06").status = "Swap Completed";
+nSched("N08").status = "Swap Completed";
+nSched("N11").status = "Swap Withdrawn";
+
+// =============================================================================
+// 6. Transcripts (req 54-56, 61) — every semester before the current one
+// =============================================================================
+const GRADES = [["A+", 0.7], ["A", 1.0], ["A-", 1.3], ["B+", 1.7], ["B", 2.0], ["B-", 2.3], ["C+", 2.7], ["C", 3.0], ["C-", 3.3], ["D+", 3.7], ["D", 4.0]];
+const transcriptEntries = [];
+
+function addTranscript(student, sem, major, gpa, fails) {
+  const passed = new Set();
+  const pool = GRADES.filter(([, v]) => Math.abs(v - gpa) <= 0.7);
+  let i = 0;
+  for (let k = 1; k < sem; k += 1) {
+    // Current term is Winter 2026: semester sem-1 was Spring 2026, sem-2 Winter 2025, and so on.
+    const t = sem - k;
+    const season = t % 2 === 1 ? "Spring" : "Winter";
+    const academicYear = 2025 - Math.floor((t - 1) / 2);
+    for (const c of coursesFor(major, k)) {
+      // A course whose prerequisites aren't passed yet can't have been taken: it stays "remaining".
+      if (!c.prerequisites.every((p) => [...passed].some((code) => course(code)._id.equals(p)))) continue;
+      const outcome = fails[c.courseCode];
+      const entry = (s, grade, ok) => transcriptEntries.push({ _id: oid(), student: student._id, course: c._id, academicYear, season: s, grade, passed: ok });
+      if (!outcome) {
+        const [grade] = pool[i % pool.length];
+        i += 1;
+        entry(season, grade, true);
+        passed.add(c.courseCode);
+      } else if (outcome === "FA") {
+        entry(season, "FA", false);
+      } else {
+        // "F>D" = failed, then D in the first makeup; "F>F>D" = second makeup; "F>S" = retaken and passed in Summer.
+        entry(season, "F", false);
+        const retakes = outcome.split(">").slice(1);
+        if (retakes[0] === "S") {
+          entry("Summer", "C", true);
+          passed.add(c.courseCode);
+        } else {
+          retakes.forEach((grade, n) => {
+            entry(n === 0 ? "First Makeup" : "Second Makeup", grade, grade !== "F");
+            if (grade !== "F") passed.add(c.courseCode);
+          });
+        }
+      }
+    }
+  }
+  student.completedHours = [...passed].reduce((sum, code) => sum + course(code).creditHours, 0);
+  return passed;
+}
+
+for (const s of ADVISING) addTranscript(advising[s.key], s.sem, s.major, s.gpa, s.fails);
+for (const n of Object.values(normal)) addTranscript(n, n.currentSemester, n.major, n.gpa, {});
+
+// =============================================================================
+// 7. Advising schedules for Winter 2026 (req 62-82) — one per workflow status
+// =============================================================================
+// [code, isMandatory]. A course listed with noSlots: true is left without slots (incomplete draft).
+const ADVISING_SCHEDULES = {
+  S2: { status: "Draft", courses: [["MATH 301", true], ["CSEN 301", true], ["DMET 501", false], ["CSEN 501", false, { noSlots: true }]] },
+  S3: { status: "Ready for Student Review", readyForReviewAt: "2026-09-26T11:00:00Z", courses: [["CSEN 503", true], ["CSEN 701", false], ["CSEN 703", false], ["CSEN 704", false], ["DMET 502", false]] },
+  S4: { status: "Change Request Pending", readyForReviewAt: "2026-09-25T09:00:00Z", courses: [["MATH 301", false], ["CSEN 301", false], ["ELCT 301", false]] },
+  S5: { status: "Pending Approval", readyForReviewAt: "2026-09-26T10:00:00Z", courses: [["MATH 501", true], ["CSEN 501", true], ["CSEN 701", false], ["CSEN 703", false], ["CSEN 704", false], ["CSEN 702", false]] },
+  S6: { status: "Awaiting Payment Choice", readyForReviewAt: "2026-09-24T10:00:00Z", courses: [["DMET 702", false], ["DMET 706", false], ["CSEN 701", false], ["DMET 703", false], ["DMET 704", false], ["DMET 901", false]] },
+  // CSEN 913 is the extra-hours course; it is active because the charge was deferred (req 92).
+  S7: { status: "Deferred to Next Installment", readyForReviewAt: "2026-09-21T10:00:00Z", courses: [["CSEN 703", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  // CSEN 701 is the paid extra-hours course (req 91).
+  S8: { status: "Ready to Process", readyForReviewAt: "2026-09-20T10:00:00Z", courses: [["CSEN 701", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 914", false], ["DMET 911", false]] },
+  S9: { status: "Processed", readyForReviewAt: "2026-09-20T10:00:00Z", processedAt: "2026-09-24T13:00:00Z", courses: [["DMET 901", false], ["DMET 904", false], ["DMET 902", false], ["DMET 912", false], ["DMET 913", false], ["CSEN 913", false]] },
+  S10: { status: "Reopened", version: 1, readyForReviewAt: "2026-09-16T10:00:00Z", processedAt: "2026-09-20T12:00:00Z", courses: [["MATH 301", false], ["PHYST 301", false], ["PHYSP 301", false], ["ELCT 301", false], ["CSEN 301", false], ["DE 202", true], ["RPW 401", false]] },
+};
+
+const advisingSchedules = {};
+for (const [key, plan] of Object.entries(ADVISING_SCHEDULES)) {
+  const withSlots = plan.courses.filter(([, , opts = {}]) => !opts.noSlots).map(([code]) => code);
+  const picked = chooseClashFree(withSlots.map((code) => W26[code]));
+  const slotsFor = (code) => picked[withSlots.indexOf(code)].map(ref);
+  advisingSchedules[key] = {
+    _id: oid(),
+    student: advising[key]._id,
+    academicTerm: TERMS.W26._id,
+    status: plan.status,
+    courses: plan.courses.map(([code, isMandatory, opts = {}]) => ({
+      course: course(code)._id,
+      offering: W26[code]._id,
+      slots: opts.noSlots ? [] : slotsFor(code),
+      isMandatory,
+    })),
+    bachelorProject: { included: false },
+    readyForReviewAt: plan.readyForReviewAt ? at(plan.readyForReviewAt) : undefined,
+    processedAt: plan.processedAt ? at(plan.processedAt) : undefined,
+    version: plan.version || 0,
+  };
+}
+const scheduleSlot = (key, code, type) => {
+  const sc = advisingSchedules[key].courses.find((c) => c.course.equals(course(code)._id));
+  const r = sc.slots.find((s) => s.type === type);
+  return W26[code].slots.find((s) => s._id.equals(r.slotId));
+};
+
+// =============================================================================
+// 8. Seat counts (req 22, 76-78, 48) — computed from every Winter 2026 schedule
+// =============================================================================
+const allScheduleRefs = [...Object.values(normalSchedules), ...Object.values(advisingSchedules)].flatMap((s) => s.courses.flatMap((c) => c.slots));
+for (const offering of Object.values(W26)) {
+  for (const slot of offering.slots) {
+    slot.assignedCount = allScheduleRefs.filter((r) => r.slotId.equals(slot._id)).length;
+  }
+}
+// One tutorial with exactly one seat left and one that is full, for "last seat" tests.
+const lastSeat = slotOf(W26["CSEN 301"], "Tutorial", 2);
+lastSeat.maxCapacity = lastSeat.assignedCount + 1;
+const fullSlot = slotOf(W26["CSEN 301"], "Tutorial", 3);
+fullSlot.maxCapacity = fullSlot.assignedCount;
+for (const termOfferings of Object.values(offerings)) {
+  for (const offering of Object.values(termOfferings)) {
+    for (const slot of offering.slots) slot.remainingCapacity = slot.maxCapacity - slot.assignedCount;
+  }
+}
+
+// =============================================================================
+// 9. Requests, payments and history
+// =============================================================================
+const A = ADVISORS;
+const S = advising;
+const sched = advisingSchedules;
+
+// --- Scheduling preferences (req 57-58); S1, S4, S6-S8, S10 submitted none (allowed).
+const preferences = [
+  { student: S.S2._id, preferredDays: ["Sunday", "Tuesday"], avoidedDays: ["Thursday"], preferredTimeRanges: [{ start: "10:00", end: "15:15" }], avoidedTimeRanges: [{ start: "08:15", end: "09:45" }], preferredGroups: [2], desiredDaysOff: 1, note: "I commute from 6th of October, so no first slots please.", updatedAt: at("2026-09-18T20:00:00Z") },
+  { student: S.S3._id, preferredDays: ["Saturday", "Monday", "Wednesday"], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [{ start: "15:45", end: "17:15" }], preferredGroups: [], desiredDaysOff: 2, note: "", updatedAt: at("2026-09-17T18:30:00Z") },
+  { student: S.S5._id, preferredDays: [], avoidedDays: ["Saturday"], preferredTimeRanges: [{ start: "08:15", end: "13:15" }], avoidedTimeRanges: [], preferredGroups: [1], desiredDaysOff: 1, note: "I work part-time in the afternoons.", updatedAt: at("2026-09-19T09:15:00Z") },
+  { student: S.S9._id, preferredDays: ["Sunday", "Monday", "Tuesday"], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [], preferredGroups: [], desiredDaysOff: 2, note: "Bachelor thesis meetings on Wednesdays.", updatedAt: at("2026-09-15T12:00:00Z") },
+].map((p) => ({ _id: oid(), academicTerm: TERMS.W26._id, createdAt: p.updatedAt, ...p }));
+
+// --- Slot-change requests (req 40-48)
+const s4Tutorial = scheduleSlot("S4", "CSEN 301", "Tutorial");
+const s3Tutorial = scheduleSlot("S3", "CSEN 703", "Tutorial");
+const s3OldTutorial = W26["CSEN 703"].slots.find((s) => s.type === "Tutorial" && s.groupNumber !== s3Tutorial.groupNumber);
+const s3Lab = scheduleSlot("S3", "CSEN 704", "Lab");
+const s10Lab = scheduleSlot("S10", "CSEN 301", "Lab");
+const slotRef = (code, slot) => ({ offering: W26[code]._id, slotId: slot._id, type: slot.type });
+const slotChangeRequests = [
+  { student: S.S4._id, schedule: sched.S4._id, course: course("CSEN 301")._id, currentSlot: slotRef("CSEN 301", s4Tutorial), preferenceNote: "Could I move to another tutorial group? My current one clashes with my part-time job.", status: "Pending", createdAt: at("2026-09-27T14:00:00Z") },
+  { student: S.S3._id, schedule: sched.S3._id, course: course("CSEN 703")._id, currentSlot: slotRef("CSEN 703", s3OldTutorial), preferenceNote: "Prefer a later tutorial.", status: "Approved", approvedReplacementSlot: slotRef("CSEN 703", s3Tutorial), responseNote: `Moved you to tutorial group ${s3Tutorial.groupNumber}.`, respondedBy: A.A2._id, respondedAt: at("2026-09-27T10:00:00Z"), createdAt: at("2026-09-26T16:00:00Z") },
+  { student: S.S3._id, schedule: sched.S3._id, course: course("CSEN 704")._id, currentSlot: slotRef("CSEN 704", s3Lab), preferenceNote: "Any lab on Sunday?", status: "Rejected", responseNote: "No Sunday lab has free seats without a clash.", respondedBy: A.A2._id, respondedAt: at("2026-09-28T09:00:00Z"), createdAt: at("2026-09-27T08:00:00Z") },
+  { student: S.S10._id, schedule: sched.S10._id, course: course("CSEN 301")._id, currentSlot: slotRef("CSEN 301", s10Lab), preferenceNote: "Earlier lab please.", status: "Withdrawn", createdAt: at("2026-09-17T09:00:00Z") },
+].map((r) => ({ _id: oid(), updatedAt: r.respondedAt || r.createdAt, ...r }));
+
+// --- Mandatory-course removal requests (req 64-69)
+const removalRequests = [
+  { student: S.S2._id, course: course("MATH 301")._id, requestedBy: A.A1._id, reason: "Incorrect mandatory designation: the student is eligible for a second makeup in MATH 301 (only two failed courses remain).", status: "Pending", createdAt: at("2026-09-24T11:00:00Z") },
+  { student: S.S5._id, course: course("CSEN 501")._id, requestedBy: A.A3._id, reason: "Deferral: taking CSEN 501 with MATH 501 this term is a restricted pair.", status: "Rejected", responseNote: "Not a restricted pair; CSEN 501 stays mandatory.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-23T13:00:00Z"), createdAt: at("2026-09-22T10:00:00Z") },
+  { student: S.S6._id, course: course("DMET 501")._id, requestedBy: A.A3._id, reason: "Incorrect mandatory designation: DMET 501 was unattended because of a documented medical leave; first makeup applies.", status: "Approved", responseNote: "Approved — removed from the mandatory list.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-21T15:00:00Z"), createdAt: at("2026-09-20T09:00:00Z") },
+].map((r) => ({ _id: oid(), updatedAt: r.respondedAt || r.createdAt, ...r }));
+
+// --- Extra hours (req 83-102), settlements and wallet ledger
+const RATE = { Repeated: 1000, New: 800 };
+const itemize = (items) => items.map(([code, costType]) => ({ course: course(code)._id, hours: course(code).creditHours, ratePerHour: RATE[costType], subtotal: course(code).creditHours * RATE[costType] }));
+const asked = (items) => items.map(([code, costType]) => ({ course: course(code)._id, hours: course(code).creditHours, costType }));
+const total = (items) => itemize(items).reduce((sum, i) => sum + i.subtotal, 0);
+const checks = (allowance, totalHours, graduating) => [
+  { rule: "Not on probation", passed: true, detail: "Probation students cannot receive extra hours." },
+  { rule: "Total stays within 34 hours", passed: totalHours <= 34, detail: `${totalHours} hours requested in total.` },
+  graduating
+    ? { rule: "Graduating within one year: up to 34 hours", passed: totalHours <= 34, detail: "Accepted graduation plan." }
+    : { rule: "Not graduating within one year: at most 3 hours above the allowance", passed: totalHours <= allowance + 3, detail: `Allowance ${allowance} hours.` },
+];
+
+const extraRequests = [];
+const settlements = [];
+const walletTx = [];
+const extra = (fields) => {
+  const r = { _id: oid(), updatedAt: fields.respondedAt || fields.createdAt, ...fields };
+  extraRequests.push(r);
+  return r;
+};
+const settle = (fields) => {
+  const s = { _id: oid(), updatedAt: fields.reversedAt || fields.createdAt, ...fields };
+  settlements.push(s);
+  return s;
+};
+const wallet = (student, type, amount, relatedSettlement, date) => {
+  student.walletBalance += type === "Credit" ? amount : -amount;
+  walletTx.push({ _id: oid(), student: student._id, type, amount, relatedSettlement, balanceAfter: student.walletBalance, date, createdAt: date, updatedAt: date });
+};
+
+// S5 — Pending Coordinator decision (schedule "Pending Approval").
+extra({ student: S.S5._id, requestedBy: A.A3._id, courses: asked([["EDPT 201", "Repeated"]]), eligibilityChecks: checks(28, 31, false), itemizedCost: [], coordinatorDecision: "Pending", createdAt: at("2026-09-28T10:00:00Z") });
+
+// S6 — Approved, waiting for the student to choose pay now / next installment.
+const s6Items = [["CHEMP 102", "Repeated"]];
+extra({ student: S.S6._id, requestedBy: A.A3._id, courses: asked(s6Items), eligibilityChecks: checks(28, 30, false), itemizedCost: itemize(s6Items), totalCost: total(s6Items), coordinatorDecision: "Approved", settlementStatus: "Awaiting Payment Choice", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-27T12:00:00Z"), createdAt: at("2026-09-25T10:00:00Z") });
+// S6 — last term's request: paid by card, then refunded to the wallet (req 102), so S6 can test wallet payment (req 91).
+const s6OldItems = [["DMET 704", "New"], ["CSEN 913", "New"]];
+const s6Old = extra({ student: S.S6._id, requestedBy: A.A3._id, courses: asked(s6OldItems), eligibilityChecks: checks(28, 31, false), itemizedCost: itemize(s6OldItems), totalCost: total(s6OldItems), coordinatorDecision: "Approved", settlementOption: "Pay Now", settlementStatus: "Refunded", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-18T10:00:00Z"), createdAt: at("2026-02-15T10:00:00Z") });
+const s6OldPaid = settle({ request: s6Old._id, student: S.S6._id, method: "Gateway", amount: total(s6OldItems), transactionReference: "TXN-2026-000731", status: "Refunded", reversedBy: COORDINATOR._id, reversedAt: at("2026-03-01T10:00:00Z"), createdAt: at("2026-02-19T14:00:00Z") });
+wallet(S.S6, "Credit", total(s6OldItems), s6OldPaid._id, at("2026-03-01T10:00:00Z"));
+
+// S7 — Approved and deferred to the next installment (hours active immediately, req 92).
+const s7Items = [["CSEN 913", "New"]];
+const s7 = extra({ student: S.S7._id, requestedBy: A.A4._id, courses: asked(s7Items), eligibilityChecks: checks(24, 28, true), itemizedCost: itemize(s7Items), totalCost: total(s7Items), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Deferred to Next Installment", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-24T09:00:00Z"), createdAt: at("2026-09-22T11:00:00Z") });
+settle({ request: s7._id, student: S.S7._id, method: "Deferred", amount: total(s7Items), deferredChargeReference: "DEF-2026-0042", installmentLabel: "Spring 2027 installment", status: "Deferred", createdAt: at("2026-09-25T10:00:00Z") });
+
+// S8 — Approved; gateway payment failed, then paid from the wallet (req 91, 93). Wallet money came from last term's refund.
+const s8OldItems = [["CSEN 911", "New"], ["CSEN 701", "Repeated"]];
+const s8Old = extra({ student: S.S8._id, requestedBy: A.A4._id, courses: asked(s8OldItems), eligibilityChecks: checks(24, 33, true), itemizedCost: itemize(s8OldItems), totalCost: total(s8OldItems), coordinatorDecision: "Approved", settlementOption: "Pay Now", settlementStatus: "Refunded", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-17T10:00:00Z"), createdAt: at("2026-02-14T10:00:00Z") });
+const s8OldPaid = settle({ request: s8Old._id, student: S.S8._id, method: "Gateway", amount: total(s8OldItems), transactionReference: "TXN-2026-000655", status: "Refunded", reversedBy: ADMIN._id, reversedAt: at("2026-02-28T10:00:00Z"), createdAt: at("2026-02-18T16:00:00Z") });
+wallet(S.S8, "Credit", total(s8OldItems), s8OldPaid._id, at("2026-02-28T10:00:00Z"));
+const s8Items = [["CSEN 701", "Repeated"]];
+const s8 = extra({ student: S.S8._id, requestedBy: A.A4._id, courses: asked(s8Items), eligibilityChecks: checks(24, 25, true), itemizedCost: itemize(s8Items), totalCost: total(s8Items), coordinatorDecision: "Approved", settlementOption: "Pay Now", settlementStatus: "Paid", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-23T10:00:00Z"), createdAt: at("2026-09-21T10:00:00Z") });
+settle({ request: s8._id, student: S.S8._id, method: "Gateway", amount: total(s8Items), transactionReference: "TXN-2026-001207", status: "Failed", createdAt: at("2026-09-24T09:00:00Z") });
+const s8Paid = settle({ request: s8._id, student: S.S8._id, method: "Wallet", amount: total(s8Items), transactionReference: "WAL-2026-000318", status: "Paid", createdAt: at("2026-09-24T09:20:00Z") });
+wallet(S.S8, "Debit", total(s8Items), s8Paid._id, at("2026-09-24T09:20:00Z"));
+
+// S9 — one rejected request, and last term's deferred charge that was cancelled (req 102).
+extra({ student: S.S9._id, requestedBy: A.A5._id, courses: asked([["DMET 914", "New"]]), eligibilityChecks: checks(24, 28, true), itemizedCost: [], coordinatorDecision: "Rejected", responseNote: "The student's schedule is already complete for graduation.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-19T10:00:00Z"), createdAt: at("2026-09-18T10:00:00Z") });
+const s9OldItems = [["DMET 911", "New"]];
+const s9Old = extra({ student: S.S9._id, requestedBy: A.A5._id, courses: asked(s9OldItems), eligibilityChecks: checks(24, 28, true), itemizedCost: itemize(s9OldItems), totalCost: total(s9OldItems), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Cancelled", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-16T10:00:00Z"), createdAt: at("2026-02-12T10:00:00Z") });
+settle({ request: s9Old._id, student: S.S9._id, method: "Deferred", amount: total(s9OldItems), deferredChargeReference: "DEF-2026-0007", installmentLabel: "Winter 2026 installment", status: "Cancelled", reversedBy: COORDINATOR._id, reversedAt: at("2026-03-02T10:00:00Z"), createdAt: at("2026-02-17T10:00:00Z") });
+
+// S3 — withdrawn by the advisor before a decision (req 96).
+extra({ student: S.S3._id, requestedBy: A.A2._id, courses: asked([["CSEN 913", "New"]]), eligibilityChecks: checks(28, 27, false), itemizedCost: [], coordinatorDecision: "Withdrawn", respondedBy: A.A2._id, respondedAt: at("2026-09-23T10:00:00Z"), createdAt: at("2026-09-22T10:00:00Z") });
+
+// --- Exit exams and graduation plans (req 103-115)
+const exitExams = [
+  { student: S.S8._id, requestedBy: A.A4._id, course: course("CSEN 604")._id, justification: "CSEN 604 is only offered in Spring, which clashes with the student's final bachelor term; no valid placement remains before graduation.", status: "Approved", responseNote: "Approved — an exit exam replaces CSEN 604.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-22T10:00:00Z"), createdAt: at("2026-09-20T10:00:00Z") },
+  { student: S.S7._id, requestedBy: A.A4._id, course: course("CSEN 602")._id, justification: "CSEN 602 cannot be repeated before graduation: it is offered in Spring only and the student graduates after Spring 2027.", status: "Pending", createdAt: at("2026-09-29T10:00:00Z") },
+].map((r) => ({ _id: oid(), updatedAt: r.respondedAt || r.createdAt, ...r }));
+
+const assign = (codes, termKey) => codes.map((code) => ({ course: course(code)._id, academicTerm: TERMS[termKey]._id }));
+const graduationPlans = [
+  { student: S.S9._id, createdBy: A.A5._id, courseAssignments: assign(["DMET 1001", "DMET 1002", "DMET 1003", "HUMA 1001", "SEM 1001"], "S27"), status: "Accepted", submittedAt: at("2026-09-21T10:00:00Z"), responseNote: "Accepted — the student can graduate after Spring 2027.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-23T10:00:00Z"), createdAt: at("2026-09-19T10:00:00Z") },
+  { student: S.S8._id, createdBy: A.A4._id, courseAssignments: [...assign(["CSEN 1001", "CSEN 1002", "CSEN 1003"], "S27"), ...assign(["HUMA 1001", "SEM 1001"], "U27")], exitExamCourse: course("CSEN 604")._id, status: "Submitted", submittedAt: at("2026-09-28T10:00:00Z"), createdAt: at("2026-09-23T10:00:00Z") },
+  // Private draft: only Tarek Adel (A4) may see it (req 106).
+  { student: S.S7._id, createdBy: A.A4._id, courseAssignments: assign(["CSEN 1001", "CSEN 1002"], "S27"), status: "Draft", createdAt: at("2026-09-29T15:00:00Z") },
+].map((p) => ({ _id: oid(), updatedAt: p.respondedAt || p.submittedAt || p.createdAt, ...p }));
+
+// --- Schedule activity history (req 123-126): automatic process/reopen log
+const history = [
+  // Last term, by the advisor who has since been removed (req 12: her actions stay).
+  { student: S.S4._id, action: "Processed", scheduleVersion: 0, performedBy: A.A7._id, date: at("2026-02-20T10:00:00Z") },
+  { student: S.S4._id, action: "Reopened", scheduleVersion: 1, performedBy: COORDINATOR._id, reopeningReason: "Student passed the MATH 103 makeup; MATH 203 can now be added.", date: at("2026-02-24T10:00:00Z") },
+  { student: S.S4._id, action: "Processed", scheduleVersion: 1, performedBy: COORDINATOR._id, date: at("2026-02-26T10:00:00Z") },
+  // This term.
+  { student: S.S10._id, action: "Processed", scheduleVersion: 0, performedBy: A.A5._id, date: at("2026-09-20T12:00:00Z") },
+  { student: S.S10._id, action: "Reopened", scheduleVersion: 1, performedBy: A.A5._id, reopeningReason: "DE 202 was unattended and must be added as a mandatory course.", date: at("2026-09-27T10:00:00Z") },
+  { student: S.S9._id, action: "Processed", scheduleVersion: 0, performedBy: A.A5._id, date: at("2026-09-24T13:00:00Z") },
+].map((h) => ({ _id: oid(), createdAt: h.date, updatedAt: h.date, ...h }));
+
+// --- In-app notifications (req 5, 117-121). `type` names are suggestions for NotificationService.
+const notify = (user, type, message, isRead, date) => ({ _id: oid(), recipient: user._id, type, message, isRead, createdAt: at(date), updatedAt: at(date) });
+const notifications = [
+  notify(S.S3, "ScheduleReadyForReview", "Your Winter 2026 schedule is ready for your review.", false, "2026-09-26T11:00:00Z"),
+  notify(S.S3, "SlotChangeDecision", `Your slot-change request for CSEN 703 was approved: tutorial group ${s3Tutorial.groupNumber}.`, true, "2026-09-27T10:00:00Z"),
+  notify(S.S3, "SlotChangeDecision", "Your slot-change request for CSEN 704 was rejected.", false, "2026-09-28T09:00:00Z"),
+  notify(S.S4, "ScheduleReadyForReview", "Your Winter 2026 schedule is ready for your review.", true, "2026-09-25T09:00:00Z"),
+  notify(A.A2, "SlotChangeSubmitted", "Nada Khaled submitted a slot-change request for CSEN 301 (tutorial).", false, "2026-09-27T14:00:00Z"),
+  notify(COORDINATOR, "ExtraHoursActionRequired", "An extra-hours request for Omar Tamer needs your decision.", false, "2026-09-28T10:00:00Z"),
+  notify(COORDINATOR, "MandatoryRemovalActionRequired", "A mandatory-course removal request for Mariam Adel (MATH 301) needs your decision.", false, "2026-09-24T11:00:00Z"),
+  notify(COORDINATOR, "ExitExamActionRequired", "An exit-exam request for Hassan Wael (CSEN 602) needs your decision.", false, "2026-09-29T10:00:00Z"),
+  notify(COORDINATOR, "GraduationPlanSubmitted", "Tarek Adel submitted a graduation plan for Salma Yasser.", true, "2026-09-28T10:00:00Z"),
+  notify(S.S6, "ExtraHoursDecision", `Your extra-hours request was approved (EGP ${total(s6Items)}). Choose how to pay.`, false, "2026-09-27T12:00:00Z"),
+  notify(S.S6, "Refund", `EGP ${total(s6OldItems)} was refunded to your wallet.`, true, "2026-03-01T10:00:00Z"),
+  notify(S.S7, "DeferredCharge", `EGP ${total(s7Items)} was added to your Spring 2027 installment.`, false, "2026-09-25T10:00:00Z"),
+  notify(S.S8, "PaymentFailed", "Your card payment did not go through. You can try again.", true, "2026-09-24T09:00:00Z"),
+  notify(S.S8, "PaymentReceived", `Payment of EGP ${total(s8Items)} received from your wallet.`, false, "2026-09-24T09:20:00Z"),
+  notify(S.S8, "ExitExamDecision", "Your exit-exam request for CSEN 604 was approved.", false, "2026-09-22T10:00:00Z"),
+  notify(S.S9, "ScheduleProcessed", "Your Winter 2026 schedule was processed. You can now download it.", true, "2026-09-24T13:00:00Z"),
+  notify(S.S9, "GraduationPlanDecision", "Your graduation plan was accepted.", false, "2026-09-23T10:00:00Z"),
+  notify(S.S10, "ScheduleReopened", "Your schedule was reopened: DE 202 must be added.", false, "2026-09-27T10:00:00Z"),
+  notify(A.A5, "AdvisorAssigned", "Layla Mahmoud is now one of your advising students.", true, "2026-09-01T10:00:00Z"),
+  notify(A.A1, "DeadlineReminder", "The advising deadline is 20 Dec 2026. Mariam Adel's schedule is still a draft.", false, "2026-09-30T08:00:00Z"),
+  notify(ADMIN, "OfferingsMissing", "Spring 2027 has no course offerings yet. Create them or duplicate them from Spring 2026.", false, "2026-09-30T09:00:00Z"),
+  notify(ADMIN, "TermCreated", "Winter 2027 was added to the academic calendar.", true, "2026-09-10T09:00:00Z"),
+  notify(normal.N07, "SwapRequestAvailable", "A whole-schedule swap request matching your group is open.", false, "2026-09-25T10:00:00Z"),
+  notify(normal.N06, "SwapCompleted", "Your swap is complete. You are now in group 2.", true, "2026-09-23T12:30:00Z"),
+  notify(normal.N08, "SwapCompleted", "Your swap is complete. You are now in group 1.", true, "2026-09-23T12:30:00Z"),
+];
+
+// =============================================================================
+// 10. Wipe and insert
+// =============================================================================
+const strip = ({ hours, group, code, ...rest }) => rest; // drop seed-only helper fields
+
+async function seed() {
+  await connectDB();
+  const dbName = mongoose.connection.name;
+  console.log(`Seeding database "${dbName}" — every USMS collection will be wiped first.`);
+
+  await Promise.all(ALL_MODELS.map((Model) => Model.deleteMany({})));
+  await mongoose.connection.db.collection("sessions").deleteMany({}); // old logins point at deleted users
+  await Promise.all(ALL_MODELS.map((Model) => Model.init())); // make sure unique indexes exist
+
+  const users = [ADMIN, COORDINATOR, ...Object.values(ADVISORS), ...Object.values(advising), ...Object.values(normal)];
+  await User.insertMany(users.map(strip));
+  await Course.insertMany(Object.values(courses).map(strip));
+  await AcademicTerm.insertMany(Object.values(TERMS));
+  await CourseOffering.insertMany(Object.values(offerings).flatMap((t) => Object.values(t)).map(strip));
+  await StandardScheduleTemplate.insertMany(Object.values(templates));
+  await NormalStudentSchedule.insertMany(Object.values(normalSchedules));
+  await AdvisingStudentSchedule.insertMany(Object.values(advisingSchedules));
+  await SwapRequest.insertMany(swapRequests);
+  await TranscriptEntry.insertMany(transcriptEntries);
+  await SchedulingPreference.insertMany(preferences);
+  await SlotChangeRequest.insertMany(slotChangeRequests);
+  await MandatoryCourseRemovalRequest.insertMany(removalRequests);
+  await ExtraHoursRequest.insertMany(extraRequests);
+  await ExtraHoursSettlement.insertMany(settlements);
+  await WalletTransaction.insertMany(walletTx);
+  await ExitExamRequest.insertMany(exitExams);
+  await GraduationPlan.insertMany(graduationPlans);
+  await ScheduleActivityHistory.insertMany(history);
+  await Notification.insertMany(notifications);
+  // CalendarIntegration stays empty: it needs real Google OAuth tokens (req 116).
+
+  console.log("\nInserted:");
+  for (const Model of ALL_MODELS) console.log(`  ${Model.modelName.padEnd(30)} ${await Model.countDocuments()}`);
+
+  console.log(`\nEvery account's password: ${SEED_PASSWORD}`);
+  console.log(`  Administrator   ${ADMIN.gucEmail}`);
+  console.log(`  Coordinator     ${COORDINATOR.gucEmail}`);
+  for (const [key, a] of Object.entries(ADVISORS)) {
+    console.log(`  Advisor ${key}      ${a.gucEmail.padEnd(32)} ${a.inAdvisingSystem ? "" : "(not in the advising system)"}`);
+  }
+  for (const s of ADVISING) {
+    const u = advising[s.key];
+    console.log(`  Advising ${s.key.padEnd(4)}  ${u.gucEmail.padEnd(40)} ${s.status}${u.isActive ? "" : " (deactivated)"}`);
+  }
+  console.log(`  Normal students: ${normal.N01.gucEmail} ... (17 accounts, see NORMAL in seed.js)`);
+  console.log("\nTo demo req 2 / req 13 with a real inbox: after seeding, change ONE account's gucEmail in");
+  console.log("Atlas to an address you can read (before the evaluation — DB edits are banned during it).");
+
+  await disconnectDB();
+}
+
+seed().catch(async (err) => {
+  console.error("Seeding failed:", err);
+  await disconnectDB().catch(() => {});
+  process.exit(1);
+});
