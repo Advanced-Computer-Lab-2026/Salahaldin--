@@ -1,0 +1,73 @@
+/* New offering form (req 22). Only theme tokens and existing theme classes. */
+.nof-form {
+  gap: 20px;
+}
+
+.nof-grid {
+  gap: 12px 16px;
+  align-items: start;
+}
+
+.nof-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+}
+
+.nof-fieldset legend {
+  padding: 0 8px;
+}
+
+.nof-group {
+  gap: 12px 16px;
+  align-items: flex-start;
+}
+
+.nof-group .field {
+  flex: 1 1 200px;
+}
+
+/* Lines up with the inputs, under their labels. */
+.nof-group .nof-remove {
+  margin-top: 26px;
+}
+
+.nof-slot .win-t .btn {
+  margin-left: auto;
+}
+
+.nof-slot .win-t .chip {
+  margin-right: 8px;
+}
+
+.nof-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
+
+.nof-actions {
+  gap: 12px;
+  align-items: center;
+}
+
+@media (max-width: 1100px) {
+  .nof-slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .nof-slot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nof-group .nof-remove {
+    margin-top: 0;
+  }
+}

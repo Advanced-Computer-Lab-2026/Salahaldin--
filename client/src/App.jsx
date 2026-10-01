@@ -8,6 +8,7 @@ import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
+import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
 
 
 function HomeRedirect() {
@@ -53,6 +54,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <OfferingsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 22: create a course offering with its slots */}
+      <Route
+        path="/admin/offerings/new"
+        element={
+          <RequireRole roles={['administrator']}>
+            <NewOfferingPage />
           </RequireRole>
         }
       />
