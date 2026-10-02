@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import PeopleTabs from '../../components/PeopleTabs.jsx';
 import Field from '../../components/ui/Field.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
@@ -242,6 +243,7 @@ export default function StudentsDirectoryPage() {
         title="Students"
         subtitle="All GUC students and where they are in the scheduling workflow."
       />
+      <PeopleTabs />
 
       <Window title="Search and filters" icon="search">
         <form
