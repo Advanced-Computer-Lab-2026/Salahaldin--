@@ -26,6 +26,7 @@ router.use(authenticate);
 
 router.post("/", authorize("Administrator"), controller.createCourse); // req 18 — Create a catalogue course.
 router.get("/", authorize("Administrator", "Coordinator", "Advisor"), controller.listCourses); // req 19 — List/view the catalogue. (Coordinator/Advisor read access added for templates, graduation plans and extra hours.)
+router.get("/:id", authorize("Administrator", "Coordinator", "Advisor"), controller.getCourse); // req 19 — The details of one catalogue course.
 router.patch("/:id", authorize("Administrator"), controller.updateCourse); // req 20 — Update a catalogue course.
 router.delete("/:id", authorize("Administrator"), controller.deleteCourse); // req 21 — Delete a catalogue course.
 router.post("/import", authorize("Administrator"), controller.importCoursesCsv); // req 128 — Validate + bulk upsert courses from a CSV; reject the whole file if any row is invalid.
