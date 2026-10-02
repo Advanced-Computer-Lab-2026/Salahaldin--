@@ -19,6 +19,7 @@ const User = require("../models/User");
 const WalletTransaction = require("../models/WalletTransaction");
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
+const EmailService = require("../services/EmailService");
 
 const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
 const STUDENT_TYPE_LABEL = { NormalStudent: "Normal", AdvisingStudent: "Advising" };
@@ -258,15 +259,74 @@ async function setActiveStatus(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
-// POST /api/users/advisors — req 11 — Add an advisor by GUC email.
+// Shared by lookupAdvisor and addAdvisor so both accept and reject exactly the same emails.
+async function findAdvisorByEmail(rawEmail) {
+  if (typeof rawEmail !== "string" || rawEmail.trim() === "") {
+    throw httpError(400, "Advisor email is required");
+  }
+  const gucEmail = rawEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@guc\.edu\.eg$/.test(gucEmail)) {
+    throw httpError(400, "Advisor email must be a valid @guc.edu.eg address");
+  }
+  const advisor = await User.findOne({ gucEmail });
+  if (!advisor) throw httpError(404, "Advisor not found");
+  if (advisor.role !== "Advisor") throw httpError(400, "The supplied email does not belong to an Advisor");
+  return advisor;
+}
+
+// GET /api/users/advisors/lookup?email= — req 11 — "When a valid email is entered, the advisor's full name is displayed":
+// returns the advisor's name and status WITHOUT adding them, so the page can show it before the Coordinator confirms.
+async function lookupAdvisor(req, res) {
+  const advisor = await findAdvisorByEmail(req.query.email);
+  res.json({
+    success: true,
+    data: {
+      id: advisor._id,
+      fullName: advisor.fullName,
+      gucEmail: advisor.gucEmail,
+      inAdvisingSystem: advisor.inAdvisingSystem === true,
+      isActive: advisor.isActive !== false,
+    },
+    error: null,
+  });
+}
+
+/**
+ * POST /api/users/advisors — req 11 — Add an advisor by GUC email.
+ * Features: accept a Coordinator's advisor email, validate the existing
+ * Advisor account, mark it as part of the advising system, email the advisor
+ * (req 13), and return the Advisor's full name and email without exposing
+ * credentials or OTP data. Deactivated accounts are refused.
+ */
 async function addAdvisor(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const advisor = await findAdvisorByEmail(req.body?.email);
+  if (advisor.isActive === false) {
+    throw httpError(409, "This advisor's account is deactivated. An Administrator must reactivate it first.");
+  }
+  if (advisor.inAdvisingSystem === true) throw httpError(409, "Advisor is already in the advising system");
+
+  advisor.inAdvisingSystem = true;
+  await advisor.save();
+  await EmailService.sendAdvisorAddedEmail(advisor.gucEmail, advisor.fullName); // req 13 (never throws)
+
+  res.status(200).json({
+    success: true,
+    data: {
+      advisor: {
+        id: advisor._id,
+        fullName: advisor.fullName,
+        gucEmail: advisor.gucEmail,
+        inAdvisingSystem: true,
+      },
+    },
+    error: null,
+  });
 }
 
 // DELETE /api/users/advisors/:id — req 12 — Remove an advisor; keep their past actions in history.
 async function removeAdvisor(req, res) {
-  // TODO: implement — see comment above
+  // TODO: implement — see comment above. After saving, call
+  // EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName) (req 13), like addAdvisor does.
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
@@ -315,6 +375,7 @@ module.exports = {
   listAdvisors,
   getStudentDetail,
   setActiveStatus,
+  lookupAdvisor,
   addAdvisor,
   removeAdvisor,
   assignAdvisor,

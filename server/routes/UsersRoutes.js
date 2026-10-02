@@ -30,10 +30,11 @@ router.get("/me/wallet", authorize("AdvisingStudent"), controller.getMyWallet); 
 router.get("/me", controller.getMyProfile); // req 4 — Return the fields applicable to the caller's own role.
 router.get("/", authorize("Coordinator", "Administrator"), controller.listStudents); // req 6,7,8,9 — List/search/filter all students (Coordinator/Administrator). Query params: search, plus one per filterable field.
 router.get("/studentFilters", authorize("Coordinator", "Administrator"), controller.getStudentFilterOptions); // req 8 — Values for the student filter dropdowns (types, majors, semesters, standings, statuses, blocking steps, advisors).
+router.get("/advisors/lookup", authorize("Coordinator"), controller.lookupAdvisor); // req 11 — Show an advisor's full name for a typed GUC email before adding them (adds nothing).
 router.get("/advisors", authorize("Coordinator", "Administrator", "Advisor"), controller.listAdvisors); // req 8,11,12,14,52 — List advisors for dropdowns and the advisor filter.
 router.get("/:id", authorize("Coordinator", "Administrator", "Advisor"), controller.getStudentDetail); // req 9, 53 — Open one student from the search/filter results.
 router.patch("/:id/status", authorize("Administrator"), controller.setActiveStatus); // req 10 — Activate/deactivate a user (Administrator).
-router.post("/advisors", authorize("Coordinator"), controller.addAdvisor); // req 11 — Add an advisor by GUC email.
+router.post("/advisors", authorize("Coordinator"), controller.addAdvisor); // req 11 — Coordinator adds an existing Advisor by valid GUC email and receives the full name.
 router.delete("/advisors/:id", authorize("Coordinator"), controller.removeAdvisor); // req 12 — Remove an advisor; keep their past actions in history.
 router.patch("/:studentId/advisor", authorize("Coordinator"), controller.assignAdvisor); // req 14 — Assign/reassign an advising student's advisor, preserving schedule/request history.
 router.get("/advisors/students", authorize("Advisor"), controller.listAdvisingStudentsForAdvisor); // req 50,51,52,53 — Advisor's list/search/filter of ALL advising students (not just their own).

@@ -534,6 +534,68 @@
               ]
             }
           ]
+        },
+        {
+          "name": "Advisor management (req 11)",
+          "item": [
+            {
+              "name": "Look up advisor name before adding (req 11)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/lookup?email=hany.mostafa.test@guc.edu.eg",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "lookup"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "hany.mostafa.test@guc.edu.eg"
+                    }
+                  ]
+                },
+                "description": "Coordinator only. Shows the full name, inAdvisingSystem and isActive for the typed email WITHOUT adding the advisor (req 11: the name is displayed once a valid email is entered). Seed: hany.mostafa.test@guc.edu.eg is an Advisor not yet in the system."
+              }
+            },
+            {
+              "name": "Add existing advisor by GUC email (req 11)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors"
+                  ]
+                },
+                "description": "Coordinator only. Send an existing Advisor's valid @guc.edu.eg email. Expect the Advisor's full name, email, and inAdvisingSystem=true. Invalid email, missing account, wrong role, and duplicate membership are rejected. Also emails the advisor (req 13; skipped when Gmail is not configured). A deactivated advisor account gets 409."
+              }
+            }
+          ]
         }
       ]
     },

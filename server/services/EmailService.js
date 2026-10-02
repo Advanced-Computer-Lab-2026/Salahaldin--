@@ -46,6 +46,44 @@ async function sendOtpEmail(to, otp)
     }
 }
 
+// Shared by the emails below. Like sendOtpEmail it never throws: a failed email is logged and the
+// action that triggered it (e.g. adding an advisor) still succeeds.
+async function sendEmail(to, subject, text, label) {
+    if (!ActiveService) {
+        console.log(`Email service is not active. Skipping ${label} email to ${to}.`);
+        return;
+    }
+    try {
+        await transporter.sendMail({ from: config.gmailUser, to, subject, text });
+    } catch (error) {
+        console.error(`Failed to send ${label} email to ${to}:`, error);
+    }
+}
+
+// req 13 — sent when a Coordinator adds an advisor to the advising system (req 11).
+async function sendAdvisorAddedEmail(to, fullName) {
+    await sendEmail(
+        to,
+        'You were added to the USMS advising system',
+        `Dear ${fullName},\n\nYou have been added to the University Schedule Management System as an advisor. ` +
+            'You can now sign in with your GUC email to see and manage advising students.',
+        'advisor-added'
+    );
+}
+
+// req 13 — sent when a Coordinator removes an advisor from the advising system (req 12).
+async function sendAdvisorRemovedEmail(to, fullName) {
+    await sendEmail(
+        to,
+        'You were removed from the USMS advising system',
+        `Dear ${fullName},\n\nYou have been removed from the advising system of the University Schedule Management System. ` +
+            'Your previous actions remain in the schedule activity history.',
+        'advisor-removed'
+    );
+}
+
 module.exports = {
-    sendOtpEmail
+    sendOtpEmail,
+    sendAdvisorAddedEmail,
+    sendAdvisorRemovedEmail
 };
