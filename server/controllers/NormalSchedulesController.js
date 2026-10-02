@@ -14,6 +14,10 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const mongoose = require("mongoose");
+const ScheduleReadService = require("../services/ScheduleReadService");
+const PdfService = require("../services/PdfService");
+
 // GET /api/normalSchedules/:studentId — req 31,32,33 — Weekly schedule, registered courses, credit hours.
 async function getSchedule(req, res) {
   // TODO: implement — see comment above
@@ -28,8 +32,20 @@ async function getSwapEligibleGroups(req, res) {
 
 // GET /api/normalSchedules/:studentId/download — req 49 — PDF export of the processed schedule.
 async function downloadSchedule(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { studentId } = req.params;
+  const { academicTermId } = req.query;
+  if (typeof studentId !== "string" || !mongoose.isObjectIdOrHexString(studentId) || typeof academicTermId !== "string" || !mongoose.isObjectIdOrHexString(academicTermId)) {
+    throw Object.assign(new Error("Valid studentId and explicit academicTermId are required"), { statusCode: 400 });
+  }
+  if (req.user.role !== "NormalStudent" || String(req.user._id) !== studentId.toLowerCase()) {
+    throw Object.assign(new Error("Only your own normal schedule may be downloaded"), { statusCode: 403 });
+  }
+  const { term, schedule } = await ScheduleReadService.readForTerm(req.user._id, academicTermId, req.user.role);
+  const data = ScheduleReadService.exportData({ _id: req.user._id, fullName: req.user.fullName, studentId: req.user.studentId, role: req.user.role }, term, schedule);
+  const pdf = await PdfService.buildSchedulePdf(data);
+  res.type("application/pdf");
+  res.attachment(`schedule-${req.user._id}-${term._id}.pdf`);
+  res.send(pdf);
 }
 
 module.exports = {

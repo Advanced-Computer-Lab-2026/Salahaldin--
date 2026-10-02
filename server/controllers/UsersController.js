@@ -16,7 +16,10 @@
 
 const mongoose = require("mongoose");
 const User = require("../models/User");
+const WalletTransaction = require("../models/WalletTransaction");
+const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
+const EmailService = require("../services/EmailService");
 
 const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
 const STUDENT_TYPE_LABEL = { NormalStudent: "Normal", AdvisingStudent: "Advising" };
@@ -71,8 +74,30 @@ function studentRow(student, workflow) {
 
 // GET /api/users/me — req 4 — Return the fields applicable to the caller's own role.
 async function getMyProfile(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const user = await User.findById(req.user._id)
+    .select("-password -passwordResetOTP")
+    .populate("assignedAdvisor", "fullName gucEmail")
+    .lean();
+  if (!user) throw httpError(404, "User not found");
+
+  if (STUDENT_ROLES.includes(user.role)) {
+    const workflow = await WorkflowStatusService.computeForStudents([user]);
+    const profile = studentRow(user, workflow.get(String(user._id)));
+    return res.json({ success: true, data: profile, error: null });
+  }
+
+  // `id` matches the student profile above; the client uses it to recognise the logged-in staff member
+  // (e.g. the Advisor's "my students" count on the advising-students page).
+  res.json({
+    success: true,
+    data: {
+      id: user._id,
+      fullName: user.fullName,
+      gucEmail: user.gucEmail,
+      role: user.role,
+    },
+    error: null,
+  });
 }
 
 // GET /api/users — req 6,7,8,9 — List/search/filter all students (Coordinator/Administrator). Query params: search, plus one per filterable field.
@@ -234,15 +259,74 @@ async function setActiveStatus(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
-// POST /api/users/advisors — req 11 — Add an advisor by GUC email.
+// Shared by lookupAdvisor and addAdvisor so both accept and reject exactly the same emails.
+async function findAdvisorByEmail(rawEmail) {
+  if (typeof rawEmail !== "string" || rawEmail.trim() === "") {
+    throw httpError(400, "Advisor email is required");
+  }
+  const gucEmail = rawEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@guc\.edu\.eg$/.test(gucEmail)) {
+    throw httpError(400, "Advisor email must be a valid @guc.edu.eg address");
+  }
+  const advisor = await User.findOne({ gucEmail });
+  if (!advisor) throw httpError(404, "Advisor not found");
+  if (advisor.role !== "Advisor") throw httpError(400, "The supplied email does not belong to an Advisor");
+  return advisor;
+}
+
+// GET /api/users/advisors/lookup?email= — req 11 — "When a valid email is entered, the advisor's full name is displayed":
+// returns the advisor's name and status WITHOUT adding them, so the page can show it before the Coordinator confirms.
+async function lookupAdvisor(req, res) {
+  const advisor = await findAdvisorByEmail(req.query.email);
+  res.json({
+    success: true,
+    data: {
+      id: advisor._id,
+      fullName: advisor.fullName,
+      gucEmail: advisor.gucEmail,
+      inAdvisingSystem: advisor.inAdvisingSystem === true,
+      isActive: advisor.isActive !== false,
+    },
+    error: null,
+  });
+}
+
+/**
+ * POST /api/users/advisors — req 11 — Add an advisor by GUC email.
+ * Features: accept a Coordinator's advisor email, validate the existing
+ * Advisor account, mark it as part of the advising system, email the advisor
+ * (req 13), and return the Advisor's full name and email without exposing
+ * credentials or OTP data. Deactivated accounts are refused.
+ */
 async function addAdvisor(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const advisor = await findAdvisorByEmail(req.body?.email);
+  if (advisor.isActive === false) {
+    throw httpError(409, "This advisor's account is deactivated. An Administrator must reactivate it first.");
+  }
+  if (advisor.inAdvisingSystem === true) throw httpError(409, "Advisor is already in the advising system");
+
+  advisor.inAdvisingSystem = true;
+  await advisor.save();
+  await EmailService.sendAdvisorAddedEmail(advisor.gucEmail, advisor.fullName); // req 13 (never throws)
+
+  res.status(200).json({
+    success: true,
+    data: {
+      advisor: {
+        id: advisor._id,
+        fullName: advisor.fullName,
+        gucEmail: advisor.gucEmail,
+        inAdvisingSystem: true,
+      },
+    },
+    error: null,
+  });
 }
 
 // DELETE /api/users/advisors/:id — req 12 — Remove an advisor; keep their past actions in history.
 async function removeAdvisor(req, res) {
-  // TODO: implement — see comment above
+  // TODO: implement — see comment above. After saving, call
+  // EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName) (req 13), like addAdvisor does.
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
@@ -279,13 +363,40 @@ async function listAdvisingStudentsForAdvisor(req, res) {
   });
 }
 
+// GET /api/users/me/wallet — req 89. Reading never changes the wallet.
+async function getMyWallet(req, res) {
+  if (req.user.role !== "AdvisingStudent") throw httpError(403, "Not authorized");
+  // TODO: awaiting tasks 91/102 — payment/refund handlers must maintain
+  // User.walletBalance and append WalletTransaction records atomically.
+  const transactions = await WalletTransaction.find({ student: req.user._id })
+    .select("type amount date balanceAfter relatedSettlement")
+    .populate({ path: "relatedSettlement", model: ExtraHoursSettlement, match: { student: req.user._id }, select: "request transactionReference" })
+    .sort({ date: -1, _id: -1 })
+    .lean();
+  res.json({ success: true, data: {
+    balance: req.user.walletBalance,
+    transactions: transactions.map((entry) => ({
+      id: entry._id,
+      type: entry.type,
+      amount: entry.amount,
+      date: entry.date,
+      balanceAfter: entry.balanceAfter,
+      paymentId: entry.relatedSettlement?._id ?? null,
+      requestId: entry.relatedSettlement?.request ?? null,
+      transactionReference: entry.relatedSettlement?.transactionReference ?? null,
+    })),
+  }, error: null });
+}
+
 module.exports = {
+  getMyWallet,
   getMyProfile,
   listStudents,
   getStudentFilterOptions,
   listAdvisors,
   getStudentDetail,
   setActiveStatus,
+  lookupAdvisor,
   addAdvisor,
   removeAdvisor,
   assignAdvisor,
