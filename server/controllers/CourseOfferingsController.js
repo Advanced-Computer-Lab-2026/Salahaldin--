@@ -6,22 +6,22 @@
  * method, path and role guard in routes/CourseOfferingsRoutes.js, mounted at
  * /api/courseOfferings.
  *
- * Handlers throw on failure and never catch locally, because
- * ErrorHandlerMiddleware.js is the only place an error becomes an HTTP
- * response. Successful responses use { success: true, data, error: null }.
+ * Deliverable: replace each 501 stub with its real handler. Validate input
+ * and check permissions inline (there is no separate validation middleware),
+ * and call services/ or the models for anything non-trivial. Handlers throw
+ * on failure and never catch locally, because ErrorHandlerMiddleware.js is
+ * the only place an error becomes an HTTP response. Successful responses use
+ * the same envelope: { success: true, data, error: null }.
  */
 
 const mongoose = require("mongoose");
 const CourseOffering = require("../models/CourseOffering");
 const AcademicTerm = require("../models/AcademicTerm");
 
-// Small helper so handlers can throw an error carrying an HTTP status.
-// NOTE: confirm the property name ErrorHandlerMiddleware.js reads
-// (statusCode / status) and adjust here if it differs.
-function httpError(status, message) {
+// Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
+function httpError(statusCode, message) {
   const err = new Error(message);
-  err.statusCode = status;
-  err.status = status;
+  err.statusCode = statusCode;
   return err;
 }
 
@@ -79,7 +79,8 @@ async function listOfferings(req, res) {
     .populate("academicTerm", "year season")
     .lean();
 
-  // Summary rows for the list view; full slot details come from GET /:id
+  // Rows include their slots: the Offerings page shows a slot summary and seats left per row
+  // (contract in client/src/services/offeringsApi.js). GET /:id returns the same shape for one offering.
   const data = offerings
     .map((o) => ({
       _id: o._id,
@@ -88,7 +89,7 @@ async function listOfferings(req, res) {
       instructors: o.instructors,
       eligibleGroups: o.eligibleGroups,
       publicationStatus: o.publicationStatus,
-      slotCount: (o.slots || []).length,
+      slots: o.slots || [],
     }))
     .sort((a, b) =>
       String(a.course?.courseCode || "").localeCompare(String(b.course?.courseCode || ""))
