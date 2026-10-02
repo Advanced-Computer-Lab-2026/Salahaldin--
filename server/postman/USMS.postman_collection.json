@@ -22,7 +22,75 @@
       "value": ""
     },
     {
+      "key": "advisingEmail",
+      "value": ""
+    },
+    {
+      "key": "advisingPassword",
+      "value": ""
+    },
+    {
       "key": "advisorEmail",
+      "value": ""
+    },
+    {
+      "key": "advisorPassword",
+      "value": ""
+    },
+    {
+      "key": "coordinatorEmail",
+      "value": ""
+    },
+    {
+      "key": "coordinatorPassword",
+      "value": ""
+    },
+    {
+      "key": "otherStudentId",
+      "value": ""
+    },
+    {
+      "key": "academicYear",
+      "value": ""
+    },
+    {
+      "key": "academicTermId",
+      "value": ""
+    },
+    {
+      "key": "missingStudentId",
+      "value": ""
+    },
+    {
+      "key": "missingAcademicYear",
+      "value": ""
+    },
+    {
+      "key": "missingTermId",
+      "value": ""
+    },
+    {
+      "key": "duplicatePreferenceTermId",
+      "value": ""
+    },
+    {
+      "key": "unprocessedTermId",
+      "value": ""
+    },
+    {
+      "key": "normalEmail",
+      "value": ""
+    },
+    {
+      "key": "normalPassword",
+      "value": ""
+    },
+    {
+      "key": "normalStudentId",
+      "value": ""
+    },
+    {
+      "key": "normalTermId",
       "value": ""
     }
   ],
@@ -30,6 +98,111 @@
     {
       "name": "users",
       "item": [
+        {
+          "name": "My Profile (req 4)",
+          "item": [
+            {
+              "name": "Get my profile (Normal Student)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Log in as ali.hassan.test@student.guc.edu.eg first. Expect basic info + student fields + studentType: \"Normal\" + computed status."
+              }
+            },
+            {
+              "name": "Get my profile (Advising Student)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Log in as youssef.ali.test@student.guc.edu.eg first. Expect basic info + student fields + studentType: \"Advising\" + advisor details + computed status."
+              }
+            },
+            {
+              "name": "Get my profile (Staff)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Log in as admin.test@guc.edu.eg, coordinator.test@guc.edu.eg, or nour.hassan.test@guc.edu.eg first. Expect only fullName, gucEmail, and role."
+              }
+            },
+            {
+              "name": "Get my profile - Unauthorized -> 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": []
+                },
+                "description": "Ensure no session is active. Expect 401."
+              }
+            },
+            {
+              "name": "Get my profile - Ownership check",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me?userId=some-other-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ],
+                  "query": [
+                    {
+                      "key": "userId",
+                      "value": "some-other-id"
+                    }
+                  ]
+                },
+                "description": "Verify that passing a different userId in query params does not change the returned profile (should still be the logged-in user)."
+              }
+            }
+          ]
+        },
         {
           "name": "Students directory (req 6-9)",
           "item": [
@@ -201,6 +374,164 @@
                 },
                 "description": "Coordinator/Administrator/Advisor."
               }
+            }
+          ]
+        },
+        {
+          "name": "Assigned backend: req 89",
+          "description": "Manual/scenario Postman coverage. Use designated test accounts and fixtures; run the matching login first. No live database validation has been claimed. studentId is the MongoDB User _id, not the university student ID. Missing-record variables must be valid ObjectIds not present in the test DB. Academic terms are explicitly selected; no current-term policy is assumed.",
+          "item": [
+            {
+              "name": "Own wallet",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Wallet balance and ledger",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/users/me/wallet",
+                    "description": "Run with an empty wallet and with credit/debit fixtures. Compare balanceAfter and settlement/request IDs to approved fixture data. There is no target student parameter."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                          "pm.test('Wallet fields',()=>{const d=pm.response.json().data;pm.expect(d.balance).to.be.a('number');pm.expect(d.transactions).to.be.an('array');d.transactions.forEach(t=>{pm.expect(t).to.include.all.keys('type','amount','date','balanceAfter','paymentId','requestId');});});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Staff forbidden",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Wrong role",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/users/me/wallet",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Signed out",
+              "item": [
+                {
+                  "name": "No session",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/users/me/wallet",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ],
+                  "protocolProfileBehavior": {
+                    "disableCookies": true
+                  }
+                }
+              ]
             }
           ]
         },
@@ -467,6 +798,1591 @@
                 },
                 "description": "400 listing every problem in one message."
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "transcripts",
+      "item": [
+        {
+          "name": "Assigned backend: req 55-56",
+          "description": "Manual/scenario Postman coverage. Use designated test accounts and fixtures; run the matching login first. No live database validation has been claimed. studentId is the MongoDB User _id, not the university student ID. Missing-record variables must be valid ObjectIds not present in the test DB. Academic terms are explicitly selected; no current-term policy is assumed.",
+          "item": [
+            {
+              "name": "Own yearly results",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Yearly transcript",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                          "pm.test('Year and results',()=>{const d=pm.response.json().data;pm.expect(d.academicYear).to.eql(Number(pm.variables.get('academicYear')));pm.expect(d.results).to.be.an('array');pm.expect(d.attendedYears).to.include(d.academicYear);});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "PDF download",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Transcript PDF",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/{{academicYear}}/download",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('PDF attachment',()=>{pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment');});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Advisor read",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Read advising student",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Coordinator read",
+              "item": [
+                {
+                  "name": "Login as coordinator",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Read advising student",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Other student denied",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Cross-student read",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{otherStudentId}}/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Other student PDF denied",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Cross-student download",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{otherStudentId}}/{{academicYear}}/download",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Bad year",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Invalid year",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/not-a-year",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Absent year",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Unattended year",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/{{missingAcademicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Missing student",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "No such student",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{missingStudentId}}/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Invalid ID",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Bad student identifier",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/not-an-id/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Wrong role",
+              "item": [
+                {
+                  "name": "Login as normal",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Normal student denied",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Signed out",
+              "item": [
+                {
+                  "name": "No session",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/{{academicYear}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ],
+                  "protocolProfileBehavior": {
+                    "disableCookies": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "normalSchedules",
+      "item": [
+        {
+          "name": "Assigned backend: req 49",
+          "description": "Manual/scenario Postman coverage. Use designated test accounts and fixtures; run the matching login first. No live database validation has been claimed. studentId is the MongoDB User _id, not the university student ID. Missing-record variables must be valid ObjectIds not present in the test DB. Academic terms are explicitly selected; no current-term policy is assumed.",
+          "item": [
+            {
+              "name": "Normal schedule",
+              "item": [
+                {
+                  "name": "Login as normal",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Normal schedule PDF",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/normalSchedules/{{normalStudentId}}/download?academicTermId={{normalTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('PDF attachment',()=>{pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment');});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Advising schedule",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Advising schedule PDF",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/advisingSchedules/{{studentId}}/download?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('PDF attachment',()=>{pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment');});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Unprocessed schedule",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Draft cannot download",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/advisingSchedules/{{studentId}}/download?academicTermId={{unprocessedTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Cross-student export",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Other student download",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/advisingSchedules/{{otherStudentId}}/download?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Explicit term required",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Missing term",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/advisingSchedules/{{studentId}}/download",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Absent term",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Unknown term",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/advisingSchedules/{{studentId}}/download?academicTermId={{missingTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Staff denied",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Staff export forbidden",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/advisingSchedules/{{studentId}}/download?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Signed out",
+              "item": [
+                {
+                  "name": "No session",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/advisingSchedules/{{studentId}}/download?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ],
+                  "protocolProfileBehavior": {
+                    "disableCookies": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "preferences",
+      "item": [
+        {
+          "name": "Assigned backend: req 58",
+          "description": "Manual/scenario Postman coverage. Use designated test accounts and fixtures; run the matching login first. No live database validation has been claimed. studentId is the MongoDB User _id, not the university student ID. Missing-record variables must be valid ObjectIds not present in the test DB. Academic terms are explicitly selected; no current-term policy is assumed.",
+          "item": [
+            {
+              "name": "Student read",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Read preferences",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/preferences/{{studentId}}?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Staff read",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Advisor reads preferences",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/preferences/{{studentId}}?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Coordinator read",
+              "item": [
+                {
+                  "name": "Login as coordinator",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Coordinator reads preferences",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/preferences/{{studentId}}?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Other student denied",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Cross-student read",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/preferences/{{otherStudentId}}?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "No term",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Explicit term required",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/preferences/{{studentId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Duplicate records",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "description": "Use a designated test account; session cookies are kept by Postman.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Duplicates need resolution",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/preferences/{{studentId}}?academicTermId={{duplicatePreferenceTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Signed out",
+              "item": [
+                {
+                  "name": "No session",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/preferences/{{studentId}}?academicTermId={{academicTermId}}",
+                    "description": ""
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                          "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                        ]
+                      }
+                    }
+                  ],
+                  "protocolProfileBehavior": {
+                    "disableCookies": true
+                  }
+                }
+              ]
             }
           ]
         }

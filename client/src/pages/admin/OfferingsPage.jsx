@@ -1,49 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
+import { DAYS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel } from '../../utils/offerings.js';
 import './OfferingsPage.css';
 
-// Within one year GUC terms run Spring, then Summer, then Winter (Winter 2026 starts in Sep 2026).
-const SEASON_ORDER = { Spring: 0, Summer: 1, Winter: 2 };
-const DAY_ORDER = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
-const SLOT_TYPES = ['Lecture', 'Tutorial', 'Lab'];
-// Slot type -> chip colour and short tag (THEME.md 7.13: lecture blue, tutorial amber, lab green).
-const SLOT_STYLE = {
-  Lecture: { chip: 'blue', tag: 'LEC' },
-  Tutorial: { chip: 'amber', tag: 'TUT' },
-  Lab: { chip: 'green', tag: 'LAB' }
-};
-
 const EMPTY_FILTERS = { search: '', status: '', major: '' };
-
-const termLabel = (term) => (term ? `${term.season} ${term.year}` : '—');
-
-// Newest term first: Winter 2026, Summer 2026, Spring 2026, Winter 2025.
-function sortTerms(terms) {
-  return [...terms].sort((a, b) => b.year - a.year || SEASON_ORDER[b.season] - SEASON_ORDER[a.season]);
-}
-
-// The term to open by default: the latest term whose termStart has passed, else the newest.
-// Same rule as getCurrentTerm() in server/services/WorkflowStatusService.js. Picking the newest alone
-// would open a future term (e.g. Winter 2027) that has no offerings yet.
-function defaultTerm(sortedTerms, now = new Date()) {
-  const started = sortedTerms
-    .filter((t) => t.termStart && new Date(t.termStart) <= now)
-    .sort((a, b) => new Date(b.termStart) - new Date(a.termStart));
-  return started[0] || sortedTerms[0] || null;
-}
 
 function sortSlots(slots = []) {
   return [...slots].sort(
     (a, b) =>
       SLOT_TYPES.indexOf(a.type) - SLOT_TYPES.indexOf(b.type) ||
       (a.groupNumber ?? 0) - (b.groupNumber ?? 0) ||
-      DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day) ||
+      DAYS.indexOf(a.day) - DAYS.indexOf(b.day) ||
       String(a.startTime).localeCompare(String(b.startTime))
   );
 }
@@ -168,6 +142,11 @@ function ErrorAlert({ title, message, onRetry }) {
 // Admin "Offerings" page. req 23: list a term's course offerings and open one to see all its slots.
 export default function OfferingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Set by the new offering form (req 22) after a successful create.
+  const toast = location.state?.toast || '';
+  const closeToast = useCallback(() => navigate({ search: location.search }, { replace: true, state: null }), [navigate, location.search]);
   const termId = searchParams.get('term') || '';
   const selectedId = searchParams.get('offering') || '';
 
@@ -291,7 +270,16 @@ export default function OfferingsPage() {
         { label: 'PUBLISHED', value: `${publishedCount}` }
       ]}
     >
-      <PageHead title="Course offerings" subtitle="The courses taught in each term, with their slots and seats." />
+      <PageHead
+        title="Course offerings"
+        subtitle="The courses taught in each term, with their slots and seats."
+        actions={
+          <Link className="btn pri" to={termId ? `/admin/offerings/new?term=${termId}` : '/admin/offerings/new'}>
+            <i className="ic ic-plus" aria-hidden="true" />
+            New offering
+          </Link>
+        }
+      />
 
       {terms.status === 'error' && (
         <ErrorAlert title="Could not load terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />
@@ -425,6 +413,8 @@ export default function OfferingsPage() {
           </section>
         )}
       </div>
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

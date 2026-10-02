@@ -16,6 +16,8 @@
 
 const mongoose = require("mongoose");
 const User = require("../models/User");
+const WalletTransaction = require("../models/WalletTransaction");
+const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
 
 const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
@@ -71,8 +73,30 @@ function studentRow(student, workflow) {
 
 // GET /api/users/me — req 4 — Return the fields applicable to the caller's own role.
 async function getMyProfile(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const user = await User.findById(req.user._id)
+    .select("-password -passwordResetOTP")
+    .populate("assignedAdvisor", "fullName gucEmail")
+    .lean();
+  if (!user) throw httpError(404, "User not found");
+
+  if (STUDENT_ROLES.includes(user.role)) {
+    const workflow = await WorkflowStatusService.computeForStudents([user]);
+    const profile = studentRow(user, workflow.get(String(user._id)));
+    return res.json({ success: true, data: profile, error: null });
+  }
+
+  // `id` matches the student profile above; the client uses it to recognise the logged-in staff member
+  // (e.g. the Advisor's "my students" count on the advising-students page).
+  res.json({
+    success: true,
+    data: {
+      id: user._id,
+      fullName: user.fullName,
+      gucEmail: user.gucEmail,
+      role: user.role,
+    },
+    error: null,
+  });
 }
 
 // GET /api/users — req 6,7,8,9 — List/search/filter all students (Coordinator/Administrator). Query params: search, plus one per filterable field.
@@ -291,7 +315,33 @@ async function listAdvisingStudentsForAdvisor(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
+// GET /api/users/me/wallet — req 89. Reading never changes the wallet.
+async function getMyWallet(req, res) {
+  if (req.user.role !== "AdvisingStudent") throw httpError(403, "Not authorized");
+  // TODO: awaiting tasks 91/102 — payment/refund handlers must maintain
+  // User.walletBalance and append WalletTransaction records atomically.
+  const transactions = await WalletTransaction.find({ student: req.user._id })
+    .select("type amount date balanceAfter relatedSettlement")
+    .populate({ path: "relatedSettlement", model: ExtraHoursSettlement, match: { student: req.user._id }, select: "request transactionReference" })
+    .sort({ date: -1, _id: -1 })
+    .lean();
+  res.json({ success: true, data: {
+    balance: req.user.walletBalance,
+    transactions: transactions.map((entry) => ({
+      id: entry._id,
+      type: entry.type,
+      amount: entry.amount,
+      date: entry.date,
+      balanceAfter: entry.balanceAfter,
+      paymentId: entry.relatedSettlement?._id ?? null,
+      requestId: entry.relatedSettlement?.request ?? null,
+      transactionReference: entry.relatedSettlement?.transactionReference ?? null,
+    })),
+  }, error: null });
+}
+
 module.exports = {
+  getMyWallet,
   getMyProfile,
   listStudents,
   getStudentFilterOptions,
