@@ -1,0 +1,8 @@
+.people-tabs .tab {
+  text-decoration: none;
+}
+
+.people-tabs .tab:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}

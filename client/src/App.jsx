@@ -9,6 +9,7 @@ import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
+import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 
 
 function HomeRedirect() {
@@ -29,6 +30,14 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <StudentsDirectoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/advisors"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <AdvisorsPage />
           </RequireRole>
         }
       />
