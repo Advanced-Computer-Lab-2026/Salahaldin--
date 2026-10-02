@@ -13,6 +13,35 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const mongoose = require("mongoose");
+const User = require("../models/User");
+const AcademicRecordsService = require("../services/AcademicRecordsService");
+const PdfService = require("../services/PdfService");
+
+function fail(statusCode, message) {
+  throw Object.assign(new Error(message), { statusCode });
+}
+
+// :studentId is the User document _id, not the university student ID string.
+async function authorizedStudent(req, staffOnly = false) {
+  const id = req.params.studentId;
+  if (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id)) fail(400, "Invalid student identifier");
+  const staff = ["Advisor", "Coordinator"].includes(req.user.role);
+  if (!staff && (staffOnly || req.user.role !== "AdvisingStudent" || String(req.user._id) !== id.toLowerCase())) {
+    fail(403, "Not authorized to access this student's records");
+  }
+  const student = await User.findById(id).select("fullName studentId role major gpa completedHours currentSemester assignedAdvisor")
+    .populate({ path: "assignedAdvisor", select: "fullName gucEmail" }).lean();
+  if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
+  return student;
+}
+
+function requestedYear(req) {
+  const year = req.params.year;
+  if (typeof year !== "string" || !/^\d+$/.test(year) || !Number.isSafeInteger(Number(year))) fail(400, "Invalid academic year");
+  return Number(year);
+}
+
 // GET /api/transcripts/:studentId — req 54 — Completed (from TranscriptEntry) + current (from live schedule) + remaining (catalogue minus completed) — all computed on read.
 async function getAcademicHistory(req, res) {
   // TODO: implement — see comment above
@@ -21,14 +50,19 @@ async function getAcademicHistory(req, res) {
 
 // GET /api/transcripts/:studentId/:year — req 55 — One attended academic year's results.
 async function getTranscriptForYear(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await authorizedStudent(req);
+  const data = await AcademicRecordsService.readYear(student, requestedYear(req));
+  res.json({ success: true, data, error: null });
 }
 
 // GET /api/transcripts/:studentId/:year/download — req 56 — PDF export.
 async function downloadTranscript(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await authorizedStudent(req);
+  const data = await AcademicRecordsService.readYear(student, requestedYear(req));
+  const pdf = await PdfService.buildTranscriptPdf(data);
+  res.type("application/pdf");
+  res.attachment(`transcript-${student._id}-${data.academicYear}.pdf`);
+  res.send(pdf);
 }
 
 module.exports = {

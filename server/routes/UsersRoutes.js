@@ -25,6 +25,8 @@ const router = express.Router();
 
 router.use(authenticate);
 
+router.get("/me/wallet", authorize("AdvisingStudent"), controller.getMyWallet); // req 89 — Own wallet balance and transaction history.
+
 router.get("/me", controller.getMyProfile); // req 4 — Return the fields applicable to the caller's own role.
 router.get("/", authorize("Coordinator", "Administrator"), controller.listStudents); // req 6,7,8,9 — List/search/filter all students (Coordinator/Administrator). Query params: search, plus one per filterable field.
 router.get("/studentFilters", authorize("Coordinator", "Administrator"), controller.getStudentFilterOptions); // req 8 — Values for the student filter dropdowns (types, majors, semesters, standings, statuses, blocking steps, advisors).
