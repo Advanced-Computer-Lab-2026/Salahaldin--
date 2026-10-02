@@ -30,6 +30,7 @@ router.get("/me/wallet", authorize("AdvisingStudent"), controller.getMyWallet); 
 router.get("/me", controller.getMyProfile); // req 4 — Return the fields applicable to the caller's own role.
 router.get("/", authorize("Coordinator", "Administrator"), controller.listStudents); // req 6,7,8,9 — List/search/filter all students (Coordinator/Administrator). Query params: search, plus one per filterable field.
 router.get("/studentFilters", authorize("Coordinator", "Administrator"), controller.getStudentFilterOptions); // req 8 — Values for the student filter dropdowns (types, majors, semesters, standings, statuses, blocking steps, advisors).
+router.get("/advisors/lookup", authorize("Coordinator"), controller.lookupAdvisor); // req 11 — Show an advisor's full name for a typed GUC email before adding them (adds nothing).
 router.get("/advisors", authorize("Coordinator", "Administrator", "Advisor"), controller.listAdvisors); // req 8,11,12,14,52 — List advisors for dropdowns and the advisor filter.
 router.get("/:id", authorize("Coordinator", "Administrator", "Advisor"), controller.getStudentDetail); // req 9, 53 — Open one student from the search/filter results.
 router.patch("/:id/status", authorize("Administrator"), controller.setActiveStatus); // req 10 — Activate/deactivate a user (Administrator).
