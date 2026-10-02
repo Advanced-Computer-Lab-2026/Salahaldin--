@@ -596,6 +596,31 @@
               }
             }
           ]
+        },
+        {
+          "name": "Advisor directory (req 50)",
+          "item": [
+            {
+              "name": "List all advising students (req 50)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": []
+                },
+                "description": "Advisor only. Returns every Advising Student, including students assigned to other Advisors, with assigned Advisor, computed workflow status, blocking step, and last update."
+              }
+            }
+          ]
         }
       ]
     },

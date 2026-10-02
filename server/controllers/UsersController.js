@@ -336,10 +336,31 @@ async function assignAdvisor(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
-// GET /api/users/advisors/students — req 50,51,52,53 — Advisor's list/search/filter of ALL advising students (not just their own).
+/**
+ * GET /api/users/advisors/students — req 50 — List all Advising Students.
+ * Features: include students assigned to every Advisor, not only the caller's
+ * students; include identity, academic fields, assigned Advisor, computed
+ * workflow status, computed blocking step, and last update time; never expose
+ * passwords or OTPs. Search/filter/detail belong to req 51-53.
+ */
 async function listAdvisingStudentsForAdvisor(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const students = await User.find({ role: "AdvisingStudent" })
+    .select("fullName gucEmail role studentId major currentSemester advisingReason academicStanding assignedAdvisor isActive updatedAt")
+    .populate("assignedAdvisor", "fullName gucEmail isActive inAdvisingSystem")
+    .sort({ fullName: 1 })
+    .lean();
+
+  const workflow = await WorkflowStatusService.computeForStudents(students);
+  const rows = students.map((student) => ({
+    ...studentRow(student, workflow.get(String(student._id))),
+    advisingReason: student.advisingReason || null,
+  }));
+
+  res.json({
+    success: true,
+    data: { students: rows, total: rows.length },
+    error: null,
+  });
 }
 
 // GET /api/users/me/wallet — req 89. Reading never changes the wallet.
