@@ -13,6 +13,7 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const mongoose = require("mongoose");
 const Course = require("../models/Course");
 
 const COURSE_TYPES = ["Core", "Elective", "Huma"];
@@ -176,10 +177,30 @@ async function createCourse(req, res) {
   res.status(201).json({ success: true, data: course, error: null });
 }
 
+// Every field req 19 lists for a course. Prerequisites are shown with their code and name, not just ids.
+const CATALOGUE_FIELDS =
+  "courseCode courseName creditHours courseType facultyMajor recommendedSemester offeringSeason prerequisites createdAt updatedAt";
+const PREREQUISITE_FIELDS = "courseCode courseName";
+
 // GET /api/courses — req 19 — List/view the catalogue.
+// Returns a plain array (electives included, courseType "Elective"), ordered like the curriculum sheet:
+// by recommended semester, then course code. The req 22 course picker uses this same list.
 async function listCourses(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const courses = await Course.find()
+    .select(CATALOGUE_FIELDS)
+    .populate("prerequisites", PREREQUISITE_FIELDS)
+    .sort({ recommendedSemester: 1, courseCode: 1 })
+    .lean();
+  res.json({ success: true, data: courses, error: null });
+}
+
+// GET /api/courses/:id — req 19 — The details of one course.
+async function getCourse(req, res) {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid course id");
+  const course = await Course.findById(id).select(CATALOGUE_FIELDS).populate("prerequisites", PREREQUISITE_FIELDS).lean();
+  if (!course) throw httpError(404, "Course not found");
+  res.json({ success: true, data: course, error: null });
 }
 
 // PATCH /api/courses/:id — req 20 — Update a catalogue course.
@@ -203,6 +224,7 @@ async function importCoursesCsv(req, res) {
 module.exports = {
   createCourse,
   listCourses,
+  getCourse,
   updateCourse,
   deleteCourse,
   importCoursesCsv,

@@ -92,6 +92,10 @@
     {
       "key": "normalTermId",
       "value": ""
+    },
+    {
+      "key": "courseId",
+      "value": ""
     }
   ],
   "item": [
@@ -847,6 +851,115 @@
                   ]
                 },
                 "description": "400 listing every problem in one message."
+              }
+            }
+          ]
+        },
+        {
+          "name": "View catalogue (req 19)",
+          "description": "Administrator, Coordinator or Advisor. Run the login request first. After npm run seed there are 76 courses (incl. 10 electives).",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables."
+              }
+            },
+            {
+              "name": "List the course catalogue (req 19)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": "200 with a plain array of every course (electives included), ordered by recommended semester then code. Each course has courseCode, courseName, creditHours, courseType, facultyMajor, recommendedSemester, offeringSeason and prerequisites (each with courseCode and courseName). Copy one _id into the courseId variable for the next request."
+              }
+            },
+            {
+              "name": "View one course (req 19)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courses/{{courseId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses",
+                    "{{courseId}}"
+                  ]
+                },
+                "description": "200 with the same fields for one course. Set the courseId variable to an _id from the list first."
+              }
+            },
+            {
+              "name": "Unknown course -> 404 (req 19)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courses/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": "404 Course not found."
+              }
+            },
+            {
+              "name": "Invalid course id -> 400 (req 19)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courses/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses",
+                    "not-an-id"
+                  ]
+                },
+                "description": "400 Invalid course id."
               }
             }
           ]
