@@ -85,9 +85,12 @@ async function getMyProfile(req, res) {
     return res.json({ success: true, data: profile, error: null });
   }
 
+  // `id` matches the student profile above; the client uses it to recognise the logged-in staff member
+  // (e.g. the Advisor's "my students" count on the advising-students page).
   res.json({
     success: true,
     data: {
+      id: user._id,
       fullName: user.fullName,
       gucEmail: user.gucEmail,
       role: user.role,
