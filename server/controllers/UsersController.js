@@ -332,8 +332,67 @@ async function removeAdvisor(req, res) {
 
 // PATCH /api/users/:studentId/advisor — req 14 — Assign/reassign an advising student's advisor, preserving schedule/request history.
 async function assignAdvisor(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { studentId } = req.params;
+  if (!mongoose.isValidObjectId(studentId)) throw httpError(400, "Invalid student id");
+
+  const advisorId = req.body?.advisorId;
+  if (typeof advisorId !== "string" || !mongoose.isValidObjectId(advisorId)) {
+    throw httpError(400, "advisorId must be a valid Advisor id");
+  }
+
+  const [student, advisor] = await Promise.all([
+    User.findOne({ _id: studentId, role: "AdvisingStudent" }).exec(),
+    User.findOne({ _id: advisorId, role: "Advisor" })
+      .select("fullName gucEmail role isActive inAdvisingSystem")
+      .exec(),
+  ]);
+
+  if (!student) throw httpError(404, "Advising Student not found");
+  if (!advisor) throw httpError(404, "Advisor not found");
+  if (advisor.isActive === false) throw httpError(409, "Cannot assign a deactivated Advisor");
+  if (advisor.inAdvisingSystem !== true) throw httpError(409, "Cannot assign an Advisor outside the advising system");
+
+  const previousAdvisorId = student.assignedAdvisor ? String(student.assignedAdvisor) : null;
+  if (previousAdvisorId === String(advisor._id)) {
+    throw httpError(409, "This Advisor is already assigned to the Advising Student");
+  }
+
+  const now = new Date();
+  const history = student.advisorHistory || [];
+  if (previousAdvisorId) {
+    const openEntry = [...history]
+      .reverse()
+      .find((entry) => entry.advisor && String(entry.advisor) === previousAdvisorId && !entry.unassignedAt);
+    if (openEntry) openEntry.unassignedAt = now;
+  }
+  history.push({ advisor: advisor._id, assignedAt: now });
+
+  student.assignedAdvisor = advisor._id;
+  student.advisorHistory = history;
+  await student.save();
+
+  res.json({
+    success: true,
+    data: {
+      student: {
+        id: student._id,
+        studentId: student.studentId,
+        fullName: student.fullName,
+        gucEmail: student.gucEmail,
+        assignedAdvisor: {
+          id: advisor._id,
+          fullName: advisor.fullName,
+          gucEmail: advisor.gucEmail,
+        },
+      },
+      advisorHistory: student.advisorHistory.map((entry) => ({
+        advisor: entry.advisor,
+        assignedAt: entry.assignedAt,
+        unassignedAt: entry.unassignedAt || null,
+      })),
+    },
+    error: null,
+  });
 }
 
 /**
