@@ -344,7 +344,14 @@ async function assignAdvisor(req, res) {
  * passwords or OTPs. Search/filter/detail belong to req 51-53.
  */
 async function listAdvisingStudentsForAdvisor(req, res) {
-  const students = await User.find({ role: "AdvisingStudent" })
+  const search = param(req, "search");
+  const query = { role: "AdvisingStudent" };
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), "i");
+    query.$or = [{ studentId: pattern }, { fullName: pattern }, { gucEmail: pattern }];
+  }
+
+  const students = await User.find(query)
     .select("fullName gucEmail role studentId major currentSemester advisingReason academicStanding assignedAdvisor isActive updatedAt")
     .populate("assignedAdvisor", "fullName gucEmail isActive inAdvisingSystem")
     .sort({ fullName: 1 })
