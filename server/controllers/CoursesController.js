@@ -140,15 +140,16 @@ async function resolvePrerequisites(codes) {
     .collation(IGNORE_CASE)
     .select("_id courseCode")
     .lean();
-  const foundCodes = new Set(found.map((c) => c.courseCode.toLowerCase()));
-  const missing = codes.filter((code) => !foundCodes.has(code.toLowerCase()));
+  const idByCode = new Map(found.map((c) => [c.courseCode.toLowerCase(), c._id]));
+  const missing = codes.filter((code) => !idByCode.has(code.toLowerCase()));
   if (missing.length > 0) {
     throw httpError(
       400,
       `These prerequisites are not in the course catalogue yet: ${missing.join(", ")}. Create them first.`
     );
   }
-  return found.map((c) => c._id);
+  // Keep the order the codes were given in, so an update that doesn't touch prerequisites leaves them as they were.
+  return codes.map((code) => idByCode.get(code.toLowerCase()));
 }
 
 // POST /api/courses — req 18 — Create a catalogue course.
@@ -203,10 +204,93 @@ async function getCourse(req, res) {
   res.json({ success: true, data: course, error: null });
 }
 
+// The fields an update may change (req 20). Anything else in the body is ignored.
+const EDITABLE_FIELDS = [
+  "courseCode",
+  "courseName",
+  "creditHours",
+  "courseType",
+  "facultyMajor",
+  "recommendedSemester",
+  "offeringSeason",
+  "prerequisites",
+];
+
+// Would giving `courseId` these prerequisites create a loop (A needs B and B needs A, directly or through
+// other courses)? Then nobody could ever take those courses. Returns the looping chain of codes, or null.
+async function findPrerequisiteLoop(courseId, courseCode, prerequisiteIds) {
+  const all = await Course.find().select("courseCode prerequisites").lean();
+  const byId = new Map(all.map((c) => [String(c._id), c]));
+  const target = String(courseId);
+  const stack = prerequisiteIds.map((id) => ({ id: String(id), chain: [courseCode, byId.get(String(id))?.courseCode] }));
+  const visited = new Set();
+  while (stack.length > 0) {
+    const { id, chain } = stack.pop();
+    if (id === target) return [...chain.slice(0, -1), courseCode];
+    if (visited.has(id)) continue;
+    visited.add(id);
+    for (const next of byId.get(id)?.prerequisites || []) {
+      stack.push({ id: String(next), chain: [...chain, byId.get(String(next))?.courseCode] });
+    }
+  }
+  return null;
+}
+
 // PATCH /api/courses/:id — req 20 — Update a catalogue course.
+// Body: any of EDITABLE_FIELDS (same formats as req 18; prerequisites are course codes). Fields not sent
+// keep their current values, then the whole course is re-checked with the req 18 rules.
 async function updateCourse(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid course id");
+
+  const body = req.body || {};
+  const sent = EDITABLE_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(body, field));
+  if (sent.length === 0) throw httpError(400, `Send at least one field to update: ${EDITABLE_FIELDS.join(", ")}.`);
+
+  const course = await Course.findById(id).populate("prerequisites", "courseCode").lean();
+  if (!course) throw httpError(404, "Course not found");
+
+  const current = {
+    courseCode: course.courseCode,
+    courseName: course.courseName,
+    creditHours: course.creditHours,
+    courseType: course.courseType,
+    facultyMajor: course.facultyMajor,
+    recommendedSemester: course.recommendedSemester,
+    offeringSeason: course.offeringSeason,
+    prerequisites: (course.prerequisites || []).filter(Boolean).map((p) => p.courseCode),
+  };
+  const changes = Object.fromEntries(sent.map((field) => [field, body[field]]));
+  const input = readCourseInput({ ...current, ...changes });
+
+  const duplicate = await Course.findOne({ _id: { $ne: course._id }, courseCode: input.courseCode })
+    .collation(IGNORE_CASE)
+    .lean();
+  if (duplicate) throw httpError(409, `A course with code ${duplicate.courseCode} already exists in the catalogue.`);
+
+  const prerequisites = await resolvePrerequisites(input.prerequisiteCodes);
+  const loop = await findPrerequisiteLoop(course._id, input.courseCode, prerequisites);
+  if (loop) throw httpError(400, `This would make the prerequisites go in a circle: ${loop.join(" → ")}.`);
+
+  await Course.updateOne(
+    { _id: course._id },
+    {
+      $set: {
+        courseCode: input.courseCode,
+        courseName: input.courseName,
+        creditHours: input.creditHours,
+        courseType: input.courseType,
+        facultyMajor: input.facultyMajor,
+        recommendedSemester: input.recommendedSemester,
+        offeringSeason: input.offeringSeason,
+        prerequisites,
+      },
+    },
+    { runValidators: true }
+  );
+
+  const updated = await Course.findById(course._id).select(CATALOGUE_FIELDS).populate("prerequisites", PREREQUISITE_FIELDS).lean();
+  res.json({ success: true, data: updated, error: null });
 }
 
 // DELETE /api/courses/:id — req 21 — Delete a catalogue course.
