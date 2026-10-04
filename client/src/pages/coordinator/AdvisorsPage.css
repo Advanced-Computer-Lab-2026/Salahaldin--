@@ -50,8 +50,12 @@
   overflow-wrap: anywhere;
 }
 
+.advisors-break {
+  overflow-wrap: anywhere;
+}
+
 .advisors-actions {
-  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -72,6 +76,6 @@
 
   .advisors-table .th,
   .advisors-table .tr {
-    min-width: 520px;
+    min-width: 580px;
   }
 }
