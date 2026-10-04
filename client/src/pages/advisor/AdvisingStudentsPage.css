@@ -27,3 +27,39 @@
 .tbl .tr .chip.advising-who {
   white-space: nowrap;
 }
+.advising-search {
+  flex: 1 1 320px;
+}
+
+.advising-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 16px;
+}
+
+.advising-filter-grid select {
+  width: 100%;
+  min-width: 0;
+}
+
+.advising-active {
+  padding: 14px 16px 0;
+  gap: 8px;
+}
+
+.advising-active .lbl {
+  align-self: center;
+}
+
+.advising-empty-action {
+  display: block;
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .advising-active .chip {
+    white-space: normal;
+    text-align: left;
+    line-height: 1.6;
+  }
+}
