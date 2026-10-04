@@ -336,23 +336,111 @@ async function addAdvisor(req, res) {
 
 // DELETE /api/users/advisors/:id — req 12 — Remove an advisor; keep their past actions in history.
 async function removeAdvisor(req, res) {
-  // TODO: implement — see comment above. After saving, call
-  // EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName) (req 13), like addAdvisor does.
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid advisor id");
+
+  const advisor = await User.findOne({ _id: id, role: "Advisor" })
+    .select("fullName gucEmail role isActive inAdvisingSystem")
+    .exec();
+  if (!advisor) throw httpError(404, "Advisor not found");
+  if (advisor.inAdvisingSystem !== true) {
+    throw httpError(409, "Advisor is not currently in the advising system");
+  }
+
+  // Removal changes current participation only. The User document and all
+  // assignment/schedule/request/history records remain in the database.
+  advisor.inAdvisingSystem = false;
+  await advisor.save();
+  await EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName); // req 13
+
+  res.json({
+    success: true,
+    data: {
+      advisor: {
+        id: advisor._id,
+        fullName: advisor.fullName,
+        gucEmail: advisor.gucEmail,
+        inAdvisingSystem: false,
+      },
+    },
+    error: null,
+  });
 }
 
 // PATCH /api/users/:studentId/advisor — req 14 — Assign/reassign an advising student's advisor, preserving schedule/request history.
 async function assignAdvisor(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { studentId } = req.params;
+  if (!mongoose.isValidObjectId(studentId)) throw httpError(400, "Invalid student id");
+
+  const advisorId = req.body?.advisorId;
+  if (typeof advisorId !== "string" || !mongoose.isValidObjectId(advisorId)) {
+    throw httpError(400, "advisorId must be a valid Advisor id");
+  }
+
+  const [student, advisor] = await Promise.all([
+    User.findOne({ _id: studentId, role: "AdvisingStudent" }).exec(),
+    User.findOne({ _id: advisorId, role: "Advisor" })
+      .select("fullName gucEmail role isActive inAdvisingSystem")
+      .exec(),
+  ]);
+
+  if (!student) throw httpError(404, "Advising Student not found");
+  if (!advisor) throw httpError(404, "Advisor not found");
+  if (advisor.isActive === false) throw httpError(409, "Cannot assign a deactivated Advisor");
+  if (advisor.inAdvisingSystem !== true) throw httpError(409, "Cannot assign an Advisor outside the advising system");
+
+  const previousAdvisorId = student.assignedAdvisor ? String(student.assignedAdvisor) : null;
+  if (previousAdvisorId === String(advisor._id)) {
+    throw httpError(409, "This Advisor is already assigned to the Advising Student");
+  }
+
+  const now = new Date();
+  const history = student.advisorHistory || [];
+  if (previousAdvisorId) {
+    const openEntry = [...history]
+      .reverse()
+      .find((entry) => entry.advisor && String(entry.advisor) === previousAdvisorId && !entry.unassignedAt);
+    if (openEntry) openEntry.unassignedAt = now;
+  }
+  history.push({ advisor: advisor._id, assignedAt: now });
+
+  student.assignedAdvisor = advisor._id;
+  student.advisorHistory = history;
+  await student.save();
+
+  res.json({
+    success: true,
+    data: {
+      student: {
+        id: student._id,
+        studentId: student.studentId,
+        fullName: student.fullName,
+        gucEmail: student.gucEmail,
+        assignedAdvisor: {
+          id: advisor._id,
+          fullName: advisor.fullName,
+          gucEmail: advisor.gucEmail,
+        },
+      },
+      advisorHistory: student.advisorHistory.map((entry) => ({
+        advisor: entry.advisor,
+        assignedAt: entry.assignedAt,
+        unassignedAt: entry.unassignedAt || null,
+      })),
+    },
+    error: null,
+  });
 }
 
 /**
- * GET /api/users/advisors/students — req 50 — List all Advising Students.
+ * GET /api/users/advisors/students — req 50-52 — List, search and filter all Advising Students.
  * Features: include students assigned to every Advisor, not only the caller's
  * students; include identity, academic fields, assigned Advisor, computed
  * workflow status, computed blocking step, and last update time; never expose
- * passwords or OTPs. Search/filter/detail belong to req 51-53.
+ * passwords or OTPs. Opening one student is req 53 (GET /api/users/:id).
+ * Query (all optional, combined with AND): search (student ID, name or email, req 51);
+ * advisor (an Advisor id, "me" for the caller's own students, or "unassigned"),
+ * major, advisingReason, scheduleStatus, pendingRequestType (req 52).
  */
 async function listAdvisingStudentsForAdvisor(req, res) {
   const search = param(req, "search");

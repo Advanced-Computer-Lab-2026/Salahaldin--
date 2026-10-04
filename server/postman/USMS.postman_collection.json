@@ -96,6 +96,18 @@
     {
       "key": "courseId",
       "value": ""
+    },
+    {
+      "key": "advisorId",
+      "value": ""
+    },
+    {
+      "key": "advisingStudentId",
+      "value": ""
+    },
+    {
+      "key": "assignAdvisorId",
+      "value": ""
     }
   ],
   "item": [
@@ -602,6 +614,439 @@
           ]
         },
         {
+          "name": "Remove advisor (req 12)",
+          "description": "Coordinator only. Set coordinatorEmail = coordinator.test@guc.edu.eg and advisorId = the _id of an advisor who is in the advising system (from GET /users/advisors, e.g. Salma Ibrahim). Removal only sets inAdvisingSystem to false: the account and its activity history are kept, and the advisor is emailed (req 13). Add them back with the req 11 folder to run this again.",
+          "item": [
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234). Postman keeps the cookie for the requests below."
+              }
+            },
+            {
+              "name": "Remove advisor (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/{{advisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "{{advisorId}}"
+                  ]
+                },
+                "description": "200 with { advisor: { id, fullName, gucEmail, inAdvisingSystem: false } }."
+              }
+            },
+            {
+              "name": "Remove the same advisor again -> 409 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/{{advisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "{{advisorId}}"
+                  ]
+                },
+                "description": "409 Advisor is not currently in the advising system."
+              }
+            },
+            {
+              "name": "Invalid advisor id -> 400 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "not-an-id"
+                  ]
+                },
+                "description": "400 Invalid advisor id."
+              }
+            },
+            {
+              "name": "Unknown advisor -> 404 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": "404 Advisor not found (also returned for a non-advisor user id)."
+              }
+            },
+            {
+              "name": "Login as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234). Postman keeps the cookie for the requests below."
+              }
+            },
+            {
+              "name": "Advisor cannot remove advisors -> 403 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/{{advisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "{{advisorId}}"
+                  ]
+                },
+                "description": "403 Not authorized: only the Coordinator can remove advisors."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign advisor (req 14)",
+          "description": "Coordinator only. Set advisingStudentId = an Advising Student _id (from GET /users?studentType=AdvisingStudent, e.g. Youssef Ali, who has no advisor) and assignAdvisorId = the _id of an advisor in the advising system (from GET /users/advisors). Reassigning closes the previous advisor in advisorHistory and opens a new entry; schedules and requests are not touched.",
+          "item": [
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Assign or reassign an advisor (req 14)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisorId\": \"{{assignAdvisorId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{advisingStudentId}}/advisor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{advisingStudentId}}",
+                    "advisor"
+                  ]
+                },
+                "description": "200 with { student: { id, studentId, fullName, gucEmail, assignedAdvisor }, advisorHistory: [{ advisor, assignedAt, unassignedAt }] }."
+              }
+            },
+            {
+              "name": "Same advisor again -> 409 (req 14)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisorId\": \"{{assignAdvisorId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{advisingStudentId}}/advisor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{advisingStudentId}}",
+                    "advisor"
+                  ]
+                },
+                "description": "409 This Advisor is already assigned to the Advising Student."
+              }
+            },
+            {
+              "name": "Normal Student -> 404 (req 14)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisorId\": \"{{assignAdvisorId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{normalStudentId}}/advisor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{normalStudentId}}",
+                    "advisor"
+                  ]
+                },
+                "description": "404 Advising Student not found: only Advising Students have advisors. Set normalStudentId to a Normal Student _id."
+              }
+            },
+            {
+              "name": "Missing advisorId -> 400 (req 14)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{advisingStudentId}}/advisor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{advisingStudentId}}",
+                    "advisor"
+                  ]
+                },
+                "description": "400 advisorId must be a valid Advisor id."
+              }
+            },
+            {
+              "name": "Invalid student id -> 400 (req 14)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisorId\": \"{{assignAdvisorId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/not-an-id/advisor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "not-an-id",
+                    "advisor"
+                  ]
+                },
+                "description": "400 Invalid student id."
+              }
+            },
+            {
+              "name": "Login as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Advisor cannot assign advisors -> 403 (req 14)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisorId\": \"{{assignAdvisorId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{advisingStudentId}}/advisor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{advisingStudentId}}",
+                    "advisor"
+                  ]
+                },
+                "description": "403 Not authorized: only the Coordinator assigns advisors."
+              }
+            }
+          ]
+        },
+        {
           "name": "Advisor directory (req 50)",
           "item": [
             {
@@ -622,6 +1067,251 @@
                   "query": []
                 },
                 "description": "Advisor only. Returns every Advising Student, including students assigned to other Advisors, with assigned Advisor, computed workflow status, blocking step, and last update."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search advising students (req 51)",
+          "description": "Advisor only. Searches ALL advising students (not only the Advisor own) by student ID, full name or GUC email, ignoring case. Expected results below are for the seed data (npm run seed). Response: { students: [...], total }.",
+          "item": [
+            {
+              "name": "Login as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Search by student ID (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=52-10303",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10303"
+                    }
+                  ]
+                },
+                "description": "200; seed: only Ahmed Samir."
+              }
+            },
+            {
+              "name": "Search by name, any case (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=karim",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "karim"
+                    }
+                  ]
+                },
+                "description": "200; seed: only Karim Nabil."
+              }
+            },
+            {
+              "name": "Search by email (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=farah.hesham",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "farah.hesham"
+                    }
+                  ]
+                },
+                "description": "200; seed: only Farah Hesham."
+              }
+            },
+            {
+              "name": "Student of another advisor is found (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=Layla",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "Layla"
+                    }
+                  ]
+                },
+                "description": "200; seed: Layla Mahmoud, who is assigned to Salma Ibrahim, not the logged-in advisor."
+              }
+            },
+            {
+              "name": "No match -> empty list (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=nobody-xyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "nobody-xyz"
+                    }
+                  ]
+                },
+                "description": "200 with students: [] and total: 0 (not an error)."
+              }
+            },
+            {
+              "name": "Empty search -> full list (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "200 with all advising students (10 in the seed), same as req 50."
+              }
+            },
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Coordinator cannot use this directory -> 403 (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=Ahmed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "Ahmed"
+                    }
+                  ]
+                },
+                "description": "403 Not authorized: the Coordinator searches students with GET /users?search= (req 7)."
               }
             }
           ]

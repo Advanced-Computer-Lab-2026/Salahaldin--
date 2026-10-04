@@ -4,6 +4,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
 import { advisorsApi } from '../../services/advisorsApi.js';
@@ -31,8 +32,8 @@ function lookUp(rawEmail, advisors, listStatus) {
   if (!STAFF_EMAIL.test(email)) return { kind: 'invalid', message: "Use the advisor's GUC email ending in @guc.edu.eg." };
   const advisor = advisors.find((item) => (item.gucEmail || '').toLowerCase() === email);
   if (!advisor) return { kind: 'missing' };
+  if (advisor.inAdvisingSystem) return { kind: 'inSystem', advisor };
   if (!advisor.isActive) return { kind: 'deactivated', advisor };
-  if (advisor.inAdvisingSystem) return { kind: 'already', advisor };
   return { kind: 'found', advisor };
 }
 
@@ -40,7 +41,7 @@ const COLUMNS = [
   {
     key: 'advisor',
     header: 'Advisor',
-    width: 'minmax(0, 1.6fr)',
+    width: 'minmax(0, 1.4fr)',
     sortKey: 'fullName',
     render: (advisor) => {
       const [user, domain] = splitEmail(advisor.gucEmail);
@@ -67,11 +68,11 @@ const COLUMNS = [
   {
     key: 'system',
     header: 'Advising system',
-    width: '180px',
+    width: '210px',
     sortKey: 'inAdvisingSystem',
     render: (advisor) => (
       <span className={`chip ${advisor.inAdvisingSystem ? 'green' : 'blue'}`}>
-        {advisor.inAdvisingSystem ? 'In the system' : 'Not added'}
+        {advisor.inAdvisingSystem ? 'In the system' : 'Not in the system'}
       </span>
     )
   }
@@ -128,14 +129,18 @@ function LookupResult({ result }) {
       </div>
     );
   }
-  if (result.kind === 'already') {
+  if (result.kind === 'inSystem') {
     return (
       <div className="alert warn">
-        <i className="ic ic-check lg" aria-hidden="true" />
+        <i className="ic ic-user lg" aria-hidden="true" />
         <div className="col" style={{ gap: 8, minWidth: 0 }}>
-          <b className="px">Already added</b>
+          <b className="px">In the advising system</b>
           <span className="advisors-name">{result.advisor.fullName}</span>
-          <span>This advisor is already in the advising system.</span>
+          <span>
+            {result.advisor.isActive
+              ? 'You can remove this advisor from the advising system.'
+              : 'This account is deactivated. You can still remove it from the advising system.'}
+          </span>
         </div>
       </div>
     );
@@ -161,6 +166,9 @@ export default function AdvisorsPage() {
   const [email, setEmail] = useState('');
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
+  const [confirming, setConfirming] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
   const [toast, setToast] = useState('');
 
   useEffect(() => {
@@ -201,8 +209,21 @@ export default function AdvisorsPage() {
       current.sortBy === key ? { sortBy: key, sortDir: current.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: 'asc' }
     );
 
+  const setSystemFlag = (id, inAdvisingSystem) =>
+    setList((prev) => ({
+      ...prev,
+      data: prev.data.map((item) => (item.id === id ? { ...item, inAdvisingSystem } : item))
+    }));
+
+  const focusEmail = () => requestAnimationFrame(() => document.getElementById('advisor-email')?.focus());
+
   const changeEmail = (event) => {
     setEmail(event.target.value);
+    setAddError('');
+  };
+
+  const pickAdvisor = (advisor) => {
+    setEmail(advisor.gucEmail);
     setAddError('');
   };
 
@@ -219,12 +240,10 @@ export default function AdvisorsPage() {
     setAddError('');
     try {
       await advisorsApi.add(advisor.gucEmail);
-      setList((prev) => ({
-        ...prev,
-        data: prev.data.map((item) => (item.id === advisor.id ? { ...item, inAdvisingSystem: true } : item))
-      }));
+      setSystemFlag(advisor.id, true);
       setEmail('');
       setToast(`${advisor.fullName} was added to the advising system.`);
+      focusEmail();
     } catch (err) {
       setAddError(err.message);
     } finally {
@@ -232,22 +251,54 @@ export default function AdvisorsPage() {
     }
   };
 
+  const askRemove = () => {
+    if (result.kind !== 'inSystem') return;
+    setRemoveError('');
+    setConfirming(result.advisor);
+  };
+
+  const closeConfirm = useCallback(() => {
+    setConfirming(null);
+    setRemoveError('');
+  }, []);
+
+  const removeAdvisor = async () => {
+    if (!confirming || removing) return;
+    const advisor = confirming;
+    setRemoving(true);
+    setRemoveError('');
+    try {
+      await advisorsApi.remove(advisor.id);
+      setSystemFlag(advisor.id, false);
+      setConfirming(null);
+      setEmail('');
+      setAddError('');
+      setToast(`${advisor.fullName} was removed from the advising system. Their past actions stay in the activity history.`);
+      focusEmail();
+    } catch (err) {
+      setRemoveError(err.message);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const closeToast = useCallback(() => setToast(''), []);
   const isReady = list.status === 'ready';
   const hasFilters = Boolean(search.trim()) || systemFilter !== 'all';
+  const busy = adding || removing;
 
   return (
     <Shell
       path={['COORDINATOR', 'ADVISORS']}
       backTo="/"
-      tip="Type an advisor's GUC email. Their name shows up before you add them."
+      tip="Pick an advisor from the list, or type their GUC email, to add or remove them."
       keybar={[
         { label: 'ROLE', value: 'Coordinator' },
         { label: 'IN SYSTEM', value: isReady ? `${inSystemCount} advisors` : '–' },
-        { label: 'HELP', value: 'Only existing advisor accounts can be added' }
+        { label: 'HELP', value: 'Removing an advisor keeps their past actions in the activity history' }
       ]}
     >
-      <PageHead title="Advisors" subtitle="Add advisors to the advising system using their GUC email." />
+      <PageHead title="Advisors" subtitle="Add or remove advisors in the advising system using their GUC email." />
       <PeopleTabs />
 
       <div className="advisors-layout">
@@ -284,7 +335,7 @@ export default function AdvisorsPage() {
             >
               <option value="all">All advisors</option>
               <option value="in">In the system</option>
-              <option value="out">Not added</option>
+              <option value="out">Not in the system</option>
             </Field>
           </div>
 
@@ -311,6 +362,9 @@ export default function AdvisorsPage() {
               columns={COLUMNS}
               rows={isReady ? shown : []}
               getRowKey={(advisor) => advisor.id}
+              onRowClick={pickAdvisor}
+              getRowLabel={(advisor) => `Select ${advisor.fullName}`}
+              selectedKey={result.advisor?.id}
               sort={sort}
               onSort={changeSort}
               loading={list.status === 'loading'}
@@ -324,9 +378,9 @@ export default function AdvisorsPage() {
           )}
         </Window>
 
-        <Window title="ADD_ADVISOR.EXE" icon="user" bodyClassName="win-b">
+        <Window title="MANAGE_ADVISOR.EXE" icon="user" bodyClassName="win-b">
           <form className="col advisors-form" onSubmit={addAdvisor} noValidate>
-            <p style={{ margin: 0 }}>Add an advisor to the advising system using their GUC email.</p>
+            <p style={{ margin: 0 }}>Add or remove an advisor using their GUC email. Type it, or pick the advisor from the list.</p>
             <Field
               id="advisor-email"
               label="Advisor's GUC email"
@@ -356,18 +410,63 @@ export default function AdvisorsPage() {
             )}
 
             <div className="row advisors-actions">
-              <button type="button" className="btn" onClick={clearEmail} disabled={!email || adding}>
-                <i className="ic ic-x" aria-hidden="true" />
+              <button type="button" className="btn" onClick={clearEmail} disabled={!email || busy}>
                 Clear
               </button>
-              <button type="submit" className="btn pri" disabled={result.kind !== 'found' || adding}>
+              <span className="sp" />
+              <button type="button" className="btn dan" onClick={askRemove} disabled={result.kind !== 'inSystem' || busy}>
+                <i className="ic ic-x" aria-hidden="true" />
+                Remove
+              </button>
+              <button type="submit" className="btn pri" disabled={result.kind !== 'found' || busy}>
                 <i className="ic ic-plus" aria-hidden="true" />
-                {adding ? 'Adding…' : 'Add advisor'}
+                {adding ? 'Adding…' : 'Add'}
               </button>
             </div>
           </form>
         </Window>
       </div>
+
+      {confirming && (
+        <Modal title="Remove advisor?" icon="warn" onClose={closeConfirm} busy={removing}>
+          <dl className="dl">
+            <dt>Advisor</dt>
+            <dd>{confirming.fullName}</dd>
+            <dt>GUC email</dt>
+            <dd className="advisors-break">{confirming.gucEmail}</dd>
+          </dl>
+          <div className="alert warn">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col" style={{ gap: 6 }}>
+              <b className="px">What happens</b>
+              <span>
+                {confirming.fullName} will no longer be in the advising system. Their previous actions stay in the schedule activity
+                history.
+              </span>
+            </div>
+          </div>
+          {removeError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">Could not remove the advisor</b>
+                <span>{removeError}</span>
+                <span>Nothing was changed.</span>
+              </div>
+            </div>
+          )}
+          <div className="row advisors-actions">
+            <button type="button" className="btn" onClick={closeConfirm} disabled={removing} data-autofocus>
+              Cancel
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn dan" onClick={removeAdvisor} disabled={removing}>
+              <i className="ic ic-x" aria-hidden="true" />
+              {removing ? 'Removing…' : 'Remove advisor'}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       <Toast message={toast} onClose={closeToast} />
     </Shell>
