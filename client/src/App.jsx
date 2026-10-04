@@ -10,6 +10,7 @@ import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
+import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 
 
 function HomeRedirect() {
@@ -72,6 +73,30 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <NewOfferingPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/history"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/history"
+        element={
+          <RequireRole roles={['advisor']}>
+            <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/history"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <AcademicHistoryPage />
           </RequireRole>
         }
       />
