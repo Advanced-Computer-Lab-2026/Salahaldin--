@@ -15,6 +15,16 @@
 
 const mongoose = require("mongoose");
 const Course = require("../models/Course");
+const CourseOffering = require("../models/CourseOffering");
+const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const NormalStudentSchedule = require("../models/NormalStudentSchedule");
+const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const TranscriptEntry = require("../models/TranscriptEntry");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
+const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const ExitExamRequest = require("../models/ExitExamRequest");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const GraduationPlan = require("../models/GraduationPlan");
 
 const COURSE_TYPES = ["Core", "Elective", "Huma"];
 const MAJORS = ["CS", "DMET"];
@@ -293,10 +303,56 @@ async function updateCourse(req, res) {
   res.json({ success: true, data: updated, error: null });
 }
 
+// Every place another record points at a course. A course that is still used by any of them can't be
+// deleted (req 21): transcripts, schedules, offerings or requests would be left pointing at a course that
+// no longer exists. [label, model, filter]
+const COURSE_REFERENCES = [
+  ["course offering(s)", CourseOffering, (id) => ({ course: id })],
+  ["schedule template(s)", StandardScheduleTemplate, (id) => ({ "courses.course": id })],
+  ["normal student schedule(s)", NormalStudentSchedule, (id) => ({ "courses.course": id })],
+  ["advising student schedule(s)", AdvisingStudentSchedule, (id) => ({ "courses.course": id })],
+  ["transcript entr(ies)", TranscriptEntry, (id) => ({ course: id })],
+  ["slot-change request(s)", SlotChangeRequest, (id) => ({ course: id })],
+  ["mandatory-course removal request(s)", MandatoryCourseRemovalRequest, (id) => ({ course: id })],
+  ["exit-exam request(s)", ExitExamRequest, (id) => ({ course: id })],
+  ["extra-hours request(s)", ExtraHoursRequest, (id) => ({ $or: [{ "courses.course": id }, { "itemizedCost.course": id }] })],
+  ["graduation plan(s)", GraduationPlan, (id) => ({ $or: [{ "courseAssignments.course": id }, { exitExamCourse: id }] })],
+];
+
+// Lists everything that still uses the course, e.g. ["prerequisite of CSEN 401, CSEN 503", "2 course offering(s)"].
+async function findCourseUsage(courseId) {
+  const [dependents, ...counts] = await Promise.all([
+    Course.find({ prerequisites: courseId }).select("courseCode").sort({ courseCode: 1 }).lean(),
+    ...COURSE_REFERENCES.map(([, Model, filter]) => Model.countDocuments(filter(courseId))),
+  ]);
+  const uses = [];
+  if (dependents.length > 0) uses.push(`prerequisite of ${dependents.map((c) => c.courseCode).join(", ")}`);
+  COURSE_REFERENCES.forEach(([label], i) => {
+    if (counts[i] > 0) uses.push(`${counts[i]} ${label}`);
+  });
+  return uses;
+}
+
 // DELETE /api/courses/:id — req 21 — Delete a catalogue course.
+// Only a course that nothing uses can be deleted; otherwise 409 says exactly where it is still used.
 async function deleteCourse(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid course id");
+
+  const course = await Course.findById(id).select("courseCode courseName").lean();
+  if (!course) throw httpError(404, "Course not found");
+
+  const uses = await findCourseUsage(course._id);
+  if (uses.length > 0) {
+    throw httpError(
+      409,
+      `${course.courseCode} can't be deleted because it is still in use: ${uses.join("; ")}. ` +
+        "Remove those uses first (for a prerequisite, update the other course with req 20)."
+    );
+  }
+
+  await Course.deleteOne({ _id: course._id });
+  res.json({ success: true, data: { id: course._id, courseCode: course.courseCode, courseName: course.courseName }, error: null });
 }
 
 // POST /api/courses/import — req 128 — Validate + bulk upsert courses from a CSV; reject the whole file if any row is invalid.
