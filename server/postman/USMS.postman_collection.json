@@ -1315,6 +1315,334 @@
               }
             }
           ]
+        },
+        {
+          "name": "Filter advising students (req 52)",
+          "description": "Advisor only. Filters: advisor (an Advisor id, \"me\" or \"unassigned\"), major (CS|DMET), advisingReason, scheduleStatus, pendingRequestType (Slot Change|Extra Hours|Mandatory Course Removal|Exit Exam|Graduation Plan). They combine with AND and with search (req 51); leave them out to clear. Expected results are for the seed data, logged in as advisorEmail = nour.hassan.test@guc.edu.eg.",
+          "item": [
+            {
+              "name": "Login as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "My assigned students: advisor=me (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?advisor=me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "me"
+                    }
+                  ]
+                },
+                "description": "200; seed (Nour Hassan): Mariam Adel."
+              }
+            },
+            {
+              "name": "Unassigned students (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?advisor=unassigned",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "unassigned"
+                    }
+                  ]
+                },
+                "description": "200; seed: Youssef Ali."
+              }
+            },
+            {
+              "name": "By major (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?major=DMET",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "major",
+                      "value": "DMET"
+                    }
+                  ]
+                },
+                "description": "200; seed: Farah Hesham, Karim Nabil, Mariam Adel, Nada Khaled."
+              }
+            },
+            {
+              "name": "By advising reason (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?advisingReason=Probation",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisingReason",
+                      "value": "Probation"
+                    }
+                  ]
+                },
+                "description": "200; seed: Nada Khaled, Youssef Ali."
+              }
+            },
+            {
+              "name": "By schedule status (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?scheduleStatus=Processed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "scheduleStatus",
+                      "value": "Processed"
+                    }
+                  ]
+                },
+                "description": "200; seed: Karim Nabil."
+              }
+            },
+            {
+              "name": "By pending request type (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?pendingRequestType=Slot Change",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "pendingRequestType",
+                      "value": "Slot Change"
+                    }
+                  ]
+                },
+                "description": "200; seed: Nada Khaled (pending slot-change request)."
+              }
+            },
+            {
+              "name": "Combined filters (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?major=CS&advisingReason=More Than Two Failed Courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "major",
+                      "value": "CS"
+                    },
+                    {
+                      "key": "advisingReason",
+                      "value": "More Than Two Failed Courses"
+                    }
+                  ]
+                },
+                "description": "200; seed: Omar Tamer, Salma Yasser."
+              }
+            },
+            {
+              "name": "Filters + search (req 51 + 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?major=DMET&search=karim",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "major",
+                      "value": "DMET"
+                    },
+                    {
+                      "key": "search",
+                      "value": "karim"
+                    }
+                  ]
+                },
+                "description": "200; seed: Karim Nabil."
+              }
+            },
+            {
+              "name": "Invalid filter value -> 400 (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?major=MET",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "major",
+                      "value": "MET"
+                    }
+                  ]
+                },
+                "description": "400 listing the allowed values (CS, DMET)."
+              }
+            },
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Coordinator cannot use this directory -> 403 (req 52)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?major=DMET",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "major",
+                      "value": "DMET"
+                    }
+                  ]
+                },
+                "description": "403 Not authorized: the Coordinator filters students with GET /users (req 8)."
+              }
+            }
+          ]
         }
       ]
     },

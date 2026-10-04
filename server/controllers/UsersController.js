@@ -20,11 +20,22 @@ const WalletTransaction = require("../models/WalletTransaction");
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
 const EmailService = require("../services/EmailService");
+const {
+  PENDING_REQUEST_TYPES,
+  findStudentIdsByPendingRequestType,
+} = require("../services/AdvisorDirectoryService");
 
 const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
 const STUDENT_TYPE_LABEL = { NormalStudent: "Normal", AdvisingStudent: "Advising" };
 const MAJORS = ["CS", "DMET"];
 const STANDINGS = ["Good Academic Standing", "Probation"];
+const ADVISING_REASONS = [
+  "Probation",
+  "More Than Two Failed Courses",
+  "Unattended Courses",
+  "Undeclared Major",
+  "Transfer",
+];
 const ACCOUNT_STATUSES = ["active", "inactive"];
 const SORT_FIELDS = ["fullName", "studentId", "currentSemester", "workflowStatus", "lastUpdate"];
 const MAX_PAGE_SIZE = 100;
@@ -422,18 +433,49 @@ async function assignAdvisor(req, res) {
 }
 
 /**
- * GET /api/users/advisors/students — req 50 — List all Advising Students.
+ * GET /api/users/advisors/students — req 50-52 — List, search and filter all Advising Students.
  * Features: include students assigned to every Advisor, not only the caller's
  * students; include identity, academic fields, assigned Advisor, computed
  * workflow status, computed blocking step, and last update time; never expose
- * passwords or OTPs. Search/filter/detail belong to req 51-53.
+ * passwords or OTPs. Opening one student is req 53 (GET /api/users/:id).
+ * Query (all optional, combined with AND): search (student ID, name or email, req 51);
+ * advisor (an Advisor id, "me" for the caller's own students, or "unassigned"),
+ * major, advisingReason, scheduleStatus, pendingRequestType (req 52).
  */
 async function listAdvisingStudentsForAdvisor(req, res) {
   const search = param(req, "search");
+  const advisor = param(req, "advisor");
+  const major = oneOf(param(req, "major"), MAJORS, "major");
+  const advisingReason = oneOf(param(req, "advisingReason"), ADVISING_REASONS, "advisingReason");
+  const scheduleStatus = oneOf(
+    param(req, "scheduleStatus"),
+    WorkflowStatusService.ADVISING_STATUSES,
+    "scheduleStatus"
+  );
+  const pendingRequestType = oneOf(
+    param(req, "pendingRequestType"),
+    PENDING_REQUEST_TYPES,
+    "pendingRequestType"
+  );
+
   const query = { role: "AdvisingStudent" };
   if (search) {
     const pattern = new RegExp(escapeRegex(search), "i");
     query.$or = [{ studentId: pattern }, { fullName: pattern }, { gucEmail: pattern }];
+  }
+  if (major) query.major = major;
+  if (advisingReason) query.advisingReason = advisingReason;
+
+  if (advisor === "me" || advisor === "mine") query.assignedAdvisor = req.user._id;
+  else if (advisor === "unassigned") query.assignedAdvisor = null;
+  else if (advisor) {
+    if (!mongoose.isValidObjectId(advisor)) throw httpError(400, 'advisor must be an Advisor id, "me", or "unassigned"');
+    query.assignedAdvisor = advisor;
+  }
+
+  if (pendingRequestType) {
+    const studentIds = await findStudentIdsByPendingRequestType(pendingRequestType);
+    query._id = { $in: studentIds };
   }
 
   const students = await User.find(query)
@@ -443,10 +485,11 @@ async function listAdvisingStudentsForAdvisor(req, res) {
     .lean();
 
   const workflow = await WorkflowStatusService.computeForStudents(students);
-  const rows = students.map((student) => ({
+  let rows = students.map((student) => ({
     ...studentRow(student, workflow.get(String(student._id))),
     advisingReason: student.advisingReason || null,
   }));
+  if (scheduleStatus) rows = rows.filter((row) => row.workflowStatus === scheduleStatus);
 
   res.json({
     success: true,
