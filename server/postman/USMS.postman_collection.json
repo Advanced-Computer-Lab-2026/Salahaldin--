@@ -96,6 +96,10 @@
     {
       "key": "courseId",
       "value": ""
+    },
+    {
+      "key": "advisorId",
+      "value": ""
     }
   ],
   "item": [
@@ -597,6 +601,171 @@
                   ]
                 },
                 "description": "Coordinator only. Send an existing Advisor's valid @guc.edu.eg email. Expect the Advisor's full name, email, and inAdvisingSystem=true. Invalid email, missing account, wrong role, and duplicate membership are rejected. Also emails the advisor (req 13; skipped when Gmail is not configured). A deactivated advisor account gets 409."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove advisor (req 12)",
+          "description": "Coordinator only. Set coordinatorEmail = coordinator.test@guc.edu.eg and advisorId = the _id of an advisor who is in the advising system (from GET /users/advisors, e.g. Salma Ibrahim). Removal only sets inAdvisingSystem to false: the account and its activity history are kept, and the advisor is emailed (req 13). Add them back with the req 11 folder to run this again.",
+          "item": [
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234). Postman keeps the cookie for the requests below."
+              }
+            },
+            {
+              "name": "Remove advisor (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/{{advisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "{{advisorId}}"
+                  ]
+                },
+                "description": "200 with { advisor: { id, fullName, gucEmail, inAdvisingSystem: false } }."
+              }
+            },
+            {
+              "name": "Remove the same advisor again -> 409 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/{{advisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "{{advisorId}}"
+                  ]
+                },
+                "description": "409 Advisor is not currently in the advising system."
+              }
+            },
+            {
+              "name": "Invalid advisor id -> 400 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "not-an-id"
+                  ]
+                },
+                "description": "400 Invalid advisor id."
+              }
+            },
+            {
+              "name": "Unknown advisor -> 404 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": "404 Advisor not found (also returned for a non-advisor user id)."
+              }
+            },
+            {
+              "name": "Login as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234). Postman keeps the cookie for the requests below."
+              }
+            },
+            {
+              "name": "Advisor cannot remove advisors -> 403 (req 12)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/{{advisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "{{advisorId}}"
+                  ]
+                },
+                "description": "403 Not authorized: only the Coordinator can remove advisors."
               }
             }
           ]

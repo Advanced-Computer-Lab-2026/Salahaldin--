@@ -325,9 +325,35 @@ async function addAdvisor(req, res) {
 
 // DELETE /api/users/advisors/:id — req 12 — Remove an advisor; keep their past actions in history.
 async function removeAdvisor(req, res) {
-  // TODO: implement — see comment above. After saving, call
-  // EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName) (req 13), like addAdvisor does.
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid advisor id");
+
+  const advisor = await User.findOne({ _id: id, role: "Advisor" })
+    .select("fullName gucEmail role isActive inAdvisingSystem")
+    .exec();
+  if (!advisor) throw httpError(404, "Advisor not found");
+  if (advisor.inAdvisingSystem !== true) {
+    throw httpError(409, "Advisor is not currently in the advising system");
+  }
+
+  // Removal changes current participation only. The User document and all
+  // assignment/schedule/request/history records remain in the database.
+  advisor.inAdvisingSystem = false;
+  await advisor.save();
+  await EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName); // req 13
+
+  res.json({
+    success: true,
+    data: {
+      advisor: {
+        id: advisor._id,
+        fullName: advisor.fullName,
+        gucEmail: advisor.gucEmail,
+        inAdvisingSystem: false,
+      },
+    },
+    error: null,
+  });
 }
 
 // PATCH /api/users/:studentId/advisor — req 14 — Assign/reassign an advising student's advisor, preserving schedule/request history.
