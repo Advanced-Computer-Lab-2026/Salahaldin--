@@ -1070,6 +1070,251 @@
               }
             }
           ]
+        },
+        {
+          "name": "Search advising students (req 51)",
+          "description": "Advisor only. Searches ALL advising students (not only the Advisor own) by student ID, full name or GUC email, ignoring case. Expected results below are for the seed data (npm run seed). Response: { students: [...], total }.",
+          "item": [
+            {
+              "name": "Login as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Search by student ID (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=52-10303",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10303"
+                    }
+                  ]
+                },
+                "description": "200; seed: only Ahmed Samir."
+              }
+            },
+            {
+              "name": "Search by name, any case (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=karim",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "karim"
+                    }
+                  ]
+                },
+                "description": "200; seed: only Karim Nabil."
+              }
+            },
+            {
+              "name": "Search by email (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=farah.hesham",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "farah.hesham"
+                    }
+                  ]
+                },
+                "description": "200; seed: only Farah Hesham."
+              }
+            },
+            {
+              "name": "Student of another advisor is found (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=Layla",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "Layla"
+                    }
+                  ]
+                },
+                "description": "200; seed: Layla Mahmoud, who is assigned to Salma Ibrahim, not the logged-in advisor."
+              }
+            },
+            {
+              "name": "No match -> empty list (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=nobody-xyz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "nobody-xyz"
+                    }
+                  ]
+                },
+                "description": "200 with students: [] and total: 0 (not an error)."
+              }
+            },
+            {
+              "name": "Empty search -> full list (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "200 with all advising students (10 in the seed), same as req 50."
+              }
+            },
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Coordinator cannot use this directory -> 403 (req 51)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=Ahmed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "Ahmed"
+                    }
+                  ]
+                },
+                "description": "403 Not authorized: the Coordinator searches students with GET /users?search= (req 7)."
+              }
+            }
+          ]
         }
       ]
     },
