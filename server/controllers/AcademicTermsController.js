@@ -72,9 +72,11 @@ async function createTerm(req, res) {
 }
 
 // GET /api/academicTerms — no req # — List terms.
+// Every logged-in user can read the terms: the term pickers (offerings, schedules, history) need them.
+// Newest term first (by start date, then year), so the latest term is at the top of a dropdown.
 async function listTerms(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const terms = await AcademicTerm.find().sort({ termStart: -1, year: -1 }).lean();
+  res.json({ success: true, data: terms, error: null });
 }
 
 // PATCH /api/academicTerms/:id — req 17 — Update a term's dates.
