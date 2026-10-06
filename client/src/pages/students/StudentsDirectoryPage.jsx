@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -232,7 +232,6 @@ export default function StudentsDirectoryPage() {
   return (
     <Shell
       path={[roleSegment, 'STUDENTS']}
-      backTo="/"
       tip="Search or filter the list, then pick a student to see their details."
       keybar={[
         { label: 'STATUS', value: 'Computed from completed workflow actions' },
@@ -284,7 +283,7 @@ export default function StudentsDirectoryPage() {
               {(options?.advisors || []).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.fullName}
-                  {a.inAdvisingSystem ? '' : ' (removed)'}
+                  {a.inAdvisingSystem ? '' : ' (not in advising system)'}
                 </option>
               ))}
             </SelectField>
@@ -454,12 +453,23 @@ export default function StudentsDirectoryPage() {
 }
 
 function StudentDetail({ student }) {
+  const { user } = useAuth();
+  // The academic history page (req 54) exists for advising students and is open to Coordinators here.
+  const canOpenHistory = user?.role === 'Coordinator' && student.role === 'AdvisingStudent';
+
   return (
     <div className="col" style={{ gap: 16 }}>
       <div className="row wrap" style={{ gap: 12 }}>
         <h2 className="h2">{student.fullName}</h2>
         <span className={`chip plain ${student.studentType === 'Normal' ? 'blue' : 'amber'}`}>{student.studentType} student</span>
         <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
+        <span className="sp" />
+        {canOpenHistory && (
+          <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
+            <i className="ic ic-book" aria-hidden="true" />
+            Academic history
+          </Link>
+        )}
       </div>
 
       <div className="g2">
