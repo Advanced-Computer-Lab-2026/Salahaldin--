@@ -7,6 +7,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
+import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
@@ -81,6 +82,22 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId"
+        element={
+          <RequireRole roles={['advisor']}>
+            <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/advising"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <AdvisingDetailsPage />
           </RequireRole>
         }
       />
