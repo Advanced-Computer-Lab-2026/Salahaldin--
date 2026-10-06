@@ -1655,6 +1655,1649 @@
       ]
     },
     {
+      "name": "academicTerms",
+      "item": [
+        {
+          "name": "Update term (req 17)",
+          "description": "Administrator only. Run top to bottom: log in as Administrator, the setup request creates a fresh term (updateTermId), then the 200 partial update, the 400/404/409 checks, the 403 check for every other role and the 401 check with no session. The 409 check needs the seed data (Winter 2026).",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session; Postman keeps the cookie for the requests below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Setup: create a term to update",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{updateTermYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{updateTermYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{updateTermYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{updateTermYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{updateTermYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{updateTermYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{updateTermYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "201. Creates a Spring term in a random year (2100-2999) and saves its id as updateTermId, so this folder does not depend on the req 16 run."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const year = 2100 + Math.floor(Math.random() * 900);",
+                      "pm.collectionVariables.set('updateTermYear', year);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.collectionVariables.set('updateTermId', pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update the two deadlines only (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{updateTermYear}}-03-15T00:00:00.000Z\",\n  \"notATermField\": \"ignored\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "200 with the updated term. Fields left out keep their stored values; notATermField is ignored, not stored."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Sent dates are updated, the rest unchanged', () => { const y=pm.collectionVariables.get('updateTermYear'); const d=pm.response.json().data; const expected={termStart:y+'-02-06T00:00:00.000Z',termEnd:y+'-06-19T00:00:00.000Z',teachingStart:y+'-02-13T00:00:00.000Z',teachingEnd:y+'-05-27T00:00:00.000Z',advisingDeadline:y+'-03-10T00:00:00.000Z',normalSwapDeadline:y+'-03-15T00:00:00.000Z'}; Object.keys(expected).forEach(k => pm.expect(d[k], k).to.eql(expected[k])); pm.expect(d._id).to.eql(pm.collectionVariables.get('updateTermId')); pm.expect(d.year).to.eql(Number(y)); pm.expect(d.season).to.eql('Spring'); });",
+                      "pm.test('Unknown fields are not stored', () => pm.expect(pm.response.json().data).to.not.have.property('notATermField'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Malformed id -> 400 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "not-an-id"
+                  ]
+                },
+                "description": "400: Invalid academic term id."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names Invalid academic term id', () => pm.expect(pm.response.json().error).to.include('Invalid academic term id'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown id -> 404 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/000000000000000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "000000000000000000000000"
+                  ]
+                },
+                "description": "404: no term has this id."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names not found', () => pm.expect(pm.response.json().error).to.include('not found'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "No updatable field -> 400 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notATermField\": \"ignored\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "400: the body has none of year, season or the six dates."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names Send at least one of', () => pm.expect(pm.response.json().error).to.include('Send at least one of'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Clearing a date -> 400 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"termStart\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "400: termStart cannot be empty. A date can be changed but not cleared."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names termStart', () => pm.expect(pm.response.json().error).to.include('termStart'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid date string -> 400 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"teachingStart\": \"not-a-date\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "400: teachingStart is not a valid date."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names teachingStart', () => pm.expect(pm.response.json().error).to.include('teachingStart'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "teachingEnd after the stored termEnd -> 400 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"teachingEnd\": \"{{updateTermYear}}-07-15T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "400: the order rules are checked against the stored dates too (termEnd is still June 19)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names teachingEnd', () => pm.expect(pm.response.json().error).to.include('teachingEnd'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Rename to an existing term -> 409 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": 2026,\n  \"season\": \"Winter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "409: Winter 2026 already exists in the seed data."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names already exists', () => pm.expect(pm.response.json().error).to.include('already exists'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as NormalStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a NormalStudent session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update term as NormalStudent -> 403 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "403: only the Administrator may update a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as AdvisingStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a AdvisingStudent session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update term as AdvisingStudent -> 403 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "403: only the Administrator may update a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update term as Advisor -> 403 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "403: only the Administrator may update a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update term as Coordinator -> 403 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "403: only the Administrator may update a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update term with no session -> 401 (req 17)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advisingDeadline\": \"{{updateTermYear}}-03-10T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms/{{updateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms",
+                    "{{updateTermId}}"
+                  ]
+                },
+                "description": "401: cookies are disabled for this request, so there is no session."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "disableCookies": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create term (req 16)",
+          "description": "Administrator only. Run the folder top to bottom: log in as Administrator, create a term (201), then the 400/409 checks, the 403 check for every other role and the 401 check with no session. Fill the *Email/*Password collection variables first (seed password: usms1234).",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables (seed: admin.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create a term with all six dates (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\",\n  \"notATermField\": \"ignored\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "201 with the saved term. The pre-request script picks a random unused year (2100-2999) into termYear so this folder can be rerun without reseeding; the requests below reuse it. notATermField is ignored, not stored."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const year = 2100 + Math.floor(Math.random() * 900);",
+                      "pm.collectionVariables.set('termYear', year);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('All six dates stored as sent', () => { const y=pm.collectionVariables.get('termYear'); const d=pm.response.json().data; const sent={termStart:y+'-02-06T00:00:00.000Z',termEnd:y+'-06-19T00:00:00.000Z',teachingStart:y+'-02-13T00:00:00.000Z',teachingEnd:y+'-05-27T00:00:00.000Z',advisingDeadline:y+'-02-25T00:00:00.000Z',normalSwapDeadline:y+'-03-02T00:00:00.000Z'}; Object.keys(sent).forEach(k => pm.expect(d[k], k).to.eql(sent[k])); pm.expect(d.year).to.eql(Number(y)); pm.expect(d.season).to.eql('Spring'); pm.expect(d._id).to.be.a('string'); });",
+                      "pm.test('Unknown fields are not stored', () => pm.expect(pm.response.json().data).to.not.have.property('notATermField'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Missing a required date -> 400 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "400: advisingDeadline is required. Every one of the six dates is required."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names advisingDeadline', () => pm.expect(pm.response.json().error).to.include('advisingDeadline'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid date string -> 400 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"not-a-date\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "400: teachingStart is not a valid date."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names teachingStart', () => pm.expect(pm.response.json().error).to.include('teachingStart'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "termStart after termEnd -> 400 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-07-01T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "400: termEnd must be after termStart."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names termStart', () => pm.expect(pm.response.json().error).to.include('termStart'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "teachingEnd after termEnd -> 400 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-07-15T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "400: teachingEnd must be on or before termEnd."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names teachingEnd', () => pm.expect(pm.response.json().error).to.include('teachingEnd'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Duplicate term -> 409 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "409: the same year + season was just created above. Run the 201 request first."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names already exists', () => pm.expect(pm.response.json().error).to.include('already exists'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as NormalStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a NormalStudent session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create term as NormalStudent -> 403 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "403: only the Administrator may create a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as AdvisingStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a AdvisingStudent session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create term as AdvisingStudent -> 403 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "403: only the Administrator may create a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create term as Advisor -> 403 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "403: only the Administrator may create a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create term as Coordinator -> 403 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "403: only the Administrator may create a term."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create term with no session -> 401 (req 16)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"year\": {{termYear}},\n  \"season\": \"Spring\",\n  \"termStart\": \"{{termYear}}-02-06T00:00:00.000Z\",\n  \"termEnd\": \"{{termYear}}-06-19T00:00:00.000Z\",\n  \"teachingStart\": \"{{termYear}}-02-13T00:00:00.000Z\",\n  \"teachingEnd\": \"{{termYear}}-05-27T00:00:00.000Z\",\n  \"advisingDeadline\": \"{{termYear}}-02-25T00:00:00.000Z\",\n  \"normalSwapDeadline\": \"{{termYear}}-03-02T00:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "401: cookies are disabled for this request, so there is no session."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "disableCookies": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "courses",
       "item": [
         {
