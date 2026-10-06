@@ -24,7 +24,7 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get("/:studentId", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getAcademicHistory); // req 54 — Completed (from TranscriptEntry) + current (from live schedule) + remaining (catalogue minus completed) — all computed on read.
+router.get("/:studentId", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getAcademicHistory); // req 54 — All attempts; current processed courses; remaining excludes passed/current courses.
 router.get("/:studentId/:year", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getTranscriptForYear); // req 55 — One attended academic year's results.
 router.get("/:studentId/:year/download", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.downloadTranscript); // req 56 — PDF export.
 
