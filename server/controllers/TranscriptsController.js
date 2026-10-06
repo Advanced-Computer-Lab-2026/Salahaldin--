@@ -17,6 +17,7 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const AcademicRecordsService = require("../services/AcademicRecordsService");
 const PdfService = require("../services/PdfService");
+const AcademicHistoryService = require("../services/AcademicHistoryService");
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -42,10 +43,12 @@ function requestedYear(req) {
   return Number(year);
 }
 
-// GET /api/transcripts/:studentId — req 54 — Completed (from TranscriptEntry) + current (from live schedule) + remaining (catalogue minus completed) — all computed on read.
+// GET /api/transcripts/:studentId — req 54 — All attempts, current processed courses,
+// and major catalogue courses excluding completed/in-progress courses, computed on read.
 async function getAcademicHistory(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await authorizedStudent(req);
+  const data = await AcademicHistoryService.buildHistory(student);
+  res.json({ success: true, data, error: null });
 }
 
 // GET /api/transcripts/:studentId/:year — req 55 — One attended academic year's results.
