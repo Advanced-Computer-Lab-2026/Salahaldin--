@@ -16,12 +16,19 @@
 
 const mongoose = require("mongoose");
 const ScheduleReadService = require("../services/ScheduleReadService");
+const ScheduleViewService = require("../services/ScheduleViewService");
 const PdfService = require("../services/PdfService");
 
 // GET /api/normalSchedules/:studentId — req 31,32,33 — Weekly schedule, registered courses, credit hours.
+// Optional query: ?academicTermId=<id> (defaults to the student's latest term).
 async function getSchedule(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await ScheduleViewService.getWeeklySchedule({
+    viewer: req.user,
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+    kind: "normal",
+  });
+  res.status(200).json({ success: true, data, error: null });
 }
 
 // GET /api/normalSchedules/:studentId/swap-eligible-groups — req 34 — Groups whose course-code set exactly matches this student's.

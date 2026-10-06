@@ -16,12 +16,19 @@
 
 const mongoose = require("mongoose");
 const ScheduleReadService = require("../services/ScheduleReadService");
+const ScheduleViewService = require("../services/ScheduleViewService");
 const PdfService = require("../services/PdfService");
 
 // GET /api/advisingSchedules/:studentId — req 31,54 — Current draft/ready/processed schedule.
+// Optional query: ?academicTermId=<id> (defaults to the student's latest term).
 async function getSchedule(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await ScheduleViewService.getWeeklySchedule({
+    viewer: req.user,
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+    kind: "advising",
+  });
+  res.status(200).json({ success: true, data, error: null });
 }
 
 // POST /api/advisingSchedules/:studentId — req 62 — Open a new draft, showing any submitted SchedulingPreference.
