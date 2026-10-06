@@ -124,6 +124,22 @@
     {
       "key": "missingDeadlineTermId",
       "value": ""
+    },
+    {
+      "key": "freeTermId",
+      "value": ""
+    },
+    {
+      "key": "usedTermId",
+      "value": ""
+    },
+    {
+      "key": "freeOfferingId",
+      "value": ""
+    },
+    {
+      "key": "usedOfferingId",
+      "value": ""
     }
   ],
   "item": [
@@ -4307,6 +4323,569 @@
                   ]
                 },
                 "description": "400 Invalid course id."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "courseOfferings",
+      "item": [
+        {
+          "name": "Publish / unpublish offering (req 27)",
+          "description": "Administrator only. Body { publicationStatus: \"Published\" | \"Unpublished\" }; returns the offering (same shape as GET /courseOfferings/:id). Unpublishing is blocked (409) while a normal student schedule, an active or processed advising schedule (anything but Not Started, Draft or Reopened), or a standard schedule template uses the offering. Run in order: the find requests fill freeOfferingId (a seeded Spring 2026 offering nothing uses) and usedOfferingId (a Winter 2026 offering with assigned students).",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables (seed: admin.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find the seeded terms",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const terms = pm.response.json().data;",
+                      "const id = (season, year) => (terms.find((t) => t.season === season && t.year === year) || {})._id;",
+                      "pm.collectionVariables.set(\"freeTermId\", id(\"Spring\", 2026));",
+                      "pm.collectionVariables.set(\"usedTermId\", id(\"Winter\", 2026));",
+                      "pm.test(\"Both seeded terms exist\", () => pm.expect(Boolean(id(\"Spring\", 2026) && id(\"Winter\", 2026))).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves the ids of Spring 2026 (offerings nobody uses) and Winter 2026 (offerings with assigned students)."
+              }
+            },
+            {
+              "name": "Find an offering nothing uses",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const offering = pm.response.json().data[0];",
+                      "pm.test(\"Spring 2026 has offerings\", () => pm.expect(offering).to.be.an(\"object\"));",
+                      "pm.collectionVariables.set(\"freeOfferingId\", offering._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{freeTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{freeTermId}}"
+                    }
+                  ]
+                },
+                "description": "Saves the first Spring 2026 offering in freeOfferingId. No schedule or template uses Spring 2026 offerings in the seed."
+              }
+            },
+            {
+              "name": "Find an offering with assigned students",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const offering = pm.response.json().data.find((o) => (o.slots || []).some((s) => s.assignedCount > 0));",
+                      "pm.test(\"Found an offering in use\", () => pm.expect(offering).to.be.an(\"object\"));",
+                      "pm.collectionVariables.set(\"usedOfferingId\", offering._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{usedTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{usedTermId}}"
+                    }
+                  ]
+                },
+                "description": "Saves a Winter 2026 offering whose slots have assigned students in usedOfferingId: student schedules use it."
+              }
+            },
+            {
+              "name": "Unpublish an unused offering (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Offering is Unpublished\", () => pm.expect(pm.response.json().data.publicationStatus).to.eql(\"Unpublished\"));",
+                      "pm.test(\"Returns the full offering\", () => pm.expect(pm.response.json().data).to.include.keys(\"course\", \"academicTerm\", \"slots\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"Unpublished\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{freeOfferingId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{freeOfferingId}}",
+                    "publish"
+                  ]
+                },
+                "description": "200: nothing uses it, so it is unpublished. Unpublished offerings are left out of schedule creation, graduation planning and slot-change requests."
+              }
+            },
+            {
+              "name": "Unpublish it again -> no change (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Offering is Unpublished\", () => pm.expect(pm.response.json().data.publicationStatus).to.eql(\"Unpublished\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"Unpublished\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{freeOfferingId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{freeOfferingId}}",
+                    "publish"
+                  ]
+                },
+                "description": "200: repeating the current status changes nothing."
+              }
+            },
+            {
+              "name": "Publish it again (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Offering is Published\", () => pm.expect(pm.response.json().data.publicationStatus).to.eql(\"Published\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"Published\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{freeOfferingId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{freeOfferingId}}",
+                    "publish"
+                  ]
+                },
+                "description": "200: publishing is always allowed."
+              }
+            },
+            {
+              "name": "Unpublish an offering in use -> 409 (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Explains why\", () => pm.expect(pm.response.json().error).to.include(\"Cannot unpublish\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"Unpublished\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{usedOfferingId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{usedOfferingId}}",
+                    "publish"
+                  ]
+                },
+                "description": "409: student schedules use it; the message says which kind and how many. Nothing changes."
+              }
+            },
+            {
+              "name": "Invalid status -> 400 (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"published\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{freeOfferingId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{freeOfferingId}}",
+                    "publish"
+                  ]
+                },
+                "description": "400: publicationStatus must be exactly Published or Unpublished."
+              }
+            },
+            {
+              "name": "Malformed id -> 400 (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"Published\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/not-an-id/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "not-an-id",
+                    "publish"
+                  ]
+                },
+                "description": "400 Invalid offering id."
+              }
+            },
+            {
+              "name": "Unknown id -> 404 (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"Published\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/000000000000000000000000/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "000000000000000000000000",
+                    "publish"
+                  ]
+                },
+                "description": "404 Course offering not found."
+              }
+            },
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Publish as Coordinator -> 403 (req 27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publicationStatus\": \"Published\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{freeOfferingId}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{freeOfferingId}}",
+                    "publish"
+                  ]
+                },
+                "description": "403: only the Administrator publishes or unpublishes offerings."
               }
             }
           ]

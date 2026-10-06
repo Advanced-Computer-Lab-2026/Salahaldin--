@@ -17,6 +17,9 @@
 const mongoose = require("mongoose");
 const CourseOffering = require("../models/CourseOffering");
 const AcademicTerm = require("../models/AcademicTerm");
+const NormalStudentSchedule = require("../models/NormalStudentSchedule");
+const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -26,6 +29,11 @@ function httpError(statusCode, message) {
 }
 
 const COURSE_FIELDS = "courseCode courseName creditHours courseType";
+
+// req 27: Advising statuses that are still editable drafts. A schedule in any
+// other status counts as "active or processed" and blocks unpublishing.
+// TEAM DECISION: confirm this list with the Scrum Master.
+const EDITABLE_ADVISING_STATUSES = ["Not Started", "Draft", "Reopened"];
 
 // POST /api/courseOfferings — req 22 — Create an offering with its slots for one term.
 async function createOffering(req, res) {
@@ -137,9 +145,55 @@ async function deleteOffering(req, res) {
 }
 
 // PATCH /api/courseOfferings/:id/publish — req 27 — Publish/unpublish; blocked if it would invalidate an active/processed schedule.
+// Body: { "publicationStatus": "Published" | "Unpublished" }
+// 200 -> the updated offering (same shape as GET /:id). Repeating the current status is a harmless 200.
+// 409 -> unpublishing an offering that an active or processed schedule, or a standard schedule template, uses.
 async function setPublicationStatus(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  const { publicationStatus } = req.body || {};
+
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid offering id");
+  if (!["Published", "Unpublished"].includes(publicationStatus)) {
+    throw httpError(400, "publicationStatus must be Published or Unpublished");
+  }
+
+  const offering = await CourseOffering.findById(id).select("publicationStatus").lean();
+  if (!offering) throw httpError(404, "Course offering not found");
+
+  if (offering.publicationStatus !== publicationStatus) {
+    if (publicationStatus === "Unpublished") {
+      // Every Normal schedule is an assigned schedule; Advising schedules count
+      // once they are past the editable draft states. Standard schedule templates
+      // count too: normal students' schedules are created from them (req 30).
+      const [normalCount, advisingCount, templateCount] = await Promise.all([
+        NormalStudentSchedule.countDocuments({ "courses.offering": offering._id }),
+        AdvisingStudentSchedule.countDocuments({
+          "courses.offering": offering._id,
+          status: { $nin: EDITABLE_ADVISING_STATUSES },
+        }),
+        StandardScheduleTemplate.countDocuments({ "courses.offering": offering._id }),
+      ]);
+      const uses = [
+        normalCount > 0 && `${normalCount} normal student schedule(s)`,
+        advisingCount > 0 && `${advisingCount} active or processed advising schedule(s)`,
+        templateCount > 0 && `${templateCount} standard schedule template(s)`,
+      ].filter(Boolean);
+      if (uses.length > 0) {
+        throw httpError(
+          409,
+          `Cannot unpublish: this offering is used by ${uses.join(", ")}. Remove it from those first.`
+        );
+      }
+    }
+    await CourseOffering.updateOne({ _id: id }, { publicationStatus });
+  }
+
+  const updated = await CourseOffering.findById(id)
+    .populate("course", COURSE_FIELDS)
+    .populate("academicTerm", "year season")
+    .lean();
+
+  res.status(200).json({ success: true, data: updated, error: null });
 }
 
 module.exports = {
