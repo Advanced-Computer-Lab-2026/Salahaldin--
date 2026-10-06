@@ -3191,6 +3191,398 @@
               ]
             }
           ]
+        },
+        {
+          "name": "Backend completion: req 61",
+          "description": "Use designated test accounts/database only. Req 57 PUT requests change the selected test preferences; do not run against the shared DB. Validate before/at/after deadline with a controlled clock; concurrent PUTs must leave one record (a uniqueness conflict may return 409 and can be retried). For req 54 compare all failed/makeup/passed attempts, processed versus draft/reopened schedules, empty histories and elective catalogue to fixture data. For req 61 use failed/FA records, later passes, and approved/pending/rejected removals including old approvals: approvals have no term restriction. Missing flags, grades or course references must produce 409. These scenarios have not been run live.",
+          "item": [
+            {
+              "name": "advisor candidates",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Mandatory candidates",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/mandatory-candidates"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});",
+                          "pm.test('Candidate evidence and uniqueness',()=>{const d=pm.response.json().data;pm.expect(d.candidates).to.be.an('array');const ids=d.candidates.map(c=>c.course._id);pm.expect(new Set(ids).size).to.eql(ids.length);d.candidates.forEach(c=>{pm.expect(c.reasons).to.be.an('array').that.is.not.empty;c.attempts.forEach(a=>pm.expect(a.passed).to.eql(false));});});",
+                          "pm.test('Approved removals excluded',()=>{const d=pm.response.json().data;const removed=new Set(d.approvedRemovals.map(r=>r.course._id));d.candidates.forEach(c=>pm.expect(removed.has(c.course._id)).to.eql(false));});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "coordinator candidates",
+              "item": [
+                {
+                  "name": "Login as coordinator",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Mandatory candidates",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/mandatory-candidates"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});",
+                          "pm.test('Candidate evidence and uniqueness',()=>{const d=pm.response.json().data;pm.expect(d.candidates).to.be.an('array');const ids=d.candidates.map(c=>c.course._id);pm.expect(new Set(ids).size).to.eql(ids.length);d.candidates.forEach(c=>{pm.expect(c.reasons).to.be.an('array').that.is.not.empty;c.attempts.forEach(a=>pm.expect(a.passed).to.eql(false));});});",
+                          "pm.test('Approved removals excluded',()=>{const d=pm.response.json().data;const removed=new Set(d.approvedRemovals.map(r=>r.course._id));d.candidates.forEach(c=>pm.expect(removed.has(c.course._id)).to.eql(false));});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Student forbidden",
+              "item": [
+                {
+                  "name": "Login as advising",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Student forbidden",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/mandatory-candidates"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(false);});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Normal student forbidden",
+              "item": [
+                {
+                  "name": "Login as normal",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Normal student forbidden",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/mandatory-candidates"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(false);});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Missing student",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Missing student",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{missingStudentId}}/mandatory-candidates"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(false);});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Invalid identifier",
+              "item": [
+                {
+                  "name": "Login as advisor",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/auth/login",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Invalid identifier",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/bad/mandatory-candidates"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(false);});"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Signed out",
+              "item": [
+                {
+                  "name": "No session",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{baseUrl}}/transcripts/{{studentId}}/mandatory-candidates"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                          "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(false);});"
+                        ]
+                      }
+                    }
+                  ],
+                  "protocolProfileBehavior": {
+                    "disableCookies": true
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },
