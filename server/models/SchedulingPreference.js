@@ -28,4 +28,7 @@ const schedulingPreferenceSchema = new Schema(
   { timestamps: true }
 );
 
+// Req 57: repeated or concurrent submissions must never create a second record.
+schedulingPreferenceSchema.index({ student: 1, academicTerm: 1 }, { unique: true });
+
 module.exports = mongoose.model("SchedulingPreference", schedulingPreferenceSchema);

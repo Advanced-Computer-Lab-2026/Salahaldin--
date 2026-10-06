@@ -266,8 +266,43 @@ async function getStudentDetail(req, res) {
 
 // PATCH /api/users/:id/status — req 10 — Activate/deactivate a user (Administrator).
 async function setActiveStatus(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  if (!req.user) throw httpError(401, "Not logged in");
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid User id");
+
+  if (typeof req.body?.isActive !== "boolean") {
+    throw httpError(400, "Invalid isActive value");
+  }
+
+  const user = await User.findById(id);
+  if (!user) throw httpError(404, "User not found");
+
+  const UserIdString = String(user._id);
+  const RequesterIdString = String(req.user._id);
+
+  if (UserIdString === RequesterIdString) {
+    throw httpError(400, "You cannot change your own account status");
+  }
+
+  if (user.isActive === req.body.isActive) {
+    throw httpError(400, `User is already ${req.body.isActive ? "active" : "inactive"}`);
+  }
+
+  user.isActive = req.body.isActive;
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    data: {
+      user: {
+        id: user._id,
+        fullName: user.fullName,
+        gucEmail: user.gucEmail,
+        isActive: user.isActive,
+      },
+    },
+    error: null,
+  });
 }
 
 // Shared by lookupAdvisor and addAdvisor so both accept and reject exactly the same emails.
