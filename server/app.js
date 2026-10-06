@@ -21,7 +21,7 @@ const { errorHandler } = require("./middleware/ErrorHandlerMiddleware");
 const app = express();
 
 app.use(cors({ origin: config.clientOrigin, credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use(session({secret: config.sessionSecret, store: connectMongo.MongoStore.create({mongoUrl: config.mongoUri}),resave: false, saveUninitialized: false, cookie:{httpOnly: true, sameSite: "lax", maxAge: 1000 * 60 * 60 * 24}}));
 
 
