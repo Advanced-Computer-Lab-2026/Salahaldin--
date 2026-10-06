@@ -3257,7 +3257,7 @@
                           "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
                           "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});",
                           "pm.test('History contract',()=>{const d=pm.response.json().data;pm.expect(d).to.include.all.keys('student','currentTerm','completed','current','remaining');['completed','current','remaining'].forEach(k=>pm.expect(d[k]).to.be.an('array'));d.completed.forEach(a=>pm.expect(a.passed).to.be.a('boolean'));});",
-                          "pm.test('Remaining excludes passed and current',()=>{const d=pm.response.json().data;const id=x=>String((x.course||x)._id||(x.course||x).id);const done=new Set(d.completed.filter(a=>a.passed).map(id));const current=new Set(d.current.map(id));d.remaining.forEach(c=>{pm.expect(done.has(id(c))).to.eql(false);pm.expect(current.has(id(c))).to.eql(false);});"
+                          "pm.test('Remaining excludes passed and current',()=>{const d=pm.response.json().data;const id=x=>String((x.course||x)._id||(x.course||x).id);const done=new Set(d.completed.filter(a=>a.passed).map(id));const current=new Set(d.current.map(id));d.remaining.forEach(c=>{pm.expect(done.has(id(c))).to.eql(false);pm.expect(current.has(id(c))).to.eql(false);});});"
                         ]
                       }
                     }
@@ -3318,7 +3318,7 @@
                           "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
                           "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});",
                           "pm.test('History contract',()=>{const d=pm.response.json().data;pm.expect(d).to.include.all.keys('student','currentTerm','completed','current','remaining');['completed','current','remaining'].forEach(k=>pm.expect(d[k]).to.be.an('array'));d.completed.forEach(a=>pm.expect(a.passed).to.be.a('boolean'));});",
-                          "pm.test('Remaining excludes passed and current',()=>{const d=pm.response.json().data;const id=x=>String((x.course||x)._id||(x.course||x).id);const done=new Set(d.completed.filter(a=>a.passed).map(id));const current=new Set(d.current.map(id));d.remaining.forEach(c=>{pm.expect(done.has(id(c))).to.eql(false);pm.expect(current.has(id(c))).to.eql(false);});"
+                          "pm.test('Remaining excludes passed and current',()=>{const d=pm.response.json().data;const id=x=>String((x.course||x)._id||(x.course||x).id);const done=new Set(d.completed.filter(a=>a.passed).map(id));const current=new Set(d.current.map(id));d.remaining.forEach(c=>{pm.expect(done.has(id(c))).to.eql(false);pm.expect(current.has(id(c))).to.eql(false);});});"
                         ]
                       }
                     }
@@ -3379,7 +3379,7 @@
                           "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
                           "pm.test('Envelope',()=>{const b=pm.response.json();pm.expect(b).to.have.all.keys('success','data','error');pm.expect(b.success).to.eql(true);});",
                           "pm.test('History contract',()=>{const d=pm.response.json().data;pm.expect(d).to.include.all.keys('student','currentTerm','completed','current','remaining');['completed','current','remaining'].forEach(k=>pm.expect(d[k]).to.be.an('array'));d.completed.forEach(a=>pm.expect(a.passed).to.be.a('boolean'));});",
-                          "pm.test('Remaining excludes passed and current',()=>{const d=pm.response.json().data;const id=x=>String((x.course||x)._id||(x.course||x).id);const done=new Set(d.completed.filter(a=>a.passed).map(id));const current=new Set(d.current.map(id));d.remaining.forEach(c=>{pm.expect(done.has(id(c))).to.eql(false);pm.expect(current.has(id(c))).to.eql(false);});"
+                          "pm.test('Remaining excludes passed and current',()=>{const d=pm.response.json().data;const id=x=>String((x.course||x)._id||(x.course||x).id);const done=new Set(d.completed.filter(a=>a.passed).map(id));const current=new Set(d.current.map(id));d.remaining.forEach(c=>{pm.expect(done.has(id(c))).to.eql(false);pm.expect(current.has(id(c))).to.eql(false);});});"
                         ]
                       }
                     }
