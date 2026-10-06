@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -8,11 +8,14 @@ import PeopleTabs from '../../components/PeopleTabs.jsx';
 import Field from '../../components/ui/Field.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDateTime, formatRelative } from '../../utils/formatDate.js';
+import { formatRelative } from '../../utils/formatDate.js';
 import { useAuth } from '../../state/AuthContext.jsx';
+import { readListView, saveListView } from '../../utils/listView.js';
 import './StudentsDirectoryPage.css';
 
 const PAGE_SIZE = 10;
+// Where the list remembers its filters while a student's details page is open (see utils/listView.js).
+const STUDENTS_VIEW_KEY = 'usms:students-directory-view';
 
 // Columns for the shared DataTable. sortKey is the field the API sorts by (GET /api/users?sortBy=).
 const TABLE_COLUMNS = [
@@ -101,22 +104,25 @@ function SelectField({ id, label, value, onChange, children }) {
 
 export default function StudentsDirectoryPage() {
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedId = searchParams.get('student') || '';
+  const navigate = useNavigate();
+  // Coming back from a student's details page: start with the filters, sort and page the list had then.
+  const [saved] = useState(() => {
+    const view = readListView(STUDENTS_VIEW_KEY);
+    return view.lastOpened ? view : {};
+  });
 
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [sort, setSort] = useState({ sortBy: 'fullName', sortDir: 'asc' });
-  const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...saved.filters }));
+  const [debouncedSearch, setDebouncedSearch] = useState(() => (saved.filters?.search || '').trim());
+  const [sort, setSort] = useState(() => saved.sort || { sortBy: 'fullName', sortDir: 'asc' });
+  const [page, setPage] = useState(() => saved.page || 1);
 
   const [options, setOptions] = useState(null);
   const [list, setList] = useState({ status: 'loading', data: null, error: '' });
-  const [detail, setDetail] = useState({ status: 'idle', data: null, error: '' });
-  const detailRef = useRef(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const isAdmin = user?.role === 'Administrator';
   const roleSegment = isAdmin ? 'ADMINISTRATOR' : 'COORDINATOR';
+  const basePath = isAdmin ? '/admin/people' : '/coordinator/people';
 
   // Debounce the search box so we do not query on every keystroke.
   useEffect(() => {
@@ -167,27 +173,14 @@ export default function StudentsDirectoryPage() {
     reloadKey
   ]);
 
-  // The opened student's details.
+  // Back from a student's details page: put focus (and the scroll) on the row that was opened.
   useEffect(() => {
-    if (!selectedId) {
-      setDetail({ status: 'idle', data: null, error: '' });
-      return undefined;
-    }
-    const controller = new AbortController();
-    setDetail({ status: 'loading', data: null, error: '' });
-    studentsApi
-      .detail(selectedId, { signal: controller.signal })
-      .then((data) => setDetail({ status: 'ready', data, error: '' }))
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setDetail({ status: 'error', data: null, error: err.message });
-      });
-    return () => controller.abort();
-  }, [selectedId, reloadKey]);
-
-  useEffect(() => {
-    if (selectedId && detailRef.current) detailRef.current.focus();
-  }, [selectedId, detail.status]);
+    if (list.status !== 'ready' || !saved.lastOpened) return;
+    saveListView(STUDENTS_VIEW_KEY, {});
+    const student = list.data?.students?.find((s) => s.id === saved.lastOpened);
+    if (student) document.querySelector(`[aria-label="Open details for ${student.fullName}"]`)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.status]);
 
   const setFilter = useCallback((name, value) => {
     setFilters((prev) => ({ ...prev, [name]: value }));
@@ -205,8 +198,11 @@ export default function StudentsDirectoryPage() {
     setPage(1);
   };
 
-  const openStudent = (id) => setSearchParams({ student: id });
-  const closeStudent = () => setSearchParams({});
+  // Each student opens on their own details page (StudentDetailsPage).
+  const openStudent = (student) => {
+    saveListView(STUDENTS_VIEW_KEY, { filters, sort, page, lastOpened: student.id });
+    navigate(`${basePath}/${student.id}`);
+  };
 
   const activeFilters = useMemo(() => {
     const chips = Object.keys(FILTER_LABELS)
@@ -399,9 +395,8 @@ export default function StudentsDirectoryPage() {
           columns={TABLE_COLUMNS}
           rows={students}
           getRowKey={(student) => student.id}
-          onRowClick={(student) => openStudent(student.id)}
+          onRowClick={openStudent}
           getRowLabel={(student) => `Open details for ${student.fullName}`}
-          selectedKey={selectedId}
           sort={sort}
           onSort={toggleSort}
           loading={isLoading}
@@ -411,133 +406,6 @@ export default function StudentsDirectoryPage() {
           }
         />
       </Window>
-
-      {selectedId && (
-        <section
-          ref={detailRef}
-          tabIndex={-1}
-          className="win students-detail"
-          aria-labelledby="student-detail-title"
-        >
-          <div className="win-t">
-            <span className="t" id="student-detail-title">
-              <i className="ic ic-user" aria-hidden="true" />
-              Student details
-            </span>
-            <button type="button" className="btn sm" onClick={closeStudent} aria-label="Close student details">
-              <i className="ic ic-x" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="win-b">
-            {detail.status === 'loading' && (
-              <p className="px" role="status">
-                Loading
-                <span className="cur" />
-              </p>
-            )}
-            {detail.status === 'error' && (
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col" style={{ gap: 8 }}>
-                  <b className="px">Could not open this student</b>
-                  <span>{detail.error}</span>
-                </div>
-              </div>
-            )}
-            {detail.status === 'ready' && <StudentDetail student={detail.data} />}
-          </div>
-        </section>
-      )}
     </Shell>
-  );
-}
-
-function StudentDetail({ student }) {
-  const { user } = useAuth();
-  // The academic history page (req 54) exists for advising students and is open to Coordinators here.
-  const canOpenHistory = user?.role === 'Coordinator' && student.role === 'AdvisingStudent';
-
-  return (
-    <div className="col" style={{ gap: 16 }}>
-      <div className="row wrap" style={{ gap: 12 }}>
-        <h2 className="h2">{student.fullName}</h2>
-        <span className={`chip plain ${student.studentType === 'Normal' ? 'blue' : 'amber'}`}>{student.studentType} student</span>
-        <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
-        <span className="sp" />
-        {canOpenHistory && (
-          <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
-            <i className="ic ic-book" aria-hidden="true" />
-            Academic history
-          </Link>
-        )}
-      </div>
-
-      <div className="g2">
-        <div className="win in">
-          <div className="win-t">
-            <span className="t">Profile</span>
-          </div>
-          <dl className="dl win-b">
-            <dt>Student ID</dt>
-            <dd>{student.studentId || '—'}</dd>
-            <dt>GUC email</dt>
-            <dd>{student.gucEmail}</dd>
-            <dt>Faculty</dt>
-            <dd>{student.faculty || '—'}</dd>
-            <dt>Major</dt>
-            <dd>{student.major || '—'}</dd>
-            <dt>Semester</dt>
-            <dd>{student.currentSemester ?? '—'}</dd>
-            <dt>Standing</dt>
-            <dd>
-              <span className={`chip ${student.academicStanding === 'Probation' ? 'red' : 'green'}`}>{student.academicStanding || '—'}</span>
-            </dd>
-            <dt>GPA</dt>
-            <dd>{student.gpa ?? '—'}</dd>
-            <dt>Completed</dt>
-            <dd>{student.completedHours !== null ? `${student.completedHours} credit hours` : '—'}</dd>
-          </dl>
-        </div>
-
-        <div className="win in">
-          <div className="win-t">
-            <span className="t">Scheduling workflow</span>
-          </div>
-          <dl className="dl win-b">
-            <dt>Term</dt>
-            <dd>{student.academicTerm || '—'}</dd>
-            <dt>Status</dt>
-            <dd>
-              <span className={statusChipClass(student.workflowStatus)}>{student.workflowStatus}</span>
-            </dd>
-            <dt>Blocking step</dt>
-            <dd>{student.blockingStep === 'None' ? 'Nothing is waiting' : student.blockingStep}</dd>
-            <dt>Last update</dt>
-            <dd>{formatDateTime(student.lastUpdate)}</dd>
-            <dt>Advisor</dt>
-            <dd>
-              {student.assignedAdvisor ? (
-                <>
-                  {student.assignedAdvisor.fullName}
-                  <span className="sub mut" style={{ display: 'block' }}>
-                    {student.assignedAdvisor.gucEmail}
-                  </span>
-                </>
-              ) : student.role === 'AdvisingStudent' ? (
-                'No advisor assigned yet'
-              ) : (
-                'Not applicable'
-              )}
-            </dd>
-            {student.advisingReason && (
-              <>
-                <dt>Advising reason</dt>
-                <dd>{student.advisingReason}</dd>
-              </>
-            )}
-          </dl>
-        </div>
-      </div>
-    </div>
   );
 }

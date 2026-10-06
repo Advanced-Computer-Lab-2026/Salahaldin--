@@ -6,6 +6,7 @@ import RequireRole from './components/RequireRole.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
+import StudentDetailsPage from './pages/students/StudentDetailsPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
@@ -50,6 +51,23 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <StudentsDirectoryPage />
+          </RequireRole>
+        }
+      />
+      {/* req 6-9: one student's details page, opened from the students directory */}
+      <Route
+        path="/coordinator/people/:studentId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <StudentDetailsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/people/:studentId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <StudentDetailsPage />
           </RequireRole>
         }
       />
