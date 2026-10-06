@@ -1,18 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
-import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { coursesApi } from '../../services/coursesApi.js';
-import { formatDate } from '../../utils/formatDate.js';
-import { COURSE_TYPES, MAJORS, SEASONS, SEMESTERS, TYPE_STYLE, hoursLabel, requiredBy } from '../../utils/courses.js';
+import { COURSE_TYPES, MAJORS, SEASONS, SEMESTERS, TYPE_STYLE, readCatalogueView, saveCatalogueView } from '../../utils/courses.js';
 import './CoursesPage.css';
 
-const EMPTY_FILTERS = { search: '', type: '', major: '', semester: '', season: '' };
+// Filters and sort live in the URL (?search=&type=&major=&semester=&season=&sort=&dir=),
+// so Back from a course's details page returns to the same filtered list.
+const FILTER_KEYS = ['search', 'type', 'major', 'semester', 'season'];
+const DEFAULT_SORT = 'recommendedSemester';
 
 const SORTERS = {
   courseCode: (c) => c.courseCode || '',
@@ -72,26 +73,22 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin "Course catalogue" page. req 19: list the catalogue and open a course to see its details.
-// req 21: delete a course that nothing uses. Creating (req 18) and editing (req 20) happen in CourseFormPage.
+// Admin "Course catalogue" page. req 19: list the catalogue; a row opens the course's own details page
+// (CourseDetailsPage), where it can be edited (req 20) or deleted (req 21). New course (req 18) opens CourseFormPage.
 export default function CoursesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const selectedId = searchParams.get('course') || '';
 
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
-  const [detail, setDetail] = useState({ status: 'idle', data: null, error: '' });
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [sort, setSort] = useState({ sortBy: 'recommendedSemester', sortDir: 'asc' });
   const [reloadKey, setReloadKey] = useState(0);
-  const [confirming, setConfirming] = useState(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
   const [toast, setToast] = useState('');
-  const detailRef = useRef(null);
 
-  // Set by the course form (req 18, 20) after a successful save.
+  const filters = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || '']));
+  const sortBy = SORTERS[searchParams.get('sort')] ? searchParams.get('sort') : DEFAULT_SORT;
+  const sort = { sortBy, sortDir: searchParams.get('dir') === 'desc' ? 'desc' : 'asc' };
+
+  // Set by the details page after a delete.
   useEffect(() => {
     if (!location.state?.toast) return;
     setToast(location.state.toast);
@@ -112,45 +109,34 @@ export default function CoursesPage() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  // The opened course.
+  // Coming back from a course's details page: put the admin back on the row they opened.
   useEffect(() => {
-    if (!selectedId) {
-      setDetail({ status: 'idle', data: null, error: '' });
-      return undefined;
-    }
-    const controller = new AbortController();
-    setDetail({ status: 'loading', data: null, error: '' });
-    coursesApi
-      .detail(selectedId, { signal: controller.signal })
-      .then((data) => setDetail({ status: 'ready', data, error: '' }))
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setDetail({ status: 'error', data: null, error: err.message });
-      });
-    return () => controller.abort();
-  }, [selectedId, reloadKey]);
+    if (list.status !== 'ready') return;
+    const { lastOpened } = readCatalogueView();
+    if (!lastOpened) return;
+    saveCatalogueView({ search: location.search });
+    const course = list.data.find((c) => c._id === lastOpened);
+    // The rows are already rendered when this effect runs; focusing the row also scrolls it into view.
+    if (course) document.querySelector(`[aria-label="Open ${course.courseCode} details"]`)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.status]);
 
-  // The details sit under a long list, so bring the whole window into view, not just its title bar.
-  useEffect(() => {
-    if (!selectedId || !detailRef.current) return;
-    detailRef.current.focus({ preventScroll: true });
-    detailRef.current.scrollIntoView({ block: 'start' });
-  }, [selectedId, detail.status]);
-
-  const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
-  const clearFilters = () => setFilters(EMPTY_FILTERS);
-  const openCourse = (id) => setSearchParams({ course: id });
-  // Closing goes back to the row that was open, so the admin keeps their place in the list.
-  const closeCourse = () => {
-    const row = document.querySelector('.courses-table .tr.sel');
-    setSearchParams({});
-    requestAnimationFrame(() => row?.focus());
+  const updateParams = (changes) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+    setSearchParams(next, { replace: true });
+  };
+  const setFilter = (name, value) => updateParams({ [name]: value });
+  const clearFilters = () => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])));
+  const changeSort = (key) => {
+    const dir = sort.sortBy === key && sort.sortDir === 'asc' ? 'desc' : 'asc';
+    updateParams({ sort: key === DEFAULT_SORT ? '' : key, dir: dir === 'asc' ? '' : dir });
   };
 
-  const changeSort = (key) =>
-    setSort((current) =>
-      current.sortBy === key ? { sortBy: key, sortDir: current.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: 'asc' }
-    );
+  const openCourse = (course) => {
+    saveCatalogueView({ search: location.search, lastOpened: course._id });
+    navigate(`/admin/courses/${course._id}`);
+  };
 
   const courses = list.data;
 
@@ -172,7 +158,8 @@ export default function CoursesPage() {
         if (first < second) return -factor;
         return String(a.courseCode).localeCompare(String(b.courseCode));
       });
-  }, [courses, filters, sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courses, searchParams]);
 
   const activeFilters = [
     filters.search.trim() && `Search: ${filters.search.trim()}`,
@@ -185,35 +172,6 @@ export default function CoursesPage() {
   const isLoading = list.status === 'loading';
   const loadFailed = list.status === 'error';
   const typeCounts = COURSE_TYPES.map((type) => `${courses.filter((c) => c.courseType === type).length} ${type.toLowerCase()}`).join(' · ');
-
-  const askDelete = (course) => {
-    setDeleteError('');
-    setConfirming(course);
-  };
-
-  const closeConfirm = useCallback(() => {
-    setConfirming(null);
-    setDeleteError('');
-  }, []);
-
-  const deleteCourse = async () => {
-    if (!confirming || deleting) return;
-    const course = confirming;
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      await coursesApi.remove(course._id);
-      setList((prev) => ({ ...prev, data: prev.data.filter((c) => c._id !== course._id) }));
-      setConfirming(null);
-      setSearchParams({});
-      setToast(`${course.courseCode} was deleted from the course catalogue.`);
-      requestAnimationFrame(() => document.getElementById('course-search')?.focus());
-    } catch (err) {
-      setDeleteError(err.message);
-    } finally {
-      setDeleting(false);
-    }
-  };
 
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -300,219 +258,52 @@ export default function CoursesPage() {
 
       {loadFailed && <ErrorAlert title="Could not load the catalogue" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      <div className="courses-layout">
-        <Window
-          title="COURSES.DB"
-          icon="book"
-          bodyClassName="win-b col"
-          footer={
-            <span className="mut" aria-live="polite">
-              {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'course' : 'courses'}`}
-              {hasFilters && !isLoading && !loadFailed && ` (of ${courses.length})`}
-            </span>
-          }
-        >
-          {hasFilters && (
-            <div className="row wrap" aria-label="Active filters">
-              {activeFilters.map((text) => (
-                <span key={text} className="chip blue plain">
-                  {text}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {loadFailed ? (
-            <p className="mut" role="status">
-              The course catalogue is not available right now.
-            </p>
-          ) : (
-            <DataTable
-              label="Course catalogue"
-              className="courses-table"
-              columns={COLUMNS}
-              rows={shown}
-              getRowKey={(c) => c._id}
-              onRowClick={(c) => openCourse(c._id)}
-              getRowLabel={(c) => `Open ${c.courseCode} details`}
-              selectedKey={selectedId}
-              sort={sort}
-              onSort={changeSort}
-              loading={isLoading}
-              emptyTitle={hasFilters ? 'No matches' : 'No courses'}
-              emptyMessage={
-                hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'The catalogue is empty. Add the first course with New course.'
-              }
-            />
-          )}
-        </Window>
-
-        {selectedId && (
-          <section ref={detailRef} tabIndex={-1} className="win courses-detail" aria-labelledby="course-detail-title">
-            <div className="win-t">
-              <span className="t" id="course-detail-title">
-                <i className="ic ic-book" aria-hidden="true" />
-                Course details
+      <Window
+        title="COURSES.DB"
+        icon="book"
+        bodyClassName="win-b col"
+        footer={
+          <span className="mut" aria-live="polite">
+            {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'course' : 'courses'}`}
+            {hasFilters && !isLoading && !loadFailed && ` (of ${courses.length})`}
+          </span>
+        }
+      >
+        {hasFilters && (
+          <div className="row wrap" aria-label="Active filters">
+            {activeFilters.map((text) => (
+              <span key={text} className="chip blue plain">
+                {text}
               </span>
-              <button type="button" className="btn sm" onClick={closeCourse} aria-label="Close course details">
-                <i className="ic ic-x" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="win-b">
-              {detail.status === 'loading' && (
-                <p className="px" role="status">
-                  Loading
-                  <span className="cur" />
-                </p>
-              )}
-              {detail.status === 'error' && <ErrorAlert title="Could not open this course" message={detail.error} />}
-              {detail.status === 'ready' && (
-                <CourseDetail course={detail.data} dependents={requiredBy(detail.data._id, courses)} catalogueReady={list.status === 'ready'} onDelete={askDelete} />
-              )}
-            </div>
-          </section>
+            ))}
+          </div>
         )}
-      </div>
 
-      {confirming && (
-        <Modal title="Delete course?" icon="warn" onClose={closeConfirm} busy={deleting}>
-          <dl className="dl">
-            <dt>Course</dt>
-            <dd>{confirming.courseCode}</dd>
-            <dt>Name</dt>
-            <dd>{confirming.courseName}</dd>
-            <dt>Credit hours</dt>
-            <dd>{hoursLabel(confirming.creditHours)}</dd>
-          </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
-              <b className="px">What happens</b>
-              <span>{confirming.courseCode} will be removed from the course catalogue. This cannot be undone.</span>
-              <span>A course that offerings, schedules, transcripts or requests still use cannot be deleted. The system checks this first.</span>
-            </div>
-          </div>
-          {deleteError && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
-                <b className="px">Could not delete the course</b>
-                <span className="courses-break">{deleteError}</span>
-                <span>Nothing was changed.</span>
-              </div>
-            </div>
-          )}
-          <div className="row courses-actions">
-            <button type="button" className="btn" onClick={closeConfirm} disabled={deleting} data-autofocus>
-              Cancel
-            </button>
-            <span className="sp" />
-            <button type="button" className="btn dan" onClick={deleteCourse} disabled={deleting}>
-              <i className="ic ic-x" aria-hidden="true" />
-              {deleting ? 'Deleting…' : 'Delete course'}
-            </button>
-          </div>
-        </Modal>
-      )}
+        {loadFailed ? (
+          <p className="mut" role="status">
+            The course catalogue is not available right now.
+          </p>
+        ) : (
+          <DataTable
+            label="Course catalogue"
+            className="courses-table"
+            columns={COLUMNS}
+            rows={shown}
+            getRowKey={(c) => c._id}
+            onRowClick={openCourse}
+            getRowLabel={(c) => `Open ${c.courseCode} details`}
+            sort={sort}
+            onSort={changeSort}
+            loading={isLoading}
+            emptyTitle={hasFilters ? 'No matches' : 'No courses'}
+            emptyMessage={
+              hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'The catalogue is empty. Add the first course with New course.'
+            }
+          />
+        )}
+      </Window>
 
       <Toast message={toast} onClose={closeToast} />
     </Shell>
-  );
-}
-
-function CourseLinks({ courses, empty }) {
-  if (!courses.length) return empty;
-  return (
-    <span className="row wrap" style={{ gap: 8 }}>
-      {courses.map((c) => (
-        <Link key={c._id} className="tag" to={`/admin/courses?course=${c._id}`} title={c.courseName} aria-label={`Open ${c.courseCode}, ${c.courseName}`}>
-          {c.courseCode}
-        </Link>
-      ))}
-    </span>
-  );
-}
-
-function CourseDetail({ course, dependents, catalogueReady, onDelete }) {
-  // Deleting a prerequisite would break the courses that need it, so say which ones before the admin tries.
-  const deleteBlocked = dependents.length > 0 || !catalogueReady;
-  const deleteReason =
-    dependents.length > 0
-      ? `Cannot delete: ${codeList(dependents)} ${dependents.length === 1 ? 'lists' : 'list'} it as a prerequisite. Edit ${dependents.length === 1 ? 'that course' : 'those courses'} first.`
-      : !catalogueReady
-        ? 'The catalogue must load first, to check which courses need this one.'
-        : '';
-
-  return (
-    <div className="col" style={{ gap: 16 }}>
-      <div className="row wrap" style={{ gap: 12 }}>
-        <h2 className="h2">{course.courseCode}</h2>
-        <TypeChip type={course.courseType} />
-      </div>
-
-      <dl className="dl">
-        <dt>Course name</dt>
-        <dd>{course.courseName}</dd>
-        <dt>Credit hours</dt>
-        <dd>{hoursLabel(course.creditHours)}</dd>
-        <dt>Course type</dt>
-        <dd>{TYPE_STYLE[course.courseType]?.label || course.courseType || '—'}</dd>
-        <dt>Faculty / major</dt>
-        <dd>
-          {course.facultyMajor?.length ? (
-            <span className="row wrap" style={{ gap: 8 }}>
-              {course.facultyMajor.map((major) => (
-                <span key={major} className="tag">
-                  {major}
-                </span>
-              ))}
-            </span>
-          ) : (
-            '—'
-          )}
-        </dd>
-        <dt>Recommended semester</dt>
-        <dd>{course.recommendedSemester ? `Semester ${course.recommendedSemester}` : '—'}</dd>
-        <dt>Offered in</dt>
-        <dd>
-          {course.offeringSeason?.length ? (
-            <span className="row wrap" style={{ gap: 8 }}>
-              {course.offeringSeason.map((season) => (
-                <span key={season} className="tag">
-                  {season}
-                </span>
-              ))}
-            </span>
-          ) : (
-            '—'
-          )}
-        </dd>
-        <dt>Prerequisites</dt>
-        <dd>
-          <CourseLinks courses={course.prerequisites || []} empty="None. Students can take it without passing another course first." />
-        </dd>
-        <dt>Prerequisite of</dt>
-        <dd>
-          <CourseLinks courses={dependents} empty={catalogueReady ? 'No course needs it as a prerequisite.' : '—'} />
-        </dd>
-        <dt>Last updated</dt>
-        <dd>{course.updatedAt ? formatDate(course.updatedAt) : '—'}</dd>
-      </dl>
-
-      <hr className="divider" />
-
-      <div className="row wrap courses-actions">
-        {deleteReason && <span className="help">{deleteReason}</span>}
-        <span className="sp" />
-        <button type="button" className="btn dan" onClick={() => onDelete(course)} disabled={deleteBlocked}>
-          <i className="ic ic-x" aria-hidden="true" />
-          Delete course
-        </button>
-        <Link className="btn pri" to={`/admin/courses/${course._id}/edit`}>
-          <i className="ic ic-file" aria-hidden="true" />
-          Edit course
-        </Link>
-      </div>
-    </div>
   );
 }

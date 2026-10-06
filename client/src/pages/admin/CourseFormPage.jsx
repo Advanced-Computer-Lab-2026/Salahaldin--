@@ -18,7 +18,8 @@ import {
   TYPE_STYLE,
   cleanName,
   normalizeCode,
-  prerequisiteLoop
+  prerequisiteLoop,
+  readCatalogueView
 } from '../../utils/courses.js';
 import './CourseFormPage.css';
 
@@ -201,7 +202,9 @@ export default function CourseFormPage() {
   const shownCode = code || (isEdit ? saved.data?.courseCode || '–' : 'New course');
   const changes = isEdit && saved.data ? changedFields(form, saved.data, (id) => byId.get(id)?.courseCode) : null;
   const unchanged = isEdit && changes && Object.keys(changes).length === 0;
-  const backTo = isEdit ? `/admin/courses?course=${courseId}` : '/admin/courses';
+  // Edit goes back to the course's details page; New goes back to the catalogue list as it was filtered.
+  const listPath = `/admin/courses${readCatalogueView().search || ''}`;
+  const backTo = isEdit ? `/admin/courses/${courseId}` : listPath;
 
   // Courses that can still be added as a prerequisite, grouped by recommended semester.
   const choices = useMemo(() => {
@@ -252,7 +255,8 @@ export default function CourseFormPage() {
     try {
       if (isEdit) {
         const updated = await coursesApi.update(courseId, changes);
-        navigate(`/admin/courses?course=${courseId}`, { state: { toast: `${updated?.courseCode || code} was updated.` } });
+        // replace: Back from the details page must not reopen this form.
+        navigate(`/admin/courses/${courseId}`, { replace: true, state: { toast: `${updated?.courseCode || code} was updated.` } });
       } else {
         const created = await coursesApi.create({
           courseCode: code,
@@ -264,7 +268,8 @@ export default function CourseFormPage() {
           offeringSeason: form.offeringSeason,
           prerequisites: form.prerequisites.map(codeOf)
         });
-        navigate(created?._id ? `/admin/courses?course=${created._id}` : '/admin/courses', {
+        navigate(created?._id ? `/admin/courses/${created._id}` : listPath, {
+          replace: true,
           state: { toast: `${created?.courseCode || code} was added to the course catalogue.` }
         });
       }
@@ -324,7 +329,7 @@ export default function CourseFormPage() {
         <div className="col" style={{ gap: 16 }}>
           <ErrorAlert title="Could not open this course" message={saved.error} onRetry={() => setReloadKey((k) => k + 1)} />
           <div>
-            <Link className="btn" to="/admin/courses">
+            <Link className="btn" to={listPath}>
               <i className="ic ic-left" aria-hidden="true" />
               Back to the catalogue
             </Link>

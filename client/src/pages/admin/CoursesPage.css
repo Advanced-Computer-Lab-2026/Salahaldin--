@@ -1,4 +1,4 @@
-/* Course catalogue (req 19, 21). Only theme tokens and existing theme classes. */
+/* Course catalogue (req 19). Only theme tokens and existing theme classes. */
 .courses-filters {
   gap: 12px 16px;
   align-items: flex-start;
@@ -6,45 +6,6 @@
 
 .courses-search {
   flex: 1 1 280px;
-}
-
-/* The opened course sits under the list at full width, like the offerings page. */
-.courses-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-
-.courses-detail:focus {
-  outline: none;
-}
-
-.courses-detail:focus-visible {
-  outline: 3px dashed var(--ink);
-  outline-offset: 4px;
-}
-
-.courses-detail .win-t .btn {
-  margin-left: auto;
-}
-
-/* Prerequisite tags open that course. */
-.courses-detail a.tag {
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.courses-detail a.tag:hover {
-  background: var(--amber);
-}
-
-.courses-actions {
-  gap: 12px;
-  align-items: center;
-}
-
-.courses-break {
-  overflow-wrap: anywhere;
 }
 
 /* Type chips stay on one line ("ELECTIVE" must not break). */

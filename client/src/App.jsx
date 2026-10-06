@@ -11,6 +11,7 @@ import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
+import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 
@@ -60,12 +61,21 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 19, 21: the course catalogue, open a course, delete it (Administrator "Course catalogue") */}
+      {/* req 19: the course catalogue (Administrator "Course catalogue") */}
       <Route
         path="/admin/courses"
         element={
           <RequireRole roles={['administrator']}>
             <CoursesPage />
+          </RequireRole>
+        }
+      />
+      {/* req 19, 21: one course's details page, where it can be deleted */}
+      <Route
+        path="/admin/courses/:courseId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CourseDetailsPage />
           </RequireRole>
         }
       />

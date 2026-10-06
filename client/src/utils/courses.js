@@ -52,3 +52,24 @@ export function prerequisiteLoop(courseId, courseCode, prerequisiteIds, courses)
   }
   return null;
 }
+
+// The catalogue list keeps its filters in its URL. Opening a course remembers that URL and the opened course,
+// so the details page's Back returns to the same filtered list, at the same row. sessionStorage can be
+// unavailable (private mode), so both helpers fail quietly.
+const CATALOGUE_VIEW_KEY = 'usms:course-catalogue-view';
+
+export function saveCatalogueView(view) {
+  try {
+    sessionStorage.setItem(CATALOGUE_VIEW_KEY, JSON.stringify(view));
+  } catch {
+    // Back then simply opens the unfiltered list.
+  }
+}
+
+export function readCatalogueView() {
+  try {
+    return JSON.parse(sessionStorage.getItem(CATALOGUE_VIEW_KEY)) || {};
+  } catch {
+    return {};
+  }
+}

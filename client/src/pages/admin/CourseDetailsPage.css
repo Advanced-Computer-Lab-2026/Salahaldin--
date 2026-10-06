@@ -1,0 +1,21 @@
+/* Course details (req 19, 21). Only theme tokens and existing theme classes. */
+
+/* Prerequisite tags open that course. */
+.cd-win a.tag {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cd-win a.tag:hover {
+  background: var(--amber);
+}
+
+.cd-actions {
+  flex: 1;
+  gap: 12px;
+  align-items: center;
+}
+
+.cd-break {
+  overflow-wrap: anywhere;
+}
