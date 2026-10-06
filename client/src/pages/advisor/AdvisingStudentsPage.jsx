@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -47,6 +47,7 @@ function splitEmail(email = '') {
 export default function AdvisingStudentsPage() {
   const { user } = useAuth();
   const myId = user?.id ?? user?._id;
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => readAdvisingFilters(searchParams), [searchParams]);
   const hasFilters = Object.values(filters).some(Boolean);
@@ -328,7 +329,7 @@ export default function AdvisingStudentsPage() {
     <Shell
       path={['ADVISOR', 'ADVISING_STUDENTS']}
       showBack={false}
-      tip="Rows marked YOU are your assigned students. Search and filters cover everyone."
+      tip="Pick any student to open their advising details. Rows marked YOU are your assigned students."
       keybar={[
         { label: 'ROLE', value: 'Advisor' },
         { label: 'MY STUDENTS', value: show(counts.mine) }
@@ -526,6 +527,8 @@ export default function AdvisingStudentsPage() {
             columns={columns}
             rows={sortedStudents}
             getRowKey={(student) => student.id}
+            onRowClick={(student) => navigate(`/advisor/students/${student.id}`)}
+            getRowLabel={(student) => `Open advising details for ${student.fullName}`}
             sort={sort}
             onSort={changeSort}
             loading={refreshing || matchesLoading}

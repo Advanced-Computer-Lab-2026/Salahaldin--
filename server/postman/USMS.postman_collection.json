@@ -1701,7 +1701,6 @@
                 "description": "Starts an Administrator session; Postman keeps the cookie for the requests below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -1800,7 +1799,6 @@
                 "description": "200 with the updated term. Fields left out keep their stored values; notATermField is ignored, not stored."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -1847,7 +1845,6 @@
                 "description": "400: Invalid academic term id."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -1894,7 +1891,6 @@
                 "description": "404: no term has this id."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -1941,7 +1937,6 @@
                 "description": "400: the body has none of year, season or the six dates."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -1988,7 +1983,6 @@
                 "description": "400: termStart cannot be empty. A date can be changed but not cleared."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2035,7 +2029,6 @@
                 "description": "400: teachingStart is not a valid date."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2082,7 +2075,6 @@
                 "description": "400: the order rules are checked against the stored dates too (termEnd is still June 19)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2129,7 +2121,6 @@
                 "description": "409: Winter 2026 already exists in the seed data."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2176,7 +2167,6 @@
                 "description": "Starts a NormalStudent session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2221,7 +2211,6 @@
                 "description": "403: only the Administrator may update a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2267,7 +2256,6 @@
                 "description": "Starts a AdvisingStudent session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2312,7 +2300,6 @@
                 "description": "403: only the Administrator may update a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2358,7 +2345,6 @@
                 "description": "Starts a Advisor session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2403,7 +2389,6 @@
                 "description": "403: only the Administrator may update a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2449,7 +2434,6 @@
                 "description": "Starts a Coordinator session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2494,7 +2478,6 @@
                 "description": "403: only the Administrator may update a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2540,7 +2523,6 @@
                 "description": "401: cookies are disabled for this request, so there is no session."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2595,7 +2577,6 @@
                 "description": "Starts an Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables (seed: admin.test@guc.edu.eg / usms1234)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2694,7 +2675,6 @@
                 "description": "400: advisingDeadline is required. Every one of the six dates is required."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2740,7 +2720,6 @@
                 "description": "400: teachingStart is not a valid date."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2786,7 +2765,6 @@
                 "description": "400: termEnd must be after termStart."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2832,7 +2810,6 @@
                 "description": "400: teachingEnd must be on or before termEnd."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2878,7 +2855,6 @@
                 "description": "409: the same year + season was just created above. Run the 201 request first."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2925,7 +2901,6 @@
                 "description": "Starts a NormalStudent session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -2969,7 +2944,6 @@
                 "description": "403: only the Administrator may create a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3015,7 +2989,6 @@
                 "description": "Starts a AdvisingStudent session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3059,7 +3032,6 @@
                 "description": "403: only the Administrator may create a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3105,7 +3077,6 @@
                 "description": "Starts a Advisor session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3149,7 +3120,6 @@
                 "description": "403: only the Administrator may create a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3195,7 +3165,6 @@
                 "description": "Starts a Coordinator session for the 403 check below."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3239,7 +3208,6 @@
                 "description": "403: only the Administrator may create a term."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3284,7 +3252,6 @@
                 "description": "401: cookies are disabled for this request, so there is no session."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -3299,6 +3266,219 @@
               ],
               "protocolProfileBehavior": {
                 "disableCookies": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "List terms",
+          "description": "Any logged-in user can list the academic terms (the term pickers on the offerings, schedule and history pages need them). Newest term first. No requirement number.",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables (seed: admin.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List terms as Administrator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Returns a list of terms\", () => pm.expect(pm.response.json().data).to.be.an(\"array\").that.is.not.empty);",
+                      "pm.test(\"Newest term first\", () => { const d = pm.response.json().data.map((t) => new Date(t.termStart)); pm.expect(d.every((x, i) => i === 0 || d[i - 1] >= x)).to.eql(true); });",
+                      "pm.test(\"Each term has its dates\", () => pm.expect(pm.response.json().data[0]).to.include.keys(\"_id\", \"year\", \"season\", \"termStart\", \"termEnd\", \"advisingDeadline\", \"normalSwapDeadline\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "200 with [{ _id, year, season, termStart, termEnd, teachingStart, teachingEnd, advisingDeadline, normalSwapDeadline, createdAt, updatedAt }], newest termStart first."
+              }
+            },
+            {
+              "name": "Log in as NormalStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a NormalStudent session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List terms as NormalStudent",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Returns a list of terms\", () => pm.expect(pm.response.json().data).to.be.an(\"array\").that.is.not.empty);",
+                      "pm.test(\"Newest term first\", () => { const d = pm.response.json().data.map((t) => new Date(t.termStart)); pm.expect(d.every((x, i) => i === 0 || d[i - 1] >= x)).to.eql(true); });",
+                      "pm.test(\"Each term has its dates\", () => pm.expect(pm.response.json().data[0]).to.include.keys(\"_id\", \"year\", \"season\", \"termStart\", \"termEnd\", \"advisingDeadline\", \"normalSwapDeadline\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "200: every logged-in role can read the terms."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session so the next request has none."
+              }
+            },
+            {
+              "name": "List terms with no session -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "401: you must be logged in."
               }
             }
           ]
@@ -6152,6 +6332,495 @@
                   }
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "View weekly schedule (req 31)",
+          "description": "A Normal Student sees only their own schedule; Advisors, Coordinators and Administrators can view any student's (read-only). Run in order: the profile request fills normalStudentId.",
+          "item": [
+            {
+              "name": "Login as Normal Student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the normalEmail / normalPassword variables (seed password: usms1234). Seed example: malak.tarek.test@student.guc.edu.eg."
+              }
+            },
+            {
+              "name": "Get my id from my profile",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set(\"normalStudentId\", pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "Saves the logged-in student's id in normalStudentId for the next requests."
+              }
+            },
+            {
+              "name": "My weekly schedule (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Weekly calendar has every day\", () => pm.expect(Object.keys(pm.response.json().data.weekly).length).to.eql(7));",
+                      "pm.test(\"Has courses and total credit hours\", () => pm.expect(pm.response.json().data.totalCreditHours > 0).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/{{normalStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "{{normalStudentId}}"
+                  ]
+                },
+                "description": "200 with { student, academicTerm, status, isFinal, courses: [{ course, slots }], totalCreditHours, weekly: { Saturday: [...], ... } }. Each weekly entry has courseCode, courseName, type, groupNumber, day, startTime, endTime and room; an empty day is a day off. Without ?academicTermId it shows the current term."
+              }
+            },
+            {
+              "name": "Another student's schedule -> 403 (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": "403: a Normal Student may only view their own schedule."
+              }
+            },
+            {
+              "name": "Login as Advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234). "
+              }
+            },
+            {
+              "name": "Advisor views the student's schedule (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Weekly calendar has every day\", () => pm.expect(Object.keys(pm.response.json().data.weekly).length).to.eql(7));",
+                      "pm.test(\"Has courses and total credit hours\", () => pm.expect(pm.response.json().data.totalCreditHours > 0).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/{{normalStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "{{normalStudentId}}"
+                  ]
+                },
+                "description": "200: staff have read-only access to any student's schedule."
+              }
+            },
+            {
+              "name": "Invalid student id -> 400 (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "not-an-id"
+                  ]
+                },
+                "description": "400 Invalid studentId."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "advisingSchedules",
+      "item": [
+        {
+          "name": "View weekly schedule (req 31)",
+          "description": "An Advising Student sees their own schedule only once it is Ready for Student Review or later (drafts and reopened schedules are hidden, 404). Advisors, Coordinators and Administrators can view any advising student's schedule, including drafts. Seed example: advisingEmail = ahmed.samir.test@student.guc.edu.eg (Ready for Student Review). Run in order: the profile request fills studentId.",
+          "item": [
+            {
+              "name": "Login as Advising Student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisingEmail / advisingPassword variables (seed password: usms1234). Seed example: ahmed.samir.test@student.guc.edu.eg."
+              }
+            },
+            {
+              "name": "Get my id from my profile",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set(\"studentId\", pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "Saves the logged-in student's id in studentId for the next requests."
+              }
+            },
+            {
+              "name": "My weekly schedule (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Weekly calendar has every day\", () => pm.expect(Object.keys(pm.response.json().data.weekly).length).to.eql(7));",
+                      "pm.test(\"Has courses and total credit hours\", () => pm.expect(pm.response.json().data.totalCreditHours > 0).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{studentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{studentId}}"
+                  ]
+                },
+                "description": "200 with { student, academicTerm, status, isFinal, courses: [{ course, slots }], totalCreditHours, weekly: { Saturday: [...], ... } }. Each weekly entry has courseCode, courseName, type, groupNumber, day, startTime, endTime and room; an empty day is a day off. Without ?academicTermId it shows the current term. Advising courses also have isMandatory, and the schedule has a version."
+              }
+            },
+            {
+              "name": "Another student's schedule -> 403 (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": "403: an Advising Student may only view their own schedule."
+              }
+            },
+            {
+              "name": "Login as Advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234). "
+              }
+            },
+            {
+              "name": "Advisor views the student's schedule (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Weekly calendar has every day\", () => pm.expect(Object.keys(pm.response.json().data.weekly).length).to.eql(7));",
+                      "pm.test(\"Has courses and total credit hours\", () => pm.expect(pm.response.json().data.totalCreditHours > 0).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{studentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{studentId}}"
+                  ]
+                },
+                "description": "200: Advisors and Coordinators can view an advising student's draft, review-ready or processed schedule."
+              }
+            },
+            {
+              "name": "Unknown student -> 404 (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": "404 Student not found."
+              }
             }
           ]
         }

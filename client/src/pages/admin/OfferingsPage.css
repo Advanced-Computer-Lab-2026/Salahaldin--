@@ -1,4 +1,4 @@
-/* Course offerings (req 23). Only theme tokens and existing theme classes. */
+/* Course offerings list (req 23). Only theme tokens and existing theme classes. */
 .offerings-filters {
   gap: 12px 16px;
   align-items: flex-start;
@@ -6,34 +6,6 @@
 
 .offerings-search {
   flex: 1 1 280px;
-}
-
-/* The opened offering sits under the list at full width, like the students page, so the slot table has room. */
-.offerings-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-
-.offerings-detail:focus {
-  outline: none;
-}
-
-.offerings-detail:focus-visible {
-  outline: 3px dashed var(--ink);
-  outline-offset: 4px;
-}
-
-.offerings-detail .win-t .btn {
-  margin-left: auto;
-}
-
-.offerings-seats {
-  gap: 4px;
-}
-
-.offerings-seats .bar {
-  height: 16px;
 }
 
 @media (max-width: 1100px) {

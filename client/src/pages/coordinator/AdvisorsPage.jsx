@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -158,6 +159,8 @@ function LookupResult({ result }) {
 }
 
 export default function AdvisorsPage() {
+  const location = useLocation();
+  const [openedDirectly] = useState(location.key === 'default');
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
@@ -290,7 +293,7 @@ export default function AdvisorsPage() {
   return (
     <Shell
       path={['COORDINATOR', 'ADVISORS']}
-      backTo="/"
+      backTo={openedDirectly ? '/coordinator/people' : undefined}
       tip="Pick an advisor from the list, or type their GUC email, to add or remove them."
       keybar={[
         { label: 'ROLE', value: 'Coordinator' },
