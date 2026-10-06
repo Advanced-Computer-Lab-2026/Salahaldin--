@@ -23,12 +23,14 @@ const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const WorkflowStatusService = require("./WorkflowStatusService");
 
 const DAY_ORDER = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const SLOT_TYPE_ORDER = { Lecture: 0, Tutorial: 1, Lab: 2 };
 
 // Advising statuses an Advising Student may see. "Not Started", "Draft" and
-// "Reopened" stay hidden. TEAM DECISION: confirm "Reopened" should be hidden.
+// "Reopened" stay hidden: req 82 says reopening hides the schedule from the
+// student until it is marked Ready for Student Review again.
 const STUDENT_VISIBLE_STATUSES = [
   "Ready for Student Review",
   "Change Request Pending",
@@ -52,7 +54,8 @@ function fail(statusCode, message) {
  * @param {object} opts
  * @param {object} opts.viewer          req.user
  * @param {string} opts.studentId       target student's User _id
- * @param {string} [opts.academicTermId] optional; defaults to the student's latest term
+ * @param {string} [opts.academicTermId] optional; defaults to the current term
+ *   (WorkflowStatusService.getCurrentTerm: the latest term that has already started)
  * @param {"normal"|"advising"} opts.kind
  */
 async function getWeeklySchedule({ viewer, studentId, academicTermId, kind }) {
@@ -78,8 +81,15 @@ async function getWeeklySchedule({ viewer, studentId, academicTermId, kind }) {
   const student = await User.findById(studentId).select("fullName studentId role").lean();
   if (!student || student.role !== config.studentRole) fail(404, "Student not found");
 
-  const filter = { student: studentId };
-  if (academicTermId) filter.academicTerm = academicTermId;
+  // Without an explicit term, show the CURRENT term's schedule (same rule as the students directory,
+  // req 6), not the latest one: next term's drafts must not replace this term's schedule.
+  let termId = academicTermId;
+  if (!termId) {
+    const currentTerm = await WorkflowStatusService.getCurrentTerm();
+    if (!currentTerm) fail(404, "No schedule available");
+    termId = currentTerm._id;
+  }
+  const filter = { student: studentId, academicTerm: termId };
 
   let schedules = await config.Model.find(filter)
     .populate({ path: "academicTerm", select: "year season termStart" })
@@ -94,7 +104,7 @@ async function getWeeklySchedule({ viewer, studentId, academicTermId, kind }) {
   schedules = schedules.filter((s) => s.academicTerm); // term no longer exists
   if (!schedules.length) fail(404, "No schedule available");
 
-  // "Current" = the term that starts latest (newest update breaks ties)
+  // All schedules here are for one term; if there were ever two, show the most recently updated one.
   const termTime = (s) => new Date(s.academicTerm.termStart || 0).getTime();
   schedules.sort(
     (a, b) => termTime(b) - termTime(a) || new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)

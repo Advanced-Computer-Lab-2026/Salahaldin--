@@ -20,7 +20,7 @@ const ScheduleViewService = require("../services/ScheduleViewService");
 const PdfService = require("../services/PdfService");
 
 // GET /api/normalSchedules/:studentId — req 31,32,33 — Weekly schedule, registered courses, credit hours.
-// Optional query: ?academicTermId=<id> (defaults to the student's latest term).
+// Optional query: ?academicTermId=<id> (defaults to the current term, WorkflowStatusService.getCurrentTerm).
 async function getSchedule(req, res) {
   const data = await ScheduleViewService.getWeeklySchedule({
     viewer: req.user,
