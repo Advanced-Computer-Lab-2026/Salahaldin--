@@ -1,0 +1,71 @@
+.details-chips {
+  gap: 8px;
+  align-items: center;
+}
+
+.details-block {
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.details-step {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.details-email {
+  overflow-wrap: anywhere;
+}
+
+.details-state {
+  min-height: 320px;
+  justify-content: center;
+  align-items: center;
+}
+
+.details-mandatory {
+  gap: 18px;
+}
+
+.details-section {
+  gap: 10px;
+}
+
+.details-section .lbl b {
+  font-weight: 400;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 3px 6px;
+  margin-left: 8px;
+}
+
+.details-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.tbl.details-table .tr .chip {
+  white-space: nowrap;
+}
+
+.details-reasons,
+.details-seasons {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.details-attempts {
+  gap: 4px;
+}
+
+.details-attempt {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.details-attempt b {
+  font: 400 12px/1.4 var(--px);
+  min-width: 28px;
+}
