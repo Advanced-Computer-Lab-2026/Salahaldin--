@@ -9,6 +9,8 @@ import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
+import CoursesPage from './pages/admin/CoursesPage.jsx';
+import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 
@@ -55,6 +57,33 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <AdvisingStudentsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 19, 21: the course catalogue, open a course, delete it (Administrator "Course catalogue") */}
+      <Route
+        path="/admin/courses"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CoursesPage />
+          </RequireRole>
+        }
+      />
+      {/* req 18: create a catalogue course */}
+      <Route
+        path="/admin/courses/new"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CourseFormPage />
+          </RequireRole>
+        }
+      />
+      {/* req 20: update a catalogue course */}
+      <Route
+        path="/admin/courses/:courseId/edit"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CourseFormPage />
           </RequireRole>
         }
       />

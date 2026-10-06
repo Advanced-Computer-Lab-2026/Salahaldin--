@@ -358,10 +358,12 @@ async function deleteCourse(req, res) {
 
   const uses = await findCourseUsage(course._id);
   if (uses.length > 0) {
+    const prerequisiteHint = uses[0].startsWith("prerequisite of")
+      ? " For a prerequisite, edit that course and remove this one from its prerequisites."
+      : "";
     throw httpError(
       409,
-      `${course.courseCode} can't be deleted because it is still in use: ${uses.join("; ")}. ` +
-        "Remove those uses first (for a prerequisite, update the other course with req 20)."
+      `${course.courseCode} can't be deleted because it is still in use: ${uses.join("; ")}. Remove those uses first.${prerequisiteHint}`
     );
   }
 

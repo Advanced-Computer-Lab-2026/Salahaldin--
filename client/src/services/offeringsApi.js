@@ -19,8 +19,7 @@ import { api } from './api.js';
  *   one offering in the same shape, with every slot.
  *
  * GET /api/courses                                       (req 19, used by the req 22 course picker)
- *   [{ _id, courseCode, courseName, creditHours, facultyMajor: [String],
- *      recommendedSemester, offeringSeason: [String] }]
+ *   see coursesApi.js.
  *
  * POST /api/courseOfferings                              (req 22) -> 201 with the created offering
  *   body: { course, academicTerm, instructors: [String] (at least one), publicationStatus: "Unpublished" | "Published",
@@ -33,9 +32,8 @@ export const termsApi = {
   list: (options) => api.get('/academicTerms', options)
 };
 
-export const coursesApi = {
-  list: (options) => api.get('/courses', options)
-};
+// The course picker of the new offering form reads the catalogue; the course API lives in coursesApi.js.
+export { coursesApi } from './coursesApi.js';
 
 export const offeringsApi = {
   list: (academicTerm, options) => api.get(`/courseOfferings?academicTerm=${encodeURIComponent(academicTerm)}`, options),
