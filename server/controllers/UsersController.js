@@ -209,7 +209,7 @@ async function getStudentFilterOptions(req, res) {
         id: a._id,
         fullName: a.fullName,
         gucEmail: a.gucEmail,
-        inAdvisingSystem: a.inAdvisingSystem !== false,
+        inAdvisingSystem: a.inAdvisingSystem === true,
       })),
     },
     error: null,
@@ -229,7 +229,7 @@ async function listAdvisors(req, res) {
       fullName: a.fullName,
       gucEmail: a.gucEmail,
       isActive: a.isActive !== false,
-      inAdvisingSystem: a.inAdvisingSystem !== false,
+      inAdvisingSystem: a.inAdvisingSystem === true,
     })),
     error: null,
   });
