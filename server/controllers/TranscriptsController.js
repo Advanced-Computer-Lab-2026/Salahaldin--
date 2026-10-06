@@ -18,6 +18,8 @@ const User = require("../models/User");
 const AcademicRecordsService = require("../services/AcademicRecordsService");
 const PdfService = require("../services/PdfService");
 const AcademicHistoryService = require("../services/AcademicHistoryService");
+const Course = require("../models/Course");
+const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -68,7 +70,29 @@ async function downloadTranscript(req, res) {
   res.send(pdf);
 }
 
+// GET /api/transcripts/:studentId/mandatory-candidates — req 61.
+async function getMandatoryCourseCandidates(req, res) {
+  const student = await authorizedStudent(req, true);
+  const attempts = await AcademicRecordsService.readResults(student._id);
+  const { failedCourses } = AcademicRecordsService.classifyResults(attempts);
+  // TODO: awaiting tasks 64/69 — removal owners persist requests and Approved decisions.
+  // Confirmed rule: an approved student/course removal applies across all terms.
+  // This endpoint never approves a request, modifies a schedule, or expires a removal.
+  const approvedRemovals = await MandatoryCourseRemovalRequest.find({ student: student._id, status: "Approved" })
+    .select("course status respondedAt responseNote")
+    .populate({ path: "course", model: Course, select: AcademicRecordsService.COURSE_FIELDS })
+    .sort({ respondedAt: 1, _id: 1 }).lean();
+  if (approvedRemovals.some((removal) => !removal.course?._id)) {
+    fail(409, "An approved mandatory-course removal references a missing course");
+  }
+  const removedIds = new Set(approvedRemovals.map((removal) => String(removal.course._id)));
+  const candidates = failedCourses.filter((candidate) => !removedIds.has(String(candidate.course._id)));
+  // TODO: awaiting task 63 — course-selection owner consumes this candidate list.
+  res.json({ success: true, data: { studentId: student._id, candidates, approvedRemovals }, error: null });
+}
+
 module.exports = {
+  getMandatoryCourseCandidates,
   getAcademicHistory,
   getTranscriptForYear,
   downloadTranscript,
