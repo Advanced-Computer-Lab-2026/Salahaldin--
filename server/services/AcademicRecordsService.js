@@ -1,4 +1,4 @@
-/** Read-only academic record queries for yearly transcripts (req 55-56). */
+/** Read-only transcript queries and course classification (req 54-56, 61). */
 const TranscriptEntry = require("../models/TranscriptEntry");
 const Course = require("../models/Course");
 
@@ -35,4 +35,34 @@ async function readYear(student, academicYear) {
   };
 }
 
-module.exports = { readResults, readYear, COURSE_FIELDS };
+// Req 54/61: retain every attempt; any recorded pass completes the course.
+// No latest-grade replacement, GPA recalculation, or transcript mutation.
+function classifyResults(results) {
+  const byCourse = new Map();
+  for (const result of results) {
+    if (!result.course?._id || typeof result.passed !== "boolean"
+      || typeof result.grade !== "string" || !result.grade.trim()
+      || !Number.isInteger(result.academicYear) || !SEASONS.includes(result.season)) {
+      throw error(409, "Academic records have missing or invalid course, result, grade, year, or season data");
+    }
+    if (result.grade === "FA" && result.passed) throw error(409, "An unattended attempt cannot be marked as passed");
+    const id = String(result.course._id);
+    if (!byCourse.has(id)) byCourse.set(id, { course: result.course, attempts: [] });
+    byCourse.get(id).attempts.push(result);
+  }
+  const passedCourseIds = new Set();
+  const failedCourses = [];
+  for (const [id, group] of byCourse) {
+    if (group.attempts.some((attempt) => attempt.passed)) {
+      passedCourseIds.add(id);
+    } else {
+      const reasons = [];
+      if (group.attempts.some((attempt) => attempt.grade !== "FA")) reasons.push("Failed");
+      if (group.attempts.some((attempt) => attempt.grade === "FA")) reasons.push("Unattended");
+      failedCourses.push({ ...group, reasons });
+    }
+  }
+  return { byCourse, passedCourseIds, failedCourses };
+}
+
+module.exports = { readResults, readYear, COURSE_FIELDS, classifyResults };
