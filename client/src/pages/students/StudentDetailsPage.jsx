@@ -40,7 +40,8 @@ export default function StudentDetailsPage() {
   }, [studentId, reloadKey]);
 
   const student = detail.data;
-  // The academic history page (req 54) exists for advising students and is open to Coordinators here.
+  // The advising details (req 53, 61) and academic history (req 54) pages exist for advising students
+  // and are open to Coordinators here.
   const canOpenHistory = user?.role === 'Coordinator' && student?.role === 'AdvisingStudent';
 
   return (
@@ -64,10 +65,16 @@ export default function StudentDetailsPage() {
         }
         actions={
           canOpenHistory && (
-            <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
-              <i className="ic ic-book" aria-hidden="true" />
-              Academic history
-            </Link>
+            <div className="row wrap">
+              <Link className="btn" to={`/coordinator/people/${student.id}/advising`}>
+                <i className="ic ic-user" aria-hidden="true" />
+                Advising details
+              </Link>
+              <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
+                <i className="ic ic-book" aria-hidden="true" />
+                Academic history
+              </Link>
+            </div>
           )
         }
       />

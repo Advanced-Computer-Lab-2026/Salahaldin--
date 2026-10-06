@@ -1,0 +1,398 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import Shell from '../../components/ui/Shell.jsx';
+import PageHead from '../../components/ui/PageHead.jsx';
+import Window from '../../components/ui/Window.jsx';
+import DataTable from '../../components/ui/DataTable.jsx';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
+import { BLOCKER_TONES, splitBlockingStep } from '../../config/advisingWorkflow.js';
+import { studentsApi } from '../../services/studentsApi.js';
+import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
+import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
+import { statusChipClass } from '../../utils/statusChips.js';
+import { formatDate, formatDateTime } from '../../utils/formatDate.js';
+import './AdvisingDetailsPage.css';
+
+const VIEWERS = {
+  advisor: {
+    path: ['ADVISOR', 'ADVISING_STUDENTS', 'ADVISING_DETAILS'],
+    backTo: '/advisor/students',
+    historyTo: (id) => `/advisor/students/${id}/history`
+  },
+  coordinator: {
+    path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
+    backTo: '/coordinator/people',
+    historyTo: (id) => `/coordinator/people/${id}/history`
+  }
+};
+
+const courseCell = (course) => (
+  <>
+    <b style={{ fontWeight: 400 }}>{course.code}</b>
+    <span className="sub">{course.name}</span>
+  </>
+);
+
+const hoursCell = (course) => course.hours ?? '—';
+
+const CANDIDATE_COLUMNS = [
+  { key: 'course', header: 'Course', width: 'minmax(0, 1.4fr)', render: courseCell },
+  { key: 'hours', header: 'Hours', width: '80px', render: hoursCell },
+  {
+    key: 'reasons',
+    header: 'Why it is mandatory',
+    width: '250px',
+    render: (course) => (
+      <span className="row details-reasons">
+        {course.reasons.map((reason) => (
+          <span key={reason.text} className={`chip ${reason.tone}`}>
+            {reason.text}
+          </span>
+        ))}
+      </span>
+    )
+  },
+  {
+    key: 'attempts',
+    header: 'Attempts',
+    width: 'minmax(0, 1fr)',
+    render: (course) => (
+      <span className="col details-attempts">
+        {course.attempts.map((attempt) => (
+          <span key={attempt.key} className="details-attempt">
+            <b>{attempt.grade}</b>
+            <span>{attempt.term}</span>
+          </span>
+        ))}
+      </span>
+    )
+  },
+  {
+    key: 'seasons',
+    header: 'Offered in',
+    width: '190px',
+    render: (course) =>
+      course.seasons.length > 0 ? (
+        <span className="row details-seasons">
+          {course.seasons.map((season) => (
+            <span key={season} className="tag">
+              {season}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span className="mut">Not set</span>
+      )
+  }
+];
+
+const REMOVAL_COLUMNS = [
+  { key: 'course', header: 'Course', width: 'minmax(0, 1.4fr)', render: courseCell },
+  { key: 'hours', header: 'Hours', width: '80px', render: hoursCell },
+  { key: 'decision', header: 'Decision', width: '210px', render: () => <span className="chip green">Removal approved</span> },
+  {
+    key: 'approvedOn',
+    header: 'Approved on',
+    width: '150px',
+    render: (course) => (course.approvedOn ? formatDate(course.approvedOn) : '—')
+  },
+  {
+    key: 'note',
+    header: "Coordinator's note",
+    width: 'minmax(0, 1.4fr)',
+    render: (course) => course.note || <span className="mut">No note</span>
+  }
+];
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+function describeStudentError(error) {
+  if (error.status === 404 || error.status === 400) {
+    return {
+      title: 'Student not found',
+      text: 'This student does not exist. Go back and pick a student from the list.',
+      canRetry: false
+    };
+  }
+  if (error.status === 403) return { title: 'You cannot open this student', text: error.message, canRetry: false };
+  return { title: 'Could not load this student', text: error.message, canRetry: true };
+}
+
+export default function AdvisingDetailsPage() {
+  const { user } = useAuth();
+  const { studentId } = useParams();
+  const location = useLocation();
+  const [openedDirectly] = useState(location.key === 'default');
+  const roleKey = getRoleKey(user);
+  const viewer = VIEWERS[roleKey] || VIEWERS.advisor;
+  const myId = user?.id ?? user?._id;
+
+  const [profile, setProfile] = useState({ status: 'loading', data: null, error: null });
+  const [profileKey, setProfileKey] = useState(0);
+  const [mandatory, setMandatory] = useState({ status: 'loading', data: null, error: '' });
+  const [mandatoryKey, setMandatoryKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setProfile({ status: 'loading', data: null, error: null });
+    studentsApi
+      .detail(studentId, { signal: controller.signal })
+      .then((data) => setProfile({ status: 'ready', data, error: null }))
+      .catch((err) => {
+        if (err.name !== 'AbortError') setProfile({ status: 'error', data: null, error: describeStudentError(err) });
+      });
+    return () => controller.abort();
+  }, [studentId, profileKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setMandatory({ status: 'loading', data: null, error: '' });
+    mandatoryCoursesApi
+      .get(studentId, { signal: controller.signal })
+      .then((data) => setMandatory({ status: 'ready', data: normalizeMandatoryCourses(data), error: '' }))
+      .catch((err) => {
+        if (err.name !== 'AbortError') setMandatory({ status: 'error', data: null, error: err.message });
+      });
+    return () => controller.abort();
+  }, [studentId, mandatoryKey]);
+
+  const student = profile.data;
+  const isAdvising = student?.role === 'AdvisingStudent';
+  const isReady = profile.status === 'ready' && isAdvising;
+  const isMine = roleKey === 'advisor' && Boolean(myId) && student?.assignedAdvisor?.id === myId;
+  const step = useMemo(() => splitBlockingStep(student?.blockingStep), [student?.blockingStep]);
+  const courses = mandatory.data;
+  const mandatoryReady = mandatory.status === 'ready';
+
+  const mandatorySummary = mandatoryReady
+    ? `${plural(courses.candidates.length, 'mandatory course', 'mandatory courses')} · ${courses.hours} credit hours`
+    : mandatory.status === 'loading'
+      ? 'Loading…'
+      : 'Not loaded';
+
+  return (
+    <Shell
+      path={viewer.path}
+      backTo={openedDirectly ? viewer.backTo : undefined}
+      tip="Mandatory courses are selected before any other course in this student's schedule."
+      keybar={[
+        { label: 'ROLE', value: ROLE_LABELS[roleKey] },
+        { label: 'STUDENT', value: isReady ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
+        {
+          label: 'MANDATORY',
+          value: isReady && mandatoryReady ? `${plural(courses.candidates.length, 'course', 'courses')} · ${courses.hours} hours` : '–'
+        }
+      ]}
+    >
+      <PageHead
+        title={isReady ? student.fullName : 'Advising details'}
+        subtitle={
+          isReady
+            ? [student.studentId, student.gucEmail].filter(Boolean).join(' · ')
+            : 'Academic and advising information of an advising student.'
+        }
+        actions={
+          isReady && (
+            <Link className="btn" to={viewer.historyTo(student.id)}>
+              <i className="ic ic-book" aria-hidden="true" />
+              Academic history
+            </Link>
+          )
+        }
+      />
+
+      {profile.status === 'loading' && (
+        <Window title="ADVISING_DETAILS.DB" icon="user">
+          <div className="col details-state" role="status">
+            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+              Loading advising details
+              <span className="cur" style={{ marginLeft: 8 }} />
+            </p>
+          </div>
+        </Window>
+      )}
+
+      {profile.status === 'error' && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col" style={{ gap: 8 }}>
+            <b className="px">{profile.error.title}</b>
+            <span>{profile.error.text}</span>
+            {profile.error.canRetry && (
+              <div>
+                <button type="button" className="btn sm" onClick={() => setProfileKey((key) => key + 1)}>
+                  <i className="ic ic-clock" aria-hidden="true" />
+                  Try again
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {profile.status === 'ready' && !isAdvising && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col" style={{ gap: 8 }}>
+            <b className="px">Not an advising student</b>
+            <span>{student.fullName} is a normal student. Advising details exist for advising students only.</span>
+          </div>
+        </div>
+      )}
+
+      {isReady && (
+        <>
+          <div className="row wrap details-chips">
+            <span className="chip plain amber">Advising student</span>
+            <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
+            {isMine && <span className="chip ink">Your student</span>}
+          </div>
+
+          <div className="g2">
+            <Window title="Profile" icon="user">
+              <dl className="dl">
+                <dt>Student ID</dt>
+                <dd>{student.studentId || '—'}</dd>
+                <dt>GUC email</dt>
+                <dd className="details-email">{student.gucEmail}</dd>
+                <dt>Faculty</dt>
+                <dd>{student.faculty || '—'}</dd>
+                <dt>Major</dt>
+                <dd>{student.major || '—'}</dd>
+                <dt>Semester</dt>
+                <dd>{student.currentSemester ?? '—'}</dd>
+                <dt>Standing</dt>
+                <dd>
+                  <span className={`chip ${student.academicStanding === 'Probation' ? 'red' : 'green'}`}>
+                    {student.academicStanding || '—'}
+                  </span>
+                </dd>
+                <dt>GPA</dt>
+                <dd>{Number.isFinite(student.gpa) ? student.gpa.toFixed(2) : '—'}</dd>
+                <dt>Completed</dt>
+                <dd>{Number.isFinite(student.completedHours) ? `${student.completedHours} credit hours` : '—'}</dd>
+              </dl>
+            </Window>
+
+            <Window title="Scheduling workflow" icon="cal">
+              <dl className="dl">
+                <dt>Term</dt>
+                <dd>{student.academicTerm || '—'}</dd>
+                <dt>Status</dt>
+                <dd>
+                  <span className={statusChipClass(student.workflowStatus)}>{student.workflowStatus}</span>
+                </dd>
+                <dt>Blocking step</dt>
+                <dd>
+                  <span className="row details-block">
+                    {step.who && <span className={`chip plain ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
+                    <span className={`details-step ${step.who ? '' : 'mut'}`}>{step.action}</span>
+                  </span>
+                </dd>
+                <dt>Last update</dt>
+                <dd>{student.lastUpdate ? formatDateTime(student.lastUpdate) : 'No activity yet'}</dd>
+                <dt>Advisor</dt>
+                <dd>
+                  {student.assignedAdvisor ? (
+                    <>
+                      {student.assignedAdvisor.fullName}
+                      <span className="sub mut details-email" style={{ display: 'block' }}>
+                        {student.assignedAdvisor.gucEmail}
+                      </span>
+                    </>
+                  ) : (
+                    'No advisor assigned yet'
+                  )}
+                </dd>
+                <dt>Advising reason</dt>
+                <dd>{student.advisingReason || '—'}</dd>
+              </dl>
+            </Window>
+          </div>
+
+          <Window
+            title="MANDATORY_COURSES.DB"
+            icon="warn"
+            bodyClassName="win-b col details-mandatory"
+            footer={
+              <>
+                <span aria-live="polite">{mandatorySummary}</span>
+                <span className="sp" />
+                {mandatoryReady && (
+                  <span className="mut">{plural(courses.removals.length, 'approved removal', 'approved removals')}</span>
+                )}
+              </>
+            }
+          >
+            <div className="alert info">
+              <i className="ic ic-book lg" aria-hidden="true" />
+              <span>Failed and unattended courses are mandatory unless an approved removal applies.</span>
+            </div>
+
+            {mandatory.status === 'loading' && (
+              <div className="col details-state" role="status">
+                <p className="px" style={{ margin: 0, fontSize: 13 }}>
+                  Loading mandatory courses
+                  <span className="cur" style={{ marginLeft: 8 }} />
+                </p>
+              </div>
+            )}
+
+            {mandatory.status === 'error' && (
+              <div className="alert" role="alert">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <div className="col" style={{ gap: 8 }}>
+                  <b className="px">Could not load the mandatory courses</b>
+                  <span>{mandatory.error} The student's details above are still correct.</span>
+                  <div>
+                    <button type="button" className="btn sm" onClick={() => setMandatoryKey((key) => key + 1)}>
+                      <i className="ic ic-clock" aria-hidden="true" />
+                      Try again
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {mandatoryReady && (
+              <>
+                <div className="col details-section">
+                  <span className="lbl">
+                    Mandatory-course candidates
+                    <b>{courses.candidates.length}</b>
+                  </span>
+                  <DataTable
+                    label="Mandatory-course candidates"
+                    className="details-table"
+                    columns={CANDIDATE_COLUMNS}
+                    rows={courses.candidates}
+                    getRowKey={(course) => course.key}
+                    emptyTitle="No mandatory courses"
+                    emptyMessage="This student has no failed or unattended course that still has to be passed."
+                  />
+                </div>
+
+                <div className="col details-section">
+                  <span className="lbl">
+                    Removed by an approved request
+                    <b>{courses.removals.length}</b>
+                  </span>
+                  <DataTable
+                    label="Courses removed by an approved request"
+                    className="details-table"
+                    columns={REMOVAL_COLUMNS}
+                    rows={courses.removals}
+                    getRowKey={(course) => course.key}
+                    emptyTitle="No approved removals"
+                    emptyMessage="No course was taken off this student's mandatory list."
+                  />
+                </div>
+              </>
+            )}
+          </Window>
+        </>
+      )}
+    </Shell>
+  );
+}
