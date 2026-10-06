@@ -315,8 +315,9 @@ export default function NewOfferingPage() {
     setSubmitting(true);
     try {
       const created = await offeringsApi.create(body);
-      const search = created?._id ? `?term=${form.academicTerm}&offering=${created._id}` : `?term=${form.academicTerm}`;
-      navigate(`/admin/offerings${search}`, {
+      // Open the new offering's details page; replace, so Back from there does not reopen this form.
+      navigate(created?._id ? `/admin/offerings/${created._id}` : `/admin/offerings?term=${form.academicTerm}`, {
+        replace: true,
         state: {
           toast:
             form.publicationStatus === 'Published'

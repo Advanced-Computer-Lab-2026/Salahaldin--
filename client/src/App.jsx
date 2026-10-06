@@ -6,10 +6,15 @@ import RequireRole from './components/RequireRole.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
+import StudentDetailsPage from './pages/students/StudentDetailsPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
+import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
+import CoursesPage from './pages/admin/CoursesPage.jsx';
+import CourseFormPage from './pages/admin/CourseFormPage.jsx';
+import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 
@@ -51,11 +56,64 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 6-9: one student's details page, opened from the students directory */}
+      <Route
+        path="/coordinator/people/:studentId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <StudentDetailsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/people/:studentId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <StudentDetailsPage />
+          </RequireRole>
+        }
+      />
       <Route
         path="/advisor/students"
         element={
           <RequireRole roles={['advisor']}>
             <AdvisingStudentsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 19: the course catalogue (Administrator "Course catalogue") */}
+      <Route
+        path="/admin/courses"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CoursesPage />
+          </RequireRole>
+        }
+      />
+      {/* req 19, 21: one course's details page, where it can be deleted */}
+      <Route
+        path="/admin/courses/:courseId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CourseDetailsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 18: create a catalogue course */}
+      <Route
+        path="/admin/courses/new"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CourseFormPage />
+          </RequireRole>
+        }
+      />
+      {/* req 20: update a catalogue course */}
+      <Route
+        path="/admin/courses/:courseId/edit"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CourseFormPage />
           </RequireRole>
         }
       />
@@ -65,6 +123,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <OfferingsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 23: one offering's details page with all its slots */}
+      <Route
+        path="/admin/offerings/:offeringId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <OfferingDetailsPage />
           </RequireRole>
         }
       />

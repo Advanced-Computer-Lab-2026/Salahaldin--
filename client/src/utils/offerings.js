@@ -1,4 +1,4 @@
-// Shared by the offerings list (req 23) and the new offering form (req 22).
+// Shared by the offerings list and details pages (req 23) and the new offering form (req 22).
 
 // Within one year GUC terms run Spring, then Summer, then Winter (Winter 2026 starts in Sep 2026).
 const SEASON_ORDER = { Spring: 0, Summer: 1, Winter: 2 };
@@ -40,4 +40,46 @@ export function defaultTerm(sortedTerms, now = new Date()) {
     .filter((t) => t.termStart && new Date(t.termStart) <= now)
     .sort((a, b) => new Date(b.termStart) - new Date(a.termStart));
   return started[0] || sortedTerms[0] || null;
+}
+
+export function sortSlots(slots = []) {
+  return [...slots].sort(
+    (a, b) =>
+      SLOT_TYPES.indexOf(a.type) - SLOT_TYPES.indexOf(b.type) ||
+      (a.groupNumber ?? 0) - (b.groupNumber ?? 0) ||
+      DAYS.indexOf(a.day) - DAYS.indexOf(b.day) ||
+      String(a.startTime).localeCompare(String(b.startTime))
+  );
+}
+
+// "2 LEC · 6 TUT · 4 LAB"
+export function slotSummary(slots = []) {
+  const parts = SLOT_TYPES.map((type) => {
+    const count = slots.filter((slot) => slot.type === type).length;
+    return count ? `${count} ${SLOT_STYLE[type].tag}` : null;
+  }).filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'No slots';
+}
+
+// The system-calculated remaining capacity (req 22); falls back to max - assigned if the API leaves it out.
+export function slotLeft(slot) {
+  return slot.remainingCapacity ?? (slot.maxCapacity ?? 0) - (slot.assignedCount ?? 0);
+}
+
+// Seats left per slot type, e.g. "LEC 0 · TUT 5 · LAB 3". Types are kept apart because a student
+// needs a seat in each, so a full lecture must not be hidden by free tutorial seats.
+export function seatsLeftByType(slots = []) {
+  const parts = SLOT_TYPES.filter((type) => slots.some((slot) => slot.type === type)).map((type) => {
+    const left = slots.filter((slot) => slot.type === type).reduce((sum, slot) => sum + slotLeft(slot), 0);
+    return `${SLOT_STYLE[type].tag} ${left}`;
+  });
+  return parts.length ? parts.join(' · ') : '—';
+}
+
+export function statusChip(status) {
+  return status === 'Published' ? 'chip green' : 'chip blue';
+}
+
+export function groupLabel(group) {
+  return `${group.major || 'Any major'} · S${group.semester ?? '?'}`;
 }
