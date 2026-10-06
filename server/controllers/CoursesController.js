@@ -40,6 +40,20 @@ const CODE_PATTERN = /^([A-Za-z]{2,8})\s*(\d{3,4})$/;
 // Course codes are compared ignoring case, so "csen 102" and "CSEN 102" count as the same course.
 const IGNORE_CASE = { locale: "en", strength: 2 };
 
+// req 128: the CSV columns importCoursesCsv requires (any order; matched by name, not position).
+// facultyMajor, offeringSeason and prerequisites are semicolon-separated sub-lists within their
+// cell, since a comma already separates CSV columns.
+const CSV_COLUMNS = [
+  "courseCode",
+  "courseName",
+  "creditHours",
+  "courseType",
+  "facultyMajor",
+  "recommendedSemester",
+  "offeringSeason",
+  "prerequisites",
+];
+
 function httpError(statusCode, message) {
   const err = new Error(message);
   err.statusCode = statusCode;
@@ -355,10 +369,262 @@ async function deleteCourse(req, res) {
   res.json({ success: true, data: { id: course._id, courseCode: course.courseCode, courseName: course.courseName }, error: null });
 }
 
+// Splits one CSV line into trimmed field values. No quote handling (team decision) — a comma
+// inside a value, e.g. a course name, will incorrectly split that value into two fields.
+function splitCsvLine(line) {
+  return line.split(",").map((field) => field.trim());
+}
+
+// Turns raw CSV text into an array of plain row objects keyed by column name, e.g.
+// { courseCode: "CSEN 301", courseName: "...", ... }. Columns can be in any order; blank
+// lines are skipped. Throws one 400 if a required column is missing from the header, or if
+// any data row doesn't have the same number of fields as the header (a likely sign of an
+// unescaped comma, since there is no quote handling).
+function parseCsv(text) {
+  let csv = text.replace(/\r/g, ""); // normalize Windows line endings (\r\n) to \n
+  csv = csv.replace(/^﻿/, ""); // strip a leading BOM, e.g. from a file saved by Excel
+
+  const lines = csv.split("\n").filter((line) => line.trim() !== "");
+  if (lines.length === 0) throw httpError(400, "csv is empty.");
+
+  const [headerLine, ...dataLines] = lines;
+  const header = splitCsvLine(headerLine);
+
+  const missingColumns = CSV_COLUMNS.filter((name) => !header.includes(name));
+  if (missingColumns.length > 0) {
+    throw httpError(400, `CSV is missing required column(s): ${missingColumns.join(", ")}.`);
+  }
+  if (dataLines.length === 0) throw httpError(400, "CSV has a header row but no data rows.");
+
+  const rows = [];
+  const problems = [];
+  dataLines.forEach((line, index) => {
+    const fields = splitCsvLine(line);
+    if (fields.length !== header.length) {
+      problems.push(`Row ${index + 1}: expected ${header.length} columns, found ${fields.length}.`);
+      return;
+    }
+    rows.push(Object.fromEntries(header.map((name, i) => [name, fields[i] ?? ""])));
+  });
+  if (problems.length > 0) throw httpError(400, problems.join(" "));
+
+  return rows;
+}
+
+// "CS;DMET" -> ["CS", "DMET"]. "" -> []. Used for the three semicolon-list columns.
+function splitList(value) {
+  return value === "" ? [] : value.split(";").map((v) => v.trim()).filter(Boolean);
+}
+
+// Turns one parsed CSV row into the exact shape readCourseInput (req 18) expects, then runs
+// the same validation req 18/20 already use — one rule, shared by every way of creating a
+// course. Returns { rowNum, input } on success; row numbers count data rows only (1 = the
+// first course row, header excluded), since parseCsv already dropped blank lines.
+// Collects every row's problems instead of stopping at the first bad row, so the admin fixes
+// everything the file has wrong in one pass, same principle as readCourseInput itself.
+function validateCsvRows(rows) {
+  const problems = [];
+  const inputs = [];
+  const seenCodeAtRow = new Map(); // lowercase course code -> the first row number that used it
+
+  rows.forEach((row, index) => {
+    const rowNum = index + 1;
+    let input;
+    try {
+      input = readCourseInput({
+        courseCode: row.courseCode,
+        courseName: row.courseName,
+        creditHours: row.creditHours,
+        courseType: row.courseType,
+        facultyMajor: splitList(row.facultyMajor),
+        recommendedSemester: row.recommendedSemester,
+        offeringSeason: splitList(row.offeringSeason),
+        prerequisites: splitList(row.prerequisites),
+      });
+    } catch (err) {
+      problems.push(`Row ${rowNum}: ${err.message}`);
+      return;
+    }
+
+    const key = input.courseCode.toLowerCase();
+    if (seenCodeAtRow.has(key)) {
+      problems.push(`Row ${rowNum}: duplicate course code ${input.courseCode} (first seen on row ${seenCodeAtRow.get(key)}).`);
+    } else {
+      seenCodeAtRow.set(key, rowNum);
+      inputs.push({ rowNum, input });
+    }
+  });
+
+  if (problems.length > 0) throw httpError(400, problems.join(" "));
+  return inputs;
+}
+
+// The prerequisite graph the batch would produce once imported: every existing course's
+// prerequisites, overlaid with every CSV row's prerequisites (a row being imported always
+// wins over whatever that course currently has in the database). Keyed by course code
+// (uppercase) rather than _id, so a new course not created yet can still be a graph node.
+async function buildPrerequisiteGraph(inputs) {
+  const existing = await Course.find().select("courseCode prerequisites").populate("prerequisites", "courseCode").lean();
+
+  const graph = new Map();
+  for (const c of existing) {
+    graph.set(c.courseCode.toUpperCase(), (c.prerequisites || []).filter(Boolean).map((p) => p.courseCode.toUpperCase()));
+  }
+  for (const { input } of inputs) {
+    graph.set(input.courseCode.toUpperCase(), input.prerequisiteCodes.map((code) => code.toUpperCase()));
+  }
+  return graph;
+}
+
+// Every prerequisite code must be a node in the graph above: either already in the catalogue,
+// or another row in this same file (a valid forward reference). resolvePrerequisites alone
+// can't tell the difference, since it only checks the database.
+function checkPrerequisitesExist(inputs, graph) {
+  const problems = [];
+  for (const { rowNum, input } of inputs) {
+    for (const code of input.prerequisiteCodes) {
+      if (!graph.has(code.toUpperCase())) {
+        problems.push(`Row ${rowNum}: prerequisite "${code}" is not in the course catalogue and not in this file.`);
+      }
+    }
+  }
+  if (problems.length > 0) throw httpError(400, problems.join(" "));
+}
+
+// Depth-first search over the whole graph for any cycle at all (not just one involving a
+// single target course, unlike findPrerequisiteLoop above) — importing several new,
+// cross-referencing courses at once could introduce a cycle that no single row's own
+// prerequisites would reveal on its own. Returns the cycle as a list of course codes, or null.
+function findAnyCycle(graph) {
+  const IN_PROGRESS = 1;
+  const DONE = 2;
+  const state = new Map();
+  const path = [];
+
+  function visit(code) {
+    if (state.get(code) === DONE) return null;
+    if (state.get(code) === IN_PROGRESS) return [...path.slice(path.indexOf(code)), code];
+
+    state.set(code, IN_PROGRESS);
+    path.push(code);
+    for (const prereq of graph.get(code) || []) {
+      const cycle = visit(prereq);
+      if (cycle) return cycle;
+    }
+    path.pop();
+    state.set(code, DONE);
+    return null;
+  }
+
+  for (const code of graph.keys()) {
+    const cycle = visit(code);
+    if (cycle) return cycle;
+  }
+  return null;
+}
+
 // POST /api/courses/import — req 128 — Validate + bulk upsert courses from a CSV; reject the whole file if any row is invalid.
+// Body: { csv: "<raw CSV text>" }. Existing course codes are updated (same rules as req 20);
+// new ones are created. The whole import happens in one transaction, so a failure partway
+// through never leaves the catalogue half-updated.
 async function importCoursesCsv(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { csv } = req.body || {};
+  if (typeof csv !== "string" || csv.trim() === "") {
+    throw httpError(400, "csv (the file's text content) is required.");
+  }
+
+  const rows = parseCsv(csv);
+  const inputs = validateCsvRows(rows);
+
+  const graph = await buildPrerequisiteGraph(inputs);
+  checkPrerequisitesExist(inputs, graph);
+  const cycle = findAnyCycle(graph);
+  if (cycle) throw httpError(400, `This file would make the prerequisites go in a circle: ${cycle.join(" → ")}.`);
+
+  const codes = inputs.map(({ input }) => input.courseCode);
+  const existingByCode = new Map(
+    (await Course.find({ courseCode: { $in: codes } }).collation(IGNORE_CASE).select("_id courseCode").lean()).map((c) => [
+      c.courseCode.toLowerCase(),
+      c,
+    ])
+  );
+
+  let created = 0;
+  let updated = 0;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const idByCode = new Map();
+      for (const [code, doc] of existingByCode) idByCode.set(code, doc._id);
+
+      // Pass 1: create/update every course with its plain fields, prerequisites left as-is
+      // for now — a prerequisite might be another row in this same batch that doesn't have
+      // an id yet.
+      for (const { input } of inputs) {
+        const key = input.courseCode.toLowerCase();
+        const existing = existingByCode.get(key);
+        const fields = {
+          courseCode: input.courseCode,
+          courseName: input.courseName,
+          creditHours: input.creditHours,
+          courseType: input.courseType,
+          facultyMajor: input.facultyMajor,
+          recommendedSemester: input.recommendedSemester,
+          offeringSeason: input.offeringSeason,
+        };
+        if (existing) {
+          await Course.updateOne({ _id: existing._id }, { $set: fields }, { session, runValidators: true });
+          updated += 1;
+        } else {
+          const [doc] = await Course.create([{ ...fields, prerequisites: [] }], { session });
+          idByCode.set(key, doc._id);
+          created += 1;
+        }
+      }
+
+      // A prerequisite can point at a course that's neither in this batch nor just created —
+      // an existing catalogue course this import doesn't otherwise touch (e.g. CSEN 301 in
+      // this file lists CSEN 102, which isn't itself being imported). checkPrerequisitesExist
+      // already confirmed every such code exists somewhere; idByCode just doesn't have its id
+      // yet, so look up whatever's still missing before Pass 2 needs it.
+      const referencedCodes = new Set();
+      for (const { input } of inputs) {
+        for (const code of input.prerequisiteCodes) referencedCodes.add(code.toLowerCase());
+      }
+      const unresolvedCodes = [...referencedCodes].filter((code) => !idByCode.has(code));
+      if (unresolvedCodes.length > 0) {
+        const found = await Course.find({ courseCode: { $in: unresolvedCodes } })
+          .collation(IGNORE_CASE)
+          .select("_id courseCode")
+          .session(session)
+          .lean();
+        for (const c of found) idByCode.set(c.courseCode.toLowerCase(), c._id);
+      }
+
+      // Pass 2: every course this batch touches has an id now, and so does every course it
+      // references as a prerequisite, so prerequisites can be resolved and set.
+      for (const { rowNum, input } of inputs) {
+        const key = input.courseCode.toLowerCase();
+        const prerequisites = input.prerequisiteCodes.map((code) => {
+          const id = idByCode.get(code.toLowerCase());
+          if (!id) throw httpError(500, `Could not resolve prerequisite "${code}" for row ${rowNum}.`);
+          return id;
+        });
+        await Course.updateOne({ _id: idByCode.get(key) }, { $set: { prerequisites } }, { session });
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  const courses = await Course.find({ courseCode: { $in: codes } })
+    .collation(IGNORE_CASE)
+    .select(CATALOGUE_FIELDS)
+    .populate("prerequisites", PREREQUISITE_FIELDS)
+    .sort({ recommendedSemester: 1, courseCode: 1 })
+    .lean();
+
+  res.status(200).json({ success: true, data: { created, updated, courses }, error: null });
 }
 
 module.exports = {
