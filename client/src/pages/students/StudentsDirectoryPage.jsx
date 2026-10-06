@@ -465,6 +465,12 @@ function StudentDetail({ student }) {
         <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
         <span className="sp" />
         {canOpenHistory && (
+          <Link className="btn" to={`/coordinator/people/${student.id}/advising`}>
+            <i className="ic ic-user" aria-hidden="true" />
+            Advising details
+          </Link>
+        )}
+        {canOpenHistory && (
           <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
             <i className="ic ic-book" aria-hidden="true" />
             Academic history
