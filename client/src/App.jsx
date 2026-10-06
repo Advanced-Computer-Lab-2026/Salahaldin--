@@ -11,6 +11,7 @@ import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
+import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
@@ -122,6 +123,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <OfferingsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 23: one offering's details page with all its slots */}
+      <Route
+        path="/admin/offerings/:offeringId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <OfferingDetailsPage />
           </RequireRole>
         }
       />
