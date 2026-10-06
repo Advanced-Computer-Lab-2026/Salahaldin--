@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -146,6 +146,8 @@ const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hour
 export default function AcademicHistoryPage() {
   const { user } = useAuth();
   const params = useParams();
+  const location = useLocation();
+  const [openedDirectly] = useState(location.key === 'default');
   const [searchParams, setSearchParams] = useSearchParams();
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisingStudent;
@@ -233,7 +235,7 @@ export default function AcademicHistoryPage() {
   return (
     <Shell
       path={viewer.path}
-      backTo={viewer.backTo}
+      backTo={openedDirectly ? viewer.backTo : undefined}
       tip={viewer.tip}
       keybar={[
         { label: 'ROLE', value: ROLE_LABELS[roleKey] },
