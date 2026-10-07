@@ -25,7 +25,8 @@ const VIEWERS = {
     path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
     backTo: '/coordinator/people',
     historyTo: (id) => `/coordinator/people/${id}/history`,
-    transcriptTo: (id) => `/coordinator/people/${id}/transcript`
+    transcriptTo: (id) => `/coordinator/people/${id}/transcript`,
+    assignTo: (id) => `/coordinator/people/${id}/advisor`
   }
 };
 
@@ -302,16 +303,26 @@ export default function AdvisingDetailsPage() {
                 <dd>{student.lastUpdate ? formatDateTime(student.lastUpdate) : 'No activity yet'}</dd>
                 <dt>Advisor</dt>
                 <dd>
-                  {student.assignedAdvisor ? (
-                    <>
-                      {student.assignedAdvisor.fullName}
-                      <span className="sub mut details-email" style={{ display: 'block' }}>
-                        {student.assignedAdvisor.gucEmail}
-                      </span>
-                    </>
-                  ) : (
-                    'No advisor assigned yet'
-                  )}
+                  <div className="row wrap details-advisor">
+                    <span>
+                      {student.assignedAdvisor ? (
+                        <>
+                          {student.assignedAdvisor.fullName}
+                          <span className="sub mut details-email" style={{ display: 'block' }}>
+                            {student.assignedAdvisor.gucEmail}
+                          </span>
+                        </>
+                      ) : (
+                        'No advisor assigned yet'
+                      )}
+                    </span>
+                    {viewer.assignTo && (
+                      <Link className="btn sm" to={viewer.assignTo(student.id)}>
+                        <i className="ic ic-user" aria-hidden="true" />
+                        {student.assignedAdvisor ? 'Change advisor' : 'Assign advisor'}
+                      </Link>
+                    )}
+                  </div>
                 </dd>
                 <dt>Advising reason</dt>
                 <dd>{student.advisingReason || '—'}</dd>
