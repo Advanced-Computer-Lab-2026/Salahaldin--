@@ -1,0 +1,87 @@
+.assign-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.assign-list {
+  gap: 14px;
+}
+
+.assign-form {
+  gap: 18px;
+}
+
+.assign-state {
+  min-height: 320px;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.tbl.assign-table .tr .chip,
+.tbl.assign-history .tr .chip {
+  white-space: nowrap;
+}
+
+.assign-table .tr:has(.assign-current) {
+  background: var(--paper-2);
+  cursor: default;
+}
+
+.assign-result {
+  min-height: 118px;
+  display: flex;
+}
+
+.assign-result > * {
+  flex: 1;
+}
+
+.assign-hint {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  border: 3px dashed var(--muted);
+  color: var(--muted);
+}
+
+.assign-name {
+  font: 400 15px/1.5 var(--px);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.assign-break {
+  overflow-wrap: anywhere;
+}
+
+.assign-actions {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .assign-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .assign-table,
+  .assign-history {
+    overflow-x: auto;
+  }
+
+  .assign-table .th,
+  .assign-table .tr {
+    min-width: 520px;
+  }
+
+  .assign-history .th,
+  .assign-history .tr {
+    min-width: 600px;
+  }
+}
