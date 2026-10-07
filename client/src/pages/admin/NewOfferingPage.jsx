@@ -527,8 +527,12 @@ export default function NewOfferingPage() {
     if (isEdit) {
       setSubmitting(true);
       try {
-        await offeringsApi.update(offeringId, changes);
-        navigate(`/admin/offerings/${offeringId}`, { replace: true, state: { toast: `${selectedCourse?.courseCode || 'The offering'} was updated.` } });
+        const updated = await offeringsApi.update(offeringId, changes);
+        // warnings: e.g. a new session joined a group's template, whose students must be assigned again (req 30).
+        navigate(`/admin/offerings/${offeringId}`, {
+          replace: true,
+          state: { toast: `${selectedCourse?.courseCode || 'The offering'} was updated.`, warnings: updated?.warnings || [] }
+        });
       } catch (err) {
         setServerError(`The changes were not saved. ${err.message}`);
         setSubmitting(false);

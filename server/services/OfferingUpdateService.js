@@ -20,6 +20,12 @@
  * The result must follow the req 22 group rules (OfferingSlotsService.findGroupProblems): a tutorial
  * or lab can't overlap its group's lectures, tutorial N and lab N can't overlap, every eligible group
  * needs a lecture group. Removing an eligible group that a standard schedule template still uses is a 409.
+ *
+ * Templates and student schedules (req 28-30) point at slots by id:
+ *  - a slot they use can't get another number or group (409): its students would silently attend another group;
+ *  - a new session of a group a template uses (e.g. a second weekly lecture for group 2) is added to that
+ *    template, because a template takes every session of its groups (409 if it would clash there). Students
+ *    already assigned get it when they are assigned to the group again (req 30); the response's warnings say so.
  * course and academicTerm can't change on an existing offering, publicationStatus has its own
  * endpoint (/:id/publish), and assignedCount / remainingCapacity are never read from the request.
  * An existing slot keeps its _id (templates and student schedules point at it) and its type.
@@ -35,7 +41,9 @@ const mongoose = require("mongoose");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
-const { readSlot, findGroupProblems, findClashesWithin, findRoomClashesInTerm, slotLabel } = require("./OfferingSlotsService");
+const { readSlot, findGroupProblems, findClashesWithin, findRoomClashesInTerm, slotLabel, slotName } = require("./OfferingSlotsService");
+// Required so Mongoose has the User model registered for populate().
+require("../models/User");
 
 const MAJORS = ["CS", "DMET"];
 const MAX_SEMESTER = 10;
@@ -286,8 +294,27 @@ async function planOfferingUpdate(offering, course, body) {
 
   // ----- conflicts with existing data (409) -----
   const conflicts = [];
+  const warnings = [];
   const merged = patches.map((p) => ({ ...p.existing, ...p.changes }));
   const updatedById = new Map(merged.map((m) => [String(m._id), m]));
+  const newSlots = additions.map((slot) => ({ _id: new mongoose.Types.ObjectId(), ...slot, assignedCount: 0, remainingCapacity: slot.maxCapacity }));
+
+  // A slot that templates or student schedules use keeps its number and group: changing them would move
+  // those students to another group without anyone noticing. Add a new session instead.
+  for (const p of patches.filter((x) => "groupNumber" in x.changes || "lectureGroup" in x.changes)) {
+    const used = await countUses({ "courses.slots.slotId": p.existing._id });
+    if (used.schedules + used.templates > 0) {
+      const where = [used.schedules > 0 && `${used.schedules} student schedule(s)`, used.templates > 0 && `${used.templates} standard schedule template(s)`]
+        .filter(Boolean)
+        .join(" and ");
+      conflicts.push(
+        `${code}: ${slotLabel(p.existing)} is used by ${where}, so its ${"groupNumber" in p.changes ? "number" : "group"} can't change (those students would silently attend another group). Add a new session instead, or move them first.`
+      );
+    }
+  }
+
+  // New sessions of a group that a template uses join that template (and must not clash in it).
+  const templateAdds = newSlots.length > 0 ? await planTemplateAdds(offering, merged, newSlots, code, conflicts, warnings) : [];
 
   for (const p of patches) {
     if (p.changes.maxCapacity !== undefined && p.changes.maxCapacity < p.existing.assignedCount) {
@@ -348,12 +375,7 @@ async function planOfferingUpdate(offering, course, body) {
         if (p.changes.maxCapacity !== undefined) m.remainingCapacity = p.changes.maxCapacity - p.existing.assignedCount;
         return m;
       }),
-      ...additions.map((slot) => ({
-        _id: new mongoose.Types.ObjectId(),
-        ...slot,
-        assignedCount: 0,
-        remainingCapacity: slot.maxCapacity,
-      })),
+      ...newSlots,
     ];
     set.slots = finalSlots;
   }
@@ -371,7 +393,73 @@ async function planOfferingUpdate(offering, course, body) {
     }
   }
 
-  return { filter, update: { $set: set } };
+  return { filter, update: { $set: set }, templateAdds, warnings };
+}
+
+// How many student schedules and standard schedule templates match `filter`.
+async function countUses(filter) {
+  const [normal, advising, templates] = await Promise.all([
+    NormalStudentSchedule.countDocuments(filter),
+    AdvisingStudentSchedule.countDocuments(filter),
+    StandardScheduleTemplate.countDocuments(filter),
+  ]);
+  return { schedules: normal + advising, templates };
+}
+
+// For each new session: the templates whose group it belongs to (same type and number as a session the template
+// already takes from this offering). Pushes a 409 when it would clash with the template's other sessions, and a
+// warning when students are already assigned to that group. Returns [{ templateId, offeringId, slotId, type }].
+async function planTemplateAdds(offering, merged, newSlots, code, conflicts, warnings) {
+  const templates = await StandardScheduleTemplate.find({ "courses.offering": offering._id })
+    .populate("courses.offering", "slots")
+    .lean();
+  if (templates.length === 0) return [];
+
+  // This offering's slots as they will be after the update.
+  const mergedById = new Map(merged.map((m) => [String(m._id), m]));
+  const ownSlots = [...(offering.slots || []).map((x) => mergedById.get(String(x._id)) || x), ...newSlots];
+  const ownById = new Map(ownSlots.map((x) => [String(x._id), x]));
+
+  const adds = [];
+  for (const template of templates) {
+    const entry = template.courses.find((c) => String(c.offering?._id || c.offering) === String(offering._id));
+    if (!entry) continue;
+    const takes = new Set(entry.slots.map((ref) => ownById.get(String(ref.slotId))).filter(Boolean).map((x) => `${x.type}-${x.groupNumber}`));
+    const joining = newSlots.filter((x) => takes.has(`${x.type}-${x.groupNumber}`));
+    if (joining.length === 0) continue;
+
+    // Every session the template's group attends, from all its courses (with this offering's updated times).
+    const sessions = template.courses.flatMap((c) =>
+      c.slots
+        .map((ref) => (String(c.offering?._id || c.offering) === String(offering._id) ? ownById.get(String(ref.slotId)) : (c.offering?.slots || []).find((x) => String(x._id) === String(ref.slotId))))
+        .filter(Boolean)
+    );
+    const group = `${template.major} semester ${template.semester} group ${template.groupNumber}`;
+    let clash = false;
+    for (const slot of joining) {
+      const hit = sessions.find((x) => x.day === slot.day && x.startTime < slot.endTime && slot.startTime < x.endTime);
+      if (hit) {
+        clash = true;
+        conflicts.push(`${code}: the new ${slotLabel(slot)} joins ${group}'s template, but it clashes there with a session on ${hit.day} ${hit.startTime}–${hit.endTime}. Pick another time.`);
+      }
+    }
+    if (clash) continue;
+    joining.forEach((slot) => adds.push({ templateId: template._id, offeringId: offering._id, slotId: slot._id, type: slot.type }));
+
+    // Students already in that group keep their copy until they are assigned again (req 30).
+    const schedules = await NormalStudentSchedule.find({ academicTerm: template.academicTerm, groupNumber: template.groupNumber })
+      .select("student")
+      .populate("student", "major currentSemester")
+      .lean();
+    const students = schedules.filter((x) => x.student && x.student.major === template.major && x.student.currentSemester === template.semester).length;
+    const names = joining.map(slotName).join(" and ");
+    warnings.push(
+      students > 0
+        ? `The new ${names} was added to ${group}'s template. Its ${students} assigned student(s) don't have it yet: assign them to the group again (req 30) to add it to their schedules.`
+        : `The new ${names} was added to ${group}'s template.`
+    );
+  }
+  return adds;
 }
 
 module.exports = { planOfferingUpdate };

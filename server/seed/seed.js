@@ -433,8 +433,10 @@ function buildOfferings(termKey, season) {
     const addSlot = (code, type, groupNumber, cell) => {
       roomCounter += 1;
       const room = type === "Lecture" ? `H${(roomCounter % 18) + 1}` : type === "Lab" ? `C6.${200 + (roomCounter % 30)} (Lab)` : `C7.${100 + (roomCounter % 40)}`;
-      // Every tutorial and lab group belongs to lecture group 1 (the seeded templates use group 1's lectures).
-      const link = type === "Lecture" ? {} : { lectureGroup: 1 };
+      // Every tutorial and lab group of a course with lectures belongs to lecture group 1 (the seeded templates
+      // use group 1's lectures). Courses without lectures (English, German, lab-only) have no groups to belong to.
+      const hasLectures = lectureCourses.some((c) => c.courseCode === code);
+      const link = type === "Lecture" || !hasLectures ? {} : { lectureGroup: 1 };
       slotsByCode.get(code).push({ _id: oid(), type, groupNumber, ...link, ...cellTime(cell), room, maxCapacity: CAPACITY[type], assignedCount: 0, remainingCapacity: CAPACITY[type] });
     };
     lectureCourses.forEach((c, j) => {
