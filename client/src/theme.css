@@ -231,8 +231,8 @@ button.tr{cursor:pointer}
 .bubble::after{content:'';position:absolute;left:24px;bottom:-15px;width:14px;height:14px;background:#fff;border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 .hatch{background:repeating-linear-gradient(135deg,transparent 0 9px,rgba(27,26,46,.1) 9px 11px)}
 .tag{display:inline-flex;align-items:center;gap:6px;background:var(--paper-2);border:2px solid var(--ink);padding:3px 8px;font-size:19px}
-.dl{display:grid;grid-template-columns:150px 1fr;gap:8px 12px;margin:0}
-.dl dt{font:400 10px/1.6 var(--px);text-transform:uppercase;color:var(--muted)}
+.dl{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:10px 24px;margin:0}
+.dl dt{font:400 10px/1.6 var(--px);text-transform:uppercase;color:var(--muted);padding-top:4px;white-space:nowrap}
 .dl dd{margin:0}
 .sw{width:100%;height:56px;border:3px solid var(--ink)}
 .divider{height:3px;background:var(--ink);border:0;margin:4px 0}
