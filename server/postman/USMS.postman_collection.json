@@ -208,6 +208,74 @@
     {
       "key": "offerWinterTermId",
       "value": ""
+    },
+    {
+      "key": "updTermId",
+      "value": ""
+    },
+    {
+      "key": "updTemplateId",
+      "value": ""
+    },
+    {
+      "key": "updGroupB",
+      "value": ""
+    },
+    {
+      "key": "updGroupC",
+      "value": ""
+    },
+    {
+      "key": "updSemester",
+      "value": ""
+    },
+    {
+      "key": "updOtherSemester",
+      "value": ""
+    },
+    {
+      "key": "updCreateA",
+      "value": ""
+    },
+    {
+      "key": "updCreateB",
+      "value": ""
+    },
+    {
+      "key": "updFewerCourses",
+      "value": ""
+    },
+    {
+      "key": "updCourseCount",
+      "value": ""
+    },
+    {
+      "key": "updClashCourses",
+      "value": ""
+    },
+    {
+      "key": "listTermId",
+      "value": ""
+    },
+    {
+      "key": "seededTemplateId",
+      "value": ""
+    },
+    {
+      "key": "assignTermId",
+      "value": ""
+    },
+    {
+      "key": "assignGroup1Id",
+      "value": ""
+    },
+    {
+      "key": "assignGroup2Id",
+      "value": ""
+    },
+    {
+      "key": "warnBody",
+      "value": ""
     }
   ],
   "item": [
@@ -4402,7 +4470,7 @@
       "item": [
         {
           "name": "Create offering (req 22)",
-          "description": "Administrator only. Body { course, academicTerm, instructors: [names], publicationStatus (default Unpublished), eligibleGroups: [{ major, semester }], slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] }. One group may meet more than once a week, so several slots may share a type and group number. The server sets assignedCount 0 and remainingCapacity = maxCapacity. 400 lists every problem in the body; 409 when the course is already offered in that term or a room is already used at that time by another offering. In a Winter or Spring term, the course's catalogue seasons must include that season (German and English courses list every season). Run in order: the setup requests create throwaway courses (random codes) and random room names, so the folder can run again. Note: the created offerings stay in Summer 2026 until delete (req 26) exists.",
+          "description": "Administrator only. Body { course, academicTerm, instructors: [names], publicationStatus (default Unpublished), eligibleGroups: [{ major, semester }], slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] }. groupNumber is a lecture's group (L002 -> 2) or a tutorial's / lab's number (T023 -> 23); tutorials and labs also send lectureGroup, the group whose lectures they attend (required when the course has lectures); lectures send eligibleGroups, which of the offering's eligible groups attend them (default: the offering's only eligible group; every eligible group needs a lecture group). A tutorial or lab can't overlap its group's lectures, and tutorial N and lab N (the same students) can't overlap. One group may meet more than once a week, so several slots may share a type and number. The server sets assignedCount 0 and remainingCapacity = maxCapacity. 400 lists every problem in the body; 409 when the course is already offered in that term or a room is already used at that time by another offering. In a Winter or Spring term, the course's catalogue seasons must include that season (German and English courses list every season). Run in order: the setup requests create throwaway courses (random codes) and random room names, so the folder can run again. Note: the created offerings stay in Summer 2026 until delete (req 26) exists.",
           "item": [
             {
               "name": "Log in as Administrator (run first)",
@@ -4601,7 +4669,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4644,7 +4712,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4687,7 +4755,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4795,6 +4863,178 @@
               }
             },
             {
+              "name": "Tutorial at the time of its group's lecture -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: so its students attend that lecture\", () => pm.expect(pm.response.json().error).to.include(\"so its students attend that lecture\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLecture}}Y\",\n      \"maxCapacity\": 100\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomTutorial}}Y\",\n      \"maxCapacity\": 25\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: tutorial 23 belongs to group 2, so its students attend group 2's lectures; the two can't be at the same time."
+              }
+            },
+            {
+              "name": "Tutorial without its group -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: say which group tutorial 23 belongs to\", () => pm.expect(pm.response.json().error).to.include(\"say which group tutorial 23 belongs to\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLecture}}Z\",\n      \"maxCapacity\": 100\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Monday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomTutorial}}Z\",\n      \"maxCapacity\": 25\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: when the course has lectures, every tutorial and lab says which group (lectureGroup) it belongs to."
+              }
+            },
+            {
+              "name": "Lecture for a group the offering isn't open to -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: isn't open to that group\", () => pm.expect(pm.response.json().error).to.include(\"isn't open to that group\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"eligibleGroups\": [\n        {\n          \"major\": \"CS\",\n          \"semester\": 8\n        }\n      ],\n      \"day\": \"Monday\",\n      \"startTime\": \"15:45\",\n      \"endTime\": \"17:15\",\n      \"room\": \"{{offerRoomLecture}}W\",\n      \"maxCapacity\": 100\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: a lecture group lists which of the offering's eligible groups attend it; CS semester 8 isn't one of them."
+              }
+            },
+            {
+              "name": "Eligible group without a lecture group -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: CS semester 8 has no lecture group\", () => pm.expect(pm.response.json().error).to.include(\"CS semester 8 has no lecture group\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    },\n    {\n      \"major\": \"CS\",\n      \"semester\": 8\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"eligibleGroups\": [\n        {\n          \"major\": \"CS\",\n          \"semester\": 7\n        }\n      ],\n      \"day\": \"Monday\",\n      \"startTime\": \"15:45\",\n      \"endTime\": \"17:15\",\n      \"room\": \"{{offerRoomLecture}}V\",\n      \"maxCapacity\": 100\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: every eligible group needs a lecture group; here only CS semester 7 has one."
+              }
+            },
+            {
               "name": "DMET group for a CS-only course -> 400 (req 22)",
               "event": [
                 {
@@ -4818,7 +5058,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"DMET\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"DMET\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4861,7 +5101,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerWinterTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerWinterTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4990,7 +5230,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5575,6 +5815,459 @@
       "name": "scheduleTemplates",
       "item": [
         {
+          "name": "List and view templates",
+          "description": "No requirement number; needed by the req 28-30 pages. Coordinator and Administrator (read-only). GET /scheduleTemplates?academicTerm=<id>&major=&semester= lists a term's templates (default term: the current one) as { academicTerm, templates: [{ _id, major, semester, groupNumber, courses: [{ course, groups }], totalCreditHours, assignedStudents, updatedAt }] }, sorted by major, semester and group. GET /scheduleTemplates/:id returns one template in full (the same shape as create and update). Run in order: the find request fills listTermId with Winter 2026, whose seeded templates have assigned students.",
+          "item": [
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const term = pm.response.json().data.find((t) => t.season === 'Winter' && t.year === 2026);",
+                      "pm.test('Winter 2026 exists', () => pm.expect(term).to.be.an('object'));",
+                      "pm.collectionVariables.set('listTermId', term._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves Winter 2026 (the seeded templates and their students) in listTermId."
+              }
+            },
+            {
+              "name": "List a term's templates",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const { academicTerm, templates } = pm.response.json().data;",
+                      "pm.test('Shows the term', () => pm.expect(academicTerm.season).to.eql('Winter'));",
+                      "pm.test('Has templates', () => pm.expect(templates.length > 0).to.eql(true));",
+                      "pm.test('Each has its courses, groups and counts', () => pm.expect(templates[0]).to.include.keys('major', 'semester', 'groupNumber', 'courses', 'totalCreditHours', 'assignedStudents'));",
+                      "const key = (t) => [t.major, String(t.semester).padStart(2, '0'), String(t.groupNumber).padStart(2, '0')].join('-');",
+                      "pm.test('Sorted by major, semester and group', () => pm.expect(templates.map(key)).to.eql([...templates.map(key)].sort()));",
+                      "const seeded = templates.find((t) => t.assignedStudents > 0);",
+                      "pm.test('A seeded group has students', () => pm.expect(seeded).to.be.an('object'));",
+                      "pm.collectionVariables.set('seededTemplateId', seeded._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates?academicTerm={{listTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{listTermId}}"
+                    }
+                  ]
+                },
+                "description": "200 with the term and its templates, sorted by major, semester and group number. Saves a template with assigned students in seededTemplateId."
+              }
+            },
+            {
+              "name": "Filter by major and semester",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const templates = pm.response.json().data.templates;",
+                      "pm.test('Only CS semester 3', () => pm.expect(templates.length > 0 && templates.every((t) => t.major === 'CS' && t.semester === 3)).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates?academicTerm={{listTermId}}&major=CS&semester=3",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{listTermId}}"
+                    },
+                    {
+                      "key": "major",
+                      "value": "CS"
+                    },
+                    {
+                      "key": "semester",
+                      "value": "3"
+                    }
+                  ]
+                },
+                "description": "200: only CS semester 3 groups."
+              }
+            },
+            {
+              "name": "List without a term -> the current term",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Says which term', () => pm.expect(pm.response.json().data.academicTerm).to.include.keys('_id', 'year', 'season'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "200: without academicTerm, the current term is used (the latest term that has started)."
+              }
+            },
+            {
+              "name": "View one template",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data;",
+                      "pm.test('Has sessions with times and rooms', () => pm.expect(t.courses[0].slots[0]).to.include.keys('day', 'startTime', 'endTime', 'room'));",
+                      "pm.test('Has the weekly view', () => pm.expect(Object.keys(t.weekly).length).to.eql(7));",
+                      "pm.test('Has students', () => pm.expect(t.assignedStudents > 0).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{seededTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{seededTemplateId}}"
+                  ]
+                },
+                "description": "200: the template in full: every course with its sessions, totalCreditHours, the weekly view and assignedStudents."
+              }
+            },
+            {
+              "name": "Renumber a group that has students -> 409 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Error says: Move them to another group first\", () => pm.expect(pm.response.json().error).to.include(\"Move them to another group first\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": 98 }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{seededTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{seededTemplateId}}"
+                  ]
+                },
+                "description": "409: normal students are assigned to this seeded group, so its number can't change (its courses still can). Nothing changes."
+              }
+            },
+            {
+              "name": "Unknown major -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates?academicTerm={{listTermId}}&major=EE",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{listTermId}}"
+                    },
+                    {
+                      "key": "major",
+                      "value": "EE"
+                    }
+                  ]
+                },
+                "description": "400: major must be CS or DMET."
+              }
+            },
+            {
+              "name": "Malformed term id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates?academicTerm=not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "not-an-id"
+                    }
+                  ]
+                },
+                "description": "400 Invalid academicTerm id."
+              }
+            },
+            {
+              "name": "Unknown template -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/000000000000000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "000000000000000000000000"
+                  ]
+                },
+                "description": "404 Schedule template not found."
+              }
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List as Advisor -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates?academicTerm={{listTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{listTermId}}"
+                    }
+                  ]
+                },
+                "description": "403: only the Coordinator and the Administrator can see templates."
+              }
+            }
+          ]
+        },
+        {
           "name": "Create template (req 28)",
           "description": "Coordinator only. Body { academicTerm, major: CS | DMET, semester: 1-10, groupNumber: 1-99, courses: [{ offering, lectureGroup, tutorialGroup, labGroup }] }. groupNumber is the study group (e.g. 23 for T023/P023). Per course give the group numbers it attends, only for the types the offering has; tutorialGroup and labGroup default to groupNumber and lectureGroup can be left out when there is only one lecture group. Every weekly session of a chosen group is included (two lectures a week, a double lab). Offerings must be in that term, published (req 27) and open to that major and semester; no two sessions may clash. 201 returns the template with course and slot details, totalCreditHours and a weekly view. 409 if the term already has a template for that major + semester + group. Run in order: the find requests build the bodies (from Spring 2026 offerings, with a random group number 50-99 so the folder can run more than once).",
           "item": [
@@ -5683,7 +6376,12 @@
                       "let clash = null;",
                       "for (const a of cohort) for (const b of cohort) if (!clash && a !== b) { const sa = a.slots.find((x) => b.slots.some((y) => x.day === y.day && x.startTime === y.startTime)); if (sa) clash = [a, sa, b, b.slots.find((y) => y.day === sa.day && y.startTime === sa.startTime)]; }",
                       "if (clash) pm.collectionVariables.set('clashBody', JSON.stringify({ ...base, courses: [clash.slice(0, 2), clash.slice(2)].map(([o, slot]) => ({ offering: o._id, lectureGroup: 1, tutorialGroup: 1, labGroup: 1, [{ Lecture: 'lectureGroup', Tutorial: 'tutorialGroup', Lab: 'labGroup' }[slot.type]]: slot.groupNumber })) }));",
-                      "pm.test('Found two clashing slots', () => pm.expect(Boolean(clash)).to.eql(true));"
+                      "pm.test('Found two clashing slots', () => pm.expect(Boolean(clash)).to.eql(true));",
+                      "// Any CS course whose group 2 lectures don't overlap its tutorial/lab 1 (which belong to group 1): pairing them is allowed but warned about.",
+                      "const overlap = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;",
+                      "const mixed = offerings.filter((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS')).find((o) => { const l2 = o.slots.filter((s) => s.type === 'Lecture' && s.groupNumber === 2); const t1 = o.slots.filter((s) => s.type !== 'Lecture' && s.groupNumber === 1); return l2.length && t1.length && t1.every((t) => t.lectureGroup === 1) && !l2.some((l) => t1.some((t) => overlap(l, t))); });",
+                      "pm.test('Found a course to pair with another group', () => pm.expect(Boolean(mixed)).to.eql(true));",
+                      "if (mixed) pm.collectionVariables.set('warnBody', JSON.stringify({ ...base, semester: mixed.eligibleGroups.find((g) => g.major === 'CS').semester, groupNumber: groupNumber === 50 ? 51 : groupNumber - 1, courses: [{ ...pick(mixed), lectureGroup: 2 }] }));"
                     ]
                   }
                 }
@@ -5725,6 +6423,7 @@
                       "pm.test('Shows the chosen groups', () => pm.expect(t.courses[0].groups).to.include.keys('lecture', 'tutorial', 'lab'));",
                       "pm.test('Slots come with their times and rooms', () => pm.expect(t.courses[0].slots[0]).to.include.keys('day', 'startTime', 'endTime', 'room'));",
                       "pm.test('Totals the credit hours', () => pm.expect(t.totalCreditHours > 0).to.eql(true));",
+                      "pm.test('No warnings', () => pm.expect(t.warnings).to.eql([]));",
                       "pm.test('Has a weekly view', () => pm.expect(Object.keys(t.weekly).length).to.eql(7));"
                     ]
                   }
@@ -5757,6 +6456,49 @@
                   ]
                 },
                 "description": "201 with { _id, academicTerm, major, semester, groupNumber, courses: [{ course, offering, groups: { lecture, tutorial, lab }, slots: [{ slotId, type, groupNumber, day, startTime, endTime, room }] }], totalCreditHours, weekly }."
+              }
+            },
+            {
+              "name": "Tutorial paired with another group -> warning (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.test('Warns about the group', () => pm.expect(pm.response.json().data.warnings.join(' ')).to.include('belongs to group 1'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{warnBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "201 with a warning: the course's tutorial 1 belongs to group 1, but this template uses group 2's lectures. Allowed (no clash), but worth a second look."
               }
             },
             {
@@ -6058,6 +6800,1207 @@
                   ]
                 },
                 "description": "403: only the Coordinator creates templates."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update template (req 29)",
+          "description": "Coordinator only. PATCH /scheduleTemplates/:id with any of the req 28 fields (academicTerm, major, semester, groupNumber, courses); only the ones sent change. `courses` is the full new list, so a course can be added, removed or moved to other groups. The result is checked exactly like a new template (req 28). The group's term, major, semester and number can't change while normal students are assigned to it (409); its courses can. Students keep their schedule until they are reassigned (req 30); the response's assignedStudents says how many there are. Run in order: the setup requests create two throwaway templates in Spring 2026 with random group numbers, so the folder can run again.",
+          "item": [
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Spring 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const term = pm.response.json().data.find((t) => t.season === 'Spring' && t.year === 2026);",
+                      "pm.test('Spring 2026 exists', () => pm.expect(term).to.be.an('object'));",
+                      "pm.collectionVariables.set('updTermId', term._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves Spring 2026 (no seeded templates) in updTermId."
+              }
+            },
+            {
+              "name": "Find its offerings and build the bodies",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "// Builds the bodies below from the seeded Spring 2026 offerings (lecture group 1 + tutorial/lab group 1 are clash-free).",
+                      "const offerings = pm.response.json().data;",
+                      "const first = offerings.find((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS'));",
+                      "const semester = first.eligibleGroups.find((g) => g.major === 'CS').semester;",
+                      "const cohort = offerings.filter((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS' && g.semester === semester));",
+                      "pm.test('Spring 2026 has at least two courses for one CS semester', () => pm.expect(cohort.length >= 2).to.eql(true));",
+                      "const has = (o, type) => o.slots.some((s) => s.type === type);",
+                      "const pick = (o) => ({ offering: o._id, ...(has(o, 'Lecture') && { lectureGroup: 1 }), ...(has(o, 'Tutorial') && { tutorialGroup: 1 }), ...(has(o, 'Lab') && { labGroup: 1 }) });",
+                      "// Random group numbers so the folder can run again: A and B are new groups, C is a free number to move A to.",
+                      "const groupA = 50 + Math.floor(Math.random() * 49);",
+                      "const groupC = 10 + Math.floor(Math.random() * 40);",
+                      "pm.collectionVariables.set('updGroupC', String(groupC));",
+                      "pm.collectionVariables.set('updGroupB', String(groupA + 1));",
+                      "pm.collectionVariables.set('updSemester', String(semester));",
+                      "pm.collectionVariables.set('updOtherSemester', String(semester === 10 ? 9 : semester + 1));",
+                      "const base = { academicTerm: pm.collectionVariables.get('updTermId'), major: 'CS', semester };",
+                      "pm.collectionVariables.set('updCreateA', JSON.stringify({ ...base, groupNumber: groupA, courses: cohort.map(pick) }));",
+                      "pm.collectionVariables.set('updCreateB', JSON.stringify({ ...base, groupNumber: groupA + 1, courses: [pick(first)] }));",
+                      "pm.collectionVariables.set('updFewerCourses', JSON.stringify({ courses: cohort.slice(0, -1).map(pick) }));",
+                      "pm.collectionVariables.set('updCourseCount', String(cohort.length));",
+                      "// Two groups of different courses that meet at the same day and time.",
+                      "let clash = null;",
+                      "for (const a of cohort) for (const b of cohort) if (!clash && a !== b) { const sa = a.slots.find((x) => b.slots.some((y) => x.day === y.day && x.startTime === y.startTime)); if (sa) clash = [a, sa, b, b.slots.find((y) => y.day === sa.day && y.startTime === sa.startTime)]; }",
+                      "const field = { Lecture: 'lectureGroup', Tutorial: 'tutorialGroup', Lab: 'labGroup' };",
+                      "if (clash) pm.collectionVariables.set('updClashCourses', JSON.stringify({ courses: [clash.slice(0, 2), clash.slice(2)].map(([o, slot]) => ({ ...pick(o), [field[slot.type]]: slot.groupNumber })) }));",
+                      "pm.test('Found two clashing groups', () => pm.expect(Boolean(clash)).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{updTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{updTermId}}"
+                    }
+                  ]
+                },
+                "description": "Picks a CS semester taught in Spring 2026 and builds the bodies of the requests below."
+              }
+            },
+            {
+              "name": "Setup: create template A",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('updTemplateId', pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updCreateA}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "Creates the template the updates below change (all the semester's courses)."
+              }
+            },
+            {
+              "name": "Setup: create template B",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updCreateB}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "A second group in the same term and semester, for the duplicate check."
+              }
+            },
+            {
+              "name": "Remove a course (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data;",
+                      "pm.test('One course fewer', () => pm.expect(t.courses.length).to.eql(Number(pm.collectionVariables.get('updCourseCount')) - 1));",
+                      "pm.test('Credit hours recalculated', () => pm.expect(t.totalCreditHours > 0).to.eql(true));",
+                      "pm.test('Says how many students are assigned', () => pm.expect(t.assignedStudents).to.eql(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updFewerCourses}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "200: `courses` replaces the whole list; here the last course is left out. Everything else stays the same."
+              }
+            },
+            {
+              "name": "Change the group number (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data;",
+                      "pm.test('Group number changed', () => pm.expect(t.groupNumber).to.eql(Number(pm.collectionVariables.get('updGroupC'))));",
+                      "pm.test('Courses kept their groups', () => pm.expect(t.courses.every((c) => c.groups.tutorial === null || c.groups.tutorial === 1)).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": {{updGroupC}} }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "200: only the group number changes. Allowed because no student is assigned to this group. The courses keep the groups they had."
+              }
+            },
+            {
+              "name": "Group number already used -> 409 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Error says: already has a template\", () => pm.expect(pm.response.json().error).to.include(\"already has a template\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": {{updGroupB}} }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "409: template B already uses that major, semester and group in this term."
+              }
+            },
+            {
+              "name": "Semester its courses aren't open to -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: is not open to\", () => pm.expect(pm.response.json().error).to.include(\"is not open to\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"semester\": {{updOtherSemester}} }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "400: the merged template is re-checked; its offerings are not open to that semester."
+              }
+            },
+            {
+              "name": "Clashing courses -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: Timetable clash\", () => pm.expect(pm.response.json().error).to.include(\"Timetable clash\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updClashCourses}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "400: the new course list has two groups that meet at the same time."
+              }
+            },
+            {
+              "name": "Nothing to change -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: Send at least one field\", () => pm.expect(pm.response.json().error).to.include(\"Send at least one field\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "400: send at least one field."
+              }
+            },
+            {
+              "name": "Malformed id -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": 5 }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "not-an-id"
+                  ]
+                },
+                "description": "400 Invalid template id."
+              }
+            },
+            {
+              "name": "Unknown id -> 404 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": 5 }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/000000000000000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "000000000000000000000000"
+                  ]
+                },
+                "description": "404 Schedule template not found."
+              }
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update as Advisor -> 403 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": 5 }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "403: only the Coordinator updates templates."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign students (req 30)",
+          "description": "Coordinator only. POST /scheduleTemplates/:id/assign-students with { students: [user id or GUC student ID like \"58-20116\"] }. Each student gets a copy of the group's template as their schedule for the term: \"assigned\" (no schedule yet), \"reassigned\" (moved from another group; old seats released), \"refreshed\" (same group, the template changed since) or \"unchanged\". Students must be active normal students in the template's major and semester; all or nothing. Every session's assignedCount / remainingCapacity follows the students; if a session is short of seats nothing changes (409). Uses the seeded Winter 2026 CS semester 1 groups 1 and 2 and student 58-20116 (who starts without a schedule); the folder moves them to group 1, then 2, then back to 1, so it gives the same results every run.",
+          "item": [
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const term = pm.response.json().data.find((t) => t.season === 'Winter' && t.year === 2026);",
+                      "pm.collectionVariables.set('assignTermId', term._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves Winter 2026 in assignTermId."
+              }
+            },
+            {
+              "name": "Find the CS semester 1 groups",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const templates = pm.response.json().data.templates;",
+                      "const g = (n) => (templates.find((t) => t.groupNumber === n) || {})._id;",
+                      "pm.test('Groups 1 and 2 exist', () => pm.expect(Boolean(g(1) && g(2))).to.eql(true));",
+                      "pm.collectionVariables.set('assignGroup1Id', g(1));",
+                      "pm.collectionVariables.set('assignGroup2Id', g(2));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates?academicTerm={{assignTermId}}&major=CS&semester=1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{assignTermId}}"
+                    },
+                    {
+                      "key": "major",
+                      "value": "CS"
+                    },
+                    {
+                      "key": "semester",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "Saves group 1 in assignGroup1Id and group 2 in assignGroup2Id."
+              }
+            },
+            {
+              "name": "Assign a student to group 1 (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Action is assigned or unchanged or refreshed or reassigned\", () => pm.expect([\"assigned\",\"unchanged\",\"refreshed\",\"reassigned\"]).to.include(pm.response.json().data.results[0].action));",
+                      "pm.test('Group 1 has students', () => pm.expect(pm.response.json().data.assignedStudents > 0).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": [\n    \"58-20116\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{assignGroup1Id}}/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{assignGroup1Id}}",
+                    "assign-students"
+                  ]
+                },
+                "description": "200: the first run assigns 58-20116 (no schedule yet); later runs find them already in group 1 (unchanged)."
+              }
+            },
+            {
+              "name": "Reassign them to group 2 (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Action is reassigned\", () => pm.expect([\"reassigned\"]).to.include(pm.response.json().data.results[0].action));",
+                      "pm.test('Came from group 1', () => pm.expect(pm.response.json().data.results[0].fromGroup).to.eql(1));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": [\n    \"58-20116\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{assignGroup2Id}}/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{assignGroup2Id}}",
+                    "assign-students"
+                  ]
+                },
+                "description": "200: moves the student to group 2; their group 1 seats are released and group 2's are taken."
+              }
+            },
+            {
+              "name": "Same group again -> unchanged (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Action is unchanged\", () => pm.expect([\"unchanged\"]).to.include(pm.response.json().data.results[0].action));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": [\n    \"58-20116\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{assignGroup2Id}}/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{assignGroup2Id}}",
+                    "assign-students"
+                  ]
+                },
+                "description": "200: already in group 2 with the same sessions; nothing changes."
+              }
+            },
+            {
+              "name": "Move them back to group 1 (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Action is reassigned\", () => pm.expect([\"reassigned\"]).to.include(pm.response.json().data.results[0].action));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": [\n    \"58-20116\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{assignGroup1Id}}/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{assignGroup1Id}}",
+                    "assign-students"
+                  ]
+                },
+                "description": "200: reassigned from group 2, so the next run starts from the same place."
+              }
+            },
+            {
+              "name": "Students who can't join -> 400 (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: is not a normal student\", () => pm.expect(pm.response.json().error).to.include(\"is not a normal student\"));",
+                      "pm.test(\"Error says: but this group is CS semester 1\", () => pm.expect(pm.response.json().error).to.include(\"but this group is CS semester 1\"));",
+                      "pm.test(\"Error says: No student has the id 99-99999\", () => pm.expect(pm.response.json().error).to.include(\"No student has the id 99-99999\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": [\n    \"52-10101\",\n    \"56-20111\",\n    \"99-99999\",\n    \"hello\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{assignGroup1Id}}/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{assignGroup1Id}}",
+                    "assign-students"
+                  ]
+                },
+                "description": "400 lists every problem and assigns nobody: 52-10101 is an advising student, 56-20111 is in semester 5, 99-99999 doesn't exist, \"hello\" isn't an id."
+              }
+            },
+            {
+              "name": "Empty list -> 400 (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: students must list at least one student\", () => pm.expect(pm.response.json().error).to.include(\"students must list at least one student\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{assignGroup1Id}}/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{assignGroup1Id}}",
+                    "assign-students"
+                  ]
+                },
+                "description": "400: send at least one student."
+              }
+            },
+            {
+              "name": "Unknown template -> 404 (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": [\n    \"58-20116\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/000000000000000000000000/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "000000000000000000000000",
+                    "assign-students"
+                  ]
+                },
+                "description": "404 Schedule template not found."
+              }
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Assign as Advisor -> 403 (req 30)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"students\": [\n    \"58-20116\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{assignGroup1Id}}/assign-students",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{assignGroup1Id}}",
+                    "assign-students"
+                  ]
+                },
+                "description": "403: only the Coordinator assigns students to groups."
               }
             }
           ]

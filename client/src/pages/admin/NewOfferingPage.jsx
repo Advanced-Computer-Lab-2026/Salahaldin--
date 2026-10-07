@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
+import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { coursesApi, offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { DAYS, MAJORS, PERIODS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel, wrongSeason } from '../../utils/offerings.js';
@@ -22,7 +23,22 @@ const newKey = () => nextKey++;
 
 const isWholeNumber = (value) => /^\d+$/.test(String(value).trim());
 const sameRoom = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const slotName = (slot) => `${SLOT_STYLE[slot.type]?.tag || slot.type} group ${slot.groupNumber}`;
+// Lectures are named by their group, tutorials and labs by their number: "group 2 lecture", "tutorial 23", "lab 23".
+const slotName = (slot) => (slot.type === 'Lecture' ? `group ${slot.groupNumber} lecture` : `${slot.type.toLowerCase()} ${slot.groupNumber}`);
+const NUMBER_LABEL = { Lecture: 'Group number', Tutorial: 'Tutorial number', Lab: 'Lab number' };
+// Card title: "Lecture · group 2", "Tutorial 23 · group 2" (the group whose lectures it attends).
+function slotTitle(slot) {
+  const number = String(slot.groupNumber).trim() || '?';
+  if (slot.type === 'Lecture') return `Lecture · group ${number}`;
+  return `${slot.type} ${number}${slot.lectureGroup ? ` · group ${slot.lectureGroup}` : ''}`;
+}
+// The offering's complete eligible groups, as "CS-7" keys and labels.
+const groupKey = (g) => `${g.major}-${g.semester}`;
+const eligibleKeysOf = (form) => form.eligibleGroups.filter((g) => MAJORS.includes(g.major) && g.semester).map(groupKey);
+const keyLabel = (key) => key.replace('-', ' semester ');
+// The group numbers of the offering's lectures, e.g. [1, 2].
+const lectureGroupsOf = (slots) =>
+  [...new Set(slots.filter((s) => s.type === 'Lecture' && isWholeNumber(s.groupNumber)).map((s) => Number(s.groupNumber)))].sort((a, b) => a - b);
 const periodText = (index) => (PERIODS[index] ? `${PERIODS[index].startTime}–${PERIODS[index].endTime}` : '');
 
 function parseInstructors(text) {
@@ -81,11 +97,46 @@ function validate(form, { existing, courses, terms }) {
 
   if (form.slots.length === 0) errors['nof-add-Lecture'] = 'Add at least one lecture, tutorial or lab slot.';
 
+  const lectureGroups = lectureGroupsOf(form.slots);
+  const eligibleKeys = eligibleKeysOf(form);
+  form.slots.forEach((slot) => {
+    if (slot.type !== 'Lecture' || eligibleKeys.length === 0) return;
+    const at = `slot-${slot.key}`;
+    const foreign = (slot.attendees || []).filter((k) => !eligibleKeys.includes(k));
+    const sameGroup = form.slots.find((s) => s.type === 'Lecture' && s !== slot && String(s.groupNumber).trim() === String(slot.groupNumber).trim());
+    if (!slot.attendees || slot.attendees.length === 0) {
+      errors[`${at}-elig`] = `Tick the eligible groups that attend ${slotName(slot)}.`;
+    } else if (foreign.length > 0) {
+      errors[`${at}-elig`] = `${foreign.map(keyLabel).join(', ')} is no longer an eligible group of this offering. Untick it.`;
+    } else if (sameGroup && form.slots.indexOf(sameGroup) < form.slots.indexOf(slot) && [...sameGroup.attendees].sort().join('|') !== [...slot.attendees].sort().join('|')) {
+      errors[`${at}-elig`] = `The other session of ${slotName(slot)} has different eligible groups. Give all of group ${slot.groupNumber}'s sessions the same ones.`;
+    }
+  });
+  if (lectureGroups.length > 0 && eligibleKeys.length > 0) {
+    const covered = new Set(form.slots.filter((s) => s.type === 'Lecture').flatMap((s) => s.attendees || []));
+    const missing = eligibleKeys.filter((k) => !covered.has(k));
+    if (missing.length > 0) {
+      errors['nof-add-Lecture'] = `${missing.map(keyLabel).join(', ')} ${missing.length === 1 ? 'has' : 'have'} no lecture group. Tick ${missing.length === 1 ? 'it' : 'them'} on a lecture, or add a lecture for ${missing.length === 1 ? 'it' : 'them'}.`;
+    }
+  }
   form.slots.forEach((slot, index) => {
     const at = `slot-${slot.key}`;
-    if (!SLOT_TYPES.includes(slot.type)) errors[`${at}-type`] = 'Choose lecture, tutorial or lab.';
     if (!isWholeNumber(slot.groupNumber) || Number(slot.groupNumber) < 1 || Number(slot.groupNumber) > MAX_GROUP) {
-      errors[`${at}-group`] = `Group number must be a whole number from 1 to ${MAX_GROUP}.`;
+      errors[`${at}-group`] = `${NUMBER_LABEL[slot.type]} must be a whole number from 1 to ${MAX_GROUP}.`;
+    }
+    // Tutorials and labs belong to a group (lecture group) whose lectures their students attend.
+    // Tutorial N and lab N are the same students, so they belong to the same group.
+    if (slot.type !== 'Lecture' && lectureGroups.length > 0 && !errors[`${at}-group`]) {
+      const partner = form.slots
+        .slice(0, index)
+        .find((s) => s.type !== 'Lecture' && String(s.groupNumber).trim() === String(slot.groupNumber).trim() && s.lectureGroup);
+      if (!slot.lectureGroup) {
+        errors[`${at}-lgroup`] = `Choose the group ${slotName(slot)} belongs to.`;
+      } else if (!lectureGroups.includes(Number(slot.lectureGroup))) {
+        errors[`${at}-lgroup`] = `There is no group ${slot.lectureGroup} lecture. Choose one of: ${lectureGroups.join(', ')}.`;
+      } else if (partner && partner.lectureGroup !== slot.lectureGroup) {
+        errors[`${at}-lgroup`] = `${slotName(partner)} belongs to group ${partner.lectureGroup}. Tutorial ${slot.groupNumber} and lab ${slot.groupNumber} are the same students, so use group ${partner.lectureGroup} here too.`;
+      }
     }
     if (!DAYS.includes(slot.day)) errors[`${at}-day`] = 'Choose a day from Saturday to Thursday.';
     if (!PERIODS[slot.period]) errors[`${at}-time`] = 'Choose one of the five teaching periods.';
@@ -99,8 +150,23 @@ function validate(form, { existing, courses, terms }) {
     // Its sessions just can't be at the same time.
     const earlier = form.slots.slice(0, index);
     const sameGroup = (s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim();
-    if (!errors[`${at}-group`] && DAYS.includes(slot.day) && PERIODS[slot.period] && earlier.some((s) => sameGroup(s) && s.day === slot.day && s.period === slot.period)) {
+    const sameTime = (s) => DAYS.includes(slot.day) && PERIODS[slot.period] && s.day === slot.day && s.period === slot.period;
+    if (!errors[`${at}-group`] && earlier.some((s) => sameGroup(s) && sameTime(s))) {
       errors[`${at}-time`] = `${slotName(slot)} already meets on ${slot.day} ${periodText(slot.period)}. Pick another time for this session.`;
+    }
+    // A tutorial or lab can't be at the same time as its group's lectures: its students attend them.
+    const ownLecture = slot.type !== 'Lecture' && slot.lectureGroup
+      ? form.slots.find((s) => s.type === 'Lecture' && String(s.groupNumber).trim() === String(slot.lectureGroup) && sameTime(s))
+      : null;
+    if (!errors[`${at}-time`] && ownLecture) {
+      errors[`${at}-time`] = `${slotName(slot)} belongs to group ${slot.lectureGroup}, whose lecture is on ${slot.day} ${periodText(slot.period)}. Pick another time.`;
+    }
+    // Tutorial N and lab N are the same students, so they can't be at the same time.
+    const partnerAtSameTime = slot.type !== 'Lecture'
+      ? earlier.find((s) => s.type !== 'Lecture' && s.type !== slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim() && sameTime(s))
+      : null;
+    if (!errors[`${at}-time`] && partnerAtSameTime) {
+      errors[`${at}-time`] = `${slotName(partnerAtSameTime)} is also on ${slot.day} ${periodText(slot.period)}, and tutorial ${slot.groupNumber} and lab ${slot.groupNumber} are the same students. Pick another time.`;
     }
 
     const placed = DAYS.includes(slot.day) && PERIODS[slot.period] && slot.room.trim();
@@ -285,7 +351,12 @@ export default function NewOfferingPage() {
     setForm((prev) => {
       const numbers = prev.slots.filter((s) => s.type === type).map((s) => Number(s.groupNumber) || 0);
       const groupNumber = String(numbers.length ? Math.max(...numbers) + 1 : 1);
-      return { ...prev, slots: [...prev.slots, { key, type, groupNumber, day: '', period: '', room: '', maxCapacity: String(DEFAULT_CAPACITY[type]) }] };
+      // A new tutorial or lab belongs to the only group there is; with several groups the admin picks one.
+      const groups = lectureGroupsOf(prev.slots);
+      const lectureGroup = type !== 'Lecture' && groups.length === 1 ? String(groups[0]) : '';
+      // A new lecture is for every eligible group (CS and DMET usually share lectures); untick the others.
+      const attendees = type === 'Lecture' ? eligibleKeysOf(prev) : [];
+      return { ...prev, slots: [...prev.slots, { key, type, groupNumber, lectureGroup, attendees, day: '', period: '', room: '', maxCapacity: String(DEFAULT_CAPACITY[type]) }] };
     });
     requestAnimationFrame(() => document.getElementById(`slot-${key}-day`)?.focus());
   };
@@ -296,12 +367,21 @@ export default function NewOfferingPage() {
     setForm((prev) => {
       const index = prev.slots.findIndex((s) => s.key === key);
       if (index < 0) return prev;
-      const { type, groupNumber, room, maxCapacity } = prev.slots[index];
-      const copy = { key: copyKey, type, groupNumber, day: "", period: "", room, maxCapacity };
+      const { type, groupNumber, lectureGroup, attendees, room, maxCapacity } = prev.slots[index];
+      const copy = { key: copyKey, type, groupNumber, lectureGroup, attendees: [...(attendees || [])], day: "", period: "", room, maxCapacity };
       return { ...prev, slots: [...prev.slots.slice(0, index + 1), copy, ...prev.slots.slice(index + 1)] };
     });
     requestAnimationFrame(() => document.getElementById(`slot-${copyKey}-day`)?.focus());
   };
+  const toggleAttendee = (key, groupId) =>
+    setForm((prev) => ({
+      ...prev,
+      slots: prev.slots.map((s) => {
+        if (s.key !== key) return s;
+        const list = s.attendees || [];
+        return { ...s, attendees: list.includes(groupId) ? list.filter((k) => k !== groupId) : [...list, groupId] };
+      })
+    }));
   const updateSlot = (key, name, value) =>
     setForm((prev) => ({ ...prev, slots: prev.slots.map((s) => (s.key === key ? { ...s, [name]: value } : s)) }));
   const removeSlot = (key) => setForm((prev) => ({ ...prev, slots: prev.slots.filter((s) => s.key !== key) }));
@@ -328,11 +408,15 @@ export default function NewOfferingPage() {
       slots: form.slots.map((s) => ({
         type: s.type,
         groupNumber: Number(s.groupNumber),
+        ...(s.type !== 'Lecture' && lectureGroupsOf(form.slots).length > 0 && s.lectureGroup ? { lectureGroup: Number(s.lectureGroup) } : {}),
         day: s.day,
         startTime: PERIODS[s.period].startTime,
         endTime: PERIODS[s.period].endTime,
         room: s.room.trim(),
-        maxCapacity: Number(s.maxCapacity)
+        maxCapacity: Number(s.maxCapacity),
+        ...(s.type === 'Lecture' && (s.attendees || []).length > 0
+          ? { eligibleGroups: s.attendees.map((k) => ({ major: k.split('-')[0], semester: Number(k.split('-')[1]) })) }
+          : {})
       }))
     };
 
@@ -365,7 +449,7 @@ export default function NewOfferingPage() {
     ...form.eligibleGroups.flatMap((g) => [`grp-${g.key}-major`, `grp-${g.key}-sem`]),
     'nof-add-group',
     'nof-add-Lecture',
-    ...form.slots.flatMap((s) => ['type', 'group', 'day', 'time', 'room', 'cap'].map((f) => `slot-${s.key}-${f}`))
+    ...form.slots.flatMap((s) => ['group', 'lgroup', 'elig', 'day', 'time', 'room', 'cap'].map((f) => `slot-${s.key}-${f}`))
   ];
   const summaryItems = errorOrder.filter((id) => errors[id]).map((id) => ({ id, text: errors[id] }));
 
@@ -532,7 +616,7 @@ export default function NewOfferingPage() {
           bodyClassName="win-b col"
           footer={
             <span className="mut">
-              A group that meets more than once a week has one slot per session: use Add session. Assigned-student count and remaining capacity are set by the system: a new group has 0 students, so its remaining capacity equals its maximum capacity.
+              A lecture is named by its group (group 2), a tutorial or lab by its number (tutorial 23, lab 23); each tutorial and lab belongs to the group whose lectures its students attend. A group that meets more than once a week has one slot per session: use Add session. Assigned-student count and remaining capacity are set by the system: a new group has 0 students, so its remaining capacity equals its maximum capacity.
             </span>
           }
         >
@@ -540,12 +624,13 @@ export default function NewOfferingPage() {
             <div className="empty">
               <b className="px">No slots yet</b>
               <br />
-              Add the lecture, tutorial and lab groups of this offering.
+              Add the lectures of each group, then the tutorials and labs with the group they belong to.
             </div>
           )}
 
           {form.slots.map((slot) => {
             const at = `slot-${slot.key}`;
+            const formLectureGroups = lectureGroupsOf(form.slots);
             const style = SLOT_STYLE[slot.type];
             // "session 2 of 2" when the same group meets more than once a week.
             const sessions = form.slots.filter((s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim());
@@ -555,39 +640,51 @@ export default function NewOfferingPage() {
                 <div className="win-t">
                   <span className="t" id={`${at}-title`}>
                     <span className={`chip plain ${style?.chip || ''}`}>{style?.tag || 'SLOT'}</span>
-                    {slot.type} group {slot.groupNumber || '?'}
+                    {slotTitle(slot)}
                     {session}
                   </span>
                   <button
                     type="button"
                     className="btn sm nof-session"
                     onClick={() => addSession(slot.key)}
-                    aria-label={`Add another session of ${slot.type} group ${slot.groupNumber}`}
+                    aria-label={`Add another session of ${slotName(slot)}`}
                   >
                     <i className="ic ic-plus" aria-hidden="true" />
                     Add session
                   </button>
-                  <button type="button" className="btn sm nof-remove" onClick={() => removeSlot(slot.key)} aria-label={`Remove ${slot.type} group ${slot.groupNumber}${session}`}>
+                  <button type="button" className="btn sm nof-remove" onClick={() => removeSlot(slot.key)} aria-label={`Remove ${slotName(slot)}${session}`}>
                     <i className="ic ic-x" aria-hidden="true" />
                     Remove
                   </button>
                 </div>
+                {/* The type is fixed by the button that added the slot (Add lecture / tutorial / lab) and shown in the title. */}
                 <div className="win-b nof-slot-grid">
-                  <Field id={`${at}-type`} label="Type" as="select" value={slot.type} onChange={(event) => updateSlot(slot.key, 'type', event.target.value)} error={errors[`${at}-type`]}>
-                    {SLOT_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </Field>
                   <Field
                     id={`${at}-group`}
-                    label="Group number"
+                    label={NUMBER_LABEL[slot.type]}
                     inputMode="numeric"
                     value={slot.groupNumber}
                     onChange={(event) => updateSlot(slot.key, 'groupNumber', event.target.value)}
                     error={errors[`${at}-group`]}
                   />
+                  {slot.type !== 'Lecture' && formLectureGroups.length > 0 && (
+                    <Field
+                      id={`${at}-lgroup`}
+                      label="Group"
+                      as="select"
+                      value={slot.lectureGroup}
+                      onChange={(event) => updateSlot(slot.key, 'lectureGroup', event.target.value)}
+                      help={`The group whose lectures ${slotName(slot)} attends.`}
+                      error={errors[`${at}-lgroup`]}
+                    >
+                      <option value="">Choose a group</option>
+                      {formLectureGroups.map((group) => (
+                        <option key={group} value={String(group)}>
+                          Group {group}
+                        </option>
+                      ))}
+                    </Field>
+                  )}
                   <Field id={`${at}-day`} label="Day" as="select" value={slot.day} onChange={(event) => updateSlot(slot.key, 'day', event.target.value)} error={errors[`${at}-day`]}>
                     <option value="">Choose a day</option>
                     {DAYS.map((day) => (
@@ -633,6 +730,25 @@ export default function NewOfferingPage() {
                     }
                     error={errors[`${at}-cap`]}
                   />
+                  {slot.type === 'Lecture' && eligibleKeysOf(form).length > 0 && (
+                    <fieldset className={`nof-attend ${errors[`${at}-elig`] ? 'err' : ''}`.trim()}>
+                      <legend className="lbl">Eligible groups attending</legend>
+                      <div className="row wrap" style={{ gap: '4px 20px' }}>
+                        {eligibleKeysOf(form).map((groupId, i) => (
+                          <Checkbox
+                            key={groupId}
+                            id={i === 0 ? `${at}-elig` : `${at}-elig-${groupId}`}
+                            checked={(slot.attendees || []).includes(groupId)}
+                            onChange={() => toggleAttendee(slot.key, groupId)}
+                          >
+                            {keyLabel(groupId)}
+                          </Checkbox>
+                        ))}
+                      </div>
+                      <span className="help">Which students attend this group's lectures. CS and DMET can share a lecture.</span>
+                      <InlineError text={errors[`${at}-elig`]} />
+                    </fieldset>
+                  )}
                 </div>
               </section>
             );
