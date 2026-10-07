@@ -35,6 +35,17 @@ const MAJORS = ["CS", "DMET"];
 const MAX_SEMESTER = 10;
 const MAX_INSTRUCTOR_LENGTH = 80;
 const PUBLICATION_STATUSES = ["Published", "Unpublished"];
+// Terms whose season must be one of the course's catalogue seasons. Summer is open to any course.
+const SEASON_BOUND_TERMS = ["Winter", "Spring"];
+
+// A regular course belongs to a Winter or a Spring term (its offeringSeason in the catalogue), so it
+// can't be offered in the other one. German and English courses list both seasons in the catalogue,
+// so they can be offered in either. Returns the problem, or null. Meant for req 22 and req 25/24 too.
+function seasonProblem(course, term) {
+  const seasons = course.offeringSeason || [];
+  if (!SEASON_BOUND_TERMS.includes(term.season) || seasons.length === 0 || seasons.includes(term.season)) return null;
+  return `${course.courseCode} is a ${seasons.join(" and ")} course in the catalogue, so it can't be offered in a ${term.season} term. If that changed, update the course's offering seasons first (req 20).`;
+}
 
 // req 27: Advising statuses that are still editable drafts. A schedule in any
 // other status counts as "active or processed" and blocks unpublishing.
@@ -57,7 +68,7 @@ async function createOffering(req, res) {
   if (!mongoose.isValidObjectId(body.course)) {
     problems.push("course must be a valid course id.");
   } else {
-    course = await Course.findById(body.course).select("courseCode facultyMajor").lean();
+    course = await Course.findById(body.course).select("courseCode facultyMajor offeringSeason").lean();
     if (!course) problems.push("That course is not in the catalogue.");
   }
   const code = course ? course.courseCode : "The offering";
@@ -68,6 +79,11 @@ async function createOffering(req, res) {
   } else {
     term = await AcademicTerm.findById(body.academicTerm).select("year season").lean();
     if (!term) problems.push("That academic term does not exist.");
+  }
+
+  if (course && term) {
+    const wrongSeason = seasonProblem(course, term);
+    if (wrongSeason) problems.push(wrongSeason);
   }
 
   // Instructors: a list of names (a comma-separated string is accepted too). Plain text, no accounts.

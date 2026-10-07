@@ -204,6 +204,10 @@
     {
       "key": "offeringId",
       "value": ""
+    },
+    {
+      "key": "offerWinterTermId",
+      "value": ""
     }
   ],
   "item": [
@@ -4398,7 +4402,7 @@
       "item": [
         {
           "name": "Create offering (req 22)",
-          "description": "Administrator only. Body { course, academicTerm, instructors: [names], publicationStatus (default Unpublished), eligibleGroups: [{ major, semester }], slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] }. One group may meet more than once a week, so several slots may share a type and group number. The server sets assignedCount 0 and remainingCapacity = maxCapacity. 400 lists every problem in the body; 409 when the course is already offered in that term or a room is already used at that time by another offering. Run in order: the setup requests create throwaway courses (random codes) and random room names, so the folder can run again. Note: the created offerings stay in Summer 2026 until delete (req 26) exists.",
+          "description": "Administrator only. Body { course, academicTerm, instructors: [names], publicationStatus (default Unpublished), eligibleGroups: [{ major, semester }], slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] }. One group may meet more than once a week, so several slots may share a type and group number. The server sets assignedCount 0 and remainingCapacity = maxCapacity. 400 lists every problem in the body; 409 when the course is already offered in that term or a room is already used at that time by another offering. In a Winter or Spring term, the course's catalogue seasons must include that season (German and English courses list every season). Run in order: the setup requests create throwaway courses (random codes) and random room names, so the folder can run again. Note: the created offerings stay in Summer 2026 until delete (req 26) exists.",
           "item": [
             {
               "name": "Log in as Administrator (run first)",
@@ -4456,6 +4460,7 @@
                       "const term = pm.response.json().data.find((t) => t.season === 'Summer' && t.year === 2026);",
                       "pm.test('Summer 2026 exists', () => pm.expect(term).to.be.an('object'));",
                       "pm.collectionVariables.set('offerTermId', term._id);",
+                      "pm.collectionVariables.set('offerWinterTermId', (pm.response.json().data.find((t) => t.season === 'Winter' && t.year === 2026) || {})._id);",
                       "const n = 1000 + Math.floor(Math.random() * 9000);",
                       "pm.collectionVariables.set('offerCourseCode', 'CSEN ' + n);",
                       "pm.collectionVariables.set('offerCourse2Code', 'CSEN ' + (n === 9999 ? 1000 : n + 1));",
@@ -4830,6 +4835,49 @@
                   ]
                 },
                 "description": "400: eligible majors must be among the course's majors in the catalogue."
+              }
+            },
+            {
+              "name": "Course from the other season -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: can't be offered in a Winter term\", () => pm.expect(pm.response.json().error).to.include(\"can't be offered in a Winter term\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerWinterTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: a regular course can only be offered in the season(s) its catalogue entry lists. The test course is a Summer course, so Winter 2026 is refused. (Winter and Spring terms are checked; German and English courses list every season, so they fit any term; Summer terms take any course.)"
               }
             },
             {
