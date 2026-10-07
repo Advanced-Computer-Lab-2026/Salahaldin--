@@ -35,6 +35,7 @@ export const NAVIGATION = {
   ],
   coordinator: [
     { label: 'Pending work', to: '/coordinator/pending', icon: 'grid' },
+    { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
     { label: 'Requests inbox', to: '/coordinator/inbox', icon: 'inbox' },
     { label: 'People', to: '/coordinator/people', icon: 'user' },
     { label: 'History & finance', to: '/coordinator/history', icon: 'file' },
