@@ -8,6 +8,7 @@ import NewTemplatePage from './pages/coordinator/NewTemplatePage.jsx';
 import AssignStudentsPage from './pages/coordinator/AssignStudentsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
+import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import StudentDetailsPage from './pages/students/StudentDetailsPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
@@ -36,6 +37,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      {/* req 2: reset a forgotten password with a one-time code (no session needed, every role) */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       {/* req 6-9: students directory (Coordinator and Administrator "People") */}
       <Route
         path="/coordinator/people"

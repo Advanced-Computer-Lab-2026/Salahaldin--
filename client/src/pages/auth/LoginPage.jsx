@@ -50,7 +50,8 @@ export default function LoginPage() {
   const location = useLocation();
   const summaryRef = useRef(null);
 
-  const [form, setForm] = useState({ email: '', password: '' });
+  // After a password reset (req 2) the reset page passes the email along, so only the new password is left to type.
+  const [form, setForm] = useState({ email: location.state?.email || '', password: '' });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
