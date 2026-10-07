@@ -140,6 +140,34 @@
     {
       "key": "usedOfferingId",
       "value": ""
+    },
+    {
+      "key": "templateTermId",
+      "value": ""
+    },
+    {
+      "key": "otherTermId",
+      "value": ""
+    },
+    {
+      "key": "templateBody",
+      "value": ""
+    },
+    {
+      "key": "wrongSemesterBody",
+      "value": ""
+    },
+    {
+      "key": "wrongTermBody",
+      "value": ""
+    },
+    {
+      "key": "clashBody",
+      "value": ""
+    },
+    {
+      "key": "templateId",
+      "value": ""
     }
   ],
   "item": [
@@ -4886,6 +4914,499 @@
                   ]
                 },
                 "description": "403: only the Administrator publishes or unpublishes offerings."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "scheduleTemplates",
+      "item": [
+        {
+          "name": "Create template (req 28)",
+          "description": "Coordinator only. Body { academicTerm, major: CS | DMET, semester: 1-10, groupNumber: 1-99, courses: [{ offering, lectureGroup, tutorialGroup, labGroup }] }. groupNumber is the study group (e.g. 23 for T023/P023). Per course give the group numbers it attends, only for the types the offering has; tutorialGroup and labGroup default to groupNumber and lectureGroup can be left out when there is only one lecture group. Every weekly session of a chosen group is included (two lectures a week, a double lab). Offerings must be in that term, published (req 27) and open to that major and semester; no two sessions may clash. 201 returns the template with course and slot details, totalCreditHours and a weekly view. 409 if the term already has a template for that major + semester + group. Run in order: the find requests build the bodies (from Spring 2026 offerings, with a random group number 50-99 so the folder can run more than once).",
+          "item": [
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find the seeded terms",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const terms = pm.response.json().data;",
+                      "const id = (season, year) => (terms.find((t) => t.season === season && t.year === year) || {})._id;",
+                      "pm.collectionVariables.set('templateTermId', id('Spring', 2026));",
+                      "pm.collectionVariables.set('otherTermId', id('Winter', 2026));",
+                      "pm.test('Both seeded terms exist', () => pm.expect(Boolean(id('Spring', 2026) && id('Winter', 2026))).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves Spring 2026 in templateTermId (its offerings have no templates yet) and Winter 2026 in otherTermId."
+              }
+            },
+            {
+              "name": "Find the term's offerings and build the bodies",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "// Builds the request bodies below from the seeded Spring 2026 offerings (no template uses that term yet).",
+                      "const offerings = pm.response.json().data;",
+                      "const first = offerings.find((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS'));",
+                      "pm.test('Spring 2026 has a published CS offering', () => pm.expect(first).to.be.an('object'));",
+                      "const semester = first.eligibleGroups.find((g) => g.major === 'CS').semester;",
+                      "const cohort = offerings.filter((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS' && g.semester === semester));",
+                      "// Lecture group 1 plus tutorial/lab group 1 of every course: the seed makes these clash-free.",
+                      "// Only the types an offering has are sent (a lab-only course gets just labGroup).",
+                      "const has = (o, type) => o.slots.some((s) => s.type === type);",
+                      "const pick = (o) => ({ offering: o._id, ...(has(o, 'Lecture') && { lectureGroup: 1 }), ...(has(o, 'Tutorial') && { tutorialGroup: 1 }), ...(has(o, 'Lab') && { labGroup: 1 }) });",
+                      "const groupNumber = 50 + Math.floor(Math.random() * 50); // a fresh group, so the folder can run again",
+                      "const base = { academicTerm: pm.collectionVariables.get('templateTermId'), major: 'CS', semester, groupNumber };",
+                      "pm.collectionVariables.set('templateBody', JSON.stringify({ ...base, courses: cohort.map(pick) }));",
+                      "pm.collectionVariables.set('wrongSemesterBody', JSON.stringify({ ...base, semester: semester === 10 ? 9 : semester + 1, courses: [pick(first)] }));",
+                      "pm.collectionVariables.set('wrongTermBody', JSON.stringify({ ...base, academicTerm: pm.collectionVariables.get('otherTermId'), courses: [pick(first)] }));",
+                      "// Two groups of different courses that meet at the same day and time.",
+                      "let clash = null;",
+                      "for (const a of cohort) for (const b of cohort) if (!clash && a !== b) { const sa = a.slots.find((x) => b.slots.some((y) => x.day === y.day && x.startTime === y.startTime)); if (sa) clash = [a, sa, b, b.slots.find((y) => y.day === sa.day && y.startTime === sa.startTime)]; }",
+                      "if (clash) pm.collectionVariables.set('clashBody', JSON.stringify({ ...base, courses: [clash.slice(0, 2), clash.slice(2)].map(([o, slot]) => ({ offering: o._id, lectureGroup: 1, tutorialGroup: 1, labGroup: 1, [{ Lecture: 'lectureGroup', Tutorial: 'tutorialGroup', Lab: 'labGroup' }[slot.type]]: slot.groupNumber })) }));",
+                      "pm.test('Found two clashing slots', () => pm.expect(Boolean(clash)).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{templateTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{templateTermId}}"
+                    }
+                  ]
+                },
+                "description": "Picks a CS semester offered in Spring 2026 and builds templateBody (all its courses: lecture group 1 + tutorial/lab group 1; the seeded study groups are 1-3, so they are given explicitly), plus the bodies of the error requests below."
+              }
+            },
+            {
+              "name": "Create a template (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const t = pm.response.json().data;",
+                      "pm.collectionVariables.set('templateId', t._id);",
+                      "const sent = JSON.parse(pm.collectionVariables.get('templateBody'));",
+                      "pm.test('Has every course sent', () => pm.expect(t.courses.length).to.eql(sent.courses.length));",
+                      "pm.test('Shows the chosen groups', () => pm.expect(t.courses[0].groups).to.include.keys('lecture', 'tutorial', 'lab'));",
+                      "pm.test('Slots come with their times and rooms', () => pm.expect(t.courses[0].slots[0]).to.include.keys('day', 'startTime', 'endTime', 'room'));",
+                      "pm.test('Totals the credit hours', () => pm.expect(t.totalCreditHours > 0).to.eql(true));",
+                      "pm.test('Has a weekly view', () => pm.expect(Object.keys(t.weekly).length).to.eql(7));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{templateBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "201 with { _id, academicTerm, major, semester, groupNumber, courses: [{ course, offering, groups: { lecture, tutorial, lab }, slots: [{ slotId, type, groupNumber, day, startTime, endTime, room }] }], totalCreditHours, weekly }."
+              }
+            },
+            {
+              "name": "Same major, semester and group again -> 409 (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Error says: already has a template\", () => pm.expect(pm.response.json().error).to.include(\"already has a template\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{templateBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "409: the term already has a template for that major, semester and group; update it instead (req 29)."
+              }
+            },
+            {
+              "name": "Clashing slots -> 400 (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: Timetable clash\", () => pm.expect(pm.response.json().error).to.include(\"Timetable clash\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{clashBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "400: two chosen groups meet at overlapping times. The message names both sessions."
+              }
+            },
+            {
+              "name": "Offering not open to that semester -> 400 (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: is not open to\", () => pm.expect(pm.response.json().error).to.include(\"is not open to\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{wrongSemesterBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "400: the offering's eligible groups do not include this major and semester."
+              }
+            },
+            {
+              "name": "Offering from another term -> 400 (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: another academic term\", () => pm.expect(pm.response.json().error).to.include(\"another academic term\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{wrongTermBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "400: every offering must belong to the template's academic term."
+              }
+            },
+            {
+              "name": "Missing fields -> 400 (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: major must be one of\", () => pm.expect(pm.response.json().error).to.include(\"major must be one of\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "400: lists every missing field at once."
+              }
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create as Advisor -> 403 (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{templateBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "403: only the Coordinator creates templates."
               }
             }
           ]
