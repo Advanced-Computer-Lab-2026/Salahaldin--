@@ -5,6 +5,7 @@ import FullPageStatus from './components/FullPageStatus.jsx';
 import RequireRole from './components/RequireRole.jsx';
 import TemplatesPage from './pages/coordinator/TemplatesPage.jsx';
 import NewTemplatePage from './pages/coordinator/NewTemplatePage.jsx';
+import AssignStudentsPage from './pages/coordinator/AssignStudentsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
@@ -218,6 +219,15 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <NewTemplatePage />
+          </RequireRole>
+        }
+      />
+      {/* req 30: assign or reassign normal students to a study group (its template) */}
+      <Route
+        path="/coordinator/templates/:templateId/students"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <AssignStudentsPage />
           </RequireRole>
         }
       />

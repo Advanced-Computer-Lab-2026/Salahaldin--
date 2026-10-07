@@ -25,10 +25,18 @@ import { api } from './api.js';
  *   body: any of the POST fields; only the ones sent change. `courses`, when sent, is the full new list.
  *   The result is checked like a new template. 409 when students are assigned and the term, major,
  *   semester or group number changes (its courses can still change), or when the group already exists.
+ *
+ * POST /api/scheduleTemplates/:id/assign-students       (req 30)
+ *   body: { students: [<user id> or GUC student ID like "53-11010"] }  (at most 300)
+ *   Each student's schedule for the template's term becomes a copy of the template, all or nothing.
+ *   200 -> { template, results: [{ student: { _id, fullName, studentId },
+ *            action: "assigned" | "reassigned" | "refreshed" | "unchanged", fromGroup }], assignedStudents }
+ *   400 lists every student who can't join. 409 -> the template is out of date, or not enough seats.
  */
 export const templatesApi = {
   list: (academicTerm, options) => api.get(`/scheduleTemplates?academicTerm=${encodeURIComponent(academicTerm)}`, options),
   detail: (id, options) => api.get(`/scheduleTemplates/${id}`, options),
   create: (body, options) => api.post('/scheduleTemplates', body, options),
-  update: (id, body, options) => api.patch(`/scheduleTemplates/${id}`, body, options)
+  update: (id, body, options) => api.patch(`/scheduleTemplates/${id}`, body, options),
+  assignStudents: (id, students, options) => api.post(`/scheduleTemplates/${id}/assign-students`, { students }, options)
 };
