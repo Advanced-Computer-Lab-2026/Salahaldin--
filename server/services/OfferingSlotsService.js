@@ -143,7 +143,7 @@ function findGroupProblems(slots, code, offeringGroups = []) {
     }
     const foreign = lecture.eligibleGroups.filter((g) => !offeringGroups.some((o) => groupKey(o) === groupKey(g)));
     if (foreign.length > 0) {
-      problems.push(`${code}: the ${name} is for ${foreign.map(groupText).join(", ")}, but the offering isn't open to ${foreign.length === 1 ? "that group" : "those groups"}. Add ${foreign.length === 1 ? "it" : "them"} to the offering's eligible groups first.`);
+      problems.push(`${code}: the ${name} is for ${foreign.map(groupText).join(", ")}, but the offering isn't open to ${foreign.length === 1 ? "that group" : "those groups"}. Add ${foreign.length === 1 ? "it" : "them"} to the offering's eligible groups, or take ${foreign.length === 1 ? "it" : "them"} off this lecture.`);
       continue;
     }
     const keys = lecture.eligibleGroups.map(groupKey).sort().join("|");

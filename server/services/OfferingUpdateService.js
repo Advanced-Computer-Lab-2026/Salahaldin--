@@ -11,10 +11,15 @@
  *     "eligibleGroups": [{ "major": "CS", "semester": 5 }],  // replaces the list
  *     "slots": [
  *       { "_id": "<existing slot id>", "day": "Monday", "maxCapacity": 100 },  // edit: only the fields to change
- *       { "type": "Tutorial", "groupNumber": 4, "day": "Sunday", "startTime": "08:15",
+ *       { "type": "Tutorial", "groupNumber": 4, "lectureGroup": 1, "day": "Sunday", "startTime": "08:15",
  *         "endTime": "09:45", "room": "C7.101", "maxCapacity": 25 }             // add: no _id, every field needed
  *     ]
  *   }
+ * lectureGroup (tutorials and labs): the group whose lectures its students attend.
+ * eligibleGroups on a lecture slot: which of the offering's eligible groups attend that lecture group.
+ * The result must follow the req 22 group rules (OfferingSlotsService.findGroupProblems): a tutorial
+ * or lab can't overlap its group's lectures, tutorial N and lab N can't overlap, every eligible group
+ * needs a lecture group. Removing an eligible group that a standard schedule template still uses is a 409.
  * course and academicTerm can't change on an existing offering, publicationStatus has its own
  * endpoint (/:id/publish), and assignedCount / remainingCapacity are never read from the request.
  * An existing slot keeps its _id (templates and student schedules point at it) and its type.
@@ -30,12 +35,18 @@ const mongoose = require("mongoose");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
-const { readSlot, findClashesWithin, findRoomClashesInTerm, slotLabel } = require("./OfferingSlotsService");
+const { readSlot, findGroupProblems, findClashesWithin, findRoomClashesInTerm, slotLabel } = require("./OfferingSlotsService");
 
 const MAJORS = ["CS", "DMET"];
 const MAX_SEMESTER = 10;
 const MAX_INSTRUCTOR_LENGTH = 80;
-const EDITABLE_SLOT_FIELDS = ["groupNumber", "day", "startTime", "endTime", "room", "maxCapacity"];
+const EDITABLE_SLOT_FIELDS = ["groupNumber", "lectureGroup", "eligibleGroups", "day", "startTime", "endTime", "room", "maxCapacity"];
+// lectureGroup belongs to tutorials and labs, eligibleGroups to lectures (see OfferingSlotsService).
+const TYPE_ONLY_FIELDS = { lectureGroup: ["Tutorial", "Lab"], eligibleGroups: ["Lecture"] };
+const groupsKey = (groups) => (groups || []).map((g) => `${g.major}-${g.semester}`).sort().join("|");
+const sameValue = (key, a, b) => (key === "eligibleGroups" ? groupsKey(a) === groupsKey(b) : a === b);
+// findGroupProblems may fill in a lecture's eligibleGroups, so it always gets copies.
+const copySlots = (slots) => slots.map((slot) => ({ ...slot, eligibleGroups: slot.eligibleGroups?.map((g) => ({ ...g })) }));
 const SYSTEM_SLOT_FIELDS = ["assignedCount", "remainingCapacity"];
 const EDITABLE_TOP_LEVEL = ["instructors", "eligibleGroups", "slots"];
 const LOCKED_TOP_LEVEL = {
@@ -154,6 +165,11 @@ function readSlotItems(offering, rawSlots, problems) {
       problems.push(`${at}: send at least one field to change.`);
       return;
     }
+    const wrongType = sent.filter((key) => TYPE_ONLY_FIELDS[key] && !TYPE_ONLY_FIELDS[key].includes(existing.type));
+    if (wrongType.length > 0) {
+      wrongType.forEach((key) => problems.push(`${at}: ${key} is only for ${TYPE_ONLY_FIELDS[key].join(" and ").toLowerCase()} slots, not a ${existing.type.toLowerCase()}.`));
+      return;
+    }
 
     // Validate the slot as it would look after the edit, with the same checks as create.
     const candidate = {
@@ -164,13 +180,15 @@ function readSlotItems(offering, rawSlots, problems) {
       endTime: existing.endTime,
       room: existing.room,
       maxCapacity: existing.maxCapacity,
+      lectureGroup: existing.lectureGroup,
+      eligibleGroups: existing.eligibleGroups,
     };
     for (const key of sent) candidate[key] = raw[key];
     const cleaned = readSlot(candidate, at, problems);
     if (!cleaned) return;
 
     const changes = {};
-    for (const key of sent) if (cleaned[key] !== existing[key]) changes[key] = cleaned[key];
+    for (const key of sent) if (!sameValue(key, cleaned[key], existing[key])) changes[key] = cleaned[key];
     if (Object.keys(changes).length > 0) patches.push({ existing, changes });
   });
 
@@ -241,18 +259,27 @@ async function planOfferingUpdate(offering, course, body) {
 
   let patches = [];
   let additions = [];
+  let slotsReadable = true;
   if (body.slots !== undefined) {
     const before = problems.length;
     ({ patches, additions } = readSlotItems(offering, body.slots, problems));
+    slotsReadable = problems.length === before;
+  }
 
-    // Clashes inside the offering. Only clashes this update introduces are reported, so an old
-    // clash in the data never blocks an unrelated edit.
-    if (problems.length === before) {
-      const updatedById = new Map(patches.map((p) => [String(p.existing._id), { ...p.existing, ...p.changes }]));
-      const finalSlots = [...(offering.slots || []).map((s) => updatedById.get(String(s._id)) || s), ...additions];
-      const old = new Set(findClashesWithin(offering.slots || [], code));
-      problems.push(...findClashesWithin(finalSlots, code).filter((m) => !old.has(m)));
-    }
+  // The offering as it would look after the update, checked with the req 22 rules: clashes inside the
+  // offering and the group links. Only problems this update introduces are reported, so old data (e.g. an
+  // offering created before the links existed) never blocks an unrelated edit.
+  if (slotsReadable && (body.slots !== undefined || set.eligibleGroups)) {
+    const updatedById = new Map(patches.map((p) => [String(p.existing._id), { ...p.existing, ...p.changes }]));
+    const finalSlots = [...(offering.slots || []).map((s) => updatedById.get(String(s._id)) || s), ...additions];
+    const finalGroups = set.eligibleGroups || offering.eligibleGroups || [];
+    const old = new Set([
+      ...findClashesWithin(offering.slots || [], code),
+      ...findGroupProblems(copySlots(offering.slots || []), code, offering.eligibleGroups || []),
+    ]);
+    problems.push(
+      ...[...findClashesWithin(finalSlots, code), ...findGroupProblems(copySlots(finalSlots), code, finalGroups)].filter((m) => !old.has(m))
+    );
   }
 
   if (problems.length > 0) fail(400, problems.join(" "));
@@ -267,6 +294,16 @@ async function planOfferingUpdate(offering, course, body) {
       conflicts.push(
         `${code}: ${slotLabel(p.existing)} already has ${p.existing.assignedCount} assigned student(s), so maxCapacity can't be lowered to ${p.changes.maxCapacity}.`
       );
+    }
+  }
+
+  if (set.eligibleGroups) {
+    const removed = (offering.eligibleGroups || []).filter((g) => !set.eligibleGroups.some((n) => n.major === g.major && n.semester === g.semester));
+    for (const g of removed) {
+      const used = await StandardScheduleTemplate.countDocuments({ "courses.offering": offering._id, major: g.major, semester: g.semester });
+      if (used > 0) {
+        conflicts.push(`${code}: ${used} ${g.major} semester ${g.semester} schedule template(s) use this offering, so that eligible group can't be removed. Take the course out of those templates first (req 29).`);
+      }
     }
   }
 
