@@ -11,5 +11,40 @@
  * reports whether it succeeded — never read-then-write.
  */
 
-// TODO: implement the functions this service needs to export.
-module.exports = {};
+const CourseOffering = require("../models/CourseOffering");
+
+// Takes (delta > 0) or releases (delta < 0) seats in one slot, in a single conditional write that
+// changes assignedCount and remainingCapacity together. Seats are only taken if that many are left,
+// and only released if that many are taken. Returns true when the write happened.
+async function changeSeats(offeringId, slotId, delta) {
+  if (delta === 0) return true;
+  const guard = delta > 0 ? { remainingCapacity: { $gte: delta } } : { assignedCount: { $gte: -delta } };
+  const result = await CourseOffering.updateOne(
+    { _id: offeringId, slots: { $elemMatch: { _id: slotId, ...guard } } },
+    { $inc: { "slots.$.assignedCount": delta, "slots.$.remainingCapacity": -delta } }
+  );
+  return result.modifiedCount === 1;
+}
+
+const takeSeats = (offeringId, slotId, count = 1) => changeSeats(offeringId, slotId, count);
+const releaseSeats = (offeringId, slotId, count = 1) => changeSeats(offeringId, slotId, -count);
+
+// Applies several seat changes as one unit: [{ offeringId, slotId, delta }]. Releases go first, so a
+// seat freed in this same batch can be taken by someone else in it. If any change can't be made
+// (e.g. another user took the last seat a moment ago), the ones already made are undone and
+// { ok: false, failed } names the change that failed. Otherwise { ok: true }.
+async function applySeatChanges(changes) {
+  const ordered = changes.filter((c) => c.delta !== 0).sort((a, b) => a.delta - b.delta);
+  const done = [];
+  for (const change of ordered) {
+    if (await changeSeats(change.offeringId, change.slotId, change.delta)) {
+      done.push(change);
+      continue;
+    }
+    for (const made of done.reverse()) await changeSeats(made.offeringId, made.slotId, -made.delta);
+    return { ok: false, failed: change };
+  }
+  return { ok: true };
+}
+
+module.exports = { takeSeats, releaseSeats, applySeatChanges };

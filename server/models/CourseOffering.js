@@ -22,7 +22,14 @@ const courseOfferingSchema = new Schema(
     slots: [
       {
         type: { type: String, enum: ["Lecture", "Tutorial", "Lab"] },
-        groupNumber: Number,
+        groupNumber: Number, // Lecture: the group (L002 -> 2). Tutorial / Lab: the tutorial / lab number (T023 / P023 -> 23).
+        // Tutorial and Lab only: the group (lecture group) its students attend, e.g. tutorial 23 -> group 2.
+        // Their sessions must not overlap that group's lectures; a template (req 28) warns when it pairs them differently.
+        lectureGroup: Number,
+        // Lecture only: which of the offering's eligible groups attend this lecture group (CS and DMET can
+        // share a lecture). Every eligible group needs a lecture group; a template (req 28) warns when it
+        // uses a lecture group that isn't meant for its major and semester.
+        eligibleGroups: { type: [{ _id: false, major: String, semester: Number }], default: undefined },
         day: String,
         startTime: String,
         endTime: String,

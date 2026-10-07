@@ -21,7 +21,7 @@ const Course = require("../models/Course");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
-const { readSlot, findClashesWithin, findRoomClashesInTerm } = require("../services/OfferingSlotsService");
+const { readSlot, findGroupProblems, findClashesWithin, findRoomClashesInTerm } = require("../services/OfferingSlotsService");
 const { planOfferingUpdate } = require("../services/OfferingUpdateService");
 const { assertCanDeleteOffering, assertCanDeleteSlot } = require("../services/OfferingDeleteService");
 
@@ -57,8 +57,14 @@ const EDITABLE_ADVISING_STATUSES = ["Not Started", "Draft", "Reopened"];
 // POST /api/courseOfferings — req 22 — Create an offering with its slots for one term.
 // Body: { course, academicTerm, instructors: [String] (at least one), publicationStatus: "Unpublished" (default) | "Published",
 //         eligibleGroups: [{ major: "CS" | "DMET", semester: 1-10 }] (at least one),
-//         slots: [{ type: "Lecture" | "Tutorial" | "Lab", groupNumber, day, startTime, endTime, room, maxCapacity }] (at least one) }
-// One group may meet more than once a week, so several slots may share a type and group number.
+//         slots: [{ type: "Lecture" | "Tutorial" | "Lab", groupNumber, lectureGroup, eligibleGroups, day, startTime, endTime, room, maxCapacity }] (at least one) }
+// groupNumber: a lecture's group (L002 -> 2), or a tutorial's / lab's number (T023 / P023 -> 23).
+// lectureGroup (tutorials and labs, when the course has lectures): the group whose lectures its students
+// attend (tutorial 23 -> group 2). eligibleGroups (lectures): which of the offering's eligible groups attend that
+// lecture group (defaults to the offering's only eligible group; every eligible group needs a lecture group).
+// A tutorial or lab can't overlap its group's lectures, and tutorial N and
+// lab N (the same students) can't overlap each other.
+// One group may meet more than once a week, so several slots may share a type and number.
 // The server sets assignedCount 0 and remainingCapacity = maxCapacity on every slot.
 // 201 -> the offering (same shape as GET /:id). 400 -> every problem in the body in one message.
 // 409 -> the course is already offered in that term, or a room is already used at that time by another offering.
@@ -137,7 +143,7 @@ async function createOffering(req, res) {
   const rawSlots = Array.isArray(body.slots) ? body.slots : [];
   if (rawSlots.length === 0) problems.push("slots must list at least one lecture, tutorial or lab session.");
   const slots = rawSlots.map((slot, index) => readSlot(slot, `Slot ${index + 1}`, problems)).filter(Boolean);
-  if (slots.length === rawSlots.length) problems.push(...findClashesWithin(slots, code));
+  if (slots.length === rawSlots.length) problems.push(...findGroupProblems(slots, code, eligibleGroups), ...findClashesWithin(slots, code));
 
   if (problems.length > 0) throw httpError(400, problems.join(" "));
 

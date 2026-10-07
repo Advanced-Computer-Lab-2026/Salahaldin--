@@ -16,7 +16,24 @@ const SLOT_COLUMNS = [
     width: '96px',
     render: (s) => <span className={`chip plain ${SLOT_STYLE[s.type]?.chip || ''}`}>{SLOT_STYLE[s.type]?.tag || s.type}</span>
   },
-  { key: 'group', header: 'Group', width: '72px', render: (s) => s.groupNumber ?? '—' },
+  // A lecture is named by its group, a tutorial or lab by its number plus the group it belongs to.
+  {
+    key: 'group',
+    header: 'Group / number',
+    width: '150px',
+    render: (s) =>
+      s.type === 'Lecture' ? (
+        <>
+          Group {s.groupNumber ?? '—'}
+          {s.eligibleGroups?.length > 0 && <span className="sub">{s.eligibleGroups.map((g) => `${g.major} ${g.semester}`).join(' · ')}</span>}
+        </>
+      ) : (
+        <>
+          {s.type} {s.groupNumber ?? '—'}
+          {s.lectureGroup != null && <span className="sub">group {s.lectureGroup}</span>}
+        </>
+      )
+  },
   { key: 'day', header: 'Day', width: 'minmax(0,1fr)', render: (s) => s.day || '—' },
   { key: 'time', header: 'Time', width: '128px', render: (s) => (s.startTime ? `${s.startTime}–${s.endTime}` : '—') },
   { key: 'room', header: 'Room', width: 'minmax(0,0.8fr)', render: (s) => s.room || '—' },
@@ -120,6 +137,14 @@ export default function OfferingDetailsPage() {
       ]}
     >
       <PageHead
+        actions={
+          offering && (
+            <Link className="btn pri" to={`/admin/offerings/${offering._id}/edit`}>
+              <i className="ic ic-file" aria-hidden="true" />
+              Edit offering
+            </Link>
+          )
+        }
         title={offering?.course?.courseCode || 'Offering details'}
         subtitle={
           offering
