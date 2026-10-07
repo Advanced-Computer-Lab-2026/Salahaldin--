@@ -139,7 +139,6 @@ export default function TemplatesPage() {
   return (
     <Shell
       path={['COORDINATOR', 'SCHEDULE_TEMPLATES']}
-      backTo="/"
       tip="Each study group of normal students gets one standard schedule per term. Click a template to change it."
       keybar={[
         { label: 'TERM', value: termLabel(currentTerm) },

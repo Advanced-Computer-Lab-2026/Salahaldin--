@@ -18,12 +18,14 @@ const VIEWERS = {
   advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'ADVISING_DETAILS'],
     backTo: '/advisor/students',
-    historyTo: (id) => `/advisor/students/${id}/history`
+    historyTo: (id) => `/advisor/students/${id}/history`,
+    transcriptTo: (id) => `/advisor/students/${id}/transcript`
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
     backTo: '/coordinator/people',
-    historyTo: (id) => `/coordinator/people/${id}/history`
+    historyTo: (id) => `/coordinator/people/${id}/history`,
+    transcriptTo: (id) => `/coordinator/people/${id}/transcript`
   }
 };
 
@@ -194,10 +196,16 @@ export default function AdvisingDetailsPage() {
         }
         actions={
           isReady && (
-            <Link className="btn" to={viewer.historyTo(student.id)}>
-              <i className="ic ic-book" aria-hidden="true" />
-              Academic history
-            </Link>
+            <div className="row wrap">
+              <Link className="btn" to={viewer.historyTo(student.id)}>
+                <i className="ic ic-book" aria-hidden="true" />
+                Academic history
+              </Link>
+              <Link className="btn" to={viewer.transcriptTo(student.id)}>
+                <i className="ic ic-file" aria-hidden="true" />
+                Transcript
+              </Link>
+            </div>
           )
         }
       />
