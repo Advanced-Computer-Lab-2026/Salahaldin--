@@ -208,6 +208,50 @@
     {
       "key": "offerWinterTermId",
       "value": ""
+    },
+    {
+      "key": "updTermId",
+      "value": ""
+    },
+    {
+      "key": "updTemplateId",
+      "value": ""
+    },
+    {
+      "key": "updGroupB",
+      "value": ""
+    },
+    {
+      "key": "updGroupC",
+      "value": ""
+    },
+    {
+      "key": "updSemester",
+      "value": ""
+    },
+    {
+      "key": "updOtherSemester",
+      "value": ""
+    },
+    {
+      "key": "updCreateA",
+      "value": ""
+    },
+    {
+      "key": "updCreateB",
+      "value": ""
+    },
+    {
+      "key": "updFewerCourses",
+      "value": ""
+    },
+    {
+      "key": "updCourseCount",
+      "value": ""
+    },
+    {
+      "key": "updClashCourses",
+      "value": ""
     }
   ],
   "item": [
@@ -6058,6 +6102,674 @@
                   ]
                 },
                 "description": "403: only the Coordinator creates templates."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update template (req 29)",
+          "description": "Coordinator only. PATCH /scheduleTemplates/:id with any of the req 28 fields (academicTerm, major, semester, groupNumber, courses); only the ones sent change. `courses` is the full new list, so a course can be added, removed or moved to other groups. The result is checked exactly like a new template (req 28). The group's term, major, semester and number can't change while normal students are assigned to it (409); its courses can. Students keep their schedule until they are reassigned (req 30); the response's assignedStudents says how many there are. Run in order: the setup requests create two throwaway templates in Spring 2026 with random group numbers, so the folder can run again.",
+          "item": [
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Spring 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const term = pm.response.json().data.find((t) => t.season === 'Spring' && t.year === 2026);",
+                      "pm.test('Spring 2026 exists', () => pm.expect(term).to.be.an('object'));",
+                      "pm.collectionVariables.set('updTermId', term._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves Spring 2026 (no seeded templates) in updTermId."
+              }
+            },
+            {
+              "name": "Find its offerings and build the bodies",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "// Builds the bodies below from the seeded Spring 2026 offerings (lecture group 1 + tutorial/lab group 1 are clash-free).",
+                      "const offerings = pm.response.json().data;",
+                      "const first = offerings.find((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS'));",
+                      "const semester = first.eligibleGroups.find((g) => g.major === 'CS').semester;",
+                      "const cohort = offerings.filter((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS' && g.semester === semester));",
+                      "pm.test('Spring 2026 has at least two courses for one CS semester', () => pm.expect(cohort.length >= 2).to.eql(true));",
+                      "const has = (o, type) => o.slots.some((s) => s.type === type);",
+                      "const pick = (o) => ({ offering: o._id, ...(has(o, 'Lecture') && { lectureGroup: 1 }), ...(has(o, 'Tutorial') && { tutorialGroup: 1 }), ...(has(o, 'Lab') && { labGroup: 1 }) });",
+                      "// Random group numbers so the folder can run again: A and B are new groups, C is a free number to move A to.",
+                      "const groupA = 50 + Math.floor(Math.random() * 49);",
+                      "const groupC = 10 + Math.floor(Math.random() * 40);",
+                      "pm.collectionVariables.set('updGroupC', String(groupC));",
+                      "pm.collectionVariables.set('updGroupB', String(groupA + 1));",
+                      "pm.collectionVariables.set('updSemester', String(semester));",
+                      "pm.collectionVariables.set('updOtherSemester', String(semester === 10 ? 9 : semester + 1));",
+                      "const base = { academicTerm: pm.collectionVariables.get('updTermId'), major: 'CS', semester };",
+                      "pm.collectionVariables.set('updCreateA', JSON.stringify({ ...base, groupNumber: groupA, courses: cohort.map(pick) }));",
+                      "pm.collectionVariables.set('updCreateB', JSON.stringify({ ...base, groupNumber: groupA + 1, courses: [pick(first)] }));",
+                      "pm.collectionVariables.set('updFewerCourses', JSON.stringify({ courses: cohort.slice(0, -1).map(pick) }));",
+                      "pm.collectionVariables.set('updCourseCount', String(cohort.length));",
+                      "// Two groups of different courses that meet at the same day and time.",
+                      "let clash = null;",
+                      "for (const a of cohort) for (const b of cohort) if (!clash && a !== b) { const sa = a.slots.find((x) => b.slots.some((y) => x.day === y.day && x.startTime === y.startTime)); if (sa) clash = [a, sa, b, b.slots.find((y) => y.day === sa.day && y.startTime === sa.startTime)]; }",
+                      "const field = { Lecture: 'lectureGroup', Tutorial: 'tutorialGroup', Lab: 'labGroup' };",
+                      "if (clash) pm.collectionVariables.set('updClashCourses', JSON.stringify({ courses: [clash.slice(0, 2), clash.slice(2)].map(([o, slot]) => ({ ...pick(o), [field[slot.type]]: slot.groupNumber })) }));",
+                      "pm.test('Found two clashing groups', () => pm.expect(Boolean(clash)).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{updTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{updTermId}}"
+                    }
+                  ]
+                },
+                "description": "Picks a CS semester taught in Spring 2026 and builds the bodies of the requests below."
+              }
+            },
+            {
+              "name": "Setup: create template A",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('updTemplateId', pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updCreateA}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "Creates the template the updates below change (all the semester's courses)."
+              }
+            },
+            {
+              "name": "Setup: create template B",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updCreateB}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "A second group in the same term and semester, for the duplicate check."
+              }
+            },
+            {
+              "name": "Remove a course (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data;",
+                      "pm.test('One course fewer', () => pm.expect(t.courses.length).to.eql(Number(pm.collectionVariables.get('updCourseCount')) - 1));",
+                      "pm.test('Credit hours recalculated', () => pm.expect(t.totalCreditHours > 0).to.eql(true));",
+                      "pm.test('Says how many students are assigned', () => pm.expect(t.assignedStudents).to.eql(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updFewerCourses}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "200: `courses` replaces the whole list; here the last course is left out. Everything else stays the same."
+              }
+            },
+            {
+              "name": "Change the group number (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data;",
+                      "pm.test('Group number changed', () => pm.expect(t.groupNumber).to.eql(Number(pm.collectionVariables.get('updGroupC'))));",
+                      "pm.test('Courses kept their groups', () => pm.expect(t.courses.every((c) => c.groups.tutorial === null || c.groups.tutorial === 1)).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": {{updGroupC}} }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "200: only the group number changes. Allowed because no student is assigned to this group. The courses keep the groups they had."
+              }
+            },
+            {
+              "name": "Group number already used -> 409 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Error says: already has a template\", () => pm.expect(pm.response.json().error).to.include(\"already has a template\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": {{updGroupB}} }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "409: template B already uses that major, semester and group in this term."
+              }
+            },
+            {
+              "name": "Semester its courses aren't open to -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: is not open to\", () => pm.expect(pm.response.json().error).to.include(\"is not open to\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"semester\": {{updOtherSemester}} }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "400: the merged template is re-checked; its offerings are not open to that semester."
+              }
+            },
+            {
+              "name": "Clashing courses -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: Timetable clash\", () => pm.expect(pm.response.json().error).to.include(\"Timetable clash\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{updClashCourses}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "400: the new course list has two groups that meet at the same time."
+              }
+            },
+            {
+              "name": "Nothing to change -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: Send at least one field\", () => pm.expect(pm.response.json().error).to.include(\"Send at least one field\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "400: send at least one field."
+              }
+            },
+            {
+              "name": "Malformed id -> 400 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": 5 }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "not-an-id"
+                  ]
+                },
+                "description": "400 Invalid template id."
+              }
+            },
+            {
+              "name": "Unknown id -> 404 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": 5 }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/000000000000000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "000000000000000000000000"
+                  ]
+                },
+                "description": "404 Schedule template not found."
+              }
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update as Advisor -> 403 (req 29)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"groupNumber\": 5 }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates/{{updTemplateId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates",
+                    "{{updTemplateId}}"
+                  ]
+                },
+                "description": "403: only the Coordinator updates templates."
               }
             }
           ]
