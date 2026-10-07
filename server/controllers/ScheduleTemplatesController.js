@@ -20,9 +20,10 @@ const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const { getCurrentTerm } = require("../services/WorkflowStatusService");
-// Required so Mongoose has the Course and User models registered for populate().
+const CapacityService = require("../services/CapacityService");
+const User = require("../models/User");
+// Required so Mongoose has the Course model registered for populate().
 require("../models/Course");
-require("../models/User");
 
 const MAJORS = ["CS", "DMET"];
 const MIN_SEMESTER = 1;
@@ -429,10 +430,156 @@ async function getTemplate(req, res) {
   res.status(200).json({ success: true, data: await toTemplateView(id), error: null });
 }
 
+const MAX_STUDENTS_PER_REQUEST = 300;
+const STUDENT_ID = /^\d{2}-\d{4,5}$/; // GUC student ID, e.g. 53-11010
+const studentLabel = (s) => `${s.fullName} (${s.studentId || s._id})`;
+
 // POST /api/scheduleTemplates/:id/assign-students — req 30 — Assign/reassign Normal Students to this group; snapshots the template into NormalStudentSchedule.
+// Body: { students: [<user id> or <GUC student ID like "53-11010">, ...] }
+// Every student gets a personal copy of the template as their schedule for the template's term:
+//  - "assigned":   they had no schedule in that term yet;
+//  - "reassigned": they were in another group; their old seats are released;
+//  - "refreshed":  they were already in this group, but the template changed since (req 29);
+//  - "unchanged":  they were already in this group with the same sessions.
+// The students must be active normal students in the template's major and semester. The template
+// must be usable: every offering published (req 27) and every session still there.
+// Seats: every session's assignedCount / remainingCapacity changes with the students who join or
+// leave it, all or nothing. If a session hasn't enough seats left, nothing changes (409).
+// 200 -> { template, results: [{ student, action, fromGroup }], assignedStudents }.
+// 400 -> bad id or body, or students who can't join (all listed). 404 -> no such template.
+// 409 -> the template is out of date, or not enough seats.
 async function assignStudentsToGroup(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid template id");
+
+  const template = await StandardScheduleTemplate.findById(id)
+    .populate("academicTerm", "year season")
+    .populate("courses.course", "courseCode")
+    .populate("courses.offering", "publicationStatus slots")
+    .lean();
+  if (!template) throw httpError(404, "Schedule template not found");
+  const groupName = `${template.major} semester ${template.semester} group ${template.groupNumber}`;
+
+  // 1. The template must still be usable (req 27 blocks unpublishing it, req 25/26 may change sessions).
+  const outdated = [];
+  if (template.courses.length === 0) outdated.push("it has no courses");
+  const newSlots = []; // { offeringId, slot, code }
+  for (const entry of template.courses) {
+    const code = entry.course?.courseCode || "A course";
+    if (!entry.offering) {
+      outdated.push(`${code}'s offering no longer exists`);
+      continue;
+    }
+    if (entry.offering.publicationStatus !== "Published") outdated.push(`${code}'s offering is not published`);
+    for (const ref of entry.slots) {
+      const slot = (entry.offering.slots || []).find((s) => String(s._id) === String(ref.slotId));
+      if (slot) newSlots.push({ offeringId: entry.offering._id, slot, code });
+      else outdated.push(`a ${String(ref.type).toLowerCase()} session of ${code} no longer exists`);
+    }
+  }
+  if (outdated.length > 0) {
+    throw httpError(409, `${groupName}'s template can't be used: ${outdated.join("; ")}. Update the template first (req 29).`);
+  }
+
+  // 2. The students: active normal students of the template's major and semester. All or nothing.
+  const raw = Array.isArray(req.body?.students) ? req.body.students : null;
+  if (!raw || raw.length === 0) throw httpError(400, "students must list at least one student (user id or GUC student ID like 53-11010).");
+  if (raw.length > MAX_STUDENTS_PER_REQUEST) throw httpError(400, `Assign at most ${MAX_STUDENTS_PER_REQUEST} students at a time.`);
+
+  const problems = [];
+  const keys = [...new Set(raw.map((v) => String(v ?? "").trim()))];
+  const userIds = keys.filter((k) => mongoose.isValidObjectId(k));
+  const gucIds = keys.filter((k) => STUDENT_ID.test(k));
+  keys.filter((k) => !mongoose.isValidObjectId(k) && !STUDENT_ID.test(k)).forEach((k) => problems.push(`"${k}" is not a user id or a GUC student ID.`));
+
+  const found = await User.find({ $or: [{ _id: { $in: userIds } }, { studentId: { $in: gucIds } }] })
+    .select("fullName studentId role isActive major currentSemester")
+    .lean();
+  for (const key of [...userIds, ...gucIds]) {
+    if (!found.some((u) => String(u._id) === key || u.studentId === key)) problems.push(`No student has the id ${key}.`);
+  }
+  const students = [...new Map(found.map((u) => [String(u._id), u])).values()];
+  for (const s of students) {
+    if (s.role !== "NormalStudent") {
+      problems.push(`${studentLabel(s)} is not a normal student${s.role === "AdvisingStudent" ? " (advising students get their schedule from their advisor)" : ""}.`);
+    } else if (!s.isActive) {
+      problems.push(`${studentLabel(s)}'s account is deactivated.`);
+    } else if (s.major !== template.major || s.currentSemester !== template.semester) {
+      problems.push(`${studentLabel(s)} is ${s.major} semester ${s.currentSemester}, but this group is ${template.major} semester ${template.semester}.`);
+    }
+  }
+  if (problems.length > 0) throw httpError(400, problems.join(" "));
+
+  // 3. What changes per student, and the net seat change per session.
+  const existing = await NormalStudentSchedule.find({ academicTerm: template.academicTerm._id, student: { $in: students.map((s) => s._id) } }).lean();
+  const scheduleOf = new Map(existing.map((s) => [String(s.student), s]));
+  const newKey = newSlots.map((n) => String(n.slot._id)).sort().join("|");
+  const delta = new Map(); // slotId -> { offeringId, delta }
+  const bump = (offeringId, slotId, by) => {
+    const key = String(slotId);
+    const entry = delta.get(key) || { offeringId, slotId, delta: 0 };
+    entry.delta += by;
+    delta.set(key, entry);
+  };
+
+  const results = students.map((student) => {
+    const old = scheduleOf.get(String(student._id));
+    const oldRefs = old ? old.courses.flatMap((c) => c.slots.map((ref) => ({ offeringId: c.offering, slotId: ref.slotId }))) : [];
+    const sameSessions = old && oldRefs.map((r) => String(r.slotId)).sort().join("|") === newKey;
+    let action = "assigned";
+    if (old) action = old.groupNumber !== template.groupNumber ? "reassigned" : sameSessions ? "unchanged" : "refreshed";
+    if (action !== "unchanged") {
+      oldRefs.forEach((r) => bump(r.offeringId, r.slotId, -1));
+      newSlots.forEach((n) => bump(n.offeringId, n.slot._id, +1));
+    }
+    return { student, action, fromGroup: old && old.groupNumber !== template.groupNumber ? old.groupNumber ?? null : null };
+  });
+
+  // 4. Enough seats? Say exactly which sessions are short before changing anything.
+  const short = [];
+  for (const n of newSlots) {
+    const need = delta.get(String(n.slot._id))?.delta || 0;
+    if (need > 0 && (n.slot.remainingCapacity ?? 0) < need) {
+      short.push(`${slotName(n.code, n.slot)} (${n.slot.day} ${n.slot.startTime}) has ${n.slot.remainingCapacity ?? 0} seat(s) left but ${need} student(s) need one`);
+    }
+  }
+  if (short.length > 0) throw httpError(409, `Not enough seats, so nobody was assigned: ${short.join("; ")}.`);
+
+  const seats = await CapacityService.applySeatChanges([...delta.values()]);
+  if (!seats.ok) {
+    throw httpError(409, "A session filled up while assigning (someone else just took the last seats). Nobody was assigned; try again.");
+  }
+
+  // 5. Each student's schedule becomes a copy of the template.
+  const courses = template.courses.map((entry) => ({
+    course: entry.course._id,
+    offering: entry.offering._id,
+    slots: entry.slots.map((ref) => ({ slotId: ref.slotId, type: ref.type })),
+  }));
+  const writes = results
+    .filter((r) => r.action !== "unchanged")
+    .map((r) => ({
+      updateOne: {
+        filter: { student: r.student._id, academicTerm: template.academicTerm._id },
+        update: { $set: { groupNumber: template.groupNumber, courses, status: "Schedule Assigned" } },
+        upsert: true,
+      },
+    }));
+  if (writes.length > 0) await NormalStudentSchedule.bulkWrite(writes);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      template: { _id: template._id, academicTerm: template.academicTerm, major: template.major, semester: template.semester, groupNumber: template.groupNumber },
+      results: results.map((r) => ({
+        student: { _id: r.student._id, fullName: r.student.fullName, studentId: r.student.studentId },
+        action: r.action,
+        fromGroup: r.fromGroup,
+      })),
+      assignedStudents: await countAssignedStudents({ ...template, academicTerm: template.academicTerm._id }),
+    },
+    error: null,
+  });
 }
 
 module.exports = {
