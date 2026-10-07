@@ -106,7 +106,7 @@ function validate({ termId, form, ctx, ready, chosenCourses, clashes, duplicate,
 // major, semester and study group: the courses they take and, per course, the lecture group, tutorial
 // and lab they attend. Only published offerings open to that major and semester can be used.
 // req 29 (/coordinator/templates/:templateId/edit): the same form, filled with a saved template; only
-// the changes are sent. While students are assigned, the group itself (term, major, semester, number)
+// the changes are sent. Its "Assign students" button opens req 30 for this group. While students are assigned, the group itself (term, major, semester, number)
 // is locked, but its courses can change.
 export default function NewTemplatePage() {
   const navigate = useNavigate();
@@ -397,6 +397,15 @@ export default function NewTemplatePage() {
           isEdit && saved.data
             ? `${templateName(saved.data)} · ${termLabel(saved.data.academicTerm)} · ${assigned} ${assigned === 1 ? 'student' : 'students'} assigned`
             : 'The standard weekly schedule a study group of normal students gets.'
+        }
+        actions={
+          isEdit &&
+          saved.status === 'ready' && (
+            <Link className="btn blue" to={`/coordinator/templates/${templateId}/students`}>
+              <i className="ic ic-user" aria-hidden="true" />
+              Assign students
+            </Link>
+          )
         }
       />
 
