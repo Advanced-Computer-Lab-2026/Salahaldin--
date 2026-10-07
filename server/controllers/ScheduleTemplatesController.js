@@ -19,6 +19,7 @@ const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
+const { getCurrentTerm } = require("../services/WorkflowStatusService");
 // Required so Mongoose has the Course and User models registered for populate().
 require("../models/Course");
 require("../models/User");
@@ -347,6 +348,87 @@ async function updateTemplate(req, res) {
   res.status(200).json({ success: true, data: await toTemplateView(template._id), error: null });
 }
 
+// GET /api/scheduleTemplates — no req # (needed by req 28-30) — List a term's templates.
+// Query: ?academicTerm=<id> (default: the current term), optional &major=CS|DMET and &semester=1-10.
+// 200 -> { academicTerm: { _id, year, season }, templates: [{ _id, major, semester, groupNumber,
+//          courses: [{ course: { _id, courseCode, courseName, creditHours }, groups: { lecture, tutorial, lab } }],
+//          totalCreditHours, assignedStudents, updatedAt }] }, sorted by major, semester, then group number.
+// A summary per group; GET /:id has the full sessions and weekly view.
+async function listTemplates(req, res) {
+  const { academicTerm, major, semester } = req.query;
+
+  let term;
+  if (academicTerm) {
+    if (!mongoose.isValidObjectId(academicTerm)) throw httpError(400, "Invalid academicTerm id");
+    term = await AcademicTerm.findById(academicTerm).select("year season").lean();
+    if (!term) throw httpError(404, "Academic term not found");
+  } else {
+    term = await getCurrentTerm();
+    if (!term) throw httpError(404, "No academic terms exist yet");
+  }
+
+  const filter = { academicTerm: term._id };
+  if (major !== undefined && major !== "") {
+    const value = String(major).trim().toUpperCase();
+    if (!MAJORS.includes(value)) throw httpError(400, `major must be one of: ${MAJORS.join(", ")}`);
+    filter.major = value;
+  }
+  if (semester !== undefined && semester !== "") {
+    const value = toWholeNumber(semester);
+    if (!(value >= MIN_SEMESTER && value <= MAX_SEMESTER)) throw httpError(400, `semester must be a whole number from ${MIN_SEMESTER} to ${MAX_SEMESTER}`);
+    filter.semester = value;
+  }
+
+  const [templates, schedules] = await Promise.all([
+    StandardScheduleTemplate.find(filter)
+      .populate("courses.course", "courseCode courseName creditHours")
+      .populate("courses.offering", "slots")
+      .lean(),
+    NormalStudentSchedule.find({ academicTerm: term._id }).select("student groupNumber").populate("student", "major currentSemester").lean(),
+  ]);
+
+  // Assigned students per group, counted once for the whole term.
+  const assigned = new Map();
+  for (const s of schedules) {
+    if (!s.student) continue;
+    const key = `${s.student.major}-${s.student.currentSemester}-${s.groupNumber}`;
+    assigned.set(key, (assigned.get(key) || 0) + 1);
+  }
+
+  const data = templates
+    .map((t) => {
+      const courses = t.courses.map((entry) => {
+        const slots = entry.slots.map((ref) => (entry.offering?.slots || []).find((s) => String(s._id) === String(ref.slotId))).filter(Boolean);
+        const groupOf = (type) => slots.find((s) => s.type === type)?.groupNumber ?? null;
+        return { course: entry.course, groups: { lecture: groupOf("Lecture"), tutorial: groupOf("Tutorial"), lab: groupOf("Lab") } };
+      });
+      return {
+        _id: t._id,
+        major: t.major,
+        semester: t.semester,
+        groupNumber: t.groupNumber,
+        courses,
+        totalCreditHours: courses.reduce((sum, c) => sum + (c.course?.creditHours || 0), 0),
+        assignedStudents: assigned.get(`${t.major}-${t.semester}-${t.groupNumber}`) || 0,
+        updatedAt: t.updatedAt,
+      };
+    })
+    .sort((a, b) => a.major.localeCompare(b.major) || a.semester - b.semester || a.groupNumber - b.groupNumber);
+
+  res.status(200).json({ success: true, data: { academicTerm: term, templates: data }, error: null });
+}
+
+// GET /api/scheduleTemplates/:id — no req # (needed by req 28-30) — One template in full.
+// 200 -> the same shape create (req 28) and update (req 29) return: courses with every session,
+// totalCreditHours, the weekly view and assignedStudents. 400 bad id, 404 not found.
+async function getTemplate(req, res) {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid template id");
+  const exists = await StandardScheduleTemplate.exists({ _id: id });
+  if (!exists) throw httpError(404, "Schedule template not found");
+  res.status(200).json({ success: true, data: await toTemplateView(id), error: null });
+}
+
 // POST /api/scheduleTemplates/:id/assign-students — req 30 — Assign/reassign Normal Students to this group; snapshots the template into NormalStudentSchedule.
 async function assignStudentsToGroup(req, res) {
   // TODO: implement — see comment above
@@ -354,6 +436,8 @@ async function assignStudentsToGroup(req, res) {
 }
 
 module.exports = {
+  listTemplates,
+  getTemplate,
   createTemplate,
   updateTemplate,
   assignStudentsToGroup,

@@ -25,6 +25,8 @@ const router = express.Router();
 
 router.use(authenticate);
 
+router.get("/", authorize("Coordinator", "Administrator"), controller.listTemplates); // no req # — List a term's templates (needed by req 28-30 pages). Administrator: read-only.
+router.get("/:id", authorize("Coordinator", "Administrator"), controller.getTemplate); // no req # — One template with every session and the weekly view.
 router.post("/", authorize("Coordinator"), controller.createTemplate); // req 28 — Create a template for a major+semester+group.
 router.patch("/:id", authorize("Coordinator"), controller.updateTemplate); // req 29 — Update a template.
 router.post("/:id/assign-students", authorize("Coordinator"), controller.assignStudentsToGroup); // req 30 — Assign/reassign Normal Students to this group; snapshots the template into NormalStudentSchedule.
