@@ -66,6 +66,11 @@ function validate(form, { existing, courses }) {
       errors[`grp-${group.key}-sem`] = 'Choose a semester for this eligible group.';
       return;
     }
+    // The catalogue (curriculum) says which majors take the course; the server checks this too.
+    if (course && (course.facultyMajor || []).length > 0 && !course.facultyMajor.includes(group.major)) {
+      errors[`grp-${group.key}-major`] = `${course.courseCode} is not a ${group.major} course in the catalogue (its majors: ${course.facultyMajor.join(", ")}).`;
+      return;
+    }
     const id = `${group.major}-${group.semester}`;
     if (seenGroups.has(id)) errors[`grp-${group.key}-sem`] = `${group.major} semester ${group.semester} is listed twice. Remove one.`;
     seenGroups.add(id);
@@ -87,9 +92,12 @@ function validate(form, { existing, courses }) {
       errors[`${at}-cap`] = `Maximum capacity must be a whole number from 1 to ${MAX_CAPACITY}.`;
     }
 
+    // A group may meet more than once a week (two lectures, a double lab): one slot per session.
+    // Its sessions just can't be at the same time.
     const earlier = form.slots.slice(0, index);
-    if (!errors[`${at}-group`] && earlier.some((s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim())) {
-      errors[`${at}-group`] = `There are two ${slotName(slot)} slots. Change one group number.`;
+    const sameGroup = (s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim();
+    if (!errors[`${at}-group`] && DAYS.includes(slot.day) && PERIODS[slot.period] && earlier.some((s) => sameGroup(s) && s.day === slot.day && s.period === slot.period)) {
+      errors[`${at}-time`] = `${slotName(slot)} already meets on ${slot.day} ${periodText(slot.period)}. Pick another time for this session.`;
     }
 
     const placed = DAYS.includes(slot.day) && PERIODS[slot.period] && slot.room.trim();
@@ -277,6 +285,19 @@ export default function NewOfferingPage() {
       return { ...prev, slots: [...prev.slots, { key, type, groupNumber, day: '', period: '', room: '', maxCapacity: String(DEFAULT_CAPACITY[type]) }] };
     });
     requestAnimationFrame(() => document.getElementById(`slot-${key}-day`)?.focus());
+  };
+  // Another weekly session of the same group (e.g. the second lecture): same type, group, room and
+  // capacity, placed right after it, with the day and time left to choose.
+  const addSession = (key) => {
+    const copyKey = newKey();
+    setForm((prev) => {
+      const index = prev.slots.findIndex((s) => s.key === key);
+      if (index < 0) return prev;
+      const { type, groupNumber, room, maxCapacity } = prev.slots[index];
+      const copy = { key: copyKey, type, groupNumber, day: "", period: "", room, maxCapacity };
+      return { ...prev, slots: [...prev.slots.slice(0, index + 1), copy, ...prev.slots.slice(index + 1)] };
+    });
+    requestAnimationFrame(() => document.getElementById(`slot-${copyKey}-day`)?.focus());
   };
   const updateSlot = (key, name, value) =>
     setForm((prev) => ({ ...prev, slots: prev.slots.map((s) => (s.key === key ? { ...s, [name]: value } : s)) }));
@@ -504,7 +525,7 @@ export default function NewOfferingPage() {
           bodyClassName="win-b col"
           footer={
             <span className="mut">
-              Assigned-student count and remaining capacity are set by the system: a new group has 0 students, so its remaining capacity equals its maximum capacity.
+              A group that meets more than once a week has one slot per session: use Add session. Assigned-student count and remaining capacity are set by the system: a new group has 0 students, so its remaining capacity equals its maximum capacity.
             </span>
           }
         >
@@ -519,14 +540,27 @@ export default function NewOfferingPage() {
           {form.slots.map((slot) => {
             const at = `slot-${slot.key}`;
             const style = SLOT_STYLE[slot.type];
+            // "session 2 of 2" when the same group meets more than once a week.
+            const sessions = form.slots.filter((s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim());
+            const session = sessions.length > 1 ? ` · session ${sessions.indexOf(slot) + 1} of ${sessions.length}` : "";
             return (
               <section key={slot.key} className="win in nof-slot" aria-labelledby={`${at}-title`}>
                 <div className="win-t">
                   <span className="t" id={`${at}-title`}>
                     <span className={`chip plain ${style?.chip || ''}`}>{style?.tag || 'SLOT'}</span>
                     {slot.type} group {slot.groupNumber || '?'}
+                    {session}
                   </span>
-                  <button type="button" className="btn sm nof-remove" onClick={() => removeSlot(slot.key)} aria-label={`Remove ${slot.type} group ${slot.groupNumber}`}>
+                  <button
+                    type="button"
+                    className="btn sm nof-session"
+                    onClick={() => addSession(slot.key)}
+                    aria-label={`Add another session of ${slot.type} group ${slot.groupNumber}`}
+                  >
+                    <i className="ic ic-plus" aria-hidden="true" />
+                    Add session
+                  </button>
+                  <button type="button" className="btn sm nof-remove" onClick={() => removeSlot(slot.key)} aria-label={`Remove ${slot.type} group ${slot.groupNumber}${session}`}>
                     <i className="ic ic-x" aria-hidden="true" />
                     Remove
                   </button>

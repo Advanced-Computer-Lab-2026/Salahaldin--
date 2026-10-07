@@ -36,8 +36,13 @@
   margin-top: 26px;
 }
 
-.nof-slot .win-t .btn {
+/* Add session and Remove sit together at the right of the slot title bar. */
+.nof-slot .win-t .nof-session {
   margin-left: auto;
+}
+
+.nof-slot .win-t .nof-remove {
+  margin-left: 8px;
 }
 
 .nof-slot .win-t .chip {

@@ -168,6 +168,42 @@
     {
       "key": "templateId",
       "value": ""
+    },
+    {
+      "key": "offerTermId",
+      "value": ""
+    },
+    {
+      "key": "offerCourseCode",
+      "value": ""
+    },
+    {
+      "key": "offerCourse2Code",
+      "value": ""
+    },
+    {
+      "key": "offerCourseId",
+      "value": ""
+    },
+    {
+      "key": "offerCourse2Id",
+      "value": ""
+    },
+    {
+      "key": "offerRoomLecture",
+      "value": ""
+    },
+    {
+      "key": "offerRoomTutorial",
+      "value": ""
+    },
+    {
+      "key": "offerRoomLab",
+      "value": ""
+    },
+    {
+      "key": "offeringId",
+      "value": ""
     }
   ],
   "item": [
@@ -4360,6 +4396,573 @@
     {
       "name": "courseOfferings",
       "item": [
+        {
+          "name": "Create offering (req 22)",
+          "description": "Administrator only. Body { course, academicTerm, instructors: [names], publicationStatus (default Unpublished), eligibleGroups: [{ major, semester }], slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] }. One group may meet more than once a week, so several slots may share a type and group number. The server sets assignedCount 0 and remainingCapacity = maxCapacity. 400 lists every problem in the body; 409 when the course is already offered in that term or a room is already used at that time by another offering. Run in order: the setup requests create throwaway courses (random codes) and random room names, so the folder can run again. Note: the created offerings stay in Summer 2026 until delete (req 26) exists.",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables (seed: admin.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Summer 2026 and pick random names",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const term = pm.response.json().data.find((t) => t.season === 'Summer' && t.year === 2026);",
+                      "pm.test('Summer 2026 exists', () => pm.expect(term).to.be.an('object'));",
+                      "pm.collectionVariables.set('offerTermId', term._id);",
+                      "const n = 1000 + Math.floor(Math.random() * 9000);",
+                      "pm.collectionVariables.set('offerCourseCode', 'CSEN ' + n);",
+                      "pm.collectionVariables.set('offerCourse2Code', 'CSEN ' + (n === 9999 ? 1000 : n + 1));",
+                      "pm.collectionVariables.set('offerRoomLecture', 'TL' + n);",
+                      "pm.collectionVariables.set('offerRoomTutorial', 'TT' + n);",
+                      "pm.collectionVariables.set('offerRoomLab', 'TP' + n);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves Summer 2026 (no seeded offerings) in offerTermId and picks random course codes and room names for this run."
+              }
+            },
+            {
+              "name": "Setup: create a course to offer",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set(\"offerCourseId\", pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseCode\": \"{{offerCourseCode}}\",\n  \"courseName\": \"Offering test course\",\n  \"creditHours\": 4,\n  \"courseType\": \"Core\",\n  \"facultyMajor\": [\n    \"CS\"\n  ],\n  \"recommendedSemester\": 7,\n  \"offeringSeason\": [\n    \"Summer\"\n  ],\n  \"prerequisites\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": "Creates a throwaway CS course (req 18) with a random code, so this folder can run again. Saves its id."
+              }
+            },
+            {
+              "name": "Setup: create a second course",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set(\"offerCourse2Id\", pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseCode\": \"{{offerCourse2Code}}\",\n  \"courseName\": \"Offering test course\",\n  \"creditHours\": 4,\n  \"courseType\": \"Core\",\n  \"facultyMajor\": [\n    \"CS\"\n  ],\n  \"recommendedSemester\": 7,\n  \"offeringSeason\": [\n    \"Summer\"\n  ],\n  \"prerequisites\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": "Creates a throwaway CS course (req 18) with a random code, so this folder can run again. Saves its id."
+              }
+            },
+            {
+              "name": "Create an offering with its slots (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const o = pm.response.json().data;",
+                      "pm.collectionVariables.set('offeringId', o._id);",
+                      "pm.test('Has all 5 sessions', () => pm.expect(o.slots.length).to.eql(5));",
+                      "pm.test('New slots start empty', () => pm.expect(o.slots.every((s) => s.assignedCount === 0 && s.remainingCapacity === s.maxCapacity)).to.eql(true));",
+                      "pm.test('Course and term are filled in', () => pm.expect(o.course.courseCode).to.eql(pm.collectionVariables.get('offerCourseCode')) && pm.expect(o.academicTerm.season).to.eql('Summer'));",
+                      "pm.test('Starts unpublished', () => pm.expect(o.publicationStatus).to.eql('Unpublished'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "201 with the offering: course, academicTerm, instructors, eligibleGroups, publicationStatus and every slot with assignedCount 0 and remainingCapacity = maxCapacity. Lecture group 2 meets twice and lab group 23 has a double session."
+              }
+            },
+            {
+              "name": "Same course and term again -> 409 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Error says: is already offered in\", () => pm.expect(pm.response.json().error).to.include(\"is already offered in\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "409: a course has one offering per term. Update it instead (req 25)."
+              }
+            },
+            {
+              "name": "Room already used at that time -> 409 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Error says: is already used on\", () => pm.expect(pm.response.json().error).to.include(\"is already used on\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "409: the second course uses the same rooms at the same times as the first offering. The message names the room, time and the course using it."
+              }
+            },
+            {
+              "name": "Two sessions in one room at once -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: has two sessions at once\", () => pm.expect(pm.response.json().error).to.include(\"has two sessions at once\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLecture}}X\",\n      \"maxCapacity\": 100\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 1,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLecture}}X\",\n      \"maxCapacity\": 25\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: the body itself puts two sessions in the same room at the same time."
+              }
+            },
+            {
+              "name": "Friday, bad times and capacity -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: no Friday classes\", () => pm.expect(pm.response.json().error).to.include(\"no Friday classes\"));",
+                      "pm.test(\"Error says: endTime must be after startTime\", () => pm.expect(pm.response.json().error).to.include(\"endTime must be after startTime\"));",
+                      "pm.test(\"Error says: maxCapacity must be\", () => pm.expect(pm.response.json().error).to.include(\"maxCapacity must be\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"day\": \"Friday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"H1\",\n      \"maxCapacity\": 100\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 1,\n      \"day\": \"Sunday\",\n      \"startTime\": \"11:30\",\n      \"endTime\": \"10:00\",\n      \"room\": \"C5.1\",\n      \"maxCapacity\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400 lists every slot problem: Friday is not a GUC teaching day, endTime must be after startTime, maxCapacity must be 1-500."
+              }
+            },
+            {
+              "name": "DMET group for a CS-only course -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: is not a DMET course\", () => pm.expect(pm.response.json().error).to.include(\"is not a DMET course\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"DMET\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: eligible majors must be among the course's majors in the catalogue."
+              }
+            },
+            {
+              "name": "Missing fields -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: instructors must list\", () => pm.expect(pm.response.json().error).to.include(\"instructors must list\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: lists every missing field at once."
+              }
+            },
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create as Coordinator -> 403 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "403: only the Administrator creates offerings."
+              }
+            }
+          ]
+        },
         {
           "name": "Publish / unpublish offering (req 27)",
           "description": "Administrator only. Body { publicationStatus: \"Published\" | \"Unpublished\" }; returns the offering (same shape as GET /courseOfferings/:id). Unpublishing is blocked (409) while a normal student schedule, an active or processed advising schedule (anything but Not Started, Draft or Reopened), or a standard schedule template uses the offering. Run in order: the find requests fill freeOfferingId (a seeded Spring 2026 offering nothing uses) and usedOfferingId (a Winter 2026 offering with assigned students).",
