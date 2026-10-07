@@ -83,7 +83,6 @@ function validate(form, { existing, courses, terms }) {
 
   form.slots.forEach((slot, index) => {
     const at = `slot-${slot.key}`;
-    if (!SLOT_TYPES.includes(slot.type)) errors[`${at}-type`] = 'Choose lecture, tutorial or lab.';
     if (!isWholeNumber(slot.groupNumber) || Number(slot.groupNumber) < 1 || Number(slot.groupNumber) > MAX_GROUP) {
       errors[`${at}-group`] = `Group number must be a whole number from 1 to ${MAX_GROUP}.`;
     }
@@ -365,7 +364,7 @@ export default function NewOfferingPage() {
     ...form.eligibleGroups.flatMap((g) => [`grp-${g.key}-major`, `grp-${g.key}-sem`]),
     'nof-add-group',
     'nof-add-Lecture',
-    ...form.slots.flatMap((s) => ['type', 'group', 'day', 'time', 'room', 'cap'].map((f) => `slot-${s.key}-${f}`))
+    ...form.slots.flatMap((s) => ['group', 'day', 'time', 'room', 'cap'].map((f) => `slot-${s.key}-${f}`))
   ];
   const summaryItems = errorOrder.filter((id) => errors[id]).map((id) => ({ id, text: errors[id] }));
 
@@ -572,14 +571,8 @@ export default function NewOfferingPage() {
                     Remove
                   </button>
                 </div>
+                {/* The type is fixed by the button that added the slot (Add lecture / tutorial / lab) and shown in the title. */}
                 <div className="win-b nof-slot-grid">
-                  <Field id={`${at}-type`} label="Type" as="select" value={slot.type} onChange={(event) => updateSlot(slot.key, 'type', event.target.value)} error={errors[`${at}-type`]}>
-                    {SLOT_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </Field>
                   <Field
                     id={`${at}-group`}
                     label="Group number"
