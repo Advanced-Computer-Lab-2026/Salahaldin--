@@ -47,6 +47,18 @@ const COLUMNS = [
       const status = termStatus(t);
       return <span className={`chip ${status.chip}`.trim()}>{status.label}</span>;
     }
+  },
+  // The whole row is the button (THEME 7.9); this only shows what clicking it does.
+  {
+    key: 'edit',
+    header: '',
+    width: '96px',
+    render: () => (
+      <span className="terms-edit px" aria-hidden="true">
+        <i className="ic ic-file" />
+        Edit
+      </span>
+    )
   }
 ];
 
@@ -68,7 +80,8 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin "Academic terms" page: every term with its six dates (req 16). New term opens TermFormPage.
+// Admin "Academic terms" page: every term with its six dates. New term (req 16) and a row click (req 17, edit)
+// both open TermFormPage.
 export default function AcademicTermsPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -219,6 +232,8 @@ export default function AcademicTermsPage() {
             columns={COLUMNS}
             rows={shown}
             getRowKey={(t) => t._id}
+            onRowClick={(t) => navigate(`/admin/terms/${t._id}/edit`)}
+            getRowLabel={(t) => `Edit ${termName(t)}`}
             selectedKey={createdId}
             sort={{ sortBy: 'termStart', sortDir }}
             onSort={() => setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'))}

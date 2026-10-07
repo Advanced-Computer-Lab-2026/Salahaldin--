@@ -106,6 +106,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 17: update an academic term and its dates (the same form as req 16, in edit mode) */}
+      <Route
+        path="/admin/terms/:termId/edit"
+        element={
+          <RequireRole roles={['administrator']}>
+            <TermFormPage />
+          </RequireRole>
+        }
+      />
       {/* req 19: the course catalogue (Administrator "Course catalogue") */}
       <Route
         path="/admin/courses"

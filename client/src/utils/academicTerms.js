@@ -33,6 +33,26 @@ export const toInputDate = (isoValue) => (isoValue ? String(isoValue).slice(0, 1
 // Today as "YYYY-MM-DD" in Cairo, so it compares directly with <input type="date"> values.
 export const todayInput = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(now);
 
+// A saved term as form values.
+export function termToForm(term) {
+  const form = { year: String(term.year ?? ''), season: term.season || '' };
+  DATE_FIELDS.forEach(({ key }) => {
+    form[key] = toInputDate(term[key]);
+  });
+  return form;
+}
+
+// req 17 sends only what changed, in the same shape as POST /api/academicTerms.
+export function changedTermFields(form, saved) {
+  const changes = {};
+  if (Number(form.year) !== saved.year) changes.year = Number(form.year);
+  if (form.season !== saved.season) changes.season = form.season;
+  DATE_FIELDS.forEach(({ key }) => {
+    if (form[key] !== toInputDate(saved[key])) changes[key] = toApiDate(form[key]);
+  });
+  return changes;
+}
+
 export function termStatus(term, now = new Date()) {
   if (now < new Date(term.termStart)) return { label: 'Upcoming', chip: 'blue' };
   if (now > new Date(term.termEnd)) return { label: 'Ended', chip: '' };
