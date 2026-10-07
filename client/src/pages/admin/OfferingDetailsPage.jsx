@@ -105,6 +105,8 @@ export default function OfferingDetailsPage() {
   const [detail, setDetail] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState('');
+  // What the admin still has to do after an edit (req 25), e.g. assign a group's students again (req 30).
+  const [notices, setNotices] = useState([]);
   // req 26: what the confirmation popup is about: { kind: 'offering' } or { kind: 'slot', slot }.
   const [confirming, setConfirming] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -114,6 +116,7 @@ export default function OfferingDetailsPage() {
   useEffect(() => {
     if (!location.state?.toast) return;
     setToast(location.state.toast);
+    setNotices(location.state.warnings || []);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
 
@@ -239,6 +242,21 @@ export default function OfferingDetailsPage() {
               : 'Loading the offering…'
         }
       />
+
+      {notices.length > 0 && (
+        <div className="alert warn" role="status">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col" style={{ gap: 6 }}>
+            <b className="px">Still to do</b>
+            {notices.map((text) => (
+              <span key={text}>{text}</span>
+            ))}
+          </div>
+          <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => setNotices([])} aria-label="Dismiss these notes">
+            <i className="ic ic-x" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {detail.status === 'error' && (
         <div className="col" style={{ gap: 16 }}>

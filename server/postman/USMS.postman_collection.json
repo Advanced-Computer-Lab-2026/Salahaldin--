@@ -5345,7 +5345,7 @@
         },
         {
           "name": "Update offering (req 25)",
-          "description": "Administrator only. PATCH /courseOfferings/:id with any of instructors, eligibleGroups and slots. In slots, an item with _id edits that slot (only the fields sent change; its _id and type stay); an item without _id adds a slot. Editable slot fields: groupNumber, lectureGroup (tutorials and labs: the group whose lectures they attend), eligibleGroups (lectures: which eligible groups attend them), day, startTime, endTime, room, maxCapacity. The result follows the req 22 rules (no Friday, rooms, a tutorial or lab can't overlap its group's lectures, tutorial N and lab N can't overlap, every eligible group needs a lecture group); only problems the update introduces are reported. 409: maxCapacity below the assigned students, a room another offering uses, a move that clashes inside a student schedule or template, or removing an eligible group a template uses. Run in order: the setup creates a throwaway course and offering in Summer 2026 (random code and rooms), so the folder can run again.",
+          "description": "Administrator only. PATCH /courseOfferings/:id with any of instructors, eligibleGroups and slots. In slots, an item with _id edits that slot (only the fields sent change; its _id and type stay); an item without _id adds a slot. Editable slot fields: groupNumber, lectureGroup (tutorials and labs: the group whose lectures they attend), eligibleGroups (lectures: which eligible groups attend them), day, startTime, endTime, room, maxCapacity. The result follows the req 22 rules (no Friday, rooms, a tutorial or lab can't overlap its group's lectures, tutorial N and lab N can't overlap, every eligible group needs a lecture group); only problems the update introduces are reported. 409: maxCapacity below the assigned students, a room another offering uses, a move that clashes inside a student schedule or template, removing an eligible group a template uses, or changing the number or group of a session that templates or student schedules use. A new session of a group a template uses is added to that template (409 if it would clash there); the response's warnings say which students must be assigned again (req 30). Run in order: the setup creates a throwaway course and offering in Summer 2026 (random code and rooms), so the folder can run again.",
           "item": [
             {
               "name": "Log in as Administrator (run first)",
@@ -5998,6 +5998,50 @@
                   ]
                 },
                 "description": "409: the slot already has more students than the new maximum. Nothing changes."
+              }
+            },
+            {
+              "name": "Renumber a session students use -> 409 (req 25)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Error says: can't change\", () => pm.expect(pm.response.json().error).to.include(\"can't change\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"slots\": [{ \"_id\": \"{{updSeededSlotId}}\", \"groupNumber\": 98 }] }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{updSeededOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{updSeededOfferingId}}"
+                  ]
+                },
+                "description": "409: student schedules and a template use this session, so its number (or group) can't change; they would silently attend another group. Nothing changes."
               }
             },
             {

@@ -269,7 +269,7 @@ async function duplicateOfferings(req, res) {
 //     slots: [ { _id, groupNumber?, day?, startTime?, endTime?, room?, maxCapacity? },   // edit an existing slot (keeps its _id)
 //              { type, groupNumber, day, startTime, endTime, room, maxCapacity } ] }     // no _id: add a new slot
 // course, academicTerm and publicationStatus can't be changed here (publish has its own endpoint).
-// 200 -> the updated offering (same shape as GET /:id). 400 -> every problem in the body in one message.
+// 200 -> the updated offering (same shape as GET /:id) plus warnings: [String]. 400 -> every problem in the body in one message.
 // 404 -> unknown offering or slot. 409 -> capacity below assignedCount, a room used by another offering,
 // or a clash with another session in a student schedule or standard schedule template that uses the slot.
 async function updateOffering(req, res) {
@@ -288,13 +288,21 @@ async function updateOffering(req, res) {
     if (result.matchedCount === 0) {
       throw httpError(409, "This offering was changed by someone else while you were editing. Reload it and try again.");
     }
+    // New sessions of a group that a template uses join that template (req 28: every session of its groups).
+    for (const add of plan.templateAdds) {
+      await StandardScheduleTemplate.updateOne(
+        { _id: add.templateId, "courses.offering": add.offeringId },
+        { $push: { "courses.$.slots": { slotId: add.slotId, type: add.type } } }
+      );
+    }
   }
 
   const updated = await CourseOffering.findById(id)
     .populate("course", COURSE_FIELDS)
     .populate("academicTerm", "year season")
     .lean();
-  res.status(200).json({ success: true, data: updated, error: null });
+  // warnings: what the admin still has to do (e.g. assign a group's students again to give them a new session).
+  res.status(200).json({ success: true, data: { ...updated, warnings: plan?.warnings || [] }, error: null });
 }
 
 // DELETE /api/courseOfferings/:id — req 26 — Delete an offering/slot; blocked while students are assigned.
