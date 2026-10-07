@@ -6,7 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { coursesApi, offeringsApi, termsApi } from '../../services/offeringsApi.js';
-import { DAYS, MAJORS, PERIODS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel } from '../../utils/offerings.js';
+import { DAYS, MAJORS, PERIODS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel, wrongSeason } from '../../utils/offerings.js';
 import './NewOfferingPage.css';
 
 // Starting seat counts per slot type, the same as the seed data. The admin can change them.
@@ -34,14 +34,17 @@ function parseInstructors(text) {
 
 // Every problem in the form, keyed by the id of the control to fix, in the order they appear on the page.
 // existing = the other offerings of the chosen term, used to catch a duplicate course or a room already in use.
-function validate(form, { existing, courses }) {
+function validate(form, { existing, courses, terms }) {
   const errors = {};
   const course = courses.find((c) => c._id === form.course);
+  const term = terms.find((t) => t._id === form.academicTerm);
 
   if (!form.academicTerm) errors['nof-term'] = 'Choose the term this offering is for.';
 
   if (!form.course) {
     errors['nof-course'] = 'Choose the course to offer.';
+  } else if (wrongSeason(course, term)) {
+    errors['nof-course'] = `${course.courseCode} is a ${course.offeringSeason.join(' and ')} course, so it can't be offered in ${termLabel(term)}. Choose another course or term.`;
   } else if (existing.some((o) => (o.course?._id || o.course) === form.course)) {
     errors['nof-course'] = `${course?.courseCode || 'This course'} is already offered in this term. Edit the existing offering instead.`;
   }
@@ -235,7 +238,7 @@ export default function NewOfferingPage() {
     return () => controller.abort();
   }, [form.academicTerm, reloadKey]);
 
-  const context = useMemo(() => ({ existing: existing.data, courses: courses.data }), [existing.data, courses.data]);
+  const context = useMemo(() => ({ existing: existing.data, courses: courses.data, terms: terms.data }), [existing.data, courses.data, terms.data]);
 
   // After the first submit, errors update as the admin fixes them.
   useEffect(() => {
@@ -245,7 +248,7 @@ export default function NewOfferingPage() {
   const offeredIds = useMemo(() => new Set(existing.data.map((o) => o.course?._id || o.course)), [existing.data]);
   const selectedCourse = courses.data.find((c) => c._id === form.course);
   const selectedTerm = terms.data.find((t) => t._id === form.academicTerm);
-  const seasonMismatch = selectedCourse && selectedTerm && selectedCourse.offeringSeason?.length > 0 && !selectedCourse.offeringSeason.includes(selectedTerm.season);
+  const seasonMismatch = wrongSeason(selectedCourse, selectedTerm);
   const backTo = form.academicTerm ? `/admin/offerings?term=${form.academicTerm}` : '/admin/offerings';
 
   const setField = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
@@ -422,19 +425,23 @@ export default function NewOfferingPage() {
                 error={errors['nof-course']}
                 help={
                   seasonMismatch
-                    ? `Check this: the catalogue lists ${selectedCourse.courseCode} for ${selectedCourse.offeringSeason.join(' and ')}, not ${selectedTerm.season}.`
+                    ? `${selectedCourse.courseCode} is a ${selectedCourse.offeringSeason.join(' and ')} course, so it can't be offered in ${selectedTerm.season}.`
                     : selectedCourse
                       ? `${selectedCourse.courseName} · ${selectedCourse.creditHours ?? '?'} credit hours`
                       : existing.status === 'error'
                         ? 'Could not check which courses this term already offers. The server will still check.'
-                        : 'Courses already offered in this term are greyed out.'
+                        : 'Courses already offered in this term, or taught in the other season, are greyed out.'
                 }
               >
                 <option value="">{courses.status === 'loading' ? 'Loading courses…' : 'Choose a course'}</option>
                 {courses.data.map((course) => (
-                  <option key={course._id} value={course._id} disabled={offeredIds.has(course._id)}>
+                  <option key={course._id} value={course._id} disabled={offeredIds.has(course._id) || wrongSeason(course, selectedTerm)}>
                     {course.courseCode} · {course.courseName}
-                    {offeredIds.has(course._id) ? ' (already offered)' : ''}
+                    {offeredIds.has(course._id)
+                      ? ' (already offered)'
+                      : wrongSeason(course, selectedTerm)
+                        ? ` (${course.offeringSeason.join(' and ')} only)`
+                        : ''}
                   </option>
                 ))}
               </Field>

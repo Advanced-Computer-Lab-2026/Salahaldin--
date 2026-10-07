@@ -25,6 +25,14 @@ export const SLOT_STYLE = {
 
 export const MAJORS = ['CS', 'DMET'];
 
+// A regular course belongs to a Winter or a Spring term (its catalogue offeringSeason), so it can't be
+// offered in the other one. German and English courses list both seasons, so they fit either.
+// Summer terms take any course. Same rule as the server (req 22).
+export function wrongSeason(course, term) {
+  const seasons = course?.offeringSeason || [];
+  return Boolean(term && ['Winter', 'Spring'].includes(term.season) && seasons.length > 0 && !seasons.includes(term.season));
+}
+
 export const termLabel = (term) => (term ? `${term.season} ${term.year}` : '—');
 
 // Newest term first: Winter 2026, Summer 2026, Spring 2026, Winter 2025.
