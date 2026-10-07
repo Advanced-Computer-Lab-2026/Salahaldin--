@@ -135,6 +135,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 25: update an offering or its slots (the same form as req 22, in edit mode) */}
+      <Route
+        path="/admin/offerings/:offeringId/edit"
+        element={
+          <RequireRole roles={['administrator']}>
+            <NewOfferingPage />
+          </RequireRole>
+        }
+      />
       {/* req 22: create a course offering with its slots */}
       <Route
         path="/admin/offerings/new"

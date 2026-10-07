@@ -41,7 +41,8 @@
   margin-left: auto;
 }
 
-.nof-slot .win-t .nof-remove {
+.nof-slot .win-t .nof-remove,
+.nof-slot .win-t .nof-saved {
   margin-left: 8px;
 }
 
