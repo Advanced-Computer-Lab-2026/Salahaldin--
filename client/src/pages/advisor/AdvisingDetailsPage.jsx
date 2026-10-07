@@ -196,7 +196,7 @@ export default function AdvisingDetailsPage() {
         }
         actions={
           isReady && (
-              <div className="row wrap">
+            <div className="row wrap">
               <Link className="btn" to={viewer.historyTo(student.id)}>
                 <i className="ic ic-book" aria-hidden="true" />
                 Academic history
