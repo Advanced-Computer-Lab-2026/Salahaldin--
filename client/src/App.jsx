@@ -23,6 +23,8 @@ import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
 import OverviewPage from './pages/advising/OverviewPage.jsx';
+import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
+import TermFormPage from './pages/admin/TermFormPage.jsx';
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -83,6 +85,24 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <AdvisingStudentsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 16: academic terms and their dates (Administrator "Academic terms") */}
+      <Route
+        path="/admin/terms"
+        element={
+          <RequireRole roles={['administrator']}>
+            <AcademicTermsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 16: create an academic term */}
+      <Route
+        path="/admin/terms/new"
+        element={
+          <RequireRole roles={['administrator']}>
+            <TermFormPage />
           </RequireRole>
         }
       />
