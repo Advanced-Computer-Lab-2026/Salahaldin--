@@ -20,6 +20,7 @@ import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
+import TranscriptPage from './pages/history/TranscriptPage.jsx';
 
 
 function HomeRedirect() {
@@ -228,6 +229,30 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <AssignStudentsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/history/transcript"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <TranscriptPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/transcript"
+        element={
+          <RequireRole roles={['advisor']}>
+            <TranscriptPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/transcript"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <TranscriptPage />
           </RequireRole>
         }
       />

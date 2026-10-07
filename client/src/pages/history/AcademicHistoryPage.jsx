@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -15,16 +15,19 @@ const VIEWERS = {
   advisingStudent: {
     path: ['ADVISING_STUDENT', 'ACADEMIC_HISTORY'],
     backTo: '/',
+    transcriptTo: () => '/advising/history/transcript',
     tip: 'Red prerequisites are not passed yet. Pass them first to unlock the course.'
   },
   advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'ACADEMIC_HISTORY'],
     backTo: '/advisor/students',
+    transcriptTo: (id) => `/advisor/students/${id}/transcript`,
     tip: 'Red prerequisites are not passed yet, so that course cannot be scheduled.'
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'ACADEMIC_HISTORY'],
     backTo: '/coordinator/people',
+    transcriptTo: (id) => `/coordinator/people/${id}/transcript`,
     tip: 'Red prerequisites are not passed yet, so that course cannot be scheduled.'
   }
 };
@@ -248,8 +251,18 @@ export default function AcademicHistoryPage() {
         }
       ]}
     >
-      <PageHead title={title} subtitle={subtitle} />
-
+      <PageHead
+        title={title}
+        subtitle={subtitle}
+        actions={
+          studentId && (
+            <Link className="btn" to={viewer.transcriptTo(studentId)}>
+              <i className="ic ic-file" aria-hidden="true" />
+              Transcript
+            </Link>
+          )
+        }
+      />
       {history.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />

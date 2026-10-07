@@ -74,6 +74,10 @@ export default function StudentDetailsPage() {
                 <i className="ic ic-book" aria-hidden="true" />
                 Academic history
               </Link>
+              <Link className="btn" to={`/coordinator/people/${student.id}/transcript`}>
+                <i className="ic ic-file" aria-hidden="true" />
+                Transcript
+              </Link>
             </div>
           )
         }
