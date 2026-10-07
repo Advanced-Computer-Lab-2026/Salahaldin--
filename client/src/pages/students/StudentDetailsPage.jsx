@@ -115,7 +115,7 @@ export default function StudentDetailsPage() {
               <span className="cur" />
             </p>
           ) : (
-            <StudentDetail student={student} />
+            <StudentDetail student={student} assignTo={canOpenHistory ? `/coordinator/people/${student.id}/advisor` : null} />
           )}
         </Window>
       )}
@@ -123,7 +123,7 @@ export default function StudentDetailsPage() {
   );
 }
 
-function StudentDetail({ student }) {
+function StudentDetail({ student, assignTo }) {
   return (
     <div className="col" style={{ gap: 16 }}>
       <div className="row wrap" style={{ gap: 12 }}>
@@ -176,18 +176,28 @@ function StudentDetail({ student }) {
             <dd>{formatDateTime(student.lastUpdate)}</dd>
             <dt>Advisor</dt>
             <dd>
-              {student.assignedAdvisor ? (
-                <>
-                  {student.assignedAdvisor.fullName}
-                  <span className="sub mut" style={{ display: 'block' }}>
-                    {student.assignedAdvisor.gucEmail}
-                  </span>
-                </>
-              ) : student.role === 'AdvisingStudent' ? (
-                'No advisor assigned yet'
-              ) : (
-                'Not applicable'
-              )}
+              <div className="row wrap" style={{ gap: '8px 16px', alignItems: 'flex-start', marginBottom: 6 }}>
+                <span>
+                  {student.assignedAdvisor ? (
+                    <>
+                      {student.assignedAdvisor.fullName}
+                      <span className="sub mut" style={{ display: 'block' }}>
+                        {student.assignedAdvisor.gucEmail}
+                      </span>
+                    </>
+                  ) : student.role === 'AdvisingStudent' ? (
+                    'No advisor assigned yet'
+                  ) : (
+                    'Not applicable'
+                  )}
+                </span>
+                {assignTo && (
+                  <Link className="btn sm" to={assignTo}>
+                    <i className="ic ic-user" aria-hidden="true" />
+                    {student.assignedAdvisor ? 'Change advisor' : 'Assign advisor'}
+                  </Link>
+                )}
+              </div>
             </dd>
             {student.advisingReason && (
               <>

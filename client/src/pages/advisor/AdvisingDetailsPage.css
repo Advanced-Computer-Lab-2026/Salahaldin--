@@ -17,6 +17,12 @@
   overflow-wrap: anywhere;
 }
 
+.details-advisor {
+  gap: 8px 16px;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+
 .details-state {
   min-height: 320px;
   justify-content: center;
