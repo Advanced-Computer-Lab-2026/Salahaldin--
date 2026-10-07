@@ -18,8 +18,10 @@ const mongoose = require("mongoose");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
-// Required so Mongoose has the Course model registered for populate().
+const NormalStudentSchedule = require("../models/NormalStudentSchedule");
+// Required so Mongoose has the Course and User models registered for populate().
 require("../models/Course");
+require("../models/User");
 
 const MAJORS = ["CS", "DMET"];
 const MIN_SEMESTER = 1;
@@ -42,7 +44,7 @@ const slotName = (code, slot) => `${code} ${slot.type.toLowerCase()} group ${slo
 // "HH:MM" strings compare correctly as text, so two slots overlap when each starts before the other ends.
 const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;
 
-// Reads and checks a template body (req 28; req 29 can reuse it for updates). Every problem is
+// Reads and checks a template body (req 28, and req 29 for the merged result of an update). Every problem is
 // collected and reported in one 400, so the Coordinator can fix them all at once. Returns what the
 // template is built from: the term and, per course, its offering, the chosen group numbers and all
 // the sessions (slots) of those groups.
@@ -168,8 +170,56 @@ async function readTemplateInput(body) {
   return { academicTerm, major, semester, groupNumber, courses };
 }
 
+// How many normal students are assigned to this template's group: their schedule (req 30) is in the
+// same term with the same group number, and they are in the template's major and semester.
+async function countAssignedStudents(template) {
+  const schedules = await NormalStudentSchedule.find({ academicTerm: template.academicTerm, groupNumber: template.groupNumber })
+    .select("student")
+    .populate("student", "major currentSemester")
+    .lean();
+  return schedules.filter((s) => s.student && s.student.major === template.major && s.student.currentSemester === template.semester).length;
+}
+
+// 409 when another template of the term already has this major, semester and group.
+async function rejectDuplicate(input, ownId) {
+  const filter = { academicTerm: input.academicTerm._id, major: input.major, semester: input.semester, groupNumber: input.groupNumber };
+  if (ownId) filter._id = { $ne: ownId };
+  const existing = await StandardScheduleTemplate.findOne(filter).select("_id").lean();
+  if (existing) {
+    const term = `${input.academicTerm.season} ${input.academicTerm.year}`;
+    throw httpError(
+      409,
+      `${term} already has a template for ${input.major} semester ${input.semester} group ${input.groupNumber}. Update that template instead (req 29).`
+    );
+  }
+}
+
+// The checked courses (from readTemplateInput) as the template stores them: course, offering and slot refs.
+const toStoredCourses = (courses) =>
+  courses.map(({ offering, slots }) => ({
+    course: offering.course._id,
+    offering: offering._id,
+    slots: slots.map((slot) => ({ slotId: slot._id, type: slot.type })),
+  }));
+
+// A saved template's courses in the request-body form ({ offering, lectureGroup, tutorialGroup, labGroup }),
+// so an update that doesn't send `courses` re-checks the courses it already has.
+async function storedCoursesAsInput(template) {
+  const offerings = await CourseOffering.find({ _id: { $in: template.courses.map((c) => c.offering) } }).select("slots").lean();
+  const slotById = new Map(offerings.flatMap((o) => (o.slots || []).map((s) => [String(s._id), s])));
+  return template.courses.map((entry) => {
+    const row = { offering: String(entry.offering) };
+    for (const ref of entry.slots) {
+      const slot = slotById.get(String(ref.slotId));
+      if (slot) row[GROUP_FIELDS[slot.type]] = slot.groupNumber;
+    }
+    return row;
+  });
+}
+
 // The response shape: the template with each course's details, the full slot details, the total
-// credit hours and a Saturday-to-Friday weekly view (like req 31), so the frontend can show it at once.
+// credit hours, a Saturday-to-Friday weekly view (like req 31) so the frontend can show it at once,
+// and how many normal students are assigned to the group (req 30).
 async function toTemplateView(templateId) {
   const template = await StandardScheduleTemplate.findById(templateId)
     .populate("academicTerm", "year season")
@@ -203,6 +253,7 @@ async function toTemplateView(templateId) {
     courses,
     totalCreditHours,
     weekly,
+    assignedStudents: await countAssignedStudents({ ...template, academicTerm: template.academicTerm._id }),
     createdAt: template.createdAt,
     updatedAt: template.updatedAt,
   };
@@ -220,40 +271,80 @@ async function toTemplateView(templateId) {
 // 409 -> this term already has a template for that major, semester and group.
 async function createTemplate(req, res) {
   const input = await readTemplateInput(req.body || {});
-
-  const existing = await StandardScheduleTemplate.findOne({
-    academicTerm: input.academicTerm._id,
-    major: input.major,
-    semester: input.semester,
-    groupNumber: input.groupNumber,
-  }).lean();
-  if (existing) {
-    const term = `${input.academicTerm.season} ${input.academicTerm.year}`;
-    throw httpError(
-      409,
-      `${term} already has a template for ${input.major} semester ${input.semester} group ${input.groupNumber}. Update that template instead (req 29).`
-    );
-  }
+  await rejectDuplicate(input);
 
   const template = await StandardScheduleTemplate.create({
     academicTerm: input.academicTerm._id,
     major: input.major,
     semester: input.semester,
     groupNumber: input.groupNumber,
-    courses: input.courses.map(({ offering, slots }) => ({
-      course: offering.course._id,
-      offering: offering._id,
-      slots: slots.map((slot) => ({ slotId: slot._id, type: slot.type })),
-    })),
+    courses: toStoredCourses(input.courses),
   });
 
   res.status(201).json({ success: true, data: await toTemplateView(template._id), error: null });
 }
 
+const EDITABLE_FIELDS = ["academicTerm", "major", "semester", "groupNumber", "courses"];
+
 // PATCH /api/scheduleTemplates/:id — req 29 — Update a template.
+// Body: any of the req 28 fields; only the ones sent change. `courses`, when sent, is the full new
+// list (same form as req 28), so a course can be added, removed or moved to other groups.
+// The result is checked exactly like a new template (same term, published offerings open to the
+// major and semester, existing groups, no course twice, no clashes).
+// The group's term, major, semester and number can't change while normal students are assigned to
+// it (their schedules point at this group); its courses can. Students keep the schedule they were
+// given until they are reassigned (req 30); the response's assignedStudents says how many there are.
+// 200 -> the updated template. 400 -> bad id, nothing to change, or every problem in one message.
+// 404 -> no such template. 409 -> students are assigned (for a group change) or the group already exists.
 async function updateTemplate(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid template id");
+
+  const template = await StandardScheduleTemplate.findById(id).lean();
+  if (!template) throw httpError(404, "Schedule template not found");
+
+  const body = req.body || {};
+  const sent = EDITABLE_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(body, field));
+  if (sent.length === 0) throw httpError(400, `Send at least one field to change: ${EDITABLE_FIELDS.join(", ")}.`);
+
+  const current = {
+    academicTerm: String(template.academicTerm),
+    major: template.major,
+    semester: template.semester,
+    groupNumber: template.groupNumber,
+    courses: sent.includes("courses") ? [] : await storedCoursesAsInput(template),
+  };
+  const input = await readTemplateInput({ ...current, ...Object.fromEntries(sent.map((field) => [field, body[field]])) });
+
+  const groupChanged =
+    String(input.academicTerm._id) !== String(template.academicTerm) ||
+    input.major !== template.major ||
+    input.semester !== template.semester ||
+    input.groupNumber !== template.groupNumber;
+  if (groupChanged) {
+    const assigned = await countAssignedStudents(template);
+    if (assigned > 0) {
+      throw httpError(
+        409,
+        `${assigned} normal student(s) are assigned to ${template.major} semester ${template.semester} group ${template.groupNumber}. ` +
+          "Move them to another group first (req 30); only then can this group's term, major, semester or number change. Its courses can still be updated."
+      );
+    }
+    await rejectDuplicate(input, template._id);
+  }
+
+  await StandardScheduleTemplate.updateOne(
+    { _id: template._id },
+    {
+      academicTerm: input.academicTerm._id,
+      major: input.major,
+      semester: input.semester,
+      groupNumber: input.groupNumber,
+      courses: toStoredCourses(input.courses),
+    }
+  );
+
+  res.status(200).json({ success: true, data: await toTemplateView(template._id), error: null });
 }
 
 // POST /api/scheduleTemplates/:id/assign-students — req 30 — Assign/reassign Normal Students to this group; snapshots the template into NormalStudentSchedule.
