@@ -272,6 +272,10 @@
     {
       "key": "assignGroup2Id",
       "value": ""
+    },
+    {
+      "key": "warnBody",
+      "value": ""
     }
   ],
   "item": [
@@ -4466,7 +4470,7 @@
       "item": [
         {
           "name": "Create offering (req 22)",
-          "description": "Administrator only. Body { course, academicTerm, instructors: [names], publicationStatus (default Unpublished), eligibleGroups: [{ major, semester }], slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] }. One group may meet more than once a week, so several slots may share a type and group number. The server sets assignedCount 0 and remainingCapacity = maxCapacity. 400 lists every problem in the body; 409 when the course is already offered in that term or a room is already used at that time by another offering. In a Winter or Spring term, the course's catalogue seasons must include that season (German and English courses list every season). Run in order: the setup requests create throwaway courses (random codes) and random room names, so the folder can run again. Note: the created offerings stay in Summer 2026 until delete (req 26) exists.",
+          "description": "Administrator only. Body { course, academicTerm, instructors: [names], publicationStatus (default Unpublished), eligibleGroups: [{ major, semester }], slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] }. groupNumber is a lecture's group (L002 -> 2) or a tutorial's / lab's number (T023 -> 23); tutorials and labs also send lectureGroup, the group whose lectures they attend (required when the course has lectures); lectures send eligibleGroups, which of the offering's eligible groups attend them (default: the offering's only eligible group; every eligible group needs a lecture group). A tutorial or lab can't overlap its group's lectures, and tutorial N and lab N (the same students) can't overlap. One group may meet more than once a week, so several slots may share a type and number. The server sets assignedCount 0 and remainingCapacity = maxCapacity. 400 lists every problem in the body; 409 when the course is already offered in that term or a room is already used at that time by another offering. In a Winter or Spring term, the course's catalogue seasons must include that season (German and English courses list every season). Run in order: the setup requests create throwaway courses (random codes) and random room names, so the folder can run again. Note: the created offerings stay in Summer 2026 until delete (req 26) exists.",
           "item": [
             {
               "name": "Log in as Administrator (run first)",
@@ -4665,7 +4669,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4708,7 +4712,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourseId}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4751,7 +4755,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4859,6 +4863,178 @@
               }
             },
             {
+              "name": "Tutorial at the time of its group's lecture -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: so its students attend that lecture\", () => pm.expect(pm.response.json().error).to.include(\"so its students attend that lecture\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLecture}}Y\",\n      \"maxCapacity\": 100\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomTutorial}}Y\",\n      \"maxCapacity\": 25\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: tutorial 23 belongs to group 2, so its students attend group 2's lectures; the two can't be at the same time."
+              }
+            },
+            {
+              "name": "Tutorial without its group -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: say which group tutorial 23 belongs to\", () => pm.expect(pm.response.json().error).to.include(\"say which group tutorial 23 belongs to\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Sunday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLecture}}Z\",\n      \"maxCapacity\": 100\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Monday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomTutorial}}Z\",\n      \"maxCapacity\": 25\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: when the course has lectures, every tutorial and lab says which group (lectureGroup) it belongs to."
+              }
+            },
+            {
+              "name": "Lecture for a group the offering isn't open to -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: isn't open to that group\", () => pm.expect(pm.response.json().error).to.include(\"isn't open to that group\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"eligibleGroups\": [\n        {\n          \"major\": \"CS\",\n          \"semester\": 8\n        }\n      ],\n      \"day\": \"Monday\",\n      \"startTime\": \"15:45\",\n      \"endTime\": \"17:15\",\n      \"room\": \"{{offerRoomLecture}}W\",\n      \"maxCapacity\": 100\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: a lecture group lists which of the offering's eligible groups attend it; CS semester 8 isn't one of them."
+              }
+            },
+            {
+              "name": "Eligible group without a lecture group -> 400 (req 22)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Error says: CS semester 8 has no lecture group\", () => pm.expect(pm.response.json().error).to.include(\"CS semester 8 has no lecture group\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    },\n    {\n      \"major\": \"CS\",\n      \"semester\": 8\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"eligibleGroups\": [\n        {\n          \"major\": \"CS\",\n          \"semester\": 7\n        }\n      ],\n      \"day\": \"Monday\",\n      \"startTime\": \"15:45\",\n      \"endTime\": \"17:15\",\n      \"room\": \"{{offerRoomLecture}}V\",\n      \"maxCapacity\": 100\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "400: every eligible group needs a lecture group; here only CS semester 7 has one."
+              }
+            },
+            {
               "name": "DMET group for a CS-only course -> 400 (req 22)",
               "event": [
                 {
@@ -4882,7 +5058,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"DMET\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"DMET\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4925,7 +5101,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerWinterTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerWinterTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5054,7 +5230,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
+                  "raw": "{\n  \"course\": \"{{offerCourse2Id}}\",\n  \"academicTerm\": \"{{offerTermId}}\",\n  \"instructors\": [\n    \"Dr. Test Instructor\"\n  ],\n  \"publicationStatus\": \"Unpublished\",\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Saturday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomLecture}}\",\n      \"maxCapacity\": 120\n    },\n    {\n      \"type\": \"Tutorial\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Wednesday\",\n      \"startTime\": \"11:45\",\n      \"endTime\": \"13:15\",\n      \"room\": \"{{offerRoomTutorial}}\",\n      \"maxCapacity\": 25\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    },\n    {\n      \"type\": \"Lab\",\n      \"groupNumber\": 23,\n      \"lectureGroup\": 2,\n      \"day\": \"Tuesday\",\n      \"startTime\": \"10:00\",\n      \"endTime\": \"11:30\",\n      \"room\": \"{{offerRoomLab}}\",\n      \"maxCapacity\": 20\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6200,7 +6376,12 @@
                       "let clash = null;",
                       "for (const a of cohort) for (const b of cohort) if (!clash && a !== b) { const sa = a.slots.find((x) => b.slots.some((y) => x.day === y.day && x.startTime === y.startTime)); if (sa) clash = [a, sa, b, b.slots.find((y) => y.day === sa.day && y.startTime === sa.startTime)]; }",
                       "if (clash) pm.collectionVariables.set('clashBody', JSON.stringify({ ...base, courses: [clash.slice(0, 2), clash.slice(2)].map(([o, slot]) => ({ offering: o._id, lectureGroup: 1, tutorialGroup: 1, labGroup: 1, [{ Lecture: 'lectureGroup', Tutorial: 'tutorialGroup', Lab: 'labGroup' }[slot.type]]: slot.groupNumber })) }));",
-                      "pm.test('Found two clashing slots', () => pm.expect(Boolean(clash)).to.eql(true));"
+                      "pm.test('Found two clashing slots', () => pm.expect(Boolean(clash)).to.eql(true));",
+                      "// Any CS course whose group 2 lectures don't overlap its tutorial/lab 1 (which belong to group 1): pairing them is allowed but warned about.",
+                      "const overlap = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;",
+                      "const mixed = offerings.filter((o) => o.publicationStatus === 'Published' && (o.eligibleGroups || []).some((g) => g.major === 'CS')).find((o) => { const l2 = o.slots.filter((s) => s.type === 'Lecture' && s.groupNumber === 2); const t1 = o.slots.filter((s) => s.type !== 'Lecture' && s.groupNumber === 1); return l2.length && t1.length && t1.every((t) => t.lectureGroup === 1) && !l2.some((l) => t1.some((t) => overlap(l, t))); });",
+                      "pm.test('Found a course to pair with another group', () => pm.expect(Boolean(mixed)).to.eql(true));",
+                      "if (mixed) pm.collectionVariables.set('warnBody', JSON.stringify({ ...base, semester: mixed.eligibleGroups.find((g) => g.major === 'CS').semester, groupNumber: groupNumber === 50 ? 51 : groupNumber - 1, courses: [{ ...pick(mixed), lectureGroup: 2 }] }));"
                     ]
                   }
                 }
@@ -6242,6 +6423,7 @@
                       "pm.test('Shows the chosen groups', () => pm.expect(t.courses[0].groups).to.include.keys('lecture', 'tutorial', 'lab'));",
                       "pm.test('Slots come with their times and rooms', () => pm.expect(t.courses[0].slots[0]).to.include.keys('day', 'startTime', 'endTime', 'room'));",
                       "pm.test('Totals the credit hours', () => pm.expect(t.totalCreditHours > 0).to.eql(true));",
+                      "pm.test('No warnings', () => pm.expect(t.warnings).to.eql([]));",
                       "pm.test('Has a weekly view', () => pm.expect(Object.keys(t.weekly).length).to.eql(7));"
                     ]
                   }
@@ -6274,6 +6456,49 @@
                   ]
                 },
                 "description": "201 with { _id, academicTerm, major, semester, groupNumber, courses: [{ course, offering, groups: { lecture, tutorial, lab }, slots: [{ slotId, type, groupNumber, day, startTime, endTime, room }] }], totalCreditHours, weekly }."
+              }
+            },
+            {
+              "name": "Tutorial paired with another group -> warning (req 28)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.test('Warns about the group', () => pm.expect(pm.response.json().data.warnings.join(' ')).to.include('belongs to group 1'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{{warnBody}}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/scheduleTemplates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "scheduleTemplates"
+                  ]
+                },
+                "description": "201 with a warning: the course's tutorial 1 belongs to group 1, but this template uses group 2's lectures. Allowed (no clash), but worth a second look."
               }
             },
             {
