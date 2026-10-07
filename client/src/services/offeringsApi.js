@@ -40,5 +40,8 @@ export const offeringsApi = {
   detail: (id, options) => api.get(`/courseOfferings/${id}`, options),
   create: (body, options) => api.post('/courseOfferings', body, options),
   // req 25: only the fields that change. slots: [{ _id, ...changed fields }] edits a slot, an item without _id adds one.
-  update: (id, body, options) => api.patch(`/courseOfferings/${id}`, body, options)
+  update: (id, body, options) => api.patch(`/courseOfferings/${id}`, body, options),
+  // req 26: delete the whole offering -> { _id, deleted: true }, or one slot -> the updated offering.
+  remove: (id, options) => api.delete(`/courseOfferings/${id}`, options),
+  removeSlot: (id, slotId, options) => api.delete(`/courseOfferings/${id}?slotId=${encodeURIComponent(slotId)}`, options)
 };

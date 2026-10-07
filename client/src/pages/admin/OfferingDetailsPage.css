@@ -12,6 +12,15 @@
   white-space: nowrap;
 }
 
+.od-actions {
+  gap: 12px;
+  align-items: center;
+}
+
+.od-break {
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 1100px) {
   .od-slots {
     overflow-x: auto;
@@ -19,6 +28,6 @@
 
   .tbl.od-slots .th,
   .tbl.od-slots .tr {
-    min-width: 760px;
+    min-width: 880px;
   }
 }

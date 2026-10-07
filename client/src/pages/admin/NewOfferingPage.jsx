@@ -829,7 +829,7 @@ export default function NewOfferingPage() {
                     Add session
                   </button>
                   {slot.id ? (
-                    <span className="chip plain nof-saved" title="Saved sessions are deleted with req 26, not here.">
+                    <span className="chip plain nof-saved" title="Saved sessions are deleted from the offering's page (Delete in the slots table).">
                       Saved
                     </span>
                   ) : (

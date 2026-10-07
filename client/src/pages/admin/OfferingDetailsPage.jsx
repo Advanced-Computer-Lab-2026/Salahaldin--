@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { offeringsApi } from '../../services/offeringsApi.js';
 import { SLOT_STYLE, groupLabel, seatsLeftByType, slotLeft, sortSlots, statusChip, termLabel } from '../../utils/offerings.js';
@@ -46,6 +47,19 @@ const SLOT_COLUMNS = [
   { key: 'left', header: 'Left', width: '72px', render: (s) => slotLeft(s) }
 ];
 
+// "group 2 lecture", "tutorial 23": lectures are named by their group, tutorials and labs by their number.
+const slotName = (s) => (s.type === 'Lecture' ? `group ${s.groupNumber} lecture` : `${s.type.toLowerCase()} ${s.groupNumber}`);
+const slotWhen = (s) => `${s.day} ${s.startTime}–${s.endTime}`;
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// Why a slot can't be deleted, as far as the page can tell (the server also checks schedules, templates and
+// the group links), or '' when it can be tried.
+function slotDeleteBlock(slot, slotCount) {
+  if ((slot.assignedCount ?? 0) > 0) return `${slot.assignedCount} student(s) are assigned to this session. Move them first.`;
+  if (slotCount <= 1) return "An offering keeps at least one session. Delete the whole offering instead.";
+  return '';
+}
+
 function SeatBar({ assigned, max }) {
   const percent = max > 0 ? Math.min(100, Math.round((assigned / max) * 100)) : 0;
   // Amber once a slot is 80% full, red when it is full (THEME.md 7.12 .bar.w / .bar.d).
@@ -83,6 +97,7 @@ function ErrorAlert({ title, message, onRetry }) {
 }
 
 // Admin offering details page (/admin/offerings/:offeringId). req 23: one offering with all its slots.
+// req 25: Edit offering. req 26: delete the offering or one of its slots, after a confirmation.
 export default function OfferingDetailsPage() {
   const { offeringId } = useParams();
   const location = useLocation();
@@ -90,8 +105,12 @@ export default function OfferingDetailsPage() {
   const [detail, setDetail] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState('');
+  // req 26: what the confirmation popup is about: { kind: 'offering' } or { kind: 'slot', slot }.
+  const [confirming, setConfirming] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
-  // Set by the new offering form (req 22) after a successful create.
+  // Set by the new offering form (req 22) or the edit form (req 25) after a successful save.
   useEffect(() => {
     if (!location.state?.toast) return;
     setToast(location.state.toast);
@@ -118,12 +137,72 @@ export default function OfferingDetailsPage() {
 
   const closeToast = useCallback(() => setToast(''), []);
 
+  const askDelete = (target) => {
+    setDeleteError('');
+    setConfirming(target);
+  };
+  const closeConfirm = useCallback(() => {
+    setConfirming(null);
+    setDeleteError('');
+  }, []);
+
+  // req 26: delete the whole offering, or one slot. A refusal (409) stays in the popup; nothing changes.
+  const confirmDelete = async () => {
+    if (!confirming || deleting || !detail.data) return;
+    const current = detail.data;
+    const code = current.course?.courseCode || 'The offering';
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      if (confirming.kind === 'offering') {
+        await offeringsApi.remove(current._id);
+        navigate(listPath, { replace: true, state: { toast: `${code} was deleted from ${termLabel(current.academicTerm)}.` } });
+        return;
+      }
+      const { slot } = confirming;
+      const updated = await offeringsApi.removeSlot(current._id, slot._id);
+      setDetail({ status: 'ready', data: updated, error: '' });
+      setConfirming(null);
+      setToast(`${capitalize(slotName(slot))} (${slotWhen(slot)}) was deleted from ${code}.`);
+    } catch (err) {
+      setDeleteError(err.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const offering = detail.data;
   const termId = offering?.academicTerm?._id || offering?.academicTerm;
   // Back returns to this offering's term; the list restores its filters and focuses this row.
   const listPath = termId ? `/admin/offerings?term=${termId}` : '/admin/offerings';
   const slots = sortSlots(offering?.slots);
   const groups = offering?.eligibleGroups || [];
+  const assignedTotal = slots.reduce((sum, slot) => sum + (slot.assignedCount ?? 0), 0);
+  // The slots table with a Delete button per session (req 26).
+  const slotColumns = [
+    ...SLOT_COLUMNS,
+    {
+      key: 'actions',
+      header: '',
+      width: '104px',
+      render: (slot) => {
+        const block = slotDeleteBlock(slot, slots.length);
+        return (
+          <button
+            type="button"
+            className="btn sm dan"
+            onClick={() => askDelete({ kind: 'slot', slot })}
+            disabled={Boolean(block)}
+            title={block || undefined}
+            aria-label={block ? `Can't delete ${slotName(slot)}: ${block}` : `Delete ${slotName(slot)}, ${slotWhen(slot)}`}
+          >
+            <i className="ic ic-x" aria-hidden="true" />
+            Delete
+          </button>
+        );
+      }
+    }
+  ];
 
   return (
     <Shell
@@ -139,10 +218,16 @@ export default function OfferingDetailsPage() {
       <PageHead
         actions={
           offering && (
-            <Link className="btn pri" to={`/admin/offerings/${offering._id}/edit`}>
-              <i className="ic ic-file" aria-hidden="true" />
-              Edit offering
-            </Link>
+            <div className="row wrap">
+              <button type="button" className="btn dan" onClick={() => askDelete({ kind: 'offering' })}>
+                <i className="ic ic-x" aria-hidden="true" />
+                Delete offering
+              </button>
+              <Link className="btn pri" to={`/admin/offerings/${offering._id}/edit`}>
+                <i className="ic ic-file" aria-hidden="true" />
+                Edit offering
+              </Link>
+            </div>
           )
         }
         title={offering?.course?.courseCode || 'Offering details'}
@@ -224,14 +309,95 @@ export default function OfferingDetailsPage() {
             <DataTable
               label={`Slots of ${offering.course?.courseCode || 'this offering'}`}
               className="od-slots"
-              columns={SLOT_COLUMNS}
+              columns={slotColumns}
               rows={slots}
               getRowKey={(slot) => slot._id}
               emptyTitle="No slots"
               emptyMessage="This offering has no lecture, tutorial or lab slots yet."
             />
+            <span className="help">
+              A session can't be deleted while students are assigned to it or schedules use it, and the last session goes with the whole
+              offering. A group's last lecture stays while its tutorials, labs or eligible groups need it.
+            </span>
           </Window>
         </>
+      )}
+
+      {confirming && offering && (
+        <Modal title={confirming.kind === 'offering' ? 'Delete offering?' : 'Delete session?'} icon="warn" onClose={closeConfirm} busy={deleting}>
+          <dl className="dl">
+            <dt>Course</dt>
+            <dd>
+              {offering.course?.courseCode} · {offering.course?.courseName}
+            </dd>
+            <dt>Term</dt>
+            <dd>{termLabel(offering.academicTerm)}</dd>
+            {confirming.kind === 'offering' ? (
+              <>
+                <dt>Sessions</dt>
+                <dd>{slots.length}</dd>
+              </>
+            ) : (
+              <>
+                <dt>Session</dt>
+                <dd>{capitalize(slotName(confirming.slot))}</dd>
+                <dt>When</dt>
+                <dd>
+                  {slotWhen(confirming.slot)} · {confirming.slot.room}
+                </dd>
+              </>
+            )}
+          </dl>
+          {confirming.kind === 'offering' && assignedTotal > 0 ? (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">Students are assigned</b>
+                <span>
+                  {assignedTotal} seat(s) in this offering are taken. Move or remove those students first; then the offering can be deleted.
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="alert warn">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">What happens</b>
+                <span>
+                  {confirming.kind === 'offering'
+                    ? `${offering.course?.courseCode} will no longer be offered in ${termLabel(offering.academicTerm)}, with ${slots.length === 1 ? 'its only session' : `all ${slots.length} of its sessions`}. This cannot be undone.`
+                    : `This session is removed from ${offering.course?.courseCode}. This cannot be undone.`}
+                </span>
+                <span>Anything still using it (schedules, templates, its group's tutorials) stops the delete. The system checks this first.</span>
+              </div>
+            </div>
+          )}
+          {deleteError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">Could not delete</b>
+                <span className="od-break">{deleteError}</span>
+                <span>Nothing was changed.</span>
+              </div>
+            </div>
+          )}
+          <div className="row wrap od-actions">
+            <button type="button" className="btn" onClick={closeConfirm} disabled={deleting} data-autofocus>
+              Cancel
+            </button>
+            <span className="sp" />
+            <button
+              type="button"
+              className="btn dan"
+              onClick={confirmDelete}
+              disabled={deleting || (confirming.kind === 'offering' && assignedTotal > 0)}
+            >
+              <i className="ic ic-x" aria-hidden="true" />
+              {deleting ? 'Deleting…' : confirming.kind === 'offering' ? 'Delete offering' : 'Delete session'}
+            </button>
+          </div>
+        </Modal>
       )}
 
       <Toast message={toast} onClose={closeToast} />

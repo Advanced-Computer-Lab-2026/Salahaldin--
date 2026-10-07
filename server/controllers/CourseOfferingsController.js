@@ -23,6 +23,7 @@ const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const { readSlot, findGroupProblems, findClashesWithin, findRoomClashesInTerm } = require("../services/OfferingSlotsService");
 const { planOfferingUpdate } = require("../services/OfferingUpdateService");
+const { assertCanDeleteOffering, assertCanDeleteSlot } = require("../services/OfferingDeleteService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -297,9 +298,59 @@ async function updateOffering(req, res) {
 }
 
 // DELETE /api/courseOfferings/:id — req 26 — Delete an offering/slot; blocked while students are assigned.
+//   DELETE /api/courseOfferings/:id                  deletes the whole offering -> 200 { _id, deleted: true }
+//   DELETE /api/courseOfferings/:id?slotId=<slotId>  deletes that one slot      -> 200 the updated offering (same shape as GET /:id)
+// 400 -> invalid id. 404 -> unknown offering or slot.
+// 409 -> students are still assigned (a slot's assignedCount is above 0, or a student schedule or standard
+//        schedule template still uses it), the last slot of an offering, or it changed while deleting.
+// The rules live in services/OfferingDeleteService.js.
 async function deleteOffering(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  const { slotId } = req.query;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid offering id");
+  if (slotId !== undefined && !(typeof slotId === "string" && mongoose.isValidObjectId(slotId))) {
+    throw httpError(400, "slotId must be the id of one slot of this offering.");
+  }
+
+  const offering = await CourseOffering.findById(id).lean();
+  if (!offering) throw httpError(404, "Course offering not found");
+  const course = await Course.findById(offering.course).select("courseCode").lean();
+  const code = course ? course.courseCode : "The offering";
+
+  // ----- the whole offering -----
+  if (slotId === undefined) {
+    await assertCanDeleteOffering(offering, code);
+
+    // Only delete while no seat has been taken since it was read.
+    const result = await CourseOffering.deleteOne({
+      _id: id,
+      slots: { $not: { $elemMatch: { assignedCount: { $gt: 0 } } } },
+    });
+    if (result.deletedCount === 0) {
+      throw httpError(409, "This offering was changed by someone else while you were deleting it. Reload it and try again.");
+    }
+    return res.status(200).json({ success: true, data: { _id: offering._id, deleted: true }, error: null });
+  }
+
+  // ----- one slot -----
+  const slot = (offering.slots || []).find((s) => String(s._id) === slotId.toLowerCase());
+  if (!slot) throw httpError(404, `Slot ${slotId} does not belong to this offering.`);
+  await assertCanDeleteSlot(offering, slot, code);
+
+  // Only delete while the slot still has no students and is not the last one.
+  const result = await CourseOffering.updateOne(
+    { _id: id, "slots.1": { $exists: true }, slots: { $elemMatch: { _id: slot._id, assignedCount: 0 } } },
+    { $pull: { slots: { _id: slot._id } } }
+  );
+  if (result.modifiedCount === 0) {
+    throw httpError(409, "This offering was changed by someone else while you were deleting the slot. Reload it and try again.");
+  }
+
+  const updated = await CourseOffering.findById(id)
+    .populate("course", COURSE_FIELDS)
+    .populate("academicTerm", "year season")
+    .lean();
+  res.status(200).json({ success: true, data: updated, error: null });
 }
 
 // PATCH /api/courseOfferings/:id/publish — req 27 — Publish/unpublish; blocked if it would invalidate an active/processed schedule.
