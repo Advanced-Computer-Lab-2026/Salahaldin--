@@ -368,6 +368,10 @@
     {
       "key": "delSeededSlotId",
       "value": ""
+    },
+    {
+      "key": "removedAdvisorEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -875,7 +879,7 @@
         },
         {
           "name": "Remove advisor (req 12)",
-          "description": "Coordinator only. Set coordinatorEmail = coordinator.test@guc.edu.eg and advisorId = the _id of an advisor who is in the advising system (from GET /users/advisors, e.g. Salma Ibrahim). Removal only sets inAdvisingSystem to false: the account and its activity history are kept, and the advisor is emailed (req 13). Add them back with the req 11 folder to run this again.",
+          "description": "Coordinator only. Set coordinatorEmail = coordinator.test@guc.edu.eg and advisorId = the _id of an advisor who is in the advising system (from GET /users/advisors, e.g. Salma Ibrahim). Removal only sets inAdvisingSystem to false: the account and its activity history are kept, and the advisor is emailed (req 13). Add them back with the req 11 folder to run this again. Removed advisors can't log in (403), and their open sessions end.",
           "item": [
             {
               "name": "Login as Coordinator",
@@ -926,7 +930,19 @@
                   ]
                 },
                 "description": "200 with { advisor: { id, fullName, gucEmail, inAdvisingSystem: false } }."
-              }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Saved for the next request: a removed advisor can't log in.",
+                      "if (pm.response.code === 200) pm.collectionVariables.set(\"removedAdvisorEmail\", pm.response.json().data.advisor.gucEmail);"
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Remove the same advisor again -> 409 (req 12)",
@@ -983,6 +999,50 @@
                   ]
                 },
                 "description": "404 Advisor not found (also returned for a non-advisor user id)."
+              }
+            },
+            {
+              "name": "Removed advisor can't log in -> 403 (req 12)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"Says why\", () => pm.expect(pm.response.json().error).to.include(\"not in the advising system\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{removedAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "403: an advisor removed from the advising system can't sign in (their account and history stay). Any session they already had ends on their next request. Adding them back (req 11) lets them sign in again. Uses the email saved by \"Remove advisor (req 12)\" and the seed password."
               }
             },
             {

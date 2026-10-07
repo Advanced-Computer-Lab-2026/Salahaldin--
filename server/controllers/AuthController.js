@@ -14,6 +14,7 @@
  */
 
 const User = require("../models/User");
+const { isOutsideAdvisingSystem, REMOVED_ADVISOR_MESSAGE } = require("../middleware/AuthenticateMiddleware");
 const otpservice = require("../services/OtpService");
 const emailservice = require("../services/EmailService");
 
@@ -34,6 +35,12 @@ async function login(req, res) {
   }
   if (!user.isActive) {
     const err = new Error("Account is inactive");
+    err.statusCode = 403;
+    throw err;
+  }
+  // An advisor removed from the advising system (req 12), or not added to it yet (req 11), can't sign in.
+  if (isOutsideAdvisingSystem(user)) {
+    const err = new Error(REMOVED_ADVISOR_MESSAGE);
     err.statusCode = 403;
     throw err;
   }

@@ -14,6 +14,11 @@
 
 const User = require("../models/User");
 
+// An advisor outside the advising system (removed with req 12, or never added with req 11) can't use the app:
+// their account stays (their past actions keep their name), but login is refused and old sessions end.
+const isOutsideAdvisingSystem = (user) => user.role === "Advisor" && user.inAdvisingSystem !== true;
+const REMOVED_ADVISOR_MESSAGE = "This advisor account is not in the advising system. Ask the Coordinator to add it back.";
+
 async function authenticate(req, res, next) {
   if (!req.session.userId) {
     return res.status(401).json({ success: false, data: null, error: "Not authenticated" });
@@ -25,9 +30,15 @@ async function authenticate(req, res, next) {
       res.status(401).json({ success: false, data: null, error: "Not authenticated" });
     });
   }
+  // Removed from the advising system while logged in: end the session.
+  if (isOutsideAdvisingSystem(user)) {
+    return req.session.destroy(() => {
+      res.status(401).json({ success: false, data: null, error: REMOVED_ADVISOR_MESSAGE });
+    });
+  }
 
   req.user = user;
   next();
 }
 
-module.exports = { authenticate };
+module.exports = { authenticate, isOutsideAdvisingSystem, REMOVED_ADVISOR_MESSAGE };

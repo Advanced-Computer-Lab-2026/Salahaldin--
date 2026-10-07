@@ -34,6 +34,10 @@ function messageFor(err) {
   if (err instanceof ApiError && err.status === 401) {
     return 'The email or password is wrong. Check both and try again.';
   }
+  // An advisor removed from the advising system (req 12) is refused too; the server says so in its message.
+  if (err instanceof ApiError && err.status === 403 && /advising system/i.test(err.message)) {
+    return "This advisor account is no longer in the advising system, so it can't sign in. Ask the Coordinator to add it back.";
+  }
   if (err instanceof ApiError && err.status === 403) {
     return 'This account is deactivated. Ask the university administrator to reactivate it.';
   }
