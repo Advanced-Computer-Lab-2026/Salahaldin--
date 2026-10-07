@@ -212,6 +212,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 29: update a schedule template (the same form, filled with the saved template) */}
+      <Route
+        path="/coordinator/templates/:templateId/edit"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <NewTemplatePage />
+          </RequireRole>
+        }
+      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

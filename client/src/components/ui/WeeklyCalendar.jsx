@@ -44,8 +44,11 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
             {DAYS.map((day) => {
               const here = inGrid.filter((s) => s.day === day && periodOf(s) === index);
               return (
-                <div key={day} className={['c', here.length > 1 && 'col', isOff(day) && 'off'].filter(Boolean).join(' ')}
-                  style={here.length > 1 ? { gap: 6 } : undefined}>
+                <div
+                  key={day}
+                  className={['c', here.length > 1 && 'col', isOff(day) && 'off'].filter(Boolean).join(' ')}
+                  style={here.length > 1 ? { gap: 6 } : undefined}
+                >
                   {here.map((s) => (
                     <div
                       key={s.key}

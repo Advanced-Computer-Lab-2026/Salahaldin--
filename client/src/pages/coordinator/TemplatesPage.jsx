@@ -23,7 +23,10 @@ const TABLE_COLUMNS = [
     width: 'minmax(0,2fr)',
     render: (t) => (
       <>
-        {t.courses.map((c) => c.course?.courseCode).filter(Boolean).join(', ') || '—'}
+        {t.courses
+          .map((c) => c.course?.courseCode)
+          .filter(Boolean)
+          .join(', ') || '—'}
         <span className="sub">
           {t.courses.length} {t.courses.length === 1 ? 'course' : 'courses'}
         </span>
@@ -56,7 +59,7 @@ function ErrorAlert({ title, message, onRetry }) {
 }
 
 // Coordinator "Schedule templates": the standard schedule templates of a term, one per major,
-// semester and study group. req 28 adds them from here ("New template").
+// semester and study group. req 28 adds them from here ("New template"); req 29 edits one (click its row).
 export default function TemplatesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -137,7 +140,7 @@ export default function TemplatesPage() {
     <Shell
       path={['COORDINATOR', 'SCHEDULE_TEMPLATES']}
       backTo="/"
-      tip="Each study group of normal students gets one standard schedule per term. Add a template for every group."
+      tip="Each study group of normal students gets one standard schedule per term. Click a template to change it."
       keybar={[
         { label: 'TERM', value: termLabel(currentTerm) },
         { label: 'TEMPLATES', value: loadFailed ? 'Not loaded' : `${shown.length} of ${templates.length}` },
@@ -155,9 +158,7 @@ export default function TemplatesPage() {
         }
       />
 
-      {terms.status === 'error' && (
-        <ErrorAlert title="Could not load terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />
-      )}
+      {terms.status === 'error' && <ErrorAlert title="Could not load terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       <Window title="Term and filters" icon="search">
         <form className="col" onSubmit={(event) => event.preventDefault()} role="search" aria-label="Filter templates">
@@ -187,7 +188,13 @@ export default function TemplatesPage() {
                 </option>
               ))}
             </Field>
-            <Field id="template-semester" label="Semester" as="select" value={filters.semester} onChange={(event) => setFilter('semester', event.target.value)}>
+            <Field
+              id="template-semester"
+              label="Semester"
+              as="select"
+              value={filters.semester}
+              onChange={(event) => setFilter('semester', event.target.value)}
+            >
               <option value="">All semesters</option>
               {SEMESTERS.map((semester) => (
                 <option key={semester} value={semester}>
@@ -203,9 +210,7 @@ export default function TemplatesPage() {
         </form>
       </Window>
 
-      {list.status === 'error' && (
-        <ErrorAlert title="Could not load templates" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />
-      )}
+      {list.status === 'error' && <ErrorAlert title="Could not load templates" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       <Window
         title={`Templates · ${termLabel(currentTerm)}`}
@@ -240,6 +245,8 @@ export default function TemplatesPage() {
             rows={shown}
             getRowKey={(t) => t._id}
             selectedKey={createdId}
+            onRowClick={(t) => navigate(`/coordinator/templates/${t._id}/edit`)}
+            getRowLabel={(t) => `Edit the ${templateName(t)} template`}
             loading={isLoading}
             emptyTitle={hasFilters ? 'No matches' : 'No templates'}
             emptyMessage={
