@@ -42,7 +42,9 @@ function httpError(statusCode, message) {
 
 const isWholeNumber = (value) => Number.isInteger(value) || (typeof value === "string" && /^\d+$/.test(value.trim()));
 const toWholeNumber = (value) => (isWholeNumber(value) ? Number(value) : NaN);
-const slotName = (code, slot) => `${code} ${slot.type.toLowerCase()} group ${slot.groupNumber}`;
+const isGiven = (value) => value !== undefined && value !== null && value !== "";
+// "CSEN 701 group 2 lecture", "CSEN 701 tutorial 23": lectures are named by their group, tutorials and labs by their number.
+const slotName = (code, slot) => `${code} ${slot.type === "Lecture" ? `group ${slot.groupNumber} lecture` : `${slot.type.toLowerCase()} ${slot.groupNumber}`}`;
 // "HH:MM" strings compare correctly as text, so two slots overlap when each starts before the other ends.
 const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;
 
@@ -52,6 +54,7 @@ const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.start
 // the sessions (slots) of those groups.
 async function readTemplateInput(body) {
   const problems = [];
+  const warnings = []; // allowed, but worth a look (e.g. tutorial 23 paired with a group it doesn't belong to)
 
   let academicTerm = null;
   if (!mongoose.isValidObjectId(body.academicTerm)) {
@@ -119,37 +122,66 @@ async function readTemplateInput(body) {
     }
     seenCourses.add(courseKey);
 
-    // The chosen groups: one lecture, one tutorial and one lab group (whichever the offering has).
-    // A group can meet more than once a week (two lectures, a double lab), so every session of
-    // the chosen group is taken. Tutorials and labs default to the template's own group number
-    // (study group 23 attends T023 and P023); the lecture group defaults to the only one there is.
+    // The chosen groups: per type, the number the study group attends, and every weekly session of it
+    // (two lectures a week, a double lab). Tutorials and labs default to the template's own number
+    // (study group 23 attends tutorial 23 and lab 23). The group (lecture group) defaults to the only one
+    // there is, or else to the group the chosen tutorial / lab belongs to (tutorial 23 -> group 2).
     const chosen = [];
     const picked = {};
-    for (const type of SLOT_TYPES) {
+    const pickNumber = (type, fallback, hint = "") => {
       const field = GROUP_FIELDS[type];
       const ofType = (offering.slots || []).filter((s) => s.type === type);
       const available = [...new Set(ofType.map((s) => s.groupNumber))].sort((a, b) => a - b);
       const given = entry[field];
-      const label = type.toLowerCase();
+      const what = type === "Lecture" ? "group" : type.toLowerCase();
+      const whats = type === "Lecture" ? "groups" : `${type.toLowerCase()}s`;
 
       if (available.length === 0) {
-        if (given !== undefined && given !== null && given !== "") problems.push(`${code} has no ${label} groups. Remove ${field}.`);
-        continue;
+        if (isGiven(given)) problems.push(`${code} has no ${type === "Lecture" ? "lectures" : whats}. Remove ${field}.`);
+        return;
       }
-      let group;
-      if (given !== undefined && given !== null && given !== "") group = toWholeNumber(given);
-      else if (type !== "Lecture") group = groupNumber;
-      else if (available.length === 1) group = available[0];
+      let number;
+      if (isGiven(given)) number = toWholeNumber(given);
+      else if (available.length === 1) number = available[0];
+      else number = fallback;
 
-      if (group === undefined) {
-        problems.push(`${code}: choose the lecture group in ${field} (it has lecture groups ${available.join(", ")}).`);
-      } else if (!available.includes(group)) {
-        problems.push(`${code} has no ${label} group ${Number.isNaN(group) ? given : group} (its ${label} groups: ${available.join(", ")}).`);
+      if (number === undefined) {
+        problems.push(`${code}: choose the ${what} in ${field} (its ${whats}: ${available.join(", ")}${hint}).`);
+      } else if (!available.includes(number)) {
+        problems.push(`${code} has no ${what} ${Number.isNaN(number) ? given : number} (its ${whats}: ${available.join(", ")}).`);
       } else {
-        picked[type] = group;
-        chosen.push(...ofType.filter((s) => s.groupNumber === group));
+        picked[type] = number;
+        chosen.push(...ofType.filter((s) => s.groupNumber === number));
+      }
+    };
+    pickNumber("Tutorial", groupNumber);
+    pickNumber("Lab", groupNumber);
+    // The group the chosen tutorial / lab belongs to (req 22 stores it on their sessions); otherwise the
+    // only lecture group meant for this major and semester (its sessions' eligibleGroups).
+    const linked = chosen.find((s) => s.type !== "Lecture" && s.lectureGroup !== undefined && s.lectureGroup !== null);
+    const isForUs = (s) => (s.eligibleGroups || []).some((g) => g.major === major && g.semester === semester);
+    const meantForUs = [...new Set((offering.slots || []).filter((s) => s.type === "Lecture" && isForUs(s)).map((s) => s.groupNumber))];
+    const hint = meantForUs.length > 1 ? `; for ${major} semester ${semester}: ${meantForUs.sort((a, b) => a - b).join(", ")}` : "";
+    pickNumber("Lecture", linked?.lectureGroup ?? (meantForUs.length === 1 ? meantForUs[0] : undefined), hint);
+
+    // Warn (don't block) when the lecture group isn't meant for this major and semester, or when a
+    // tutorial or lab is paired with a group it doesn't belong to.
+    const lecture = chosen.find((s) => s.type === "Lecture" && Array.isArray(s.eligibleGroups) && s.eligibleGroups.length > 0);
+    if (lecture && MAJORS.includes(major) && semester && !isForUs(lecture)) {
+      const forWhom = lecture.eligibleGroups.map((g) => `${g.major} semester ${g.semester}`).join(", ");
+      warnings.push(`${code}: group ${lecture.groupNumber}'s lectures are for ${forWhom}, not ${major} semester ${semester}.`);
+    }
+    if (picked.Lecture !== undefined) {
+      for (const type of ["Tutorial", "Lab"]) {
+        const session = chosen.find((s) => s.type === type && s.lectureGroup !== undefined && s.lectureGroup !== null);
+        if (session && session.lectureGroup !== picked.Lecture) {
+          warnings.push(
+            `${code}: ${type.toLowerCase()} ${session.groupNumber} belongs to group ${session.lectureGroup}, but this template uses group ${picked.Lecture}'s lectures.`
+          );
+        }
       }
     }
+
     courses.push({ offering, groups: picked, slots: chosen });
   });
 
@@ -169,7 +201,7 @@ async function readTemplateInput(body) {
   }
 
   if (problems.length > 0) throw httpError(400, problems.join(" "));
-  return { academicTerm, major, semester, groupNumber, courses };
+  return { academicTerm, major, semester, groupNumber, courses, warnings };
 }
 
 // How many normal students are assigned to this template's group: their schedule (req 30) is in the
@@ -264,12 +296,14 @@ async function toTemplateView(templateId) {
 // POST /api/scheduleTemplates — req 28 — Create a template for a major+semester+group.
 // Body: { academicTerm, major: "CS" | "DMET", semester: 1-10, groupNumber: 1-99 (the study group, e.g. 23),
 //         courses: [{ offering: <offering id>, lectureGroup, tutorialGroup, labGroup }] }
-// Per course, the group numbers of the lecture, tutorial and lab groups the study group attends
-// (only the types the offering has). tutorialGroup and labGroup default to groupNumber (T023/P023
-// for study group 23); lectureGroup can be left out when the offering has a single lecture group.
+// Per course, the group (lectureGroup), tutorial number and lab number the study group attends (only
+// the types the offering has). tutorialGroup and labGroup default to groupNumber (tutorial 23 / lab 23
+// for study group 23); lectureGroup defaults to the only group, else to the group the chosen tutorial
+// or lab belongs to (req 22), else to the only group meant for this major and semester. A lecture group
+// meant for other majors/semesters, or a tutorial paired with another group, is allowed but listed in warnings.
 // Every weekly session of a chosen group is included (two lectures a week, a double lab).
 // The course itself is taken from the offering, so the two can never mismatch.
-// 201 -> the template (see toTemplateView). 400 -> every problem in one message.
+// 201 -> the template (see toTemplateView) plus warnings: [String]. 400 -> every problem in one message.
 // 409 -> this term already has a template for that major, semester and group.
 async function createTemplate(req, res) {
   const input = await readTemplateInput(req.body || {});
@@ -283,7 +317,7 @@ async function createTemplate(req, res) {
     courses: toStoredCourses(input.courses),
   });
 
-  res.status(201).json({ success: true, data: await toTemplateView(template._id), error: null });
+  res.status(201).json({ success: true, data: { ...(await toTemplateView(template._id)), warnings: input.warnings }, error: null });
 }
 
 const EDITABLE_FIELDS = ["academicTerm", "major", "semester", "groupNumber", "courses"];
@@ -296,7 +330,7 @@ const EDITABLE_FIELDS = ["academicTerm", "major", "semester", "groupNumber", "co
 // The group's term, major, semester and number can't change while normal students are assigned to
 // it (their schedules point at this group); its courses can. Students keep the schedule they were
 // given until they are reassigned (req 30); the response's assignedStudents says how many there are.
-// 200 -> the updated template. 400 -> bad id, nothing to change, or every problem in one message.
+// 200 -> the updated template plus warnings: [String]. 400 -> bad id, nothing to change, or every problem in one message.
 // 404 -> no such template. 409 -> students are assigned (for a group change) or the group already exists.
 async function updateTemplate(req, res) {
   const { id } = req.params;
@@ -346,7 +380,7 @@ async function updateTemplate(req, res) {
     }
   );
 
-  res.status(200).json({ success: true, data: await toTemplateView(template._id), error: null });
+  res.status(200).json({ success: true, data: { ...(await toTemplateView(template._id)), warnings: input.warnings }, error: null });
 }
 
 // GET /api/scheduleTemplates — no req # (needed by req 28-30) — List a term's templates.
