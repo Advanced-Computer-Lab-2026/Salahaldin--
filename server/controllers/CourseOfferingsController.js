@@ -17,9 +17,11 @@
 const mongoose = require("mongoose");
 const CourseOffering = require("../models/CourseOffering");
 const AcademicTerm = require("../models/AcademicTerm");
+const Course = require("../models/Course");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const { readSlot, findClashesWithin, findRoomClashesInTerm } = require("../services/OfferingSlotsService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -29,6 +31,10 @@ function httpError(statusCode, message) {
 }
 
 const COURSE_FIELDS = "courseCode courseName creditHours courseType";
+const MAJORS = ["CS", "DMET"];
+const MAX_SEMESTER = 10;
+const MAX_INSTRUCTOR_LENGTH = 80;
+const PUBLICATION_STATUSES = ["Published", "Unpublished"];
 
 // req 27: Advising statuses that are still editable drafts. A schedule in any
 // other status counts as "active or processed" and blocks unpublishing.
@@ -36,9 +42,110 @@ const COURSE_FIELDS = "courseCode courseName creditHours courseType";
 const EDITABLE_ADVISING_STATUSES = ["Not Started", "Draft", "Reopened"];
 
 // POST /api/courseOfferings — req 22 — Create an offering with its slots for one term.
+// Body: { course, academicTerm, instructors: [String] (at least one), publicationStatus: "Unpublished" (default) | "Published",
+//         eligibleGroups: [{ major: "CS" | "DMET", semester: 1-10 }] (at least one),
+//         slots: [{ type: "Lecture" | "Tutorial" | "Lab", groupNumber, day, startTime, endTime, room, maxCapacity }] (at least one) }
+// One group may meet more than once a week, so several slots may share a type and group number.
+// The server sets assignedCount 0 and remainingCapacity = maxCapacity on every slot.
+// 201 -> the offering (same shape as GET /:id). 400 -> every problem in the body in one message.
+// 409 -> the course is already offered in that term, or a room is already used at that time by another offering.
 async function createOffering(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const body = req.body || {};
+  const problems = [];
+
+  let course = null;
+  if (!mongoose.isValidObjectId(body.course)) {
+    problems.push("course must be a valid course id.");
+  } else {
+    course = await Course.findById(body.course).select("courseCode facultyMajor").lean();
+    if (!course) problems.push("That course is not in the catalogue.");
+  }
+  const code = course ? course.courseCode : "The offering";
+
+  let term = null;
+  if (!mongoose.isValidObjectId(body.academicTerm)) {
+    problems.push("academicTerm must be a valid academic term id.");
+  } else {
+    term = await AcademicTerm.findById(body.academicTerm).select("year season").lean();
+    if (!term) problems.push("That academic term does not exist.");
+  }
+
+  // Instructors: a list of names (a comma-separated string is accepted too). Plain text, no accounts.
+  const rawInstructors = Array.isArray(body.instructors)
+    ? body.instructors
+    : typeof body.instructors === "string"
+      ? body.instructors.split(",")
+      : [];
+  const instructors = [
+    ...new Set(rawInstructors.filter((n) => typeof n === "string").map((n) => n.trim().replace(/\s+/g, " ")).filter(Boolean)),
+  ];
+  if (instructors.length === 0) problems.push("instructors must list at least one assigned instructor.");
+  else if (instructors.some((n) => n.length > MAX_INSTRUCTOR_LENGTH)) {
+    problems.push(`Each instructor name must be at most ${MAX_INSTRUCTOR_LENGTH} characters.`);
+  }
+
+  const publicationStatus = body.publicationStatus === undefined || body.publicationStatus === "" ? "Unpublished" : body.publicationStatus;
+  if (!PUBLICATION_STATUSES.includes(publicationStatus)) problems.push("publicationStatus must be Published or Unpublished.");
+
+  // Eligible groups: which majors and semesters may take this offering. A major must be one of the
+  // course's majors in the catalogue (the curriculum), e.g. a CS-only course can't be opened to DMET.
+  const rawGroups = Array.isArray(body.eligibleGroups) ? body.eligibleGroups : [];
+  if (rawGroups.length === 0) problems.push('eligibleGroups must list at least one major and semester, e.g. { "major": "CS", "semester": 5 }.');
+  const eligibleGroups = [];
+  rawGroups.forEach((group, index) => {
+    const at = `Eligible group ${index + 1}`;
+    const major = typeof group?.major === "string" ? group.major.trim().toUpperCase() : "";
+    const semester = Number(group?.semester);
+    if (!MAJORS.includes(major)) {
+      problems.push(`${at}: major must be ${MAJORS.join(" or ")}.`);
+      return;
+    }
+    if (!(Number.isInteger(semester) && semester >= 1 && semester <= MAX_SEMESTER)) {
+      problems.push(`${at}: semester must be a whole number from 1 to ${MAX_SEMESTER}.`);
+      return;
+    }
+    if (eligibleGroups.some((g) => g.major === major && g.semester === semester)) {
+      problems.push(`${major} semester ${semester} is listed twice in eligibleGroups.`);
+      return;
+    }
+    if (course && (course.facultyMajor || []).length > 0 && !course.facultyMajor.includes(major)) {
+      problems.push(`${code} is not a ${major} course in the catalogue (its majors: ${course.facultyMajor.join(", ")}). Add ${major} to the course first (req 20).`);
+      return;
+    }
+    eligibleGroups.push({ major, semester });
+  });
+
+  // Slots: every weekly lecture, tutorial and lab session.
+  const rawSlots = Array.isArray(body.slots) ? body.slots : [];
+  if (rawSlots.length === 0) problems.push("slots must list at least one lecture, tutorial or lab session.");
+  const slots = rawSlots.map((slot, index) => readSlot(slot, `Slot ${index + 1}`, problems)).filter(Boolean);
+  if (slots.length === rawSlots.length) problems.push(...findClashesWithin(slots, code));
+
+  if (problems.length > 0) throw httpError(400, problems.join(" "));
+
+  // One offering per course per term.
+  const termLabel = `${term.season} ${term.year}`;
+  const existing = await CourseOffering.findOne({ course: course._id, academicTerm: term._id }).select("_id").lean();
+  if (existing) throw httpError(409, `${code} is already offered in ${termLabel}. Update that offering instead (req 25).`);
+
+  // A room can't hold two sessions at once across the whole term.
+  const roomClashes = await findRoomClashesInTerm(term._id, slots);
+  if (roomClashes.length > 0) throw httpError(409, roomClashes.join(" "));
+
+  const offering = await CourseOffering.create({
+    course: course._id,
+    academicTerm: term._id,
+    instructors,
+    eligibleGroups,
+    publicationStatus,
+    slots: slots.map((slot) => ({ ...slot, assignedCount: 0, remainingCapacity: slot.maxCapacity })),
+  });
+
+  const created = await CourseOffering.findById(offering._id)
+    .populate("course", COURSE_FIELDS)
+    .populate("academicTerm", "year season")
+    .lean();
+  res.status(201).json({ success: true, data: created, error: null });
 }
 
 // GET /api/courseOfferings — req 23 — List offerings for a term.
