@@ -493,14 +493,14 @@ export default function NewTemplatePage() {
               </Field>
               <Field
                 id="tpl-group"
-                label="Study group number"
+                label="Tutorial number"
                 inputMode="numeric"
                 value={form.groupNumber}
                 onChange={(event) => setField('groupNumber', event.target.value)}
                 placeholder="e.g. 3"
                 autoComplete="off"
                 disabled={groupLocked}
-                help={isEdit ? undefined : 'Tutorials and labs with this number are chosen by default.'}
+                help={isEdit ? undefined : "The study group's tutorial number (23 for T023). Tutorials and labs with this number are chosen by default."}
                 error={errors['tpl-group']}
               />
             </div>

@@ -4,8 +4,17 @@ import { DAYS, SLOT_TYPES } from './offerings.js';
 
 export const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
 
-// "CS · Semester 5 · Group 3"
-export const templateName = (t) => `${t.major} · Semester ${t.semester} · Group ${t.groupNumber}`;
+// The lecture group(s) a template's courses attend, e.g. [2] (from courses[].groups.lecture in the API responses).
+export const lectureGroupsOf = (t) =>
+  [...new Set((t.courses || []).map((c) => c.groups?.lecture).filter((g) => g !== null && g !== undefined))].sort((a, b) => a - b);
+
+// "CS · Semester 7 · Group 2 · Tutorial 23": the lecture group (when the courses are known) and the tutorial
+// number, which is the template's own number (study group 23 attends tutorial 23 and lab 23).
+export function templateName(t) {
+  const groups = lectureGroupsOf(t);
+  const group = groups.length > 0 ? ` · ${groups.length === 1 ? 'Group' : 'Groups'} ${groups.join(', ')}` : '';
+  return `${t.major} · Semester ${t.semester}${group} · Tutorial ${t.groupNumber}`;
+}
 
 // An offering with no eligible groups is open to everyone (the server only checks a non-empty list).
 export function isOpenTo(offering, major, semester) {
