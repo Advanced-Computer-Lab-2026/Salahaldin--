@@ -22,6 +22,7 @@ const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const { readSlot, findClashesWithin, findRoomClashesInTerm } = require("../services/OfferingSlotsService");
+const { planOfferingUpdate } = require("../services/OfferingUpdateService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -256,9 +257,37 @@ async function duplicateOfferings(req, res) {
 }
 
 // PATCH /api/courseOfferings/:id — req 25 — Update an offering or one of its slots; must not create a clash or drop capacity below assignedCount.
+// Body (every key optional, at least one required; the rules live in services/OfferingUpdateService.js):
+//   { instructors: [String], eligibleGroups: [{ major, semester }],
+//     slots: [ { _id, groupNumber?, day?, startTime?, endTime?, room?, maxCapacity? },   // edit an existing slot (keeps its _id)
+//              { type, groupNumber, day, startTime, endTime, room, maxCapacity } ] }     // no _id: add a new slot
+// course, academicTerm and publicationStatus can't be changed here (publish has its own endpoint).
+// 200 -> the updated offering (same shape as GET /:id). 400 -> every problem in the body in one message.
+// 404 -> unknown offering or slot. 409 -> capacity below assignedCount, a room used by another offering,
+// or a clash with another session in a student schedule or standard schedule template that uses the slot.
 async function updateOffering(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid offering id");
+
+  const offering = await CourseOffering.findById(id).lean();
+  if (!offering) throw httpError(404, "Course offering not found");
+  const course = await Course.findById(offering.course).select("courseCode facultyMajor").lean();
+
+  // Validates everything and returns the guarded update, or null when nothing would change.
+  const plan = await planOfferingUpdate(offering, course, req.body);
+
+  if (plan) {
+    const result = await CourseOffering.updateOne(plan.filter, plan.update);
+    if (result.matchedCount === 0) {
+      throw httpError(409, "This offering was changed by someone else while you were editing. Reload it and try again.");
+    }
+  }
+
+  const updated = await CourseOffering.findById(id)
+    .populate("course", COURSE_FIELDS)
+    .populate("academicTerm", "year season")
+    .lean();
+  res.status(200).json({ success: true, data: updated, error: null });
 }
 
 // DELETE /api/courseOfferings/:id — req 26 — Delete an offering/slot; blocked while students are assigned.
