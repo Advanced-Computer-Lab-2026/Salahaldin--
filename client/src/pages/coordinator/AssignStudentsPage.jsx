@@ -437,7 +437,7 @@ export default function AssignStudentsPage() {
           <div className="row as-actions">
             <button type="button" className="btn pri" onClick={handleAssign} disabled={submitting || students.status !== 'ready'}>
               <i className="ic ic-user" aria-hidden="true" />
-              {submitting ? 'Assigning…' : `Assign ${count} ${count === 1 ? 'student' : 'students'} to group ${t.groupNumber}`}
+              {submitting ? 'Assigning…' : `Assign ${count} ${count === 1 ? 'student' : 'students'} to tutorial ${t.groupNumber}`}
             </button>
             <button type="button" className="btn" onClick={() => setSelected(new Set())} disabled={count === 0 || submitting}>
               <i className="ic ic-x" aria-hidden="true" />
