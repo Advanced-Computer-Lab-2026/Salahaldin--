@@ -137,6 +137,14 @@ export default function OfferingDetailsPage() {
       ]}
     >
       <PageHead
+        actions={
+          offering && (
+            <Link className="btn pri" to={`/admin/offerings/${offering._id}/edit`}>
+              <i className="ic ic-file" aria-hidden="true" />
+              Edit offering
+            </Link>
+          )
+        }
         title={offering?.course?.courseCode || 'Offering details'}
         subtitle={
           offering

@@ -38,5 +38,7 @@ export { coursesApi } from './coursesApi.js';
 export const offeringsApi = {
   list: (academicTerm, options) => api.get(`/courseOfferings?academicTerm=${encodeURIComponent(academicTerm)}`, options),
   detail: (id, options) => api.get(`/courseOfferings/${id}`, options),
-  create: (body, options) => api.post('/courseOfferings', body, options)
+  create: (body, options) => api.post('/courseOfferings', body, options),
+  // req 25: only the fields that change. slots: [{ _id, ...changed fields }] edits a slot, an item without _id adds one.
+  update: (id, body, options) => api.patch(`/courseOfferings/${id}`, body, options)
 };
