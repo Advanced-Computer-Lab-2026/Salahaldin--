@@ -3,6 +3,8 @@ import { useAuth } from './state/AuthContext.jsx';
 import { getHomePath, getRoleKey } from './config/navigation.js';
 import FullPageStatus from './components/FullPageStatus.jsx';
 import RequireRole from './components/RequireRole.jsx';
+import TemplatesPage from './pages/coordinator/TemplatesPage.jsx';
+import NewTemplatePage from './pages/coordinator/NewTemplatePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
@@ -190,6 +192,23 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      {/* req 28: standard schedule templates for normal students (Coordinator) */}
+      <Route
+        path="/coordinator/templates"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <TemplatesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/templates/new"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <NewTemplatePage />
           </RequireRole>
         }
       />
