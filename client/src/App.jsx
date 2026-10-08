@@ -29,7 +29,6 @@ import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 
-
 function HomeRedirect() {
   const { user, status } = useAuth();
   if (status === 'loading') return <FullPageStatus loading title="Loading" message="Checking your session." />;

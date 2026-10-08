@@ -15,7 +15,7 @@ import { formatDate, formatDateTime } from '../../utils/formatDate.js';
 import './AdvisingDetailsPage.css';
 
 const VIEWERS = {
-   advisor: {
+  advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'ADVISING_DETAILS'],
     backTo: '/advisor/students',
     historyTo: (id) => `/advisor/students/${id}/history`,
