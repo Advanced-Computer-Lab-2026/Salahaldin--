@@ -37,3 +37,20 @@
     min-width: 480px;
   }
 }
+
+/* Course details (req 33). */
+.mc-details {
+  gap: 16px;
+}
+
+.mc-details-head {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.mc-details-head .h2:focus,
+.mc-details-head .h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
