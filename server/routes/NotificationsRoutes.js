@@ -24,6 +24,7 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get("/mine", controller.getMyNotifications); // req 5 — List, newest first.
+router.patch("/mine/read-all", controller.markAllRead); // req 5 — Mark all of mine as read.
 router.patch("/:id/read", controller.markRead); // req 5 — Mark one as read.
 
 module.exports = router;

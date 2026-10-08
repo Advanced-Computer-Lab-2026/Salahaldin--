@@ -12159,6 +12159,830 @@
       ]
     },
     {
+      "name": "notifications",
+      "item": [
+        {
+          "name": "View and mark notifications (req 5)",
+          "description": "Every role. Run top to bottom: the Administrator lists, marks one and then all as read (plus 400/404), the Coordinator lists their own and gets 403 on the Administrator's notification, each other role lists their own, then the 401 checks. Fill the *Email/*Password collection variables first (seed password: usms1234). Rerunning is fine; reseed to get unread notifications back.",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session and saves its user id as myUserId. The seed gives the Administrator 2 notifications."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.collectionVariables.set('myUserId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List my notifications (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "200: only the logged-in user's notifications, newest first. Saves the first unread one (or the first one) as notificationId."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Only my own notifications', () => { const me=pm.collectionVariables.get('myUserId'); const d=pm.response.json().data; pm.expect(d).to.be.an('array'); d.forEach(n => pm.expect(n.recipient).to.eql(me)); });",
+                      "pm.test('Newest first', () => { const t=pm.response.json().data.map(n => new Date(n.createdAt).getTime()); pm.expect(t.every((x, i) => i === 0 || t[i - 1] >= x)).to.eql(true); });",
+                      "pm.test('Each has its fields', () => pm.response.json().data.forEach(n => pm.expect(n).to.include.all.keys('_id','type','message','isRead','createdAt')));",
+                      "pm.test('Has notifications to work with (seed)', () => pm.expect(pm.response.json().data).to.not.be.empty);",
+                      "const d=pm.response.json().data; const pick=d.find(n => !n.isRead) || d[0]; if (pick) pm.collectionVariables.set('notificationId', pick._id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mark one as read (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "{{notificationId}}",
+                    "read"
+                  ]
+                },
+                "description": "200 with the notification, isRead true. No body needed."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('The notification is now read', () => { const n=pm.response.json().data; pm.expect(n._id).to.eql(pm.collectionVariables.get('notificationId')); pm.expect(n.isRead).to.eql(true); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mark the same one again -> 200, unchanged (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "{{notificationId}}",
+                    "read"
+                  ]
+                },
+                "description": "200: marking an already-read notification is harmless."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('The notification is now read', () => { const n=pm.response.json().data; pm.expect(n._id).to.eql(pm.collectionVariables.get('notificationId')); pm.expect(n.isRead).to.eql(true); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List again: that one is read (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "200: the notification marked above now has isRead true."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Only my own notifications', () => { const me=pm.collectionVariables.get('myUserId'); const d=pm.response.json().data; pm.expect(d).to.be.an('array'); d.forEach(n => pm.expect(n.recipient).to.eql(me)); });",
+                      "pm.test('Newest first', () => { const t=pm.response.json().data.map(n => new Date(n.createdAt).getTime()); pm.expect(t.every((x, i) => i === 0 || t[i - 1] >= x)).to.eql(true); });",
+                      "pm.test('Each has its fields', () => pm.response.json().data.forEach(n => pm.expect(n).to.include.all.keys('_id','type','message','isRead','createdAt')));",
+                      "pm.test('Marked notification shows as read', () => { const n=pm.response.json().data.find(x => x._id === pm.collectionVariables.get('notificationId')); pm.expect(n, 'notification in list').to.be.an('object'); pm.expect(n.isRead).to.eql(true); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mark all of mine as read (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine/read-all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine",
+                    "read-all"
+                  ]
+                },
+                "description": "200 with { markedAsRead: <how many were unread> }."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Returns a count', () => pm.expect(pm.response.json().data.markedAsRead).to.be.a('number'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mark all again -> 0 (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine/read-all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine",
+                    "read-all"
+                  ]
+                },
+                "description": "200 with markedAsRead 0: nothing was left unread."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Nothing left to mark', () => pm.expect(pm.response.json().data.markedAsRead).to.eql(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List again: all read (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "200: every notification of this user now has isRead true."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Only my own notifications', () => { const me=pm.collectionVariables.get('myUserId'); const d=pm.response.json().data; pm.expect(d).to.be.an('array'); d.forEach(n => pm.expect(n.recipient).to.eql(me)); });",
+                      "pm.test('Newest first', () => { const t=pm.response.json().data.map(n => new Date(n.createdAt).getTime()); pm.expect(t.every((x, i) => i === 0 || t[i - 1] >= x)).to.eql(true); });",
+                      "pm.test('Each has its fields', () => pm.response.json().data.forEach(n => pm.expect(n).to.include.all.keys('_id','type','message','isRead','createdAt')));",
+                      "pm.test('All read', () => pm.response.json().data.forEach(n => pm.expect(n.isRead).to.eql(true)));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Malformed id -> 400 (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/not-an-id/read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "not-an-id",
+                    "read"
+                  ]
+                },
+                "description": "400: Invalid notification id."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names Invalid notification id', () => pm.expect(pm.response.json().error).to.include('Invalid notification id'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown id -> 404 (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/000000000000000000000000/read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "000000000000000000000000",
+                    "read"
+                  ]
+                },
+                "description": "404: no notification has this id."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names not found', () => pm.expect(pm.response.json().error).to.include('not found'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session (saves myUserId). The seed gives the Coordinator 4 notifications."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.collectionVariables.set('myUserId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List my notifications as Coordinator (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "200: only the Coordinator's own notifications."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Only my own notifications', () => { const me=pm.collectionVariables.get('myUserId'); const d=pm.response.json().data; pm.expect(d).to.be.an('array'); d.forEach(n => pm.expect(n.recipient).to.eql(me)); });",
+                      "pm.test('Newest first', () => { const t=pm.response.json().data.map(n => new Date(n.createdAt).getTime()); pm.expect(t.every((x, i) => i === 0 || t[i - 1] >= x)).to.eql(true); });",
+                      "pm.test('Each has its fields', () => pm.response.json().data.forEach(n => pm.expect(n).to.include.all.keys('_id','type','message','isRead','createdAt')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mark someone else's notification -> 403 (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "{{notificationId}}",
+                    "read"
+                  ]
+                },
+                "description": "403: notificationId belongs to the Administrator (saved above)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Error names Only your own', () => pm.expect(pm.response.json().error).to.include('Only your own'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as NormalStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a NormalStudent session (saves myUserId)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.collectionVariables.set('myUserId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List my notifications as NormalStudent (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "200: only this user's own notifications (may be empty, depending on the account)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Only my own notifications', () => { const me=pm.collectionVariables.get('myUserId'); const d=pm.response.json().data; pm.expect(d).to.be.an('array'); d.forEach(n => pm.expect(n.recipient).to.eql(me)); });",
+                      "pm.test('Newest first', () => { const t=pm.response.json().data.map(n => new Date(n.createdAt).getTime()); pm.expect(t.every((x, i) => i === 0 || t[i - 1] >= x)).to.eql(true); });",
+                      "pm.test('Each has its fields', () => pm.response.json().data.forEach(n => pm.expect(n).to.include.all.keys('_id','type','message','isRead','createdAt')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as AdvisingStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a AdvisingStudent session (saves myUserId)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.collectionVariables.set('myUserId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List my notifications as AdvisingStudent (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "200: only this user's own notifications (may be empty, depending on the account)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Only my own notifications', () => { const me=pm.collectionVariables.get('myUserId'); const d=pm.response.json().data; pm.expect(d).to.be.an('array'); d.forEach(n => pm.expect(n.recipient).to.eql(me)); });",
+                      "pm.test('Newest first', () => { const t=pm.response.json().data.map(n => new Date(n.createdAt).getTime()); pm.expect(t.every((x, i) => i === 0 || t[i - 1] >= x)).to.eql(true); });",
+                      "pm.test('Each has its fields', () => pm.response.json().data.forEach(n => pm.expect(n).to.include.all.keys('_id','type','message','isRead','createdAt')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session (saves myUserId)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.collectionVariables.set('myUserId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List my notifications as Advisor (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "200: only this user's own notifications (may be empty, depending on the account)."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('Only my own notifications', () => { const me=pm.collectionVariables.get('myUserId'); const d=pm.response.json().data; pm.expect(d).to.be.an('array'); d.forEach(n => pm.expect(n.recipient).to.eql(me)); });",
+                      "pm.test('Newest first', () => { const t=pm.response.json().data.map(n => new Date(n.createdAt).getTime()); pm.expect(t.every((x, i) => i === 0 || t[i - 1] >= x)).to.eql(true); });",
+                      "pm.test('Each has its fields', () => pm.response.json().data.forEach(n => pm.expect(n).to.include.all.keys('_id','type','message','isRead','createdAt')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List with no session -> 401 (req 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "401: cookies are disabled for this request, so there is no session."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "disableCookies": true
+              }
+            },
+            {
+              "name": "Mark one with no session -> 401 (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "{{notificationId}}",
+                    "read"
+                  ]
+                },
+                "description": "401: no session."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "disableCookies": true
+              }
+            },
+            {
+              "name": "Mark all with no session -> 401 (req 5)",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine/read-all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine",
+                    "read-all"
+                  ]
+                },
+                "description": "401: no session."
+              },
+              "event": [
+
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.test('success is false, data is null', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "disableCookies": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "preferences",
       "item": [
         {
