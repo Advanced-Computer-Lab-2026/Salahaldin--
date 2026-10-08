@@ -7,6 +7,7 @@ import TemplatesPage from './pages/coordinator/TemplatesPage.jsx';
 import NewTemplatePage from './pages/coordinator/NewTemplatePage.jsx';
 import AssignStudentsPage from './pages/coordinator/AssignStudentsPage.jsx';
 import MyCoursesPage from './pages/student/MyCoursesPage.jsx';
+import SwapGroupsPage from './pages/student/SwapGroupsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx';
@@ -338,6 +339,15 @@ export default function App() {
         element={
           <RequireRole roles={['normalStudent']}>
             <MyCoursesPage />
+          </RequireRole>
+        }
+      />
+      {/* req 34: groups a normal student can swap their whole schedule with */}
+      <Route
+        path="/student/swap"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <SwapGroupsPage />
           </RequireRole>
         }
       />

@@ -12,10 +12,19 @@ import { api } from './api.js';
  *                 slots: [{ slotId, type, groupNumber, day, startTime, endTime, room }] }],
  *     totalCreditHours, weekly }
  *   404 "No schedule available" when there is none the viewer may see (incomplete drafts look the same).
+ *
+ * GET /api/normalSchedules/:studentId/swap-eligible-groups   (req 34, Normal Student: own only)
+ *   Still a 501 stub on the server. The Group swap page expects:
+ *   { academicTerm: { _id, year, season }, currentGroupNumber, swapDeadline (optional),
+ *     groups: [{ _id (the template's), groupNumber, major, semester,
+ *                courses: [same shape as above, without isMandatory], totalCreditHours }] }
+ *   holding only standard groups of the same term whose course-code set exactly matches the student's.
  */
 const termQuery = (academicTermId) => (academicTermId ? `?academicTermId=${encodeURIComponent(academicTermId)}` : '');
 
 export const schedulesApi = {
   normal: (studentId, academicTermId, options) => api.get(`/normalSchedules/${studentId}${termQuery(academicTermId)}`, options),
-  advising: (studentId, academicTermId, options) => api.get(`/advisingSchedules/${studentId}${termQuery(academicTermId)}`, options)
+  advising: (studentId, academicTermId, options) => api.get(`/advisingSchedules/${studentId}${termQuery(academicTermId)}`, options),
+  swapGroups: (studentId, academicTermId, options) =>
+    api.get(`/normalSchedules/${studentId}/swap-eligible-groups${termQuery(academicTermId)}`, options)
 };
