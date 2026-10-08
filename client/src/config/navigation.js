@@ -6,6 +6,15 @@ export const ROLE_LABELS = {
   administrator: 'Administrator'
 };
 
+// Role chip colours, exactly as THEME.md section 8.
+export const ROLE_CHIPS = {
+  normalStudent: 'blue',
+  advisingStudent: 'amber',
+  advisor: 'green',
+  coordinator: 'violet',
+  administrator: 'ink'
+};
+
 const ROLE_KEYS = {
   NormalStudent: 'normalStudent',
   AdvisingStudent: 'advisingStudent',
