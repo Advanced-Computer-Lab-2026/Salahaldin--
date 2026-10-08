@@ -22,6 +22,7 @@ import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
+import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
 import OverviewPage from './pages/advising/OverviewPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
@@ -296,6 +297,47 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <AssignAdvisorPage />
+          </RequireRole>
+        }
+      />
+      {/* req 31: a student's weekly schedule. Students see their own; staff open it from a student's details page. */}
+      <Route
+        path="/student/schedule"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/schedule"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/schedule"
+        element={
+          <RequireRole roles={['advisor']}>
+            <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/schedule"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/people/:studentId/schedule"
+        element={
+          <RequireRole roles={['administrator']}>
+            <WeeklySchedulePage />
           </RequireRole>
         }
       />

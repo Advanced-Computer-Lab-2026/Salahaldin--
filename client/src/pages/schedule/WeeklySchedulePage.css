@@ -1,0 +1,25 @@
+/* Weekly schedule (req 31). Only theme tokens and existing theme classes. */
+.ws-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ws-mandatory {
+  margin-top: 4px;
+}
+
+.ws-table .tr {
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .ws-table {
+    overflow-x: auto;
+  }
+
+  .ws-table .th,
+  .ws-table .tr {
+    min-width: 860px;
+  }
+}

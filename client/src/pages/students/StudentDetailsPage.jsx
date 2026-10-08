@@ -64,24 +64,33 @@ export default function StudentDetailsPage() {
               : 'Loading the student…'
         }
         actions={
-          canOpenHistory && (
+          student && (
             <div className="row wrap">
-              <Link className="btn" to={`/coordinator/people/${student.id}/advising`}>
-                <i className="ic ic-user" aria-hidden="true" />
-                Advising details
+              {/* req 31: every student's weekly schedule, read-only, for the Coordinator and Administrator */}
+              <Link className="btn" to={`${listPath}/${student.id}/schedule`}>
+                <i className="ic ic-cal" aria-hidden="true" />
+                Weekly schedule
               </Link>
-              <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
-                <i className="ic ic-book" aria-hidden="true" />
-                Academic history
-              </Link>
-              <Link className="btn" to={`/coordinator/people/${student.id}/transcript`}>
-                <i className="ic ic-file" aria-hidden="true" />
-                Transcript
-              </Link>
-              <Link className="btn" to={`/coordinator/people/${student.id}/preferences`}>
-                <i className="ic ic-list" aria-hidden="true" />
-                Preferences
-              </Link>
+              {canOpenHistory && (
+                <>
+                  <Link className="btn" to={`/coordinator/people/${student.id}/advising`}>
+                    <i className="ic ic-user" aria-hidden="true" />
+                    Advising details
+                  </Link>
+                  <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
+                    <i className="ic ic-book" aria-hidden="true" />
+                    Academic history
+                  </Link>
+                  <Link className="btn" to={`/coordinator/people/${student.id}/transcript`}>
+                    <i className="ic ic-file" aria-hidden="true" />
+                    Transcript
+                  </Link>
+                  <Link className="btn" to={`/coordinator/people/${student.id}/preferences`}>
+                    <i className="ic ic-list" aria-hidden="true" />
+                    Preferences
+                  </Link>
+                </>
+              )}
             </div>
           )
         }

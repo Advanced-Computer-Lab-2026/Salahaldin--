@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -154,7 +155,21 @@ export default function OverviewPage() {
             )}
           </Window>
 
-          <Window title="MY_SCHEDULE_STATUS.DB" icon="cal" bodyClassName="win-b overview-status">
+          <Window
+            title="MY_SCHEDULE_STATUS.DB"
+            icon="cal"
+            bodyClassName="win-b overview-status"
+            footer={
+              // req 31: the weekly schedule itself, once it is ready for review (the sidebar has no schedule item).
+              <>
+                <span className="sp" />
+                <Link className="btn sm" to="/advising/schedule">
+                  <i className="ic ic-cal" aria-hidden="true" />
+                  View my schedule
+                </Link>
+              </>
+            }
+          >
             <dl className="dl">
               <dt>Status</dt>
               <dd>{me.workflowStatus ? <span className={statusChipClass(me.workflowStatus)}>{me.workflowStatus}</span> : '—'}</dd>
