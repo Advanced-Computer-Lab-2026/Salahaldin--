@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import AccountStatusPanel from '../../components/AccountStatusPanel.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
@@ -15,6 +17,8 @@ export default function StudentDetailsPage() {
   const { studentId } = useParams();
   const [detail, setDetail] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
 
   const isAdmin = user?.role === 'Administrator';
   const roleSegment = isAdmin ? 'ADMINISTRATOR' : 'COORDINATOR';
@@ -123,6 +127,19 @@ export default function StudentDetailsPage() {
           )}
         </Window>
       )}
+
+      {/* req 10: only the Administrator can activate or deactivate the account. */}
+      {isAdmin && detail.status === 'ready' && (
+        <AccountStatusPanel
+          account={student}
+          onChange={(isActive) => {
+            setDetail((prev) => ({ ...prev, data: { ...prev.data, isActive } }));
+            setToast(`${student.fullName}'s account was ${isActive ? 'activated' : 'deactivated'}.`);
+          }}
+        />
+      )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

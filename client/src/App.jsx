@@ -28,6 +28,7 @@ import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
+import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -65,6 +66,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <StudentsDirectoryPage />
+          </RequireRole>
+        }
+      />
+      {/* req 10: activate or deactivate staff accounts (Administrator "People > Staff"). Before /admin/people/:studentId. */}
+      <Route
+        path="/admin/people/staff"
+        element={
+          <RequireRole roles={['administrator']}>
+            <StaffAccountsPage />
           </RequireRole>
         }
       />
