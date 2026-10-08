@@ -19,13 +19,15 @@ const VIEWERS = {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'ADVISING_DETAILS'],
     backTo: '/advisor/students',
     historyTo: (id) => `/advisor/students/${id}/history`,
-    transcriptTo: (id) => `/advisor/students/${id}/transcript`
+    transcriptTo: (id) => `/advisor/students/${id}/transcript`,
+    preferencesTo: (id) => `/advisor/students/${id}/preferences`
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
     backTo: '/coordinator/people',
     historyTo: (id) => `/coordinator/people/${id}/history`,
     transcriptTo: (id) => `/coordinator/people/${id}/transcript`,
+    preferencesTo: (id) => `/coordinator/people/${id}/preferences`,
     assignTo: (id) => `/coordinator/people/${id}/advisor`
   }
 };
@@ -205,6 +207,10 @@ export default function AdvisingDetailsPage() {
               <Link className="btn" to={viewer.transcriptTo(student.id)}>
                 <i className="ic ic-file" aria-hidden="true" />
                 Transcript
+              </Link>
+              <Link className="btn" to={viewer.preferencesTo(student.id)}>
+                <i className="ic ic-list" aria-hidden="true" />
+                Preferences
               </Link>
             </div>
           )

@@ -178,6 +178,7 @@ export default function TermFormPage() {
 
   const notFound = isEdit && terms.status === 'ready' && !saved;
   const loading = isEdit && terms.status === 'loading';
+  const loadFailed = isEdit && terms.status === 'error';
 
   return (
     <Shell
@@ -229,6 +230,13 @@ export default function TermFormPage() {
             <span className="cur" />
           </p>
         </Window>
+      ) : loadFailed ? (
+        <div>
+          <Link className="btn" to="/admin/terms">
+            <i className="ic ic-left" aria-hidden="true" />
+            Back to the terms
+          </Link>
+        </div>
       ) : (
         <form className="col tf-form" onSubmit={handleSubmit} noValidate aria-label={isEdit ? 'Edit term' : 'New term'}>
           <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />

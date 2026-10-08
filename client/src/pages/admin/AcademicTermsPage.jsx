@@ -144,7 +144,7 @@ export default function AcademicTermsPage() {
   return (
     <Shell
       path={['ADMINISTRATOR', 'ACADEMIC_TERMS']}
-      backTo="/"
+      showBack={false}
       tip="Create a term before adding its course offerings. Its deadlines decide when students can still make changes."
       keybar={[
         { label: 'CURRENT', value: current ? termName(current) : 'No current term' },

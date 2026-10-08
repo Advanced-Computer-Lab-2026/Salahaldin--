@@ -443,8 +443,8 @@ export default function AdvisorsPage() {
             <div className="col" style={{ gap: 6 }}>
               <b className="px">What happens</b>
               <span>
-                {confirming.fullName} will no longer be in the advising system. Their previous actions stay in the schedule activity
-                history.
+                {confirming.fullName} will no longer be in the advising system and can't sign in until they are added back. Their
+                previous actions stay in the schedule activity history.
               </span>
             </div>
           </div>

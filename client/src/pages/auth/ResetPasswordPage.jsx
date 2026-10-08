@@ -61,6 +61,7 @@ export default function ResetPasswordPage() {
     try {
       await passwordResetApi.request(email.trim());
       setExpiresAt(new Date(Date.now() + CODE_MINUTES * 60 * 1000));
+      setErrors({});
       setNotice(resend ? 'A new code is on its way. Only the newest code works.' : '');
       setStep(1);
       return true;

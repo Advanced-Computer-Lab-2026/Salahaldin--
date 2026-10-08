@@ -1,0 +1,54 @@
+.ranked {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranked li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 2px 6px 2px 0;
+  border: 2px solid var(--ink);
+  background: var(--paper-3);
+}
+
+.ranked li > b {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  margin: -2px 0;
+  font: 400 11px/1 var(--px);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ranked.avoid li > b {
+  background: var(--tomato);
+  color: #fff;
+}
+
+.ranked-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ranked .btn.sm {
+  flex: none;
+  min-width: 40px;
+  padding: 0 8px;
+  justify-content: center;
+}
+
+.ranked-empty {
+  color: var(--muted);
+}
