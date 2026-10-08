@@ -26,6 +26,9 @@ import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
 import OverviewPage from './pages/advising/OverviewPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
+import PreferencesPage from './pages/advising/PreferencesPage.jsx';
+import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
+
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -302,6 +305,30 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <OverviewPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/preferences"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <PreferencesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/preferences"
+        element={
+          <RequireRole roles={['advisor']}>
+            <StudentPreferencesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/preferences"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <StudentPreferencesPage />
           </RequireRole>
         }
       />
