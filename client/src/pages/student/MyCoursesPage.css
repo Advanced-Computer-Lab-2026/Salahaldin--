@@ -1,0 +1,39 @@
+/* My courses (req 32). Only theme tokens and existing theme classes. */
+.mc-stats {
+  gap: 16px;
+}
+
+.mc-stat .win-b {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mc-stat .px {
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.mc-stat b {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.mc-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+}
+
+.mc-total b {
+  font-size: 24px;
+}
+
+@media (max-width: 860px) {
+  .mc-table .th,
+  .mc-table .tr {
+    min-width: 480px;
+  }
+}

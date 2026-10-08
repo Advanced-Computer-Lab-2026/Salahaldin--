@@ -6,6 +6,7 @@ import RequireRole from './components/RequireRole.jsx';
 import TemplatesPage from './pages/coordinator/TemplatesPage.jsx';
 import NewTemplatePage from './pages/coordinator/NewTemplatePage.jsx';
 import AssignStudentsPage from './pages/coordinator/AssignStudentsPage.jsx';
+import MyCoursesPage from './pages/student/MyCoursesPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx';
@@ -328,6 +329,23 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <StudentPreferencesPage />
+          </RequireRole>
+        }
+      />
+      {/* req 32: a student's registered courses, their credit hours and the total */}
+      <Route
+        path="/student/schedule"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <MyCoursesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/courses"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <MyCoursesPage />
           </RequireRole>
         }
       />

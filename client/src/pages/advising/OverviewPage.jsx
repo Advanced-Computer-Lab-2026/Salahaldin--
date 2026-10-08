@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -163,6 +164,12 @@ export default function OverviewPage() {
               <dt>Last update</dt>
               <dd>{me.lastUpdate ? formatDateTime(me.lastUpdate) : 'No activity yet'}</dd>
             </dl>
+            <div style={{ marginTop: 16 }}>
+              <Link className="btn" to="/advising/courses">
+                <i className="ic ic-book" aria-hidden="true" />
+                My courses
+              </Link>
+            </div>
           </Window>
         </div>
       )}
