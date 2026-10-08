@@ -30,6 +30,7 @@ import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
+import WalletPage from './pages/advising/WalletPage.jsx';
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -348,6 +349,14 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <StudentPreferencesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/wallet"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <WalletPage />
           </RequireRole>
         }
       />
