@@ -245,6 +245,7 @@ async function getStudentDetail(req, res) {
   const student = await User.findOne({ _id: id, role: { $in: STUDENT_ROLES } })
     .select("-password -passwordResetOTP")
     .populate("assignedAdvisor", "fullName gucEmail")
+    .populate("advisorHistory.advisor", "fullName gucEmail")
     .lean();
   if (!student) throw httpError(404, "Student not found");
   if (req.user.role === "Advisor" && student.role !== "AdvisingStudent") {
@@ -260,6 +261,13 @@ async function getStudentDetail(req, res) {
     advisingReason: student.advisingReason || null,
     academicTerm: workflow.academicTerm,
     createdAt: student.createdAt,
+    // req 14 follow-up: so the Assign-advisor page's history table has data on
+    // page open, not only after the coordinator makes a change this visit.
+    advisorHistory: (student.advisorHistory || []).map((entry) => ({
+      advisor: entry.advisor ? { id: entry.advisor._id, fullName: entry.advisor.fullName, gucEmail: entry.advisor.gucEmail } : null,
+      assignedAt: entry.assignedAt,
+      unassignedAt: entry.unassignedAt || null,
+    })),
   };
   res.json({ success: true, data: detail, error: null });
 }
@@ -442,6 +450,8 @@ async function assignAdvisor(req, res) {
   student.assignedAdvisor = advisor._id;
   student.advisorHistory = history;
   await student.save();
+  // Same shape as getStudentDetail's advisorHistory (req 14 follow-up).
+  await student.populate("advisorHistory.advisor", "fullName gucEmail");
 
   res.json({
     success: true,
@@ -458,7 +468,7 @@ async function assignAdvisor(req, res) {
         },
       },
       advisorHistory: student.advisorHistory.map((entry) => ({
-        advisor: entry.advisor,
+        advisor: entry.advisor ? { id: entry.advisor._id, fullName: entry.advisor.fullName, gucEmail: entry.advisor.gucEmail } : null,
         assignedAt: entry.assignedAt,
         unassignedAt: entry.unassignedAt || null,
       })),
