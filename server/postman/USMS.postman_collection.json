@@ -11908,6 +11908,291 @@
               }
             }
           ]
+        },
+        {
+          "name": "Eligible swap groups (req 34)",
+          "description": "Normal Student only, for their own id. GET /normalSchedules/:studentId/swap-eligible-groups[?academicTermId=] (default: the current term) lists, for a whole-schedule swap, the other standard schedule groups of the same term and major whose course codes are exactly the student's (no extra or missing subject). CS and DMET groups never match each other; the student's own group is left out. 200 -> { academicTerm, currentGroup: { groupNumber, courseCodes }, groups: [{ groupNumber (tutorial number), lectureGroups, courses: [{ course, groups, slots }], totalCreditHours, weekly }] }. Seed example: normalEmail = malak.tarek.test@student.guc.edu.eg (CS semester 3, tutorial 1) sees tutorial 2. Run in order.",
+          "item": [
+            {
+              "name": "Log in as NormalStudent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a NormalStudent session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get my id from my profile",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set(\"normalStudentId\", pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "Saves the logged-in student's id in normalStudentId."
+              }
+            },
+            {
+              "name": "My eligible swap groups (req 34)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test(\"Lists groups\", () => pm.expect(d.groups).to.be.an(\"array\"));",
+                      "pm.test(\"Not my own group\", () => pm.expect(d.groups.every((g) => g.groupNumber !== d.currentGroup.groupNumber)).to.eql(true));",
+                      "pm.test(\"Exactly my subjects\", () => pm.expect(d.groups.every((g) => [...new Set(g.courses.map((c) => c.course.courseCode))].sort().join(\"|\") === d.currentGroup.courseCodes.join(\"|\"))).to.eql(true));",
+                      "pm.test(\"Each has its full week\", () => pm.expect(d.groups.every((g) => Object.keys(g.weekly).length === 7 && g.courses.every((c) => c.slots.every((s) => s.day && s.startTime && s.room)))).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/{{normalStudentId}}/swap-eligible-groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "{{normalStudentId}}",
+                    "swap-eligible-groups"
+                  ]
+                },
+                "description": "200: each group with its number and its complete weekly lecture, tutorial and lab schedule."
+              }
+            },
+            {
+              "name": "Another student's groups -> 403 (req 34)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/0123456789abcdef01234567/swap-eligible-groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "0123456789abcdef01234567",
+                    "swap-eligible-groups"
+                  ]
+                },
+                "description": "403: a student only sees swap groups for their own schedule."
+              }
+            },
+            {
+              "name": "Malformed id -> 400 (req 34)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/not-an-id/swap-eligible-groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "not-an-id",
+                    "swap-eligible-groups"
+                  ]
+                },
+                "description": "400 Invalid studentId."
+              }
+            },
+            {
+              "name": "Unknown term -> 404 (req 34)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/{{normalStudentId}}/swap-eligible-groups?academicTermId=000000000000000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "{{normalStudentId}}",
+                    "swap-eligible-groups"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "000000000000000000000000"
+                    }
+                  ]
+                },
+                "description": "404: that academic term doesn't exist."
+              }
+            },
+            {
+              "name": "Log in as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Advisor session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Advisor asks -> 403 (req 34)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/{{normalStudentId}}/swap-eligible-groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "{{normalStudentId}}",
+                    "swap-eligible-groups"
+                  ]
+                },
+                "description": "403: only Normal Students use the whole-schedule swap."
+              }
+            }
+          ]
         }
       ]
     },
@@ -12197,7 +12482,6 @@
                 "description": "Starts an Administrator session and saves its user id as myUserId. The seed gives the Administrator 2 notifications."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12229,7 +12513,6 @@
                 "description": "200: only the logged-in user's notifications, newest first. Saves the first unread one (or the first one) as notificationId."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12266,7 +12549,6 @@
                 "description": "200 with the notification, isRead true. No body needed."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12299,7 +12581,6 @@
                 "description": "200: marking an already-read notification is harmless."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12331,7 +12612,6 @@
                 "description": "200: the notification marked above now has isRead true."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12367,7 +12647,6 @@
                 "description": "200 with { markedAsRead: <how many were unread> }."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12400,7 +12679,6 @@
                 "description": "200 with markedAsRead 0: nothing was left unread."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12432,7 +12710,6 @@
                 "description": "200: every notification of this user now has isRead true."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12468,7 +12745,6 @@
                 "description": "400: Invalid notification id."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12502,7 +12778,6 @@
                 "description": "404: no notification has this id."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12549,7 +12824,6 @@
                 "description": "Starts a Coordinator session (saves myUserId). The seed gives the Coordinator 4 notifications."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12581,7 +12855,6 @@
                 "description": "200: only the Coordinator's own notifications."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12616,7 +12889,6 @@
                 "description": "403: notificationId belongs to the Administrator (saved above)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12663,7 +12935,6 @@
                 "description": "Starts a NormalStudent session (saves myUserId)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12695,7 +12966,6 @@
                 "description": "200: only this user's own notifications (may be empty, depending on the account)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12743,7 +13013,6 @@
                 "description": "Starts a AdvisingStudent session (saves myUserId)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12775,7 +13044,6 @@
                 "description": "200: only this user's own notifications (may be empty, depending on the account)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12823,7 +13091,6 @@
                 "description": "Starts a Advisor session (saves myUserId)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12855,7 +13122,6 @@
                 "description": "200: only this user's own notifications (may be empty, depending on the account)."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12889,7 +13155,6 @@
                 "description": "401: cookies are disabled for this request, so there is no session."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12925,7 +13190,6 @@
                 "description": "401: no session."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
@@ -12961,7 +13225,6 @@
                 "description": "401: no session."
               },
               "event": [
-
                 {
                   "listen": "test",
                   "script": {
