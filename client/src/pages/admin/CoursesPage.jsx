@@ -178,7 +178,6 @@ export default function CoursesPage() {
   return (
     <Shell
       path={['ADMINISTRATOR', 'COURSE_CATALOGUE']}
-      backTo="/"
       tip="Search or filter the catalogue, then open a course to see, edit or delete it."
       keybar={[
         { label: 'RESULTS', value: loadFailed ? 'Not loaded' : `${shown.length} of ${courses.length} courses` },

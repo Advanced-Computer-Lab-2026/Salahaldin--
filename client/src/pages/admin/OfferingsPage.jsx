@@ -264,7 +264,6 @@ export default function OfferingsPage() {
   return (
     <Shell
       path={['ADMINISTRATOR', 'OFFERINGS']}
-      backTo="/"
       tip={
         selecting
           ? 'Tick the offerings, then publish or unpublish them. Only published offerings can be scheduled.'
