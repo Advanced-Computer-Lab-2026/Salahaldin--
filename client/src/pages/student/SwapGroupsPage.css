@@ -1,0 +1,27 @@
+/* Group swap (req 34). Only theme tokens and existing theme classes. */
+.sg-details {
+  gap: 16px;
+}
+
+.sg-details-head {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.sg-details-head .h2:focus,
+.sg-details-head .h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+@media (max-width: 1100px) {
+  .sg-table {
+    overflow-x: auto;
+  }
+
+  .sg-table .th,
+  .sg-table .tr {
+    min-width: 640px;
+  }
+}

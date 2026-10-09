@@ -12,10 +12,18 @@ import { api } from './api.js';
  *                 slots: [{ slotId, type, groupNumber, day, startTime, endTime, room }] }],
  *     totalCreditHours, weekly }
  *   404 "No schedule available" when there is none the viewer may see (incomplete drafts look the same).
+ *
+ * GET /api/normalSchedules/:studentId/swap-eligible-groups   (req 34, Normal Student: own only)
+ *   { academicTerm, currentGroup: { groupNumber, courseCodes }, groups: [{ _id, groupNumber, lectureGroups,
+ *     courses: [{ course, groups, slots }], totalCreditHours, weekly }] }
+ *   only the other groups of the same term and major whose course codes are exactly the student's.
+ *   404 when the student has no schedule in the term yet.
  */
 const termQuery = (academicTermId) => (academicTermId ? `?academicTermId=${encodeURIComponent(academicTermId)}` : '');
 
 export const schedulesApi = {
   normal: (studentId, academicTermId, options) => api.get(`/normalSchedules/${studentId}${termQuery(academicTermId)}`, options),
-  advising: (studentId, academicTermId, options) => api.get(`/advisingSchedules/${studentId}${termQuery(academicTermId)}`, options)
+  advising: (studentId, academicTermId, options) => api.get(`/advisingSchedules/${studentId}${termQuery(academicTermId)}`, options),
+  swapGroups: (studentId, academicTermId, options) =>
+    api.get(`/normalSchedules/${studentId}/swap-eligible-groups${termQuery(academicTermId)}`, options)
 };
