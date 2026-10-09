@@ -279,7 +279,7 @@ export default function StudentsDirectoryPage() {
               {(options?.advisors || []).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.fullName}
-                  {a.inAdvisingSystem ? '' : ' (not in advising system)'}
+                  {a.inAdvisingSystem ? '' : ' (not in the system)'}
                 </option>
               ))}
             </SelectField>

@@ -183,7 +183,7 @@ function StudentDetail({ student, assignTo }) {
               <span className={`chip ${student.academicStanding === 'Probation' ? 'red' : 'green'}`}>{student.academicStanding || '—'}</span>
             </dd>
             <dt>GPA</dt>
-            <dd>{student.gpa ?? '—'}</dd>
+            <dd>{student.gpa != null && Number.isFinite(Number(student.gpa)) ? Number(student.gpa).toFixed(2) : '—'}</dd>
             <dt>Completed</dt>
             <dd>{student.completedHours !== null ? `${student.completedHours} credit hours` : '—'}</dd>
           </dl>

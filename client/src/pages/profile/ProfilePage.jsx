@@ -50,7 +50,7 @@ function StudentDetails({ profile }) {
           </dd>
           {isAdvising && (
             <>
-              <dt>Advisor</dt>
+              <dt>My advisor</dt>
               <dd>
                 {profile.assignedAdvisor ? (
                   <>
@@ -137,6 +137,8 @@ export default function ProfilePage() {
             key={t.key}
             type="button"
             role="tab"
+            id={`profile-tab-${t.key}`}
+            aria-controls="profile-panel"
             className={`tab ${tab === t.key ? 'on' : ''}`.trim()}
             aria-selected={tab === t.key}
             onClick={() => openTab(t.key)}
@@ -147,7 +149,7 @@ export default function ProfilePage() {
           </button>
         ))}
       </div>
-
+      <div className="col" style={{ gap: 20 }} role="tabpanel" id="profile-panel" aria-labelledby={`profile-tab-${tab}`}>
       {tab === 'alerts' && <AlertsPanel />}
 
       {tab === 'profile' && profile.status === 'error' && (
@@ -193,6 +195,7 @@ export default function ProfilePage() {
           {isStudent && <StudentDetails profile={data} />}
         </>
       )}
+      </div>  
     </Shell>
   );
 }

@@ -142,8 +142,8 @@ export default function AlertsPanel() {
                   : `${notifications.length} ${notifications.length === 1 ? 'notification' : 'notifications'} · ${unreadCount} unread`}
               </span>
               <span className="sp" />
-              {list.status === 'ready' && unreadCount === 0 && notifications.length > 0 && (
-                <span className="help">Everything is already read.</span>
+              {list.status === 'ready' && unreadCount === 0 && (
+                <span className="help">{notifications.length > 0 ? 'Everything is already read.' : 'Nothing to mark yet.'}</span>
               )}
               <button type="button" className="btn pri" onClick={markAllRead} disabled={busyId !== null || unreadCount === 0}>
                 <i className="ic ic-check" aria-hidden="true" />
