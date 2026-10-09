@@ -94,7 +94,6 @@ export default function SwapGroupsPage() {
   return (
     <Shell
       path={['NORMAL_STUDENT', 'GROUP_SWAP']}
-      showBack={false}
       tip="You can swap your whole schedule only with a group that takes exactly your subjects. Select a group to see its week."
       keybar={[
         { label: 'TERM', value: term ? termLabel(term) : '–' },

@@ -432,6 +432,7 @@ export default function AdvisingStudentsPage() {
               {otherAdvisors.map((advisor) => (
                 <option key={advisor.id} value={advisor.id}>
                   {advisor.fullName}
+                  {advisor.inAdvisingSystem ? '' : ' (not in the system)'}
                 </option>
               ))}
             </Field>

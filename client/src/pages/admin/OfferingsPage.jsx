@@ -9,7 +9,7 @@ import Toast from '../../components/ui/Toast.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
-import { PUBLICATION_EFFECT, defaultTerm, seatsLeftByType, slotSummary, sortTerms, statusChip, termLabel } from '../../utils/offerings.js';
+import { PUBLICATION_EFFECT, defaultTerm, seatsLeftByType, slotLeft, slotSummary, sortTerms, statusChip, termLabel } from '../../utils/offerings.js';
 import { readListView, saveListView } from '../../utils/listView.js';
 import './OfferingsPage.css';
 
@@ -17,11 +17,37 @@ const EMPTY_FILTERS = { search: '', status: '', major: '' };
 // Where the list remembers its filters while an offering's details page is open (see utils/listView.js).
 const OFFERINGS_VIEW_KEY = 'usms:offerings-view';
 
+const DEFAULT_SORT = { sortBy: 'code', sortDir: 'asc' };
+
+const SLOT_TYPE_NAMES = ['Lecture', 'Tutorial', 'Lab'];
+
+function fewestSeats(slots = []) {
+  const perType = SLOT_TYPE_NAMES.filter((type) => slots.some((slot) => slot.type === type)).map((type) =>
+    slots.filter((slot) => slot.type === type).reduce((sum, slot) => sum + slotLeft(slot), 0)
+  );
+  return perType.length ? Math.min(...perType) : Infinity;
+}
+
+const byCode = (a, b) => String(a.course?.courseCode).localeCompare(String(b.course?.courseCode));
+
+const SORTERS = {
+  code: byCode,
+  seats: (a, b) => fewestSeats(a.slots) - fewestSeats(b.slots) || byCode(a, b),
+  status: (a, b) => (a.publicationStatus || 'Unpublished').localeCompare(b.publicationStatus || 'Unpublished') || byCode(a, b)
+};
+const keepParts = (text) =>
+  text.split(' · ').map((part, index) => (
+    <span key={part + index}>
+      {index > 0 && ' · '}
+      <span className="offerings-part">{part}</span>
+    </span>
+  ));
 const TABLE_COLUMNS = [
   {
     key: 'course',
     header: 'Course',
     width: 'minmax(0,1.6fr)',
+    sortKey: 'code',
     render: (o) => (
       <>
         {o.course?.courseCode || '—'}
@@ -36,12 +62,13 @@ const TABLE_COLUMNS = [
     width: 'minmax(0,1.2fr)',
     render: (o) => (o.instructors?.length ? o.instructors.join(', ') : <span className="mut">Not set</span>)
   },
-  { key: 'slots', header: 'Slots', width: 'minmax(0,1fr)', render: (o) => slotSummary(o.slots) },
-  { key: 'seats', header: 'Seats left', width: 'minmax(0,1fr)', render: (o) => seatsLeftByType(o.slots) },
+  { key: 'slots', header: 'Slots', width: 'minmax(0,1fr)', render: (o) => keepParts(slotSummary(o.slots)) },
+  { key: 'seats', header: 'Seats left', width: 'minmax(0,1fr)', sortKey: 'seats', render: (o) => keepParts(seatsLeftByType(o.slots)) },
   {
     key: 'status',
     header: 'Status',
     width: '160px',
+    sortKey: 'status',
     render: (o) => <span className={statusChip(o.publicationStatus)}>{o.publicationStatus || 'Unpublished'}</span>
   }
 ];
@@ -89,6 +116,7 @@ export default function OfferingsPage() {
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [list, setList] = useState({ status: 'idle', data: [], error: '' });
   const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...saved.filters }));
+  const [sort, setSort] = useState(() => (saved.sort && SORTERS[saved.sort.sortBy] ? saved.sort : DEFAULT_SORT));
   const [reloadKey, setReloadKey] = useState(0);
   // req 27: picking offerings to publish or unpublish, the confirmation, and the result of the last run.
   const [selecting, setSelecting] = useState(false);
@@ -152,7 +180,7 @@ export default function OfferingsPage() {
     setSearchParams(id ? { term: id } : {});
   };
   const openOffering = (offering) => {
-    saveListView(OFFERINGS_VIEW_KEY, { filters, lastOpened: offering._id });
+    saveListView(OFFERINGS_VIEW_KEY, { filters, sort, lastOpened: offering._id });
     navigate(`/admin/offerings/${offering._id}`);
   };
 
@@ -173,8 +201,11 @@ export default function OfferingsPage() {
         const text = [o.course?.courseCode, o.course?.courseName, ...(o.instructors || [])].join(' ').toLowerCase();
         return text.includes(query);
       })
-      .sort((a, b) => String(a.course?.courseCode).localeCompare(String(b.course?.courseCode)));
-  }, [offerings, filters]);
+      .sort((a, b) => (sort.sortDir === 'asc' ? 1 : -1) * SORTERS[sort.sortBy](a, b));
+  }, [offerings, filters, sort]);
+
+  const toggleSort = (key) =>
+    setSort((prev) => ({ sortBy: key, sortDir: prev.sortBy === key && prev.sortDir === 'asc' ? 'desc' : 'asc' }));
 
   const activeFilters = [
     filters.search.trim() && `Search: ${filters.search.trim()}`,
@@ -264,7 +295,6 @@ export default function OfferingsPage() {
   return (
     <Shell
       path={['ADMINISTRATOR', 'OFFERINGS']}
-      backTo="/"
       tip={
         selecting
           ? 'Tick the offerings, then publish or unpublish them. Only published offerings can be scheduled.'
@@ -352,7 +382,7 @@ export default function OfferingsPage() {
         bodyClassName="win-b col"
         footer={
           <>
-            <span className="mut" aria-live="polite">
+            <span className="mut offerings-count" aria-live="polite">
               {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'offering' : 'offerings'}`}
               {hasFilters && !isLoading && !loadFailed && ` (of ${offerings.length})`}
               {selecting && ` · ${picked.size} ticked`}
@@ -429,6 +459,8 @@ export default function OfferingsPage() {
             getRowKey={(o) => o._id}
             onRowClick={selecting ? undefined : openOffering}
             getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
+            sort={sort}
+            onSort={toggleSort}
             loading={isLoading}
             emptyTitle={hasFilters ? 'No matches' : 'No offerings'}
             emptyMessage={

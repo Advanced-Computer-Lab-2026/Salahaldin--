@@ -7,19 +7,8 @@
   gap: 12px 16px;
 }
 
-.tbl .tr .chip {
+.students-table .tr .chip {
   white-space: normal;
-}
-
-@media (max-width: 1100px) {
-  .tbl {
-    overflow-x: auto;
-  }
-
-  .tbl .th,
-  .tbl .tr {
-    min-width: 1040px;
-  }
 }
 
 .students-search {

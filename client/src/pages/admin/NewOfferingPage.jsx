@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { coursesApi, offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { DAYS, MAJORS, PERIODS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel, wrongSeason } from '../../utils/offerings.js';
 import './NewOfferingPage.css';
@@ -602,9 +603,10 @@ export default function NewOfferingPage() {
       : isEdit && saved.status === 'error'
         ? 'This offering could not be loaded.'
         : 'Loading the terms and the course catalogue…';
-
+  const unsaved = useUnsavedChanges(form, 'this offering');
   return (
     <Shell
+      onBack={unsaved.guard} 
       path={['ADMINISTRATOR', 'OFFERINGS', isEdit ? 'EDIT_OFFERING' : 'NEW_OFFERING']}
       backTo={backTo}
       tip={
@@ -650,7 +652,7 @@ export default function NewOfferingPage() {
           </p>
         </Window>
       ) : (
-      <form className="col nof-form" onSubmit={handleSubmit} noValidate aria-label={isEdit ? 'Edit offering' : 'New offering'}>
+       <form className="col nof-form" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit offering' : 'New offering'}>
         <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
 
         <Window title="Offering" icon="book">
@@ -683,8 +685,6 @@ export default function NewOfferingPage() {
                 help={
                   isEdit
                     ? `${selectedCourse ? `${selectedCourse.courseName} · ` : ''}The term and course of an offering can't change.`
-                    : seasonMismatch
-                    ? `${selectedCourse.courseCode} is a ${selectedCourse.offeringSeason.join(' and ')} course, so it can't be offered in ${selectedTerm.season}.`
                     : selectedCourse
                       ? `${selectedCourse.courseName} · ${selectedCourse.creditHours ?? '?'} credit hours`
                       : existing.status === 'error'
@@ -705,7 +705,15 @@ export default function NewOfferingPage() {
                 ))}
               </Field>
             </div>
-
+            {!isEdit && seasonMismatch && (
+              <div className="alert warn" role="status">
+                <i className="ic ic-warn" aria-hidden="true" />
+                <span>
+                  {selectedCourse.courseCode} is a {selectedCourse.offeringSeason.join(' and ')} course, so it can&apos;t be offered in {selectedTerm.season}. Pick
+                  another course or term.
+                </span>
+              </div>
+            )}
             <div className="g2 nof-grid">
               <Field
                 id="nof-instructors"
@@ -952,7 +960,7 @@ export default function NewOfferingPage() {
         </Window>
 
         <div className="row wrap nof-actions">
-          <Link className="btn" to={backTo}>
+          <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
             Cancel
           </Link>
           <span className="sp" />
@@ -965,6 +973,7 @@ export default function NewOfferingPage() {
         </div>
       </form>
       )}
+      {unsaved.dialog}
     </Shell>
   );
 }

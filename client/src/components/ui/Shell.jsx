@@ -1,4 +1,5 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { NAVIGATION, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
@@ -8,6 +9,7 @@ export default function Shell({
   path = [],
   showBack = true,
   backTo,
+  onBack,
   tip,
   ticker,
   term = 'WINTER 2026',
@@ -33,7 +35,11 @@ export default function Shell({
     navigate('/login', { replace: true });
   };
 
-  const handleBack = () => (backTo ? navigate(backTo) : navigate(-1));
+  const location = useLocation();
+  const [openedDirectly] = useState(location.key === 'default');
+  const canGoBack = Boolean(backTo) || !openedDirectly;
+  const goBack = () => (backTo ? navigate(backTo) : navigate(-1));
+  const handleBack = () => (onBack ? onBack(goBack) : goBack());
 
   return (
     <div className="app">
@@ -89,7 +95,7 @@ export default function Shell({
 
       <main className="main">
         <div className="crumb">
-          {showBack && (
+          {showBack && canGoBack && (
             <button type="button" className="btn" onClick={handleBack}>
               <i className="ic ic-left" aria-hidden="true" />
               Back

@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { templatesApi } from '../../services/templatesApi.js';
@@ -375,9 +376,10 @@ export default function NewTemplatePage() {
     : undefined;
   const backTo = termId ? `/coordinator/templates?term=${termId}` : '/coordinator/templates';
   const groupReady = ready && isWholeNumber(form.groupNumber) && ctx.groupNumber >= 1;
-
+  const unsaved = useUnsavedChanges({ termId, form, selected, chosen }, 'this template');
   return (
     <Shell
+      onBack={unsaved.guard}
       path={['COORDINATOR', 'SCHEDULE_TEMPLATES', isEdit ? 'EDIT_TEMPLATE' : 'NEW_TEMPLATE']}
       backTo={backTo}
       tip={
@@ -401,7 +403,11 @@ export default function NewTemplatePage() {
         actions={
           isEdit &&
           saved.status === 'ready' && (
-            <Link className="btn blue" to={`/coordinator/templates/${templateId}/students`}>
+            <Link
+              className="btn blue"
+              to={`/coordinator/templates/${templateId}/students`}
+              onClick={unsaved.guardLink(() => navigate(`/coordinator/templates/${templateId}/students`))}
+            >
               <i className="ic ic-user" aria-hidden="true" />
               Assign students
             </Link>
@@ -439,7 +445,7 @@ export default function NewTemplatePage() {
           </Link>
         </div>
       ) : (
-        <form className="col tpl-form" onSubmit={handleSubmit} noValidate aria-label={isEdit ? 'Edit schedule template' : 'New schedule template'}>
+        <form className="col tpl-form" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit schedule template' : 'New schedule template'}>
           <Window title="Study group" icon="user">
             <div className="g4 tpl-grid">
               <Field
@@ -632,7 +638,7 @@ export default function NewTemplatePage() {
               <i className="ic ic-disk" aria-hidden="true" />
               {isEdit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create template'}
             </button>
-            <Link className="btn" to={backTo}>
+            <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
               Cancel
             </Link>
             {blocked && !loadError && <span className="mut">{isEdit ? 'Loading the template…' : 'Loading the term…'}</span>}
@@ -640,6 +646,7 @@ export default function NewTemplatePage() {
           </div>
         </form>
       )}
+      {unsaved.dialog}
     </Shell>
   );
 }

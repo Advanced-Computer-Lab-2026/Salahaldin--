@@ -39,9 +39,14 @@
   min-height: 0;
 }
 
+.as-table .tr .chip {
+  white-space: normal;
+  text-align: left;
+}
+
 @media (max-width: 860px) {
   .as-table .th,
   .as-table .tr {
-    min-width: 560px;
+    min-width: 760px;
   }
 }

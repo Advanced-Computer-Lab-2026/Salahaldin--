@@ -218,7 +218,8 @@ export default function WeeklySchedulePage() {
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col" style={{ gap: 8 }}>
             <b className="px">Could not get the PDF</b>
-            <span>{pdf.error} Your schedule below is still correct.</span>
+            <span>{pdf.error}</span>
+            <span>Your schedule below is still correct.</span>
           </div>
         </div>
       )}
