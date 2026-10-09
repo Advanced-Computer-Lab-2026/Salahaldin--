@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { formatDate } from '../../utils/formatDate.js';
 import {
@@ -179,9 +180,11 @@ export default function TermFormPage() {
   const notFound = isEdit && terms.status === 'ready' && !saved;
   const loading = isEdit && terms.status === 'loading';
   const loadFailed = isEdit && terms.status === 'error';
+  const unsaved = useUnsavedChanges(form, 'this term');
 
   return (
     <Shell
+      onBack={unsaved.guard}
       path={['ADMINISTRATOR', 'ACADEMIC_TERMS', isEdit ? 'EDIT_TERM' : 'NEW_TERM']}
       backTo="/admin/terms"
       tip={
@@ -238,7 +241,7 @@ export default function TermFormPage() {
           </Link>
         </div>
       ) : (
-        <form className="col tf-form" onSubmit={handleSubmit} noValidate aria-label={isEdit ? 'Edit term' : 'New term'}>
+        <form className="col tf-form" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit term' : 'New term'}>
           <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
 
           <Window title="Term" icon="clock">
@@ -296,7 +299,7 @@ export default function TermFormPage() {
           ))}
 
           <div className="row wrap tf-actions">
-            <Link className="btn" to="/admin/terms">
+            <Link className="btn" to="/admin/terms" onClick={unsaved.guardLink(() => navigate('/admin/terms'))}>
               Cancel
             </Link>
             <span className="sp" />
@@ -308,6 +311,7 @@ export default function TermFormPage() {
           </div>
         </form>
       )}
+      {unsaved.dialog}
     </Shell>
   );
 }

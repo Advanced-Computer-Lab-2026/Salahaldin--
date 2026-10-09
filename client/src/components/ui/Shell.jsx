@@ -9,6 +9,7 @@ export default function Shell({
   path = [],
   showBack = true,
   backTo,
+  onBack,
   tip,
   ticker,
   term = 'WINTER 2026',
@@ -37,7 +38,8 @@ export default function Shell({
   const location = useLocation();
   const [openedDirectly] = useState(location.key === 'default');
   const canGoBack = Boolean(backTo) || !openedDirectly;
-  const handleBack = () => (backTo ? navigate(backTo) : navigate(-1));
+  const goBack = () => (backTo ? navigate(backTo) : navigate(-1));
+  const handleBack = () => (onBack ? onBack(goBack) : goBack());
 
   return (
     <div className="app">

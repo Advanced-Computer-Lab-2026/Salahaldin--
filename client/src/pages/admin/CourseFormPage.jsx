@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { coursesApi } from '../../services/coursesApi.js';
 import {
   COURSE_TYPES,
@@ -296,9 +297,10 @@ export default function CourseFormPage() {
       ? `Will be saved as ${code}.`
       : '2 to 8 letters, then a 3 or 4 digit number, e.g. CSEN 501.';
   const semester = Number(form.recommendedSemester);
-
+  const unsaved = useUnsavedChanges(form, 'this course');
   return (
     <Shell
+      onBack={unsaved.guard}
       path={['ADMINISTRATOR', 'COURSE_CATALOGUE', isEdit ? 'EDIT_COURSE' : 'NEW_COURSE']}
       backTo={backTo}
       tip={
@@ -343,7 +345,7 @@ export default function CourseFormPage() {
           </p>
         </Window>
       ) : (
-        <form className="col cf-form" onSubmit={handleSubmit} noValidate aria-label={isEdit ? 'Edit course' : 'New course'}>
+        <form className="col cf-form" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit course' : 'New course'}>
           <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
 
           <Window title="Course" icon="book">
@@ -532,7 +534,7 @@ export default function CourseFormPage() {
           </Window>
 
           <div className="row wrap cf-actions">
-            <Link className="btn" to={backTo}>
+            <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
               Cancel
             </Link>
             <span className="sp" />
@@ -545,6 +547,7 @@ export default function CourseFormPage() {
           </div>
         </form>
       )}
+      {unsaved.dialog}
     </Shell>
   );
 }
