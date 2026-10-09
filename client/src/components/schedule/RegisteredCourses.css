@@ -1,0 +1,37 @@
+/* Registered courses (req 32) and course details (req 33), part of the My schedule page.
+   Only theme tokens and existing theme classes. */
+.mc-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+}
+
+.mc-total b {
+  font-size: 24px;
+}
+
+@media (max-width: 860px) {
+  .mc-table .th,
+  .mc-table .tr {
+    min-width: 480px;
+  }
+}
+
+/* Course details (req 33). */
+.mc-details {
+  gap: 16px;
+}
+
+.mc-details-head {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.mc-details-head .h2:focus,
+.mc-details-head .h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
