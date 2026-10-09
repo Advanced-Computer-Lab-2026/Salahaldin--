@@ -24,6 +24,7 @@ import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
+import SwapGroupsPage from './pages/student/SwapGroupsPage.jsx';
 import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
 import OverviewPage from './pages/advising/OverviewPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
@@ -328,6 +329,15 @@ export default function App() {
         element={
           <RequireRole roles={['normalStudent']}>
             <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      {/* req 34: groups a normal student can swap their whole schedule with */}
+      <Route
+        path="/student/swap"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <SwapGroupsPage />
           </RequireRole>
         }
       />
