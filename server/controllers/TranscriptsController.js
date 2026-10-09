@@ -33,7 +33,7 @@ async function authorizedStudent(req, staffOnly = false) {
   if (!staff && (staffOnly || req.user.role !== "AdvisingStudent" || String(req.user._id) !== id.toLowerCase())) {
     fail(403, "Not authorized to access this student's records");
   }
-  const student = await User.findById(id).select("fullName studentId role major gpa completedHours currentSemester assignedAdvisor")
+  const student = await User.findById(id).select("fullName gucEmail studentId role major gpa completedHours currentSemester assignedAdvisor")
     .populate({ path: "assignedAdvisor", select: "fullName gucEmail" }).lean();
   if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
   return student;
@@ -51,6 +51,14 @@ async function getAcademicHistory(req, res) {
   const student = await authorizedStudent(req);
   const data = await AcademicHistoryService.buildHistory(student);
   res.json({ success: true, data, error: null });
+}
+
+// GET /api/transcripts/:studentId/years — req 55 follow-up — The academic years this student
+// has transcript records for, without needing to guess one first (or fall back to req 54).
+async function getAttendedYears(req, res) {
+  const student = await authorizedStudent(req);
+  const years = await AcademicRecordsService.attendedYears(student._id);
+  res.json({ success: true, data: { studentId: student._id, attendedYears: years }, error: null });
 }
 
 // GET /api/transcripts/:studentId/:year — req 55 — One attended academic year's results.
@@ -94,6 +102,7 @@ async function getMandatoryCourseCandidates(req, res) {
 module.exports = {
   getMandatoryCourseCandidates,
   getAcademicHistory,
+  getAttendedYears,
   getTranscriptForYear,
   downloadTranscript,
 };

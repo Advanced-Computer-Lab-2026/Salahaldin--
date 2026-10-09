@@ -23,6 +23,7 @@ const EmailService = require("../services/EmailService");
 const {
   PENDING_REQUEST_TYPES,
   findStudentIdsByPendingRequestType,
+  computePendingRequestTypes,
 } = require("../services/AdvisorDirectoryService");
 
 const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
@@ -80,6 +81,7 @@ function studentRow(student, workflow) {
     workflowStatus: workflow.status,
     blockingStep: workflow.blockingStep,
     lastUpdate: workflow.lastUpdate,
+    groupNumber: workflow.groupNumber ?? null, // req 30 follow-up — current group, Normal Students only.
   };
 }
 
@@ -231,6 +233,40 @@ async function listAdvisors(req, res) {
       isActive: a.isActive !== false,
       inAdvisingSystem: a.inAdvisingSystem === true,
     })),
+    error: null,
+  });
+}
+
+const STAFF_ROLES = ["Advisor", "Coordinator", "Administrator"];
+
+// GET /api/users/staff — req 10 follow-up — List staff accounts (Coordinator/Administrator weren't
+// listable anywhere before; Advisor already has its own list at /advisors, included here too for
+// one unified view). Administrator only, since this exists to find a target for setActiveStatus.
+// Query: role (one of STAFF_ROLES, optional), search (name or email, optional).
+async function listStaff(req, res) {
+  const role = oneOf(param(req, "role"), STAFF_ROLES, "role");
+  const search = param(req, "search");
+
+  const query = { role: role || { $in: STAFF_ROLES } };
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), "i");
+    query.$or = [{ fullName: pattern }, { gucEmail: pattern }];
+  }
+
+  const staff = await User.find(query).select("fullName gucEmail role isActive inAdvisingSystem").sort({ fullName: 1 }).lean();
+  res.json({
+    success: true,
+    data: {
+      staff: staff.map((member) => ({
+        id: member._id,
+        fullName: member.fullName,
+        gucEmail: member.gucEmail,
+        role: member.role,
+        isActive: member.isActive !== false,
+        inAdvisingSystem: member.role === "Advisor" ? member.inAdvisingSystem === true : null,
+      })),
+      total: staff.length,
+    },
     error: null,
   });
 }
@@ -529,10 +565,15 @@ async function listAdvisingStudentsForAdvisor(req, res) {
     .sort({ fullName: 1 })
     .lean();
 
-  const workflow = await WorkflowStatusService.computeForStudents(students);
+  const [workflow, pendingByStudent] = await Promise.all([
+    WorkflowStatusService.computeForStudents(students),
+    computePendingRequestTypes(students.map((s) => s._id)),
+  ]);
   let rows = students.map((student) => ({
     ...studentRow(student, workflow.get(String(student._id))),
     advisingReason: student.advisingReason || null,
+    // req 52 follow-up: which pending-request types apply to this student, as a column, not just a filter.
+    pendingRequestTypes: pendingByStudent.get(String(student._id)) || [],
   }));
   if (scheduleStatus) rows = rows.filter((row) => row.workflowStatus === scheduleStatus);
 
@@ -574,6 +615,7 @@ module.exports = {
   listStudents,
   getStudentFilterOptions,
   listAdvisors,
+  listStaff,
   getStudentDetail,
   setActiveStatus,
   lookupAdvisor,

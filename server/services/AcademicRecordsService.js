@@ -24,13 +24,19 @@ async function readResults(studentId, academicYear) {
   })).sort((a, b) => a.academicYear - b.academicYear || SEASONS.indexOf(a.season) - SEASONS.indexOf(b.season));
 }
 
+// req 55 follow-up: exposed on its own so a caller can learn a student's attended years
+// without first requesting one specific year (readYear 404s if that year has no records).
+async function attendedYears(studentId) {
+  const years = await TranscriptEntry.distinct("academicYear", { student: studentId });
+  return years.filter(Number.isInteger).sort((a, b) => a - b);
+}
+
 async function readYear(student, academicYear) {
   const results = await readResults(student._id, academicYear);
   if (!results.length) throw error(404, "No transcript records for the requested academic year");
-  const years = await TranscriptEntry.distinct("academicYear", { student: student._id });
   return {
     student, academicYear,
-    attendedYears: years.filter(Number.isInteger).sort((a, b) => a - b),
+    attendedYears: await attendedYears(student._id),
     results,
   };
 }
@@ -65,4 +71,4 @@ function classifyResults(results) {
   return { byCourse, passedCourseIds, failedCourses };
 }
 
-module.exports = { readResults, readYear, COURSE_FIELDS, classifyResults };
+module.exports = { readResults, readYear, attendedYears, COURSE_FIELDS, classifyResults };

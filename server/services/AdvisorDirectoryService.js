@@ -32,7 +32,26 @@ async function findStudentIdsByPendingRequestType(type) {
   return requests.map((request) => request.student).filter(Boolean);
 }
 
+// req 52 follow-up: batch version of the above, for listing rather than filtering — one query
+// per request type (same query-count regardless of list size), returning which pending types
+// apply to each of the given students, so the directory can show it as a column.
+async function computePendingRequestTypes(studentIds) {
+  const result = new Map(studentIds.map((id) => [String(id), []]));
+  if (studentIds.length === 0) return result;
+  await Promise.all(
+    Object.entries(PENDING_REQUESTS).map(async ([type, { model, filter }]) => {
+      const requests = await model.find({ ...filter, student: { $in: studentIds } }).select("student").lean();
+      for (const request of requests) {
+        const id = String(request.student);
+        if (result.has(id)) result.get(id).push(type);
+      }
+    })
+  );
+  return result;
+}
+
 module.exports = {
   PENDING_REQUEST_TYPES,
   findStudentIdsByPendingRequestType,
+  computePendingRequestTypes,
 };

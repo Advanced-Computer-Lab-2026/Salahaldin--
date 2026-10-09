@@ -32,6 +32,13 @@ async function getMyNotifications(req, res) {
   res.json({ success: true, data: notifications, error: null });
 }
 
+// GET /api/notifications/mine/unread-count — req 5 follow-up — Just the count, so a page that
+// only needs the badge number doesn't have to load the whole list.
+async function getMyUnreadCount(req, res) {
+  const count = await Notification.countDocuments({ recipient: req.user._id, isRead: false });
+  res.json({ success: true, data: { unreadCount: count }, error: null });
+}
+
 // PATCH /api/notifications/mine/read-all — req 5 — Mark all of mine as read.
 // Returns how many were unread before; calling it again is harmless and returns 0.
 async function markAllRead(req, res) {
@@ -61,6 +68,7 @@ async function markRead(req, res) {
 
 module.exports = {
   getMyNotifications,
+  getMyUnreadCount,
   markAllRead,
   markRead,
 };

@@ -21,7 +21,9 @@
  *
  * Main entry point: computeForStudents(students) does one query per
  * collection for the whole list (no per-student queries) and returns a Map
- * of student _id string -> { status, blockingStep, lastUpdate, academicTerm }.
+ * of student _id string -> { status, blockingStep, lastUpdate, academicTerm,
+ * groupNumber }. groupNumber is the Normal Student's current schedule group
+ * (req 30 follow-up); it is always null for an Advising Student.
  */
 
 const AcademicTerm = require("../models/AcademicTerm");
@@ -193,6 +195,10 @@ async function computeForStudents(students) {
     result.set(id, {
       status,
       blockingStep,
+      // req 30 follow-up: the normal-student schedule's current group, so the directory can warn
+      // who a group reassignment would move. Only meaningful for NormalStudent; schedule is
+      // already fetched above for status, so this is free — no extra query.
+      groupNumber: student.role === "NormalStudent" ? schedule?.groupNumber ?? null : null,
       lastUpdate: new Date(Math.max(...stamps)),
       academicTerm: term ? `${term.season} ${term.year}` : null,
     });

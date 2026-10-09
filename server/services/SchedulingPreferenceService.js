@@ -3,11 +3,21 @@ const SchedulingPreference = require("../models/SchedulingPreference");
 
 function fail(message) { throw Object.assign(new Error(message), { statusCode: 409 }); }
 
+// Egypt has stayed on EET (UTC+2) year-round since its 2023 DST trial ended, so a fixed
+// offset is correct here — no IANA timezone database needed for this one calculation.
+const CAIRO_UTC_OFFSET_MS = 2 * 60 * 60 * 1000;
+
+// Terms store a deadline as midnight UTC of that calendar date (see AcademicTerm.js). The
+// advising deadline is open through the END of that date in Cairo time, not from the instant
+// the UTC-midnight timestamp is reached (which is 2am Cairo time on the deadline day itself).
+function endOfDeadlineDayCairo(deadlineUtcMidnight) {
+  return deadlineUtcMidnight + 24 * 60 * 60 * 1000 - CAIRO_UTC_OFFSET_MS - 1;
+}
+
 function checkDeadline(deadline) {
-  // TODO: awaiting tasks 16/17 — term owners must persist a valid advisingDeadline.
   const timestamp = deadline == null ? NaN : new Date(deadline).getTime();
   if (!Number.isFinite(timestamp)) fail("The selected term has no valid advising deadline");
-  if (Date.now() >= timestamp) fail("The advising deadline has passed");
+  if (Date.now() > endOfDeadlineDayCairo(timestamp)) fail("The advising deadline has passed");
 }
 
 async function replaceForTerm(filter, data, deadline, projection) {

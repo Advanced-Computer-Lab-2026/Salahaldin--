@@ -27,6 +27,7 @@ router.use(authenticate);
 router.get("/:studentId/mandatory-candidates", authorize("Advisor", "Coordinator"), controller.getMandatoryCourseCandidates); // req 61 — Failed/unattended, not passed or approved for removal; all terms.
 
 router.get("/:studentId", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getAcademicHistory); // req 54 — All attempts; current processed courses; remaining excludes passed/current courses.
+router.get("/:studentId/years", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getAttendedYears); // req 55 follow-up — This student's attended academic years, without needing req 54 first.
 router.get("/:studentId/:year", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getTranscriptForYear); // req 55 — One attended academic year's results.
 router.get("/:studentId/:year/download", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.downloadTranscript); // req 56 — PDF export.
 
