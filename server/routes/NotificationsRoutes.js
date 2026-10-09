@@ -24,6 +24,7 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get("/mine", controller.getMyNotifications); // req 5 — List, newest first.
+router.get("/mine/unread-count", controller.getMyUnreadCount); // req 5 follow-up — Just the unread count, for a lightweight badge.
 router.patch("/mine/read-all", controller.markAllRead); // req 5 — Mark all of mine as read.
 router.patch("/:id/read", controller.markRead); // req 5 — Mark one as read.
 

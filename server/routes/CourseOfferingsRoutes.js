@@ -26,8 +26,8 @@ const router = express.Router();
 router.use(authenticate);
 
 router.post("/", authorize("Administrator"), controller.createOffering); // req 22 — Create an offering with its slots for one term.
-router.get("/", authorize("Administrator", "Coordinator", "Advisor"), controller.listOfferings); // req 23 — List offerings for a term. (Coordinator/Advisor read access added for templates and slot assignment.)
-router.get("/:id", authorize("Administrator", "Coordinator", "Advisor"), controller.getOffering); // req 23 — Full offering detail incl. all slots. (Coordinator/Advisor read access added for req 75-77.)
+router.get("/", authorize("Administrator", "Coordinator", "Advisor", "AdvisingStudent"), controller.listOfferings); // req 23 — List offerings for a term. (Coordinator/Advisor read access added for templates and slot assignment; AdvisingStudent added so the req 57 preferred-groups picker can read published offerings.)
+router.get("/:id", authorize("Administrator", "Coordinator", "Advisor", "AdvisingStudent"), controller.getOffering); // req 23 — Full offering detail incl. all slots. (Coordinator/Advisor read access added for req 75-77; AdvisingStudent for the same reason as above.)
 router.post("/duplicate", authorize("Administrator"), controller.duplicateOfferings); // req 24 — Copy offerings from a source term into a target term as unpublished drafts (never copy enrollment/capacity/history).
 router.patch("/:id", authorize("Administrator"), controller.updateOffering); // req 25 — Update an offering or one of its slots; must not create a clash or drop capacity below assignedCount.
 router.delete("/:id", authorize("Administrator"), controller.deleteOffering); // req 26 — Delete an offering/slot; blocked while students are assigned.

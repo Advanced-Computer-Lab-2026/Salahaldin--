@@ -98,13 +98,19 @@ async function verifyPasswordReset(req, res) {
     err.statusCode = 400;
     throw err;
   }
+  const newPassword = req.body.newPassword;
+  if (typeof newPassword !== "string" || newPassword.length < 8) {
+    const err = new Error("newPassword is required and must be at least 8 characters");
+    err.statusCode = 400;
+    throw err;
+  }
   const user = await User.findOne({ gucEmail });
   if (!user || !user.isActive || !user.passwordResetOTP || !otpservice.checkOtp(Otp, user.passwordResetOTP)) {
     const err = new Error("Invalid User, Invalid OTP or expired");
     err.statusCode = 400;
     throw err;
   }
-  user.password = req.body.newPassword;
+  user.password = newPassword;
   user.passwordResetOTP = undefined;
   await user.save();
   return res.json({ success: true, data: null, error: null });
