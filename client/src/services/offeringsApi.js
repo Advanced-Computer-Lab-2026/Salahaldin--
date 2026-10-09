@@ -27,6 +27,11 @@ import { api } from './api.js';
  *           slots: [{ type, groupNumber, day, startTime, endTime, room, maxCapacity }] (at least one) }
  *   The server sets assignedCount 0 and remainingCapacity = maxCapacity on every slot,
  *   and answers 400/409 with a readable error (e.g. room already used at that time) on a clash.
+ *
+ * PATCH /api/courseOfferings/:id/publish                 (req 27) -> the updated offering (same shape as GET /:id)
+ *   body: { publicationStatus: "Published" | "Unpublished" }. Repeating the current status is a harmless 200.
+ *   409 when unpublishing an offering that a normal student's schedule, an active or processed advising
+ *   schedule, or a standard schedule template uses (the message says which).
  */
 export const termsApi = {
   list: (options) => api.get('/academicTerms', options)
@@ -43,5 +48,7 @@ export const offeringsApi = {
   update: (id, body, options) => api.patch(`/courseOfferings/${id}`, body, options),
   // req 26: delete the whole offering -> { _id, deleted: true }, or one slot -> the updated offering.
   remove: (id, options) => api.delete(`/courseOfferings/${id}`, options),
-  removeSlot: (id, slotId, options) => api.delete(`/courseOfferings/${id}?slotId=${encodeURIComponent(slotId)}`, options)
+  removeSlot: (id, slotId, options) => api.delete(`/courseOfferings/${id}?slotId=${encodeURIComponent(slotId)}`, options),
+  // req 27: publish or unpublish one offering.
+  setPublication: (id, publicationStatus, options) => api.patch(`/courseOfferings/${id}/publish`, { publicationStatus }, options)
 };

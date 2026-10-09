@@ -23,3 +23,8 @@
 .offerings-table .tr .chip {
   white-space: nowrap;
 }
+
+/* req 27: the publish / unpublish buttons. */
+.offerings-bulk {
+  gap: 8px;
+}
