@@ -182,7 +182,8 @@ export default function TranscriptPage() {
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col" style={{ gap: 8 }}>
             <b className="px">Could not download the PDF</b>
-            <span>{download.error} The transcript below is still correct.</span>
+            <span>{download.error}</span>
+            <span>The transcript below is still correct.</span>
           </div>
         </div>
       )}
