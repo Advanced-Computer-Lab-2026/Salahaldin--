@@ -18,6 +18,9 @@ import { api } from './api.js';
  *     courses: [{ course, groups, slots }], totalCreditHours, weekly }] }
  *   only the other groups of the same term and major whose course codes are exactly the student's.
  *   404 when the student has no schedule in the term yet.
+ *
+ * GET /api/{normal|advising}Schedules/:studentId/download?academicTermId=<id>   (req 49, the student's own only)
+ *   -> a PDF file. The term is required. 409 "Only a processed schedule may be downloaded" until it is final.
  */
 const termQuery = (academicTermId) => (academicTermId ? `?academicTermId=${encodeURIComponent(academicTermId)}` : '');
 
@@ -25,5 +28,7 @@ export const schedulesApi = {
   normal: (studentId, academicTermId, options) => api.get(`/normalSchedules/${studentId}${termQuery(academicTermId)}`, options),
   advising: (studentId, academicTermId, options) => api.get(`/advisingSchedules/${studentId}${termQuery(academicTermId)}`, options),
   swapGroups: (studentId, academicTermId, options) =>
-    api.get(`/normalSchedules/${studentId}/swap-eligible-groups${termQuery(academicTermId)}`, options)
+    api.get(`/normalSchedules/${studentId}/swap-eligible-groups${termQuery(academicTermId)}`, options),
+  downloadPdf: (kind, studentId, academicTermId, options) =>
+    api.download(`/${kind === 'advising' ? 'advisingSchedules' : 'normalSchedules'}/${studentId}/download${termQuery(academicTermId)}`, options)
 };

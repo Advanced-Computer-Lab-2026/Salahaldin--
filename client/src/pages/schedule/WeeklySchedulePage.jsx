@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -11,8 +12,9 @@ import { schedulesApi } from '../../services/schedulesApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { DAYS, termLabel } from '../../utils/offerings.js';
+import { saveFile } from '../../utils/saveFile.js';
 
-// "My schedule": one page for req 31-33, all served by the same endpoint.
+// "My schedule": one page for req 31-33 (and req 49's Download / Print for the student's own processed schedule).
 //   req 31: the weekly schedule with course code, course name, and lecture, tutorial and lab times and rooms.
 //   req 32 + 33 (RegisteredCourses): the registered courses with the credit-hour total; a course opens its
 //   lecture, tutorial and lab details.
@@ -111,6 +113,68 @@ export default function WeeklySchedulePage() {
 
   const path = isSelf ? [isAdvising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'MY_SCHEDULE'] : [...(staff?.path || ['STAFF']), 'WEEKLY_SCHEDULE'];
 
+  // req 49: a student may download or print their own schedule once it is processed (isFinal; for normal students
+  // it always is). The server builds the PDF and refuses unprocessed schedules too.
+  const [pdf, setPdf] = useState({ busy: '', error: '' });
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  const canExport = isSelf && schedule.status === 'ready' && data?.isFinal;
+  const fileName = data
+    ? `schedule-${student.data?.studentId || 'student'}-${data.academicTerm.season}-${data.academicTerm.year}.pdf`.toLowerCase()
+    : 'schedule.pdf';
+
+  const fetchPdf = () => schedulesApi.downloadPdf(isAdvising ? 'advising' : 'normal', studentId, data.academicTerm._id);
+
+  const downloadPdf = async () => {
+    setPdf({ busy: 'download', error: '' });
+    try {
+      saveFile(await fetchPdf(), fileName);
+      setPdf({ busy: '', error: '' });
+      setToast(`Your ${term} schedule was downloaded as a PDF.`);
+    } catch (err) {
+      setPdf({ busy: '', error: err.message });
+    }
+  };
+
+  // Print the same PDF: open it in a new tab, whose viewer has a clean Print button (no menus or sidebar).
+  // The tab is opened before the download starts, so pop-up blockers treat it as the user's click.
+  const printPdf = async () => {
+    const tab = window.open('', '_blank');
+    setPdf({ busy: 'print', error: '' });
+    try {
+      const blob = await fetchPdf();
+      if (tab) {
+        const url = URL.createObjectURL(blob);
+        tab.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        setToast('Your schedule opened in a new tab. Use its Print button.');
+      } else {
+        saveFile(blob, fileName);
+        setToast('The new tab was blocked, so the PDF was downloaded instead. Open it to print.');
+      }
+      setPdf({ busy: '', error: '' });
+    } catch (err) {
+      tab?.close();
+      setPdf({ busy: '', error: err.message });
+    }
+  };
+
+  const exportActions = isSelf && schedule.status === 'ready' && (
+    <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}>
+      <div className="row wrap">
+        <button type="button" className="btn" onClick={printPdf} disabled={!canExport || pdf.busy !== ''}>
+          <i className="ic ic-print" aria-hidden="true" />
+          {pdf.busy === 'print' ? 'Opening…' : 'Print'}
+        </button>
+        <button type="button" className="btn pri" onClick={downloadPdf} disabled={!canExport || pdf.busy !== ''}>
+          <i className="ic ic-down" aria-hidden="true" />
+          {pdf.busy === 'download' ? 'Preparing PDF…' : 'Download PDF'}
+        </button>
+      </div>
+      {!canExport && <span className="help">Download and print open once your schedule is processed.</span>}
+    </div>
+  );
+
   return (
     <Shell
       path={path}
@@ -138,15 +202,26 @@ export default function WeeklySchedulePage() {
             : [name, student.data?.studentId, term].filter(Boolean).join(' · ')
         }
         actions={
-          !isSelf &&
-          student.status === 'ready' && (
-            <Link className="btn" to={staff.detailsTo(paramId)}>
-              <i className="ic ic-user" aria-hidden="true" />
-              Student details
-            </Link>
-          )
+          isSelf
+            ? exportActions
+            : student.status === 'ready' && (
+                <Link className="btn" to={staff.detailsTo(paramId)}>
+                  <i className="ic ic-user" aria-hidden="true" />
+                  Student details
+                </Link>
+              )
         }
       />
+
+      {pdf.error && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col" style={{ gap: 8 }}>
+            <b className="px">Could not get the PDF</b>
+            <span>{pdf.error} Your schedule below is still correct.</span>
+          </div>
+        </div>
+      )}
 
       {failed && (
         <div className="alert" role="alert">
@@ -263,6 +338,8 @@ export default function WeeklySchedulePage() {
           <RegisteredCourses schedule={data} isAdvising={isAdvising} />
         </>
       )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }
