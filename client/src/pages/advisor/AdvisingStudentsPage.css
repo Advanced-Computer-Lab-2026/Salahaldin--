@@ -27,6 +27,14 @@
 .tbl .tr .chip.advising-who {
   white-space: nowrap;
 }
+.advising-pending {
+  gap: 6px;
+  align-items: center;
+}
+
+.tbl .tr .advising-pending .chip {
+  white-space: nowrap;
+}
 .advising-search {
   flex: 1 1 320px;
 }

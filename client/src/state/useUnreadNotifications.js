@@ -21,8 +21,8 @@ export function useUnreadNotifications(enabled = true) {
       controller?.abort();
       controller = new AbortController();
       notificationsApi
-        .mine({ signal: controller.signal })
-        .then((list) => setUnread(Array.isArray(list) ? list.filter((n) => !n.isRead).length : 0))
+        .unreadCount({ signal: controller.signal })
+        .then((data) => setUnread(Number.isInteger(data?.unreadCount) ? data.unreadCount : 0))
         // A missing count must never break the page around it.
         .catch(() => {});
     };

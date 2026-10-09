@@ -11,6 +11,7 @@ import { api } from './api.js';
  */
 export const notificationsApi = {
   mine: (options) => api.get('/notifications/mine', options),
+  unreadCount: (options) => api.get('/notifications/mine/unread-count', options),
   markRead: (id, options) => api.patch(`/notifications/${id}/read`, undefined, options),
   markAllRead: (options) => api.patch('/notifications/mine/read-all', undefined, options)
 };

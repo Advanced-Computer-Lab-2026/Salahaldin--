@@ -270,6 +270,7 @@ export default function AdvisingStudentsPage() {
         sortKey: 'workflowStatus',
         render: (student) => {
           const step = splitBlockingStep(student.blockingStep);
+          const pending = [...new Set(Array.isArray(student.pendingRequestTypes) ? student.pendingRequestTypes : [])];
           return (
             <span className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
               <span className={`${statusChipClass(student.workflowStatus)} advising-status`}>{student.workflowStatus}</span>
@@ -277,6 +278,16 @@ export default function AdvisingStudentsPage() {
                 {step.who && <span className={`chip plain advising-who ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
                 <span className={`advising-step ${step.who ? '' : 'mut'}`}>{step.action}</span>
               </span>
+              {pending.length > 0 && (
+                <span className="row wrap advising-pending">
+                  <span className="mut">Pending:</span>
+                  {pending.map((type) => (
+                    <span key={type} className="chip amber">
+                      {type}
+                    </span>
+                  ))}
+                </span>
+              )}
             </span>
           );
         }
