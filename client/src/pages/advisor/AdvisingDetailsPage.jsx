@@ -20,7 +20,8 @@ const VIEWERS = {
     backTo: '/advisor/students',
     historyTo: (id) => `/advisor/students/${id}/history`,
     transcriptTo: (id) => `/advisor/students/${id}/transcript`,
-    preferencesTo: (id) => `/advisor/students/${id}/preferences`
+    preferencesTo: (id) => `/advisor/students/${id}/preferences`,
+    scheduleTo: (id) => `/advisor/students/${id}/schedule`
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
@@ -28,6 +29,7 @@ const VIEWERS = {
     historyTo: (id) => `/coordinator/people/${id}/history`,
     transcriptTo: (id) => `/coordinator/people/${id}/transcript`,
     preferencesTo: (id) => `/coordinator/people/${id}/preferences`,
+    scheduleTo: (id) => `/coordinator/people/${id}/schedule`,
     assignTo: (id) => `/coordinator/people/${id}/advisor`
   }
 };
@@ -200,6 +202,11 @@ export default function AdvisingDetailsPage() {
         actions={
           isReady && (
             <div className="row wrap">
+              {/* req 31: the student's draft, review-ready or processed schedule */}
+              <Link className="btn" to={viewer.scheduleTo(student.id)}>
+                <i className="ic ic-cal" aria-hidden="true" />
+                Weekly schedule
+              </Link>
               <Link className="btn" to={viewer.historyTo(student.id)}>
                 <i className="ic ic-book" aria-hidden="true" />
                 Academic history

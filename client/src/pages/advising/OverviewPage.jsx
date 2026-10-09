@@ -164,10 +164,11 @@ export default function OverviewPage() {
               <dt>Last update</dt>
               <dd>{me.lastUpdate ? formatDateTime(me.lastUpdate) : 'No activity yet'}</dd>
             </dl>
+            {/* req 31-33: the weekly schedule, registered courses and course details (the sidebar has no schedule item). */}
             <div style={{ marginTop: 16 }}>
-              <Link className="btn" to="/advising/courses">
-                <i className="ic ic-book" aria-hidden="true" />
-                My courses
+              <Link className="btn" to="/advising/schedule">
+                <i className="ic ic-cal" aria-hidden="true" />
+                My schedule
               </Link>
             </div>
           </Window>
