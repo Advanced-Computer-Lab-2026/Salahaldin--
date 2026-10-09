@@ -258,4 +258,13 @@ button.tr{cursor:pointer}
   .tbl{overflow-x:auto}
   .th,.tr{min-width:600px}
   .crumb .path{min-width:0}
+  .win-f{flex-wrap:wrap}
+}
+@media (max-width:600px){
+  .menubar{gap:10px;padding:0 12px}
+  .logo{font-size:11px;gap:8px;letter-spacing:0}
+  .menubar > .btn{padding-left:10px;padding-right:10px}
+  .logo .lg{width:20px;height:20px}
+  .crumb{align-items:flex-start}
+  .crumb .path{white-space:normal;overflow-wrap:anywhere}
 }
