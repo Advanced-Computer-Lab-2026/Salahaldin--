@@ -190,10 +190,16 @@ export default function CoursesPage() {
         title="Course catalogue"
         subtitle="Every course in the curriculum, with its credit hours, majors, seasons and prerequisites."
         actions={
-          <Link className="btn pri" to="/admin/courses/new">
-            <i className="ic ic-plus" aria-hidden="true" />
-            New course
-          </Link>
+          <>
+            <Link className="btn" to="/admin/courses/import">
+              <i className="ic ic-file" aria-hidden="true" />
+              Import CSV
+            </Link>
+            <Link className="btn pri" to="/admin/courses/new">
+              <i className="ic ic-plus" aria-hidden="true" />
+              New course
+            </Link>
+          </>
         }
       />
 

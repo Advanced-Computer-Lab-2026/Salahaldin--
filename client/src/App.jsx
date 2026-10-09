@@ -19,6 +19,7 @@ import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
 import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
+import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
@@ -167,6 +168,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <CourseFormPage />
+          </RequireRole>
+        }
+      />
+      {/* req 128: import many catalogue courses from a CSV file */}
+      <Route
+        path="/admin/courses/import"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ImportCoursesPage />
           </RequireRole>
         }
       />

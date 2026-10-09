@@ -22,6 +22,11 @@ import { api } from './api.js';
  *
  * DELETE /api/courses/:id                                (req 21) -> { id, courseCode, courseName }
  *
+ * POST /api/courses/import                               (req 128) -> { created, updated, courses: [same shape as GET] }
+ *   body: { csv: "<the file's text>" }. Header row with courseCode, courseName, creditHours, courseType, facultyMajor,
+ *   recommendedSemester, offeringSeason, prerequisites (any order; ; separates several values in one cell).
+ *   All or nothing: 400 lists every problem as "Row N: ..." and nothing is imported.
+ *
  * Errors: 400 lists every problem in one message. 409 means the course code is already used (create, update)
  * or the course is still used by other records (delete; the message says where).
  */
@@ -30,5 +35,6 @@ export const coursesApi = {
   detail: (id, options) => api.get(`/courses/${id}`, options),
   create: (body, options) => api.post('/courses', body, options),
   update: (id, body, options) => api.patch(`/courses/${id}`, body, options),
-  remove: (id, options) => api.delete(`/courses/${id}`, options)
+  remove: (id, options) => api.delete(`/courses/${id}`, options),
+  importCsv: (csv, options) => api.post('/courses/import', { csv }, options)
 };
