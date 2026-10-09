@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { NAVIGATION, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
+import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
 import Floppy from './Floppy.jsx';
 
 export default function Shell({
@@ -10,12 +11,17 @@ export default function Shell({
   tip,
   ticker,
   term = 'WINTER 2026',
-  unread = 0,
-  navCounts = {},
+  unread: unreadProp,
+  navCounts: pageCounts = {},
   keybar = [],
   children
 }) {
   const { user, logout } = useAuth();
+  // req 5: the bell and "Alerts & profile" show the user's unread notifications on every page,
+  // unless the page passes its own count.
+  const fetchedUnread = useUnreadNotifications(Boolean(user) && unreadProp === undefined);
+  const unread = unreadProp ?? fetchedUnread;
+  const navCounts = { '/profile': unread, ...pageCounts };
   const navigate = useNavigate();
   const roleKey = getRoleKey(user);
   const links = NAVIGATION[roleKey] || [];

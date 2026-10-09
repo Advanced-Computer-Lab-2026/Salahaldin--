@@ -1,17 +1,29 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
+import AlertsPanel from './AlertsPanel.jsx';
 import { api } from '../../services/api.js';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
 import { ROLE_CHIPS, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+import './ProfilePage.css';
 
-// req 4: every role sees their own profile. GET /api/users/me only ever returns the caller's own account,
+// "Alerts & profile" (/profile), for every role, in two tabs. The tab is kept in the URL (?tab=profile).
+// Alerts (req 5, the default because the top-bar bell opens this page): my in-app notifications, marked read here.
+// Profile (req 4): my own profile. GET /api/users/me only ever returns the caller's own account,
 // so this page cannot show anyone else's.
 //   Everyone: full name, GUC email, role.
 //   Students also: student ID, student type, major, current semester, academic standing,
 //   assigned advisor (advising students), and schedule status.
+
+const TABS = [
+  { key: 'alerts', label: 'Alerts', icon: 'bell' },
+  { key: 'profile', label: 'Profile', icon: 'user' }
+];
 
 function RoleChip({ roleKey }) {
   return <span className={`chip ${ROLE_CHIPS[roleKey] || ''}`.trim()}>{ROLE_LABELS[roleKey] || 'Unknown role'}</span>;
@@ -71,11 +83,16 @@ function StudentDetails({ profile }) {
 }
 
 export default function ProfilePage() {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'profile' ? 'profile' : 'alerts';
+  const unread = useUnreadNotifications(Boolean(user));
   const [profile, setProfile] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
 
   // Always load it fresh: status, semester or advisor may have changed since sign-in.
   useEffect(() => {
+    if (tab !== 'profile') return undefined;
     const controller = new AbortController();
     setProfile((prev) => ({ ...prev, status: 'loading', error: '' }));
     api
@@ -86,25 +103,54 @@ export default function ProfilePage() {
         setProfile({ status: 'error', data: null, error: err.message });
       });
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [tab, reloadKey]);
 
   const data = profile.data;
-  const roleKey = getRoleKey(data);
+  const roleKey = getRoleKey(user);
   const isStudent = roleKey === 'normalStudent' || roleKey === 'advisingStudent';
+  const openTab = (key) => setSearchParams(key === 'alerts' ? {} : { tab: key });
 
   return (
+    // No backTo: Back goes one step back in history (some roles' home pages are not built yet).
     <Shell
-      path={[(ROLE_LABELS[roleKey] || 'USER').toUpperCase().replace(/ /g, '_'), 'MY_PROFILE']}
-      backTo="/"
-      tip="This is your own profile. Ask the university administrator if something here is wrong."
+      unread={unread}
+      path={[(ROLE_LABELS[roleKey] || 'USER').toUpperCase().replace(/ /g, '_'), tab === 'alerts' ? 'ALERTS' : 'MY_PROFILE']}
+      tip={
+        tab === 'alerts'
+          ? 'Mark a notification read once you have seen it. The bell at the top shows how many are left.'
+          : 'This is your own profile. Ask the university administrator if something here is wrong.'
+      }
       keybar={[
         { label: 'ROLE', value: ROLE_LABELS[roleKey] || '–' },
-        ...(isStudent && data?.workflowStatus ? [{ label: 'SCHEDULE', value: data.workflowStatus }] : [])
+        { label: 'UNREAD', value: `${unread}` },
+        ...(tab === 'profile' && isStudent && data?.workflowStatus ? [{ label: 'SCHEDULE', value: data.workflowStatus }] : [])
       ]}
     >
-      <PageHead title="My profile" subtitle="Your account details as the university has them." />
+      <PageHead
+        title="Alerts & profile"
+        subtitle={tab === 'alerts' ? 'Your notifications, newest first.' : 'Your account details as the university has them.'}
+      />
 
-      {profile.status === 'error' && (
+      <div className="tabs profile-tabs" role="tablist" aria-label="Alerts and profile">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            className={`tab ${tab === t.key ? 'on' : ''}`.trim()}
+            aria-selected={tab === t.key}
+            onClick={() => openTab(t.key)}
+          >
+            <i className={`ic ic-${t.icon}`} aria-hidden="true" />
+            {t.label}
+            {t.key === 'alerts' && unread > 0 && <span className="n">{unread}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'alerts' && <AlertsPanel />}
+
+      {tab === 'profile' && profile.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col" style={{ gap: 8 }}>
@@ -120,7 +166,7 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {profile.status === 'loading' && (
+      {tab === 'profile' && profile.status === 'loading' && (
         <Window title="Profile" icon="user">
           <p className="px" role="status">
             Loading
@@ -129,23 +175,19 @@ export default function ProfilePage() {
         </Window>
       )}
 
-      {profile.status === 'ready' && (
+      {tab === 'profile' && profile.status === 'ready' && (
         <>
           <Window title="Profile" icon="user">
-            <div className="col" style={{ gap: 16 }}>
-              <div className="row wrap" style={{ gap: 12 }}>
-                <h2 className="h2">{data.fullName}</h2>
-                <RoleChip roleKey={roleKey} />
-              </div>
-              <dl className="dl">
-                <dt>Full name</dt>
-                <dd>{data.fullName}</dd>
-                <dt>GUC email</dt>
-                <dd>{data.gucEmail}</dd>
-                <dt>Role</dt>
-                <dd>{ROLE_LABELS[roleKey] || data.role}</dd>
-              </dl>
-            </div>
+            <dl className="dl">
+              <dt>Full name</dt>
+              <dd>{data.fullName}</dd>
+              <dt>GUC email</dt>
+              <dd>{data.gucEmail}</dd>
+              <dt>Role</dt>
+              <dd>
+                <RoleChip roleKey={getRoleKey(data)} />
+              </dd>
+            </dl>
           </Window>
 
           {isStudent && <StudentDetails profile={data} />}
