@@ -30,6 +30,13 @@ const ACTION_TEXT = {
 };
 const ACTION_CHIP = { assigned: 'green', reassigned: 'amber', refreshed: 'blue', unchanged: '' };
 
+const byStudentId = (a, b) => String(a.studentId).localeCompare(String(b.studentId));
+const STUDENT_SORTERS = {
+  id: byStudentId,
+  name: (a, b) => String(a.fullName).localeCompare(String(b.fullName)) || byStudentId(a, b),
+  group: (a, b) => (a.groupNumber ?? Infinity) - (b.groupNumber ?? Infinity) || byStudentId(a, b)
+};
+
 // Every normal student of one major and semester (active accounts), page by page.
 async function loadCohort(major, semester, signal) {
   const all = [];
@@ -67,6 +74,7 @@ export default function AssignStudentsPage() {
   const [results, setResults] = useState(null);
   const [toast, setToast] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [sort, setSort] = useState({ sortBy: 'id', sortDir: 'asc' });
 
   // The template (its group, term and sessions) and which term is the current one.
   useEffect(() => {
@@ -134,7 +142,11 @@ export default function AssignStudentsPage() {
   const fewest = sessions.length && seats.status === 'ready' ? Math.min(...sessions.map((s) => (s.live ? slotLeft(s.live) : 0))) : null;
 
   const query = search.trim().toLowerCase();
-  const shown = students.data.filter((s) => !query || [s.studentId, s.fullName, s.gucEmail].join(' ').toLowerCase().includes(query));
+  const shown = students.data
+    .filter((s) => !query || [s.studentId, s.fullName, s.gucEmail].join(' ').toLowerCase().includes(query))
+    .sort((a, b) => (sort.sortDir === 'asc' ? 1 : -1) * STUDENT_SORTERS[sort.sortBy](a, b));
+  const toggleSort = (key) =>
+    setSort((prev) => ({ sortBy: key, sortDir: prev.sortBy === key && prev.sortDir === 'asc' ? 'desc' : 'asc' }));
   const allShownSelected = shown.length > 0 && shown.every((s) => selected.has(String(s.id)));
   const count = selected.size;
 
@@ -228,11 +240,12 @@ export default function AssignStudentsPage() {
       width: '64px',
       render: (s) => <Checkbox checked={selected.has(String(s.id))} onChange={() => toggle(String(s.id))} aria-label={`Tick ${s.fullName}`} />
     },
-    { key: 'id', header: 'Student ID', width: '130px', render: (s) => s.studentId || '—' },
+    { key: 'id', header: 'Student ID', width: '130px', sortKey: 'id', render: (s) => s.studentId || '—' },
     {
       key: 'name',
       header: 'Name',
       width: 'minmax(0,1.6fr)',
+      sortKey: 'name',
       render: (s) => (
         <>
           {s.fullName}
@@ -248,10 +261,11 @@ export default function AssignStudentsPage() {
             width: 'minmax(0,1fr)',
             render: (s) => (s.workflowStatus ? <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> : '—')
           },
-         {
+          {
             key: 'group',
             header: 'Current group',
             width: '150px',
+            sortKey: 'group',
             render: (s) =>
               s.groupNumber == null ? (
                 <span className="mut">—</span>
@@ -450,6 +464,8 @@ export default function AssignStudentsPage() {
                 columns={columns}
                 rows={shown}
                 getRowKey={(s) => s.id}
+                sort={sort}
+                onSort={toggleSort}
                 loading={students.status === 'loading'}
                 emptyTitle={query ? 'No matches' : 'No students'}
                 emptyMessage={

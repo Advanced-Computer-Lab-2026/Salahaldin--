@@ -15,8 +15,18 @@ import './TemplatesPage.css';
 
 const EMPTY_FILTERS = { major: '', semester: '' };
 
+const byGroup = (a, b) =>
+  String(a.major).localeCompare(String(b.major)) || (a.semester ?? 0) - (b.semester ?? 0) || (a.groupNumber ?? 0) - (b.groupNumber ?? 0);
+
+const SORTERS = {
+  group: byGroup,
+  hours: (a, b) => (a.totalCreditHours ?? 0) - (b.totalCreditHours ?? 0) || byGroup(a, b),
+  students: (a, b) => (a.assignedStudents ?? 0) - (b.assignedStudents ?? 0) || byGroup(a, b),
+  updated: (a, b) => new Date(a.updatedAt || 0) - new Date(b.updatedAt || 0) || byGroup(a, b)
+};
+
 const TABLE_COLUMNS = [
-  { key: 'group', header: 'Study group', width: 'minmax(0,1.2fr)', render: (t) => templateName(t) },
+  { key: 'group', header: 'Study group', width: 'minmax(0,1.2fr)', sortKey: 'group', render: (t) => templateName(t) },
   {
     key: 'courses',
     header: 'Courses',
@@ -33,9 +43,9 @@ const TABLE_COLUMNS = [
       </>
     )
   },
-  { key: 'hours', header: 'Credit hrs', width: '110px', render: (t) => t.totalCreditHours ?? '—' },
-  { key: 'students', header: 'Students', width: '100px', render: (t) => t.assignedStudents ?? 0 },
-  { key: 'updated', header: 'Updated', width: '130px', render: (t) => (t.updatedAt ? formatDate(t.updatedAt) : '—') }
+  { key: 'hours', header: 'Credit hrs', width: '110px', sortKey: 'hours', render: (t) => t.totalCreditHours ?? '—' },
+  { key: 'students', header: 'Students', width: '100px', sortKey: 'students', render: (t) => t.assignedStudents ?? 0 },
+  { key: 'updated', header: 'Updated', width: '130px', sortKey: 'updated', render: (t) => (t.updatedAt ? formatDate(t.updatedAt) : '—') }
 ];
 
 function ErrorAlert({ title, message, onRetry }) {
@@ -73,6 +83,7 @@ export default function TemplatesPage() {
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [list, setList] = useState({ status: 'idle', data: [], error: '' });
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [sort, setSort] = useState({ sortBy: 'group', sortDir: 'asc' });
   const [reloadKey, setReloadKey] = useState(0);
 
   // Terms for the picker. With no term (or an unknown one) in the URL, open the current term.
@@ -124,9 +135,13 @@ export default function TemplatesPage() {
     () =>
       templates
         .filter((t) => !filters.major || t.major === filters.major)
-        .filter((t) => !filters.semester || t.semester === Number(filters.semester)),
-    [templates, filters]
+        .filter((t) => !filters.semester || t.semester === Number(filters.semester))
+        .sort((a, b) => (sort.sortDir === 'asc' ? 1 : -1) * SORTERS[sort.sortBy](a, b)),
+    [templates, filters, sort]
   );
+
+  const toggleSort = (key) =>
+    setSort((prev) => ({ sortBy: key, sortDir: prev.sortBy === key && prev.sortDir === 'asc' ? 'desc' : 'asc' }));
 
   const activeFilters = [filters.major && `Major: ${filters.major}`, filters.semester && `Semester: ${filters.semester}`].filter(Boolean);
   const hasFilters = activeFilters.length > 0;
@@ -246,6 +261,8 @@ export default function TemplatesPage() {
             selectedKey={createdId}
             onRowClick={(t) => navigate(`/coordinator/templates/${t._id}/edit`)}
             getRowLabel={(t) => `Edit the ${templateName(t)} template`}
+            sort={sort}
+            onSort={toggleSort}
             loading={isLoading}
             emptyTitle={hasFilters ? 'No matches' : 'No templates'}
             emptyMessage={
