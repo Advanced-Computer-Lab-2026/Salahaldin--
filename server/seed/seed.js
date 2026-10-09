@@ -203,6 +203,12 @@ function seasonsFor(code, semester, type) {
   return semester % 2 === 1 ? ["Winter"] : ["Spring"];
 }
 
+// How many separate weekly sessions a declared hour count means: GUC pairs contact hours into
+// sessions two at a time (CSEN 102's 2 lecture hours -> 1 weekly session; MATH 103's 4 -> 2
+// separate weekly sessions, each still its own slot). 0 hours -> 0 sessions; any hours >= 1
+// rounds to at least 1 session (round(1/2) is already 1, so no separate floor is needed).
+const sessionsFor = (hours) => Math.round(hours / 2);
+
 // code -> { _id, courseCode, ..., hours: [L, T, Lab] } (hours are only used to build slots)
 const courses = {};
 for (const [code, name, hours, creditHours, semester, majors, type] of CURRICULUM) {
@@ -421,11 +427,14 @@ function buildOfferings(termKey, season) {
     list.sort((a, b) => a.courseCode.localeCompare(b.courseCode));
     const groups = key === "E" ? ELECTIVE_GROUPS : STUDY_GROUPS;
     const base = cohortBase(key);
-    const lectureCourses = list.filter((c) => c.hours[0] > 0);
+    // A course with several weekly sessions (MATH 103's 2 lecture + 2 tutorial sessions, from its
+    // 4+4 declared hours) appears more than once here — once per session — so it gets that many
+    // distinct cells/slots below, instead of always exactly one regardless of its declared hours.
+    const lectureCourses = list.flatMap((c) => Array(sessionsFor(c.hours[0])).fill(c));
     const items = []; // tutorials and labs, shared out between the study groups
     for (const c of list) {
-      if (c.hours[1] > 0) items.push({ code: c.courseCode, type: "Tutorial" });
-      if (c.hours[2] > 0) items.push({ code: c.courseCode, type: "Lab" });
+      for (let n = 0; n < sessionsFor(c.hours[1]); n += 1) items.push({ code: c.courseCode, type: "Tutorial" });
+      for (let n = 0; n < sessionsFor(c.hours[2]); n += 1) items.push({ code: c.courseCode, type: "Lab" });
     }
     if (lectureCourses.length + items.length > CELLS) throw new Error(`Too many slots for cohort ${key}`);
 
@@ -486,8 +495,12 @@ function groupSlots(offering, group) {
 function slotOptions(offering) {
   if (offering.publicationStatus !== "Published") throw new Error(`${offering.code} is not published`);
   const lectures = offering.slots.filter((s) => s.type === "Lecture");
+  // One option per lecture GROUP, bundling all of that group's weekly sessions together (a
+  // student in lecture group 1 attends every one of group 1's sessions, not just one of them) —
+  // same idea as groupOptions just below, for the tutorial/lab side.
+  const lectureGroups = [...new Set(lectures.map((l) => l.groupNumber))];
   const groups = [...new Set(offering.slots.filter((s) => s.type !== "Lecture").map((s) => s.groupNumber))];
-  const lectureOptions = lectures.length ? lectures.map((l) => [l]) : [[]];
+  const lectureOptions = lectureGroups.length ? lectureGroups.map((g) => lectures.filter((l) => l.groupNumber === g)) : [[]];
   const groupOptions = groups.length ? groups.map((g) => offering.slots.filter((s) => s.type !== "Lecture" && s.groupNumber === g)) : [[]];
   return lectureOptions.flatMap((lecture) => groupOptions.map((groupSet) => [...lecture, ...groupSet]));
 }
