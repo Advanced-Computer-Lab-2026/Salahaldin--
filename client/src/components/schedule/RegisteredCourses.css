@@ -15,7 +15,7 @@
 @media (max-width: 860px) {
   .mc-table .th,
   .mc-table .tr {
-    min-width: 4760px;
+    min-width: 760px;
   }
 }
 
