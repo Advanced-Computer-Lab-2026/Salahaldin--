@@ -219,7 +219,7 @@ export default function OfferingDetailsPage() {
     {
       key: 'actions',
       header: '',
-      width: '104px',
+      width: '128px',
       render: (slot) => {
         const block = slotDeleteBlock(slot, slots.length);
         return (
