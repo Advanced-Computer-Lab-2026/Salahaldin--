@@ -685,8 +685,6 @@ export default function NewOfferingPage() {
                 help={
                   isEdit
                     ? `${selectedCourse ? `${selectedCourse.courseName} · ` : ''}The term and course of an offering can't change.`
-                    : seasonMismatch
-                    ? `${selectedCourse.courseCode} is a ${selectedCourse.offeringSeason.join(' and ')} course, so it can't be offered in ${selectedTerm.season}.`
                     : selectedCourse
                       ? `${selectedCourse.courseName} · ${selectedCourse.creditHours ?? '?'} credit hours`
                       : existing.status === 'error'
@@ -707,7 +705,15 @@ export default function NewOfferingPage() {
                 ))}
               </Field>
             </div>
-
+            {!isEdit && seasonMismatch && (
+              <div className="alert warn" role="status">
+                <i className="ic ic-warn" aria-hidden="true" />
+                <span>
+                  {selectedCourse.courseCode} is a {selectedCourse.offeringSeason.join(' and ')} course, so it can&apos;t be offered in {selectedTerm.season}. Pick
+                  another course or term.
+                </span>
+              </div>
+            )}
             <div className="g2 nof-grid">
               <Field
                 id="nof-instructors"

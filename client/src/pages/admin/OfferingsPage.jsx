@@ -35,7 +35,13 @@ const SORTERS = {
   seats: (a, b) => fewestSeats(a.slots) - fewestSeats(b.slots) || byCode(a, b),
   status: (a, b) => (a.publicationStatus || 'Unpublished').localeCompare(b.publicationStatus || 'Unpublished') || byCode(a, b)
 };
-
+const keepParts = (text) =>
+  text.split(' · ').map((part, index) => (
+    <span key={part + index}>
+      {index > 0 && ' · '}
+      <span className="offerings-part">{part}</span>
+    </span>
+  ));
 const TABLE_COLUMNS = [
   {
     key: 'course',
@@ -56,8 +62,8 @@ const TABLE_COLUMNS = [
     width: 'minmax(0,1.2fr)',
     render: (o) => (o.instructors?.length ? o.instructors.join(', ') : <span className="mut">Not set</span>)
   },
-  { key: 'slots', header: 'Slots', width: 'minmax(0,1fr)', render: (o) => slotSummary(o.slots) },
-  { key: 'seats', header: 'Seats left', width: 'minmax(0,1fr)', sortKey: 'seats', render: (o) => seatsLeftByType(o.slots) },
+  { key: 'slots', header: 'Slots', width: 'minmax(0,1fr)', render: (o) => keepParts(slotSummary(o.slots)) },
+  { key: 'seats', header: 'Seats left', width: 'minmax(0,1fr)', sortKey: 'seats', render: (o) => keepParts(seatsLeftByType(o.slots)) },
   {
     key: 'status',
     header: 'Status',
@@ -376,7 +382,7 @@ export default function OfferingsPage() {
         bodyClassName="win-b col"
         footer={
           <>
-            <span className="mut" aria-live="polite">
+            <span className="mut offerings-count" aria-live="polite">
               {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'offering' : 'offerings'}`}
               {hasFilters && !isLoading && !loadFailed && ` (of ${offerings.length})`}
               {selecting && ` · ${picked.size} ticked`}

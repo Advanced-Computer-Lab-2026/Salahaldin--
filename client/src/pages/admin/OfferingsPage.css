@@ -28,3 +28,12 @@
 .offerings-bulk {
   gap: 8px;
 }
+.offerings-part {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .offerings-count {
+    flex-basis: 100%;
+  }
+}

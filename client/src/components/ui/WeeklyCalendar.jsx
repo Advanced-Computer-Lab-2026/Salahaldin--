@@ -23,9 +23,9 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="row wrap" aria-label="Slot type legend" style={{ gap: 8 }}>
-        <span className="chip blue">LEC lecture</span>
-        <span className="chip amber">TUT tutorial</span>
-        <span className="chip green">LAB lab</span>
+        <span className="chip blue">Lecture</span>
+        <span className="chip amber">Tutorial</span>
+        <span className="chip green">Lab</span>
       </div>
       <div className="cal" role="group" aria-label={label}>
         <div className="h">Time</div>
