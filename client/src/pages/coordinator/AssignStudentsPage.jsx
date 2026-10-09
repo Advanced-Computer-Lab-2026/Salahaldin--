@@ -8,6 +8,7 @@ import Field from '../../components/ui/Field.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { templatesApi } from '../../services/templatesApi.js';
@@ -65,6 +66,7 @@ export default function AssignStudentsPage() {
   const [serverError, setServerError] = useState('');
   const [results, setResults] = useState(null);
   const [toast, setToast] = useState('');
+  const [confirming, setConfirming] = useState(false);
 
   // The template (its group, term and sessions) and which term is the current one.
   useEffect(() => {
@@ -177,7 +179,7 @@ export default function AssignStudentsPage() {
   };
 
   const closeToast = useCallback(() => setToast(''), []);
-  const handleAssign = async () => {
+  const askAssign = () => {
     setServerError('');
     if (count === 0) {
       setServerError('Tick at least one student to assign.');
@@ -189,6 +191,11 @@ export default function AssignStudentsPage() {
       requestAnimationFrame(() => summaryRef.current?.focus());
       return;
     }
+    setConfirming(true);
+  };
+
+  const handleAssign = async () => {
+    setServerError('');
     setSubmitting(true);
     try {
       const data = await templatesApi.assignStudents(templateId, [...selected]);
@@ -196,6 +203,7 @@ export default function AssignStudentsPage() {
       const changed = list.filter((r) => r.action !== 'unchanged').length;
       setResults(list);
       setSelected(new Set());
+      setConfirming(false);
       setToast(
         changed === 0
           ? `Nothing changed: every ticked student was already in ${name} with the same schedule.`
@@ -205,6 +213,7 @@ export default function AssignStudentsPage() {
       setReloadKey((k) => k + 1);
     } catch (err) {
       // The seat error already says nobody was assigned; other errors (e.g. a student who can't join) don't.
+      setConfirming(false);
       setServerError(/nobody was assigned/i.test(err.message) ? err.message : `Nobody was assigned. ${err.message}`);
       requestAnimationFrame(() => summaryRef.current?.focus());
     } finally {
@@ -238,6 +247,19 @@ export default function AssignStudentsPage() {
             header: 'Schedule',
             width: 'minmax(0,1fr)',
             render: (s) => (s.workflowStatus ? <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> : '—')
+          },
+         {
+            key: 'group',
+            header: 'Current group',
+            width: '150px',
+            render: (s) =>
+              s.groupNumber == null ? (
+                <span className="mut">—</span>
+              ) : s.groupNumber === t.groupNumber ? (
+                <span className="chip ink">This group</span>
+              ) : (
+                `Group ${s.groupNumber}`
+              )
           }
         ]
       : [])
@@ -253,7 +275,12 @@ export default function AssignStudentsPage() {
       render: (r) => <span className={`chip ${ACTION_CHIP[r.action] || ''}`.trim()}>{(ACTION_TEXT[r.action] || (() => r.action))(r)}</span>
     }
   ];
-
+  const picked = students.data.filter((s) => selected.has(String(s.id)));
+  const joining = picked.filter((s) => s.groupNumber == null);
+  const moving = picked.filter((s) => s.groupNumber != null && s.groupNumber !== t?.groupNumber);
+  const staying = picked.filter((s) => s.groupNumber != null && s.groupNumber === t?.groupNumber);
+  const fromGroups = [...new Set(moving.map((s) => s.groupNumber))].sort((a, b) => a - b);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const backTo = `/coordinator/templates/${templateId}/edit`;
   const listLink = t ? `/coordinator/templates?term=${t.academicTerm?._id}` : '/coordinator/templates';
 
@@ -435,7 +462,7 @@ export default function AssignStudentsPage() {
           </Window>
 
           <div className="row as-actions">
-            <button type="button" className="btn pri" onClick={handleAssign} disabled={submitting || students.status !== 'ready'}>
+            <button type="button" className="btn pri" onClick={askAssign} disabled={submitting || students.status !== 'ready'}>
               <i className="ic ic-user" aria-hidden="true" />
               {submitting ? 'Assigning…' : `Assign ${count} ${count === 1 ? 'student' : 'students'} to tutorial ${t.groupNumber}`}
             </button>
@@ -449,7 +476,55 @@ export default function AssignStudentsPage() {
           </div>
         </>
       )}
-
+      {confirming && t && (
+        <Modal title={`Assign ${plural(count, 'student', 'students')}?`} icon="user" onClose={() => setConfirming(false)} busy={submitting}>
+          <dl className="dl">
+            <dt>Group</dt>
+            <dd>{name}</dd>
+            <dt>Term</dt>
+            <dd>{termLabel(t.academicTerm)}</dd>
+          </dl>
+          {showStatus ? (
+            <ul style={{ margin: 0, paddingLeft: 22 }}>
+              {joining.length > 0 && <li>{plural(joining.length, 'student joins', 'students join')} a group for the first time.</li>}
+              {moving.length > 0 && (
+                <li>
+                  <b>
+                    {plural(moving.length, 'student moves', 'students move')} from {fromGroups.length === 1 ? 'group' : 'groups'} {fromGroups.join(', ')}
+                  </b>
+                  . Their old seats are freed.
+                </li>
+              )}
+              {staying.length > 0 && (
+                <li>
+                  {staying.length === 1 ? '1 student is already in this group and only gets' : `${staying.length} students are already in this group and only get`} the
+                  latest version of its schedule.
+                </li>
+              )}
+            </ul>
+          ) : (
+            <p style={{ margin: 0 }}>Every ticked student gets this group&apos;s schedule. Students already in another group this term are moved, and their old seats are freed.</p>
+          )}
+          {fewest !== null && count > fewest && (
+            <div className="alert warn" role="status">
+              <i className="ic ic-warn" aria-hidden="true" />
+              <span>
+                A session has only {plural(fewest, 'seat', 'seats')} left. If the students who need a new seat don&apos;t fit, nobody is assigned.
+              </span>
+            </div>
+          )}
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={submitting} data-autofocus>
+              Cancel
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn pri" onClick={handleAssign} disabled={submitting}>
+              <i className="ic ic-user" aria-hidden="true" />
+              {submitting ? 'Assigning…' : `Assign ${plural(count, 'student', 'students')}`}
+            </button>
+          </div>
+        </Modal>
+      )}
       <Toast message={toast} onClose={closeToast} duration={8000} />
     </Shell>
   );
