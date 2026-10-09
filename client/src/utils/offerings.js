@@ -84,6 +84,13 @@ export function seatsLeftByType(slots = []) {
   return parts.length ? parts.join(' · ') : '—';
 }
 
+// req 27: what publishing or unpublishing does, shown before the Administrator confirms.
+export const PUBLICATION_EFFECT = {
+  Published: 'It can then be used for schedules, graduation plans and slot-change requests in this term.',
+  Unpublished:
+    'It stops appearing in schedule creation, graduation planning and slot-change requests. The system refuses if a normal student’s schedule, an active or processed advising schedule, or a schedule template uses it.'
+};
+
 export function statusChip(status) {
   return status === 'Published' ? 'chip green' : 'chip blue';
 }

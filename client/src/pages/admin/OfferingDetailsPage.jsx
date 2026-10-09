@@ -7,7 +7,7 @@ import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { offeringsApi } from '../../services/offeringsApi.js';
-import { SLOT_STYLE, groupLabel, seatsLeftByType, slotLeft, sortSlots, statusChip, termLabel } from '../../utils/offerings.js';
+import { PUBLICATION_EFFECT, SLOT_STYLE, groupLabel, seatsLeftByType, slotLeft, sortSlots, statusChip, termLabel } from '../../utils/offerings.js';
 import './OfferingDetailsPage.css';
 
 const SLOT_COLUMNS = [
@@ -98,6 +98,7 @@ function ErrorAlert({ title, message, onRetry }) {
 
 // Admin offering details page (/admin/offerings/:offeringId). req 23: one offering with all its slots.
 // req 25: Edit offering. req 26: delete the offering or one of its slots, after a confirmation.
+// req 27: publish or unpublish the offering, after a confirmation.
 export default function OfferingDetailsPage() {
   const { offeringId } = useParams();
   const location = useLocation();
@@ -111,6 +112,10 @@ export default function OfferingDetailsPage() {
   const [confirming, setConfirming] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  // req 27: the publish / unpublish confirmation: the status to set, or null.
+  const [publishTo, setPublishTo] = useState(null);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
 
   // Set by the new offering form (req 22) or the edit form (req 25) after a successful save.
   useEffect(() => {
@@ -174,6 +179,33 @@ export default function OfferingDetailsPage() {
     }
   };
 
+  const closePublish = useCallback(() => {
+    setPublishTo(null);
+    setPublishError('');
+  }, []);
+
+  // req 27: publish or unpublish this offering. A refusal (409) stays in the popup; nothing changes.
+  const confirmPublish = async () => {
+    if (!publishTo || publishing || !detail.data) return;
+    const code = detail.data.course?.courseCode || 'The offering';
+    setPublishing(true);
+    setPublishError('');
+    try {
+      const updated = await offeringsApi.setPublication(detail.data._id, publishTo);
+      setDetail((prev) => ({ ...prev, data: { ...prev.data, ...updated } }));
+      setPublishTo(null);
+      setToast(
+        publishTo === 'Published'
+          ? `${code} is published. It can now be scheduled.`
+          : `${code} is unpublished. It can no longer be scheduled until it is published again.`
+      );
+    } catch (err) {
+      setPublishError(err.message);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   const offering = detail.data;
   const termId = offering?.academicTerm?._id || offering?.academicTerm;
   // Back returns to this offering's term; the list restores its filters and focuses this row.
@@ -222,6 +254,17 @@ export default function OfferingDetailsPage() {
         actions={
           offering && (
             <div className="row wrap">
+              {offering.publicationStatus === 'Published' ? (
+                <button type="button" className="btn" onClick={() => setPublishTo('Unpublished')}>
+                  <i className="ic ic-lock" aria-hidden="true" />
+                  Unpublish
+                </button>
+              ) : (
+                <button type="button" className="btn" onClick={() => setPublishTo('Published')}>
+                  <i className="ic ic-check" aria-hidden="true" />
+                  Publish
+                </button>
+              )}
               <button type="button" className="btn dan" onClick={() => askDelete({ kind: 'offering' })}>
                 <i className="ic ic-x" aria-hidden="true" />
                 Delete offering
@@ -413,6 +456,46 @@ export default function OfferingDetailsPage() {
             >
               <i className="ic ic-x" aria-hidden="true" />
               {deleting ? 'Deleting…' : confirming.kind === 'offering' ? 'Delete offering' : 'Delete session'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {publishTo && offering && (
+        <Modal title={publishTo === 'Published' ? 'Publish offering?' : 'Unpublish offering?'} icon="warn" onClose={closePublish} busy={publishing}>
+          <dl className="dl">
+            <dt>Course</dt>
+            <dd>
+              {offering.course?.courseCode} · {offering.course?.courseName}
+            </dd>
+            <dt>Term</dt>
+            <dd>{termLabel(offering.academicTerm)}</dd>
+          </dl>
+          <div className={`alert ${publishTo === 'Published' ? 'info' : 'warn'}`}>
+            <i className={`ic ic-${publishTo === 'Published' ? 'check' : 'warn'} lg`} aria-hidden="true" />
+            <div className="col" style={{ gap: 6 }}>
+              <b className="px">What happens</b>
+              <span>{PUBLICATION_EFFECT[publishTo]}</span>
+            </div>
+          </div>
+          {publishError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">{publishTo === 'Published' ? 'Could not publish' : 'Could not unpublish'}</b>
+                <span className="od-break">{publishError}</span>
+                <span>Nothing was changed.</span>
+              </div>
+            </div>
+          )}
+          <div className="row wrap od-actions">
+            <button type="button" className="btn" onClick={closePublish} disabled={publishing} data-autofocus>
+              Cancel
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn pri" onClick={confirmPublish} disabled={publishing}>
+              <i className={`ic ic-${publishTo === 'Published' ? 'check' : 'lock'}`} aria-hidden="true" />
+              {publishing ? 'Saving…' : publishTo === 'Published' ? 'Publish' : 'Unpublish'}
             </button>
           </div>
         </Modal>

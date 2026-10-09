@@ -6,8 +6,10 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import Checkbox from '../../components/ui/Checkbox.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
-import { defaultTerm, seatsLeftByType, slotSummary, sortTerms, statusChip, termLabel } from '../../utils/offerings.js';
+import { PUBLICATION_EFFECT, defaultTerm, seatsLeftByType, slotSummary, sortTerms, statusChip, termLabel } from '../../utils/offerings.js';
 import { readListView, saveListView } from '../../utils/listView.js';
 import './OfferingsPage.css';
 
@@ -66,6 +68,9 @@ function ErrorAlert({ title, message, onRetry }) {
 
 // Admin "Offerings" page. req 23: list a term's course offerings; a row opens the offering's own
 // details page (OfferingDetailsPage) with all its slots.
+// req 27: "Publish or unpublish" turns the rows into tick boxes, so several offerings of the term can be published or
+// unpublished at once. Each one is sent on its own; the server refuses to unpublish one that schedules use, and the
+// page then lists which ones were refused and why.
 export default function OfferingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -85,6 +90,12 @@ export default function OfferingsPage() {
   const [list, setList] = useState({ status: 'idle', data: [], error: '' });
   const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...saved.filters }));
   const [reloadKey, setReloadKey] = useState(0);
+  // req 27: picking offerings to publish or unpublish, the confirmation, and the result of the last run.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState(() => new Set());
+  const [bulkTo, setBulkTo] = useState(null);
+  const [bulk, setBulk] = useState({ running: false, done: 0, result: null });
+  const [bulkToast, setBulkToast] = useState('');
 
   // Terms for the picker. With no term (or an unknown one) in the URL, open the current term.
   useEffect(() => {
@@ -137,6 +148,7 @@ export default function OfferingsPage() {
   const clearFilters = () => setFilters(EMPTY_FILTERS);
   const chooseTerm = (id) => {
     setFilters(EMPTY_FILTERS);
+    stopSelecting();
     setSearchParams(id ? { term: id } : {});
   };
   const openOffering = (offering) => {
@@ -177,11 +189,87 @@ export default function OfferingsPage() {
   const loadFailed = list.status === 'error' || (terms.status === 'error' && !termId);
   const publishedCount = offerings.filter((o) => o.publicationStatus === 'Published').length;
 
+  const statusOf = (o) => o.publicationStatus || 'Unpublished';
+  const pickedOfferings = offerings.filter((o) => picked.has(o._id));
+  // Only the picked offerings whose status would change are sent.
+  const toChange = (status) => pickedOfferings.filter((o) => statusOf(o) !== status);
+  const allShownPicked = shown.length > 0 && shown.every((o) => picked.has(o._id));
+
+  function stopSelecting() {
+    setSelecting(false);
+    setPicked(new Set());
+    setBulk({ running: false, done: 0, result: null });
+  }
+  const togglePick = (id) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleShown = () =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      shown.forEach((o) => (allShownPicked ? next.delete(o._id) : next.add(o._id)));
+      return next;
+    });
+
+  // req 27: one request per offering, one after another, so the page can say which ones were refused.
+  const runBulk = async () => {
+    const targets = toChange(bulkTo);
+    if (!bulkTo || bulk.running || targets.length === 0) return;
+    setBulk({ running: true, done: 0, result: null });
+    setBulkToast('');
+    const failed = [];
+    let changed = 0;
+    for (const offering of targets) {
+      try {
+        await offeringsApi.setPublication(offering._id, bulkTo);
+        changed += 1;
+      } catch (err) {
+        failed.push({ id: offering._id, code: offering.course?.courseCode || 'Offering', message: err.message });
+      }
+      setBulk((prev) => ({ ...prev, done: prev.done + 1 }));
+    }
+    const verb = bulkTo === 'Published' ? 'published' : 'unpublished';
+    setBulk({ running: false, done: 0, result: failed.length ? { verb, changed, failed } : null });
+    setBulkTo(null);
+    setReloadKey((k) => k + 1);
+    if (failed.length === 0) {
+      setSelecting(false);
+      setPicked(new Set());
+      setBulkToast(`${changed} ${changed === 1 ? 'offering was' : 'offerings were'} ${verb}.`);
+    } else {
+      // Keep only the refused ones ticked, so the Administrator can see them and try again after fixing the cause.
+      setPicked(new Set(failed.map((f) => f.id)));
+    }
+  };
+
+  const columns = selecting
+    ? [
+        {
+          key: 'pick',
+          header: (
+            <Checkbox checked={allShownPicked} onChange={toggleShown} disabled={shown.length === 0} aria-label="Tick every offering shown" />
+          ),
+          width: '56px',
+          render: (o) => (
+            <Checkbox checked={picked.has(o._id)} onChange={() => togglePick(o._id)} aria-label={`Tick ${o.course?.courseCode || 'offering'}`} />
+          )
+        },
+        ...TABLE_COLUMNS
+      ]
+    : TABLE_COLUMNS;
+
   return (
     <Shell
       path={['ADMINISTRATOR', 'OFFERINGS']}
       backTo="/"
-      tip="Pick a term, then open an offering to see all its lecture, tutorial and lab slots."
+      tip={
+        selecting
+          ? 'Tick the offerings, then publish or unpublish them. Only published offerings can be scheduled.'
+          : 'Pick a term, then open an offering to see all its lecture, tutorial and lab slots.'
+      }
       keybar={[
         { label: 'TERM', value: termLabel(currentTerm) },
         { label: 'RESULTS', value: loadFailed ? 'Not loaded' : `${shown.length} of ${offerings.length} offerings` },
@@ -263,12 +351,61 @@ export default function OfferingsPage() {
         icon="cal"
         bodyClassName="win-b col"
         footer={
-          <span className="mut" aria-live="polite">
-            {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'offering' : 'offerings'}`}
-            {hasFilters && !isLoading && !loadFailed && ` (of ${offerings.length})`}
-          </span>
+          <>
+            <span className="mut" aria-live="polite">
+              {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'offering' : 'offerings'}`}
+              {hasFilters && !isLoading && !loadFailed && ` (of ${offerings.length})`}
+              {selecting && ` · ${picked.size} ticked`}
+            </span>
+            <span className="sp" />
+            {selecting ? (
+              <div className="row wrap offerings-bulk">
+                <button type="button" className="btn" onClick={stopSelecting}>
+                  Cancel
+                </button>
+                <button type="button" className="btn" onClick={() => setBulkTo('Unpublished')} disabled={toChange('Unpublished').length === 0}>
+                  <i className="ic ic-lock" aria-hidden="true" />
+                  Unpublish ({toChange('Unpublished').length})
+                </button>
+                <button type="button" className="btn pri" onClick={() => setBulkTo('Published')} disabled={toChange('Published').length === 0}>
+                  <i className="ic ic-check" aria-hidden="true" />
+                  Publish ({toChange('Published').length})
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setBulk({ running: false, done: 0, result: null });
+                  setSelecting(true);
+                }}
+                disabled={loadFailed || isLoading || offerings.length === 0}
+              >
+                <i className="ic ic-check" aria-hidden="true" />
+                Publish or unpublish
+              </button>
+            )}
+          </>
         }
       >
+        {bulk.result && (
+          <div className="alert" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col" style={{ gap: 6 }}>
+              <b className="px">
+                {bulk.result.changed} {bulk.result.verb}, {bulk.result.failed.length} refused
+              </b>
+              {bulk.result.failed.map((f) => (
+                <span key={f.id}>
+                  <b>{f.code}</b>: {f.message}
+                </span>
+              ))}
+              <span>The refused offerings were not changed and are still ticked.</span>
+            </div>
+          </div>
+        )}
+
         {hasFilters && (
           <div className="row wrap" aria-label="Active filters">
             {activeFilters.map((text) => (
@@ -287,10 +424,10 @@ export default function OfferingsPage() {
           <DataTable
             label="Course offerings"
             className="offerings-table"
-            columns={TABLE_COLUMNS}
+            columns={columns}
             rows={shown}
             getRowKey={(o) => o._id}
-            onRowClick={openOffering}
+            onRowClick={selecting ? undefined : openOffering}
             getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
             loading={isLoading}
             emptyTitle={hasFilters ? 'No matches' : 'No offerings'}
@@ -305,7 +442,48 @@ export default function OfferingsPage() {
         )}
       </Window>
 
-      <Toast message={toast} onClose={closeToast} />
+      {bulkTo && (
+        <Modal
+          title={bulkTo === 'Published' ? 'Publish offerings?' : 'Unpublish offerings?'}
+          icon="warn"
+          onClose={() => setBulkTo(null)}
+          busy={bulk.running}
+        >
+          <dl className="dl">
+            <dt>Term</dt>
+            <dd>{termLabel(currentTerm)}</dd>
+            <dt>{bulkTo === 'Published' ? 'To publish' : 'To unpublish'}</dt>
+            <dd>{toChange(bulkTo).map((o) => o.course?.courseCode || 'Offering').join(', ')}</dd>
+          </dl>
+          {pickedOfferings.length > toChange(bulkTo).length && (
+            <p className="mut">
+              {pickedOfferings.length - toChange(bulkTo).length} ticked {pickedOfferings.length - toChange(bulkTo).length === 1 ? 'offering is' : 'offerings are'}{' '}
+              already {bulkTo.toLowerCase()} and {pickedOfferings.length - toChange(bulkTo).length === 1 ? 'stays' : 'stay'} as {pickedOfferings.length - toChange(bulkTo).length === 1 ? 'it is' : 'they are'}.
+            </p>
+          )}
+          <div className={`alert ${bulkTo === 'Published' ? 'info' : 'warn'}`}>
+            <i className={`ic ic-${bulkTo === 'Published' ? 'check' : 'warn'} lg`} aria-hidden="true" />
+            <div className="col" style={{ gap: 6 }}>
+              <b className="px">What happens</b>
+              <span>{PUBLICATION_EFFECT[bulkTo].replace(/^It /, 'Each one ')}</span>
+            </div>
+          </div>
+          <div className="row wrap offerings-bulk" style={{ width: '100%' }}>
+            <button type="button" className="btn" onClick={() => setBulkTo(null)} disabled={bulk.running} data-autofocus>
+              Cancel
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn pri" onClick={runBulk} disabled={bulk.running}>
+              <i className={`ic ic-${bulkTo === 'Published' ? 'check' : 'lock'}`} aria-hidden="true" />
+              {bulk.running
+                ? `Saving ${Math.min(bulk.done + 1, toChange(bulkTo).length)} of ${toChange(bulkTo).length}…`
+                : `${bulkTo === 'Published' ? 'Publish' : 'Unpublish'} ${toChange(bulkTo).length} ${toChange(bulkTo).length === 1 ? 'offering' : 'offerings'}`}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      <Toast message={toast || bulkToast} onClose={toast ? closeToast : () => setBulkToast('')} />
     </Shell>
   );
 }
