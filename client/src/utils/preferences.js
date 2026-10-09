@@ -1,5 +1,6 @@
 import { DAYS, PERIODS } from './offerings.js';
 import { isOpenTo } from './templates.js';
+import { deadlineOpen } from './academicTerms.js';
 
 export { DAYS, PERIODS };
 
@@ -20,9 +21,8 @@ export function pickAdvisingTerm(terms, now = new Date()) {
 }
 
 export function deadlineState(term, now = new Date()) {
-  const deadline = time(term?.advisingDeadline);
-  if (!Number.isFinite(deadline)) return 'missing';
-  return now.getTime() >= deadline ? 'passed' : 'open';
+  if (!Number.isFinite(time(term?.advisingDeadline))) return 'missing';
+  return deadlineOpen(term.advisingDeadline, now) ? 'open' : 'passed';
 }
 
 export const rangeText = (range) => `${range.start}–${range.end}`;

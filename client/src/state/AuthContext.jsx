@@ -25,13 +25,10 @@ export function AuthProvider({ children }) {
     refresh();
   }, [refresh]);
 
-  const logout = useCallback(async () => {
-    try {
-      await api.post('/auth/logout');
-    } finally {
-      setUser(null);
-      setStatus('signed-out');
-    }
+   const logout = useCallback(async () => {
+    await api.post('/auth/logout').catch(() => {});
+    setUser(null);
+    setStatus('signed-out');
   }, []);
 
   const value = useMemo(() => ({ user, status, setUser, refresh, logout }), [user, status, refresh, logout]);
