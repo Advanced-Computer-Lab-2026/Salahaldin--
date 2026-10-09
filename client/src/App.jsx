@@ -10,6 +10,7 @@ import MyCoursesPage from './pages/student/MyCoursesPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx';
+import ProfilePage from './pages/profile/ProfilePage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import StudentDetailsPage from './pages/students/StudentDetailsPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
@@ -29,6 +30,8 @@ import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
+import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
+import WalletPage from './pages/advising/WalletPage.jsx';
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -44,6 +47,15 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       {/* req 2: reset a forgotten password with a one-time code (no session needed, every role) */}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      {/* req 4: my own profile, for every role (sidebar "Alerts & profile") */}
+      <Route
+        path="/profile"
+        element={
+          <RequireRole>
+            <ProfilePage />
+          </RequireRole>
+        }
+      />
       {/* req 6-9: students directory (Coordinator and Administrator "People") */}
       <Route
         path="/coordinator/people"
@@ -66,6 +78,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <StudentsDirectoryPage />
+          </RequireRole>
+        }
+      />
+      {/* req 10: activate or deactivate staff accounts (Administrator "People > Staff"). Before /admin/people/:studentId. */}
+      <Route
+        path="/admin/people/staff"
+        element={
+          <RequireRole roles={['administrator']}>
+            <StaffAccountsPage />
           </RequireRole>
         }
       />
@@ -346,6 +367,14 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <MyCoursesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/wallet"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <WalletPage />
           </RequireRole>
         }
       />
