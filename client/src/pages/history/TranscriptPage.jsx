@@ -8,9 +8,8 @@ import Toast from '../../components/ui/Toast.jsx';
 import Floppy from '../../components/ui/Floppy.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
-import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { transcriptApi } from '../../services/transcriptApi.js';
-import { normalizeTranscript, readYearParam, yearLabel, yearsFromHistory } from '../../utils/transcript.js';
+import { attendedYearsOf, normalizeTranscript, readYearParam, yearLabel } from '../../utils/transcript.js';
 import { saveFile } from '../../utils/saveFile.js';
 import './TranscriptPage.css';
 
@@ -79,7 +78,7 @@ export default function TranscriptPage() {
 
     const load = async () => {
       if (year === null) {
-        const found = yearsFromHistory(await academicHistoryApi.get(studentId, options));
+        const found = attendedYearsOf(await transcriptApi.years(studentId, options));
         setYears(found);
         if (found.length === 0) {
           setView({ status: 'empty', data: null, error: '' });

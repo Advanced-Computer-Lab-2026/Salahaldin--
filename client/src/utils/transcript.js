@@ -16,9 +16,8 @@ export function readYearParam(value) {
   return /^\d{4}$/.test(value || '') ? Number(value) : null;
 }
 
-export function yearsFromHistory(data) {
-  const attempts = Array.isArray(data?.completed) ? data.completed : [];
-  const years = new Set(attempts.map((attempt) => attempt.academicYear).filter(Number.isInteger));
+export function attendedYearsOf(data) {
+  const years = new Set((Array.isArray(data?.attendedYears) ? data.attendedYears : []).filter(Number.isInteger));
   return [...years].sort((a, b) => a - b);
 }
 
