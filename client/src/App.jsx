@@ -34,6 +34,7 @@ import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
+import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -425,6 +426,17 @@ export default function App() {
           </RequireRole>
         }
       />
+      {COMING_SOON_PATHS.map((path) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <RequireRole roles={[path.startsWith('/coordinator') ? 'coordinator' : path.startsWith('/advisor') ? 'advisor' : 'administrator']}>
+              <ComingSoonPage path={path} />
+            </RequireRole>
+          }
+        />
+      ))}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
