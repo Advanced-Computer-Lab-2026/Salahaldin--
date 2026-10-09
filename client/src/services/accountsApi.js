@@ -10,5 +10,6 @@ import { api } from './api.js';
  *   400 when the value is already set or the Administrator targets their own account; 404 for an unknown id.
  */
 export const accountsApi = {
+  staff: (options) => api.get('/users/staff', options),
   setActive: (id, isActive, options) => api.patch(`/users/${id}/status`, { isActive }, options)
 };

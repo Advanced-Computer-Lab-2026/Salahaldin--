@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Window from './ui/Window.jsx';
 import Modal from './ui/Modal.jsx';
 import { accountsApi } from '../services/accountsApi.js';
+import { ROLE_CHIPS, ROLE_LABELS, getRoleKey } from '../config/navigation.js';
 
 /*
  * Administrator's account switch for one user (req 10): shows whether the account is active and
@@ -12,7 +13,7 @@ import { accountsApi } from '../services/accountsApi.js';
  * Place it directly in the page (Shell's main area), not inside another window: the confirmation modal is
  * rendered next to the panel, and its overlay must cover the whole app (.win is position: relative).
  */
-export default function AccountStatusPanel({ account, onChange }) {
+export default function AccountStatusPanel({ account, onChange, showPerson = false, isSelf = false }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -42,18 +43,34 @@ export default function AccountStatusPanel({ account, onChange }) {
   return (
     <>
       <Window title="Account" icon="lock" bodyClassName="win-b col">
+        {showPerson && (
+          <dl className="dl">
+            <dt>Name</dt>
+            <dd>{fullName}</dd>
+            <dt>GUC email</dt>
+            <dd>{account.gucEmail || '—'}</dd>
+            <dt>Role</dt>
+            <dd>
+              <span className={`chip ${ROLE_CHIPS[getRoleKey(account)] || ''}`.trim()}>{ROLE_LABELS[getRoleKey(account)] || account.role || '—'}</span>
+            </dd>
+          </dl>
+        )}
         <div className="row wrap" style={{ gap: 12 }}>
           <span className={`chip ${isActive ? 'green' : 'red'}`}>{isActive ? 'Active' : 'Deactivated'}</span>
           <span className="sp" />
-          <button type="button" className={`btn ${isActive ? 'dan' : 'ok'}`} onClick={() => setConfirming(true)}>
-            <i className={`ic ic-${isActive ? 'lock' : 'check'}`} aria-hidden="true" />
-            {isActive ? 'Deactivate account' : 'Activate account'}
-          </button>
+          {!isSelf && (
+            <button type="button" className={`btn ${isActive ? 'dan' : 'ok'}`} onClick={() => setConfirming(true)}>
+              <i className={`ic ic-${isActive ? 'lock' : 'check'}`} aria-hidden="true" />
+              {isActive ? 'Deactivate account' : 'Activate account'}
+            </button>
+          )}
         </div>
         <p className="help" style={{ margin: 0 }}>
-          {isActive
-            ? 'This account can sign in. Deactivating it blocks sign-in but keeps all of its academic, scheduling and audit history.'
-            : 'This account cannot sign in or reset its password. All of its history is kept; activate it to let them sign in again.'}
+          {isSelf
+            ? 'This is your own account. You cannot change its status; another Administrator can.'
+            : isActive
+              ? 'This account can sign in. Deactivating it blocks sign-in but keeps all of its academic, scheduling and audit history.'
+              : 'This account cannot sign in or reset its password. All of its history is kept; activate it to let them sign in again.'}
         </p>
       </Window>
 
