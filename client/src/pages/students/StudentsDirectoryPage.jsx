@@ -392,6 +392,7 @@ export default function StudentsDirectoryPage() {
 
         <DataTable
           label="Students"
+          className="students-table"
           columns={TABLE_COLUMNS}
           rows={students}
           getRowKey={(student) => student.id}
