@@ -15,6 +15,7 @@ import { preferencesApi } from '../../services/preferencesApi.js';
 import { termName } from '../../utils/academicTerms.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import { daysOffText, groupText, pickAdvisingTerm, rangeText, toForm } from '../../utils/preferences.js';
+import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import './StudentPreferencesPage.css';
 
 const VIEWERS = {
@@ -183,6 +184,7 @@ export default function StudentPreferencesPage() {
           )
         }
       />
+      <StudentRecordTabs studentId={studentId} current="preferences" isAdvising />
 
       {base.status === 'loading' && (
         <Window title="PREFERENCES.DB" icon="list">

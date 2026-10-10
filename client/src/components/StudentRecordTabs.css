@@ -1,0 +1,17 @@
+.record-tabs .tab {
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+}
+
+.record-tabs .tab:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 1100px) {
+  .record-tabs {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-top: 4px;
+  }
+}
