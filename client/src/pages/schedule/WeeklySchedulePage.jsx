@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -10,15 +10,15 @@ import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { schedulesApi } from '../../services/schedulesApi.js';
-import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { DAYS, termLabel } from '../../utils/offerings.js';
 import { saveFile } from '../../utils/saveFile.js';
+import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
 
 // "My schedule": one page for req 31-33 (and req 49's Download / Print for the student's own processed schedule).
 //   req 31: the weekly schedule with course code, course name, and lecture, tutorial and lab times and rooms.
 //   req 32 + 33 (RegisteredCourses): the registered courses with the credit-hour total; a course opens its
-//   lecture, tutorial and lab details.
+//   lecture, tutorial and lab details on its own page (RegisteredCoursePage, <this page>/courses/:courseId).
 // Every role uses this page; the backend (ScheduleViewService) decides what each may see:
 //   /student/schedule, /advising/schedule        the student's own schedule
 //   /advisor/students/:studentId/schedule        Advisor
@@ -27,13 +27,6 @@ import { saveFile } from '../../utils/saveFile.js';
 
 // Advising statuses the student cannot see yet (ScheduleViewService): incomplete or reopened drafts.
 const HIDDEN_FROM_STUDENT = ['Not Started', 'Draft', 'Reopened'];
-
-// Path bar and Back for staff, matching their other student pages.
-const STAFF = {
-  advisor: { path: ['ADVISOR', 'ADVISING_STUDENTS'], detailsTo: (id) => `/advisor/students/${id}` },
-  coordinator: { path: ['COORDINATOR', 'PEOPLE'], detailsTo: (id) => `/coordinator/people/${id}` },
-  administrator: { path: ['ADMINISTRATOR', 'PEOPLE'], detailsTo: (id) => `/admin/people/${id}` }
-};
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -64,44 +57,9 @@ function emptyMessage({ isSelf, isAdvising }) {
 export default function WeeklySchedulePage() {
   const { user } = useAuth();
   const { studentId: paramId } = useParams();
-  const isSelf = !paramId;
-  const studentId = paramId || user?.id;
+  const location = useLocation();
+  const { isSelf, studentId, student, schedule, isAdvising, failed, loading, error, reload } = useStudentSchedule(paramId);
   const staff = STAFF[getRoleKey(user)];
-
-  // Staff need the student's role to know which schedule to ask for; a student already knows their own.
-  const [student, setStudent] = useState({ status: isSelf ? 'ready' : 'loading', data: isSelf ? user : null, error: '' });
-  const [schedule, setSchedule] = useState({ status: 'loading', data: null, error: '' });
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    if (isSelf) return undefined;
-    const controller = new AbortController();
-    setStudent({ status: 'loading', data: null, error: '' });
-    studentsApi
-      .detail(paramId, { signal: controller.signal })
-      .then((data) => setStudent({ status: 'ready', data, error: '' }))
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setStudent({ status: 'error', data: null, error: err.message });
-      });
-    return () => controller.abort();
-  }, [isSelf, paramId, reloadKey]);
-
-  const isAdvising = student.data?.role === 'AdvisingStudent';
-
-  useEffect(() => {
-    if (student.status !== 'ready' || !studentId) return undefined;
-    const controller = new AbortController();
-    setSchedule({ status: 'loading', data: null, error: '' });
-    (isAdvising ? schedulesApi.advising : schedulesApi.normal)(studentId, undefined, { signal: controller.signal })
-      .then((data) => setSchedule({ status: 'ready', data, error: '' }))
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        // 404 means there is no schedule this viewer may see yet; that is not an error.
-        setSchedule({ status: err.status === 404 ? 'none' : 'error', data: null, error: err.message });
-      });
-    return () => controller.abort();
-  }, [student.status, isAdvising, studentId, reloadKey]);
 
   const data = schedule.data;
   const term = data ? termLabel(data.academicTerm) : '';
@@ -109,8 +67,6 @@ export default function WeeklySchedulePage() {
   const sessions = data ? toSessions(data.weekly) : [];
   const daysOff = data ? DAYS.filter((d) => !(data.weekly[d] || []).length) : [];
   const mandatory = data ? data.courses.filter((c) => c.isMandatory === true).length : 0;
-  const failed = student.status === 'error' || schedule.status === 'error';
-  const loading = !failed && (student.status === 'loading' || schedule.status === 'loading');
 
   const path = isSelf ? [isAdvising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'MY_SCHEDULE'] : [...(staff?.path || ['STAFF']), 'WEEKLY_SCHEDULE'];
 
@@ -202,9 +158,9 @@ export default function WeeklySchedulePage() {
               : 'Your weekly classes and registered courses this term.'
             : [name, student.data?.studentId, term].filter(Boolean).join(' · ')
         }
-           actions={isSelf ? exportActions : undefined}
-         />
-         {!isSelf && student.status === 'ready' && <StudentRecordTabs studentId={paramId} current="schedule" isAdvising={isAdvising} />}
+        actions={isSelf ? exportActions : undefined}
+      />
+      {!isSelf && student.status === 'ready' && <StudentRecordTabs studentId={paramId} current="schedule" isAdvising={isAdvising} />}
 
       {pdf.error && (
         <div className="alert" role="alert">
@@ -222,9 +178,9 @@ export default function WeeklySchedulePage() {
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col" style={{ gap: 8 }}>
             <b className="px">Could not load the schedule</b>
-            <span>{student.error || schedule.error}</span>
+            <span>{error}</span>
             <div>
-              <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
+              <button type="button" className="btn sm" onClick={reload}>
                 <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
@@ -329,7 +285,11 @@ export default function WeeklySchedulePage() {
             )}
           </Window>
 
-          <RegisteredCourses schedule={data} isAdvising={isAdvising} />
+          <RegisteredCourses
+            schedule={data}
+            isAdvising={isAdvising}
+            coursePath={(courseId) => `${location.pathname}/courses/${courseId}`}
+          />
         </>
       )}
 
