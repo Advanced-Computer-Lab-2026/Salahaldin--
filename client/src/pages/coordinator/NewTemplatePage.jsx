@@ -595,7 +595,7 @@ export default function NewTemplatePage() {
                           {course.warnings.length > 0 && (
                             <div className="alert warn">
                               <i className="ic ic-warn" aria-hidden="true" />
-                              <span>{course.warnings.join(' ')} This is allowed, but check it is what you meant.</span>
+                              <span>{course.warnings.join(' ')} This is allowed, but check that this is what you meant.</span>
                             </div>
                           )}
                         </>
