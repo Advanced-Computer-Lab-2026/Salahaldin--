@@ -82,6 +82,7 @@ function studentRow(student, workflow) {
     blockingStep: workflow.blockingStep,
     lastUpdate: workflow.lastUpdate,
     groupNumber: workflow.groupNumber ?? null, // req 30 follow-up — current group, Normal Students only.
+    academicTerm: workflow.academicTerm ?? null, // the term the status and group are for, e.g. "Winter 2026"
   };
 }
 
@@ -136,6 +137,11 @@ async function listStudents(req, res) {
   const semester = semesterText === "" ? null : Number(semesterText);
   if (semester !== null && !Number.isInteger(semester)) throw httpError(400, "semester must be a whole number");
 
+  // req 30 follow-up: ?academicTerm=<id> computes status and groupNumber for that term instead of the current one
+  // (e.g. the Assign students page for next term's templates). Unknown term -> 404.
+  const academicTermId = param(req, "academicTerm");
+  if (academicTermId && !mongoose.isValidObjectId(academicTermId)) throw httpError(400, "academicTerm must be an academic term id");
+
   const page = Math.max(1, parseInt(param(req, "page"), 10) || 1);
   const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(param(req, "limit"), 10) || 25));
 
@@ -163,7 +169,7 @@ async function listStudents(req, res) {
     .lean();
 
   // Workflow status and blocking step are computed, so they are filtered after the database step.
-  const workflow = await WorkflowStatusService.computeForStudents(students);
+  const workflow = await WorkflowStatusService.computeForStudents(students, { academicTermId: academicTermId || undefined });
   let rows = students.map((s) => studentRow(s, workflow.get(String(s._id))));
   if (status) rows = rows.filter((r) => r.workflowStatus === status);
   if (blockingStep) rows = rows.filter((r) => r.blockingStep === blockingStep);
@@ -295,7 +301,6 @@ async function getStudentDetail(req, res) {
     gpa: student.gpa ?? null,
     completedHours: student.completedHours ?? null,
     advisingReason: student.advisingReason || null,
-    academicTerm: workflow.academicTerm,
     createdAt: student.createdAt,
     // req 14 follow-up: so the Assign-advisor page's history table has data on
     // page open, not only after the coordinator makes a change this visit.
