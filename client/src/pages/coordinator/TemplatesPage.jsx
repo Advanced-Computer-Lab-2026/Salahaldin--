@@ -26,7 +26,17 @@ const SORTERS = {
 };
 
 const TABLE_COLUMNS = [
-  { key: 'group', header: 'Study group', width: 'minmax(0,1.2fr)', sortKey: 'group', render: (t) => templateName(t) },
+  {
+    key: 'group',
+    header: 'Study group',
+    width: 'minmax(0,1.2fr)',
+    sortKey: 'group',
+    render: (t) => (
+      <Link to={`/coordinator/templates/${t._id}/edit`} aria-label={`Edit the ${templateName(t)} template`}>
+           {templateName(t)}
+         </Link>
+       )
+     },
   {
     key: 'courses',
     header: 'Courses',
@@ -43,8 +53,22 @@ const TABLE_COLUMNS = [
       </>
     )
   },
-  { key: 'hours', header: 'Credit hrs', width: '110px', sortKey: 'hours', render: (t) => t.totalCreditHours ?? '—' },
-  { key: 'students', header: 'Students', width: '100px', sortKey: 'students', render: (t) => t.assignedStudents ?? 0 },
+    { key: 'hours', header: 'Credit hrs', width: '130px', sortKey: 'hours', render: (t) => t.totalCreditHours ?? '—' },
+    {
+      key: 'students',
+      header: 'Students',
+      width: '180px',
+      sortKey: 'students',
+      render: (t) => (
+        <span className="row templates-students">
+          <span className="templates-count">{t.assignedStudents ?? 0}</span>
+          <Link className="btn sm" to={`/coordinator/templates/${t._id}/students`} aria-label={`Assign students to ${templateName(t)}`}>
+            <i className="ic ic-user" aria-hidden="true" />
+            Assign
+          </Link>
+        </span>
+      )
+    },
   { key: 'updated', header: 'Updated', width: '130px', sortKey: 'updated', render: (t) => (t.updatedAt ? formatDate(t.updatedAt) : '—') }
 ];
 
@@ -259,8 +283,7 @@ export default function TemplatesPage() {
             rows={shown}
             getRowKey={(t) => t._id}
             selectedKey={createdId}
-            onRowClick={(t) => navigate(`/coordinator/templates/${t._id}/edit`)}
-            getRowLabel={(t) => `Edit the ${templateName(t)} template`}
+            onRowPick={(t) => navigate(`/coordinator/templates/${t._id}/edit`)}
             sort={sort}
             onSort={toggleSort}
             loading={isLoading}
