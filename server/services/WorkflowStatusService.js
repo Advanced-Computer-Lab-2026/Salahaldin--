@@ -154,11 +154,18 @@ function groupBy(docs, key) {
   return map;
 }
 
-async function computeForStudents(students) {
+// options.academicTermId: compute for that term instead of the current one (404 if it doesn't exist).
+async function computeForStudents(students, { academicTermId } = {}) {
   const result = new Map();
   if (students.length === 0) return result;
 
-  const term = await getCurrentTerm();
+  let term;
+  if (academicTermId) {
+    term = await AcademicTerm.findById(academicTermId).lean();
+    if (!term) throw Object.assign(new Error("Academic term not found"), { statusCode: 404 });
+  } else {
+    term = await getCurrentTerm();
+  }
   const normalIds = students.filter((s) => s.role === "NormalStudent").map((s) => s._id);
   const advisingIds = students.filter((s) => s.role === "AdvisingStudent").map((s) => s._id);
   const termFilter = term ? { academicTerm: term._id } : { academicTerm: null };
