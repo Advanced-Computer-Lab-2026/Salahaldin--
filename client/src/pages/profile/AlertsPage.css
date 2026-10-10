@@ -1,0 +1,14 @@
+.alerts-table .tr {
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .alerts-table {
+    overflow-x: auto;
+  }
+
+  .alerts-table .th,
+  .alerts-table .tr {
+    min-width: 760px;
+  }
+}

@@ -27,7 +27,8 @@ export const NAVIGATION = {
   normalStudent: [
     { label: 'My schedule', to: '/student/schedule', icon: 'cal' },
     { label: 'Group swap', to: '/student/swap', icon: 'list' },
-    { label: 'Alerts & profile', to: '/profile', icon: 'bell' }
+    { label: 'Alerts', to: '/alerts', icon: 'bell' },
+    { label: 'Profile', to: '/profile', icon: 'id' }
   ],
   advisingStudent: [
     { label: 'Overview', to: '/advising/overview', icon: 'home' },

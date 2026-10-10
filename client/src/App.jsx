@@ -10,6 +10,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx';
 import ProfilePage from './pages/profile/ProfilePage.jsx';
+import AlertsPage from './pages/profile/AlertsPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import StudentDetailsPage from './pages/students/StudentDetailsPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
@@ -50,7 +51,17 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       {/* req 2: reset a forgotten password with a one-time code (no session needed, every role) */}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      {/* req 4: my own profile, for every role (sidebar "Alerts & profile") */}
+
+      {/* req 5: my in-app notifications, for every role (sidebar "Alerts", top-bar bell) */}
+      <Route
+        path="/alerts"
+        element={
+          <RequireRole>
+            <AlertsPage />
+          </RequireRole>
+        }
+        />
+      {/* req 4: my own profile, for every role (sidebar "Profile", my name in the top bar) */}
       <Route
         path="/profile"
         element={
