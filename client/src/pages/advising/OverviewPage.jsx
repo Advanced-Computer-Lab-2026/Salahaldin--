@@ -157,6 +157,8 @@ export default function OverviewPage() {
 
           <Window title="MY_SCHEDULE_STATUS.DB" icon="cal" bodyClassName="win-b overview-status">
             <dl className="dl">
+              <dt>Term</dt>
+              <dd>{me.academicTerm || 'No current term'}</dd>
               <dt>Status</dt>
               <dd>{me.workflowStatus ? <span className={statusChipClass(me.workflowStatus)}>{me.workflowStatus}</span> : '—'}</dd>
               <dt>Next step</dt>

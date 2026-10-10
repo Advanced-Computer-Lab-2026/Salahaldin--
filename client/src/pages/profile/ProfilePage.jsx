@@ -59,6 +59,8 @@ function StudentDetails({ profile }) {
 
       <Window title="Schedule" icon="cal">
         <dl className="dl">
+          <dt>Term</dt>
+          <dd>{profile.academicTerm || 'No current term'}</dd>
           <dt>Status</dt>
           <dd>{profile.workflowStatus ? <span className={statusChipClass(profile.workflowStatus)}>{profile.workflowStatus}</span> : '—'}</dd>
           <dt>Waiting on</dt>
