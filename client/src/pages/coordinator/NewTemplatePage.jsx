@@ -241,7 +241,7 @@ export default function NewTemplatePage() {
       return { offering, picks, sessions: chosenSessions(offering, picks), warnings: pickWarnings(offering, picks, ctx) };
     });
   const items = chosenCourses.flatMap(({ offering, sessions }) =>
-    sessions.map((slot) => ({ slot, code: offering.course?.courseCode || 'Course', offeringId: offering._id }))
+      sessions.map((slot) => ({ slot, code: offering.course?.courseCode || 'Course', name: offering.course?.courseName, offeringId: offering._id }))
   );
   const clashes = findClashes(items);
   const clashing = new Set(clashes.flatMap(([a, b]) => [String(a.slot._id), String(b.slot._id)]));
@@ -629,7 +629,7 @@ export default function NewTemplatePage() {
           >
             <WeeklyCalendar
               label="Weekly preview of the template"
-              sessions={items.map(({ slot, code }) => ({ ...slot, key: String(slot._id), code, clash: clashing.has(String(slot._id)) }))}
+              sessions={items.map(({ slot, code, name }) => ({ ...slot, key: String(slot._id), code, name, clash: clashing.has(String(slot._id)) }))}
             />
           </Window>
 

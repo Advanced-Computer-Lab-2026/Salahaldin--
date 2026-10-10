@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { DAYS, PERIODS } from '../../utils/offerings.js';
+import './WeeklyCalendar.css';
 
 const KIND = { Lecture: 'lec', Tutorial: 'tut', Lab: 'lab' };
 const TAG = { Lecture: 'LEC', Tutorial: 'TUT', Lab: 'LAB' };
@@ -8,7 +9,7 @@ const TAG = { Lecture: 'LEC', Tutorial: 'TUT', Lab: 'LAB' };
  * Shared weekly timetable (THEME.md 7.13): Saturday to Thursday, one row per GUC period.
  *
  * <WeeklyCalendar label="Weekly preview" sessions={[
- *   { key, type: 'Lecture', code: 'CSEN 501', room: 'H13', day: 'Sunday', startTime: '08:15', endTime: '09:45', clash: false }
+ *       * key, type: 'Lecture', code: 'CSEN 501', name: 'Database I', room: 'H13', day: 'Sunday', startTime: '08:15', endTime: '09:45', clash: false }
  * ]} />
  *
  * A day with no sessions is marked as a day off. Two sessions in one cell are both shown, marked as a clash
@@ -60,6 +61,7 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
                         {s.clash ? ' · CLASH' : ''}
                       </span>
                       <b>{s.code}</b>
+                      {s.name && <span className="ev-name">{s.name}</span>}
                       <span>
                         {s.type === 'Lecture' ? `Group ${s.groupNumber}` : `${s.type} ${s.groupNumber}`}
                         {s.room ? ` · ${s.room}` : ''}

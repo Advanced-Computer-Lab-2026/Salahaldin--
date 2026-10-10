@@ -45,6 +45,7 @@ function toSessions(weekly) {
       key: `${s.slotId}-${s.courseCode}`,
       type: s.type,
       code: s.courseCode,
+      name: s.courseName,
       room: s.room,
       day: s.day,
       startTime: s.startTime,
