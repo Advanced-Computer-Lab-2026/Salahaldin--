@@ -1,8 +1,3 @@
-/* Alerts & profile (req 4, req 5). Only theme tokens and existing theme classes. */
-.profile-tabs .tab {
-  text-decoration: none;
-}
-
 .alerts-table .tr {
   align-items: start;
 }

@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
+import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { schedulesApi } from '../../services/schedulesApi.js';
@@ -201,17 +202,9 @@ export default function WeeklySchedulePage() {
               : 'Your weekly classes and registered courses this term.'
             : [name, student.data?.studentId, term].filter(Boolean).join(' · ')
         }
-        actions={
-          isSelf
-            ? exportActions
-            : student.status === 'ready' && (
-                <Link className="btn" to={staff.detailsTo(paramId)}>
-                  <i className="ic ic-user" aria-hidden="true" />
-                  Student details
-                </Link>
-              )
-        }
-      />
+           actions={isSelf ? exportActions : undefined}
+         />
+         {!isSelf && student.status === 'ready' && <StudentRecordTabs studentId={paramId} current="schedule" isAdvising={isAdvising} />}
 
       {pdf.error && (
         <div className="alert" role="alert">

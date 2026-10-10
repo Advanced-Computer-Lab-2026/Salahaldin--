@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { NAVIGATION, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
@@ -19,11 +19,11 @@ export default function Shell({
   children
 }) {
   const { user, logout } = useAuth();
-  // req 5: the bell and "Alerts & profile" show the user's unread notifications on every page,
+  // req 5: the bell and the Alerts menu item show the user's unread notifications on every page,
   // unless the page passes its own count.
   const fetchedUnread = useUnreadNotifications(Boolean(user) && unreadProp === undefined);
   const unread = unreadProp ?? fetchedUnread;
-  const navCounts = { '/profile': unread, ...pageCounts };
+  const navCounts = { '/alerts': unread, ...pageCounts };
   const navigate = useNavigate();
   const roleKey = getRoleKey(user);
   const links = NAVIGATION[roleKey] || [];
@@ -56,14 +56,14 @@ export default function Shell({
         ) : (
           <span className="sp" />
         )}
-        <NavLink className="icon-btn" to="/profile" aria-label={`Notifications, ${unread} unread`}>
+        <NavLink className="icon-btn" to="/alerts" aria-label={`Notifications, ${unread} unread`}>
           <i className="ic ic-bell" aria-hidden="true" />
           {unread > 0 && <span className="bd">{unread}</span>}
         </NavLink>
-        <div className="who">
+        <Link className="who who-link" to="/profile" aria-label={`My profile: ${user?.fullName || ''}`}>
           <b>{user?.fullName}</b>
           <span>{ROLE_LABELS[roleKey]}</span>
-        </div>
+        </Link>
         <button type="button" className="btn" onClick={handleLogout}>
           <i className="ic ic-lock" aria-hidden="true" />
           Log out

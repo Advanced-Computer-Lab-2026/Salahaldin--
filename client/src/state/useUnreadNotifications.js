@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { notificationsApi } from '../services/notificationsApi.js';
 
-// req 5: the unread count on the top-bar bell and the "Alerts & profile" menu item, on every page.
-// Shell uses this hook; the Alerts tab calls notifyNotificationsChanged() after marking something read,
+// req 5: the unread count on the top-bar bell and the "Alerts" menu item, on every page.
+// Shell uses this hook; the Alerts page calls notifyNotificationsChanged() after marking something read,
 // so the bell updates straight away instead of on the next page.
 
 const CHANGED = 'usms:notifications-changed';

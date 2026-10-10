@@ -11,6 +11,7 @@ import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { transcriptApi } from '../../services/transcriptApi.js';
 import { attendedYearsOf, normalizeTranscript, readYearParam, yearLabel } from '../../utils/transcript.js';
 import { saveFile } from '../../utils/saveFile.js';
+import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import './TranscriptPage.css';
 
 const VIEWERS = {
@@ -160,6 +161,7 @@ export default function TranscriptPage() {
           )
         }
       />
+      {!isStudent && <StudentRecordTabs studentId={studentId} current="transcript" isAdvising />}
 
       {view.status === 'error' && (
         <div className="alert" role="alert">

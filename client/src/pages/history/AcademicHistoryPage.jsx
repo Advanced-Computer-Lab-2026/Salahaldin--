@@ -9,6 +9,7 @@ import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { MAJOR_NAMES, normalizeHistory } from '../../utils/academicHistory.js';
+import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import './AcademicHistoryPage.css';
 
 const VIEWERS = {
@@ -21,13 +22,11 @@ const VIEWERS = {
   advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'ACADEMIC_HISTORY'],
     backTo: '/advisor/students',
-    transcriptTo: (id) => `/advisor/students/${id}/transcript`,
     tip: 'Red prerequisites are not passed yet, so that course cannot be scheduled.'
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'ACADEMIC_HISTORY'],
     backTo: '/coordinator/people',
-    transcriptTo: (id) => `/coordinator/people/${id}/transcript`,
     tip: 'Red prerequisites are not passed yet, so that course cannot be scheduled.'
   }
 };
@@ -255,6 +254,7 @@ export default function AcademicHistoryPage() {
         title={title}
         subtitle={subtitle}
         actions={
+          isStudent &&
           studentId && (
             <Link className="btn" to={viewer.transcriptTo(studentId)}>
               <i className="ic ic-file" aria-hidden="true" />
@@ -263,6 +263,8 @@ export default function AcademicHistoryPage() {
           )
         }
       />
+      {!isStudent && <StudentRecordTabs studentId={studentId} current="history" isAdvising />}
+      
       {history.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />

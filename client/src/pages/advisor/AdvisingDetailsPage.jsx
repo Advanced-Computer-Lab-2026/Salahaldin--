@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { BLOCKER_TONES, splitBlockingStep } from '../../config/advisingWorkflow.js';
@@ -17,19 +18,11 @@ import './AdvisingDetailsPage.css';
 const VIEWERS = {
   advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'ADVISING_DETAILS'],
-    backTo: '/advisor/students',
-    historyTo: (id) => `/advisor/students/${id}/history`,
-    transcriptTo: (id) => `/advisor/students/${id}/transcript`,
-    preferencesTo: (id) => `/advisor/students/${id}/preferences`,
-    scheduleTo: (id) => `/advisor/students/${id}/schedule`
+    backTo: '/advisor/students'
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
     backTo: '/coordinator/people',
-    historyTo: (id) => `/coordinator/people/${id}/history`,
-    transcriptTo: (id) => `/coordinator/people/${id}/transcript`,
-    preferencesTo: (id) => `/coordinator/people/${id}/preferences`,
-    scheduleTo: (id) => `/coordinator/people/${id}/schedule`,
     assignTo: (id) => `/coordinator/people/${id}/advisor`
   }
 };
@@ -199,31 +192,9 @@ export default function AdvisingDetailsPage() {
             ? [student.studentId, student.gucEmail].filter(Boolean).join(' · ')
             : 'Academic and advising information of an advising student.'
         }
-        actions={
-          isReady && (
-            <div className="row wrap">
-              {/* req 31: the student's draft, review-ready or processed schedule */}
-              <Link className="btn" to={viewer.scheduleTo(student.id)}>
-                <i className="ic ic-cal" aria-hidden="true" />
-                Weekly schedule
-              </Link>
-              <Link className="btn" to={viewer.historyTo(student.id)}>
-                <i className="ic ic-book" aria-hidden="true" />
-                Academic history
-              </Link>
-              <Link className="btn" to={viewer.transcriptTo(student.id)}>
-                <i className="ic ic-file" aria-hidden="true" />
-                Transcript
-              </Link>
-              <Link className="btn" to={viewer.preferencesTo(student.id)}>
-                <i className="ic ic-list" aria-hidden="true" />
-                Preferences
-              </Link>
-            </div>
-          )
-        }
       />
-
+      {isReady && <StudentRecordTabs studentId={student.id} current="advising" isAdvising />}
+      
       {profile.status === 'loading' && (
         <Window title="ADVISING_DETAILS.DB" icon="user">
           <div className="col details-state" role="status">

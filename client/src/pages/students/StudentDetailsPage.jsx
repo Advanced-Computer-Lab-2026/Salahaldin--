@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import AccountStatusPanel from '../../components/AccountStatusPanel.jsx';
+import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
@@ -44,8 +45,7 @@ export default function StudentDetailsPage() {
   }, [studentId, reloadKey]);
 
   const student = detail.data;
-  // The advising details (req 53, 61) and academic history (req 54) pages exist for advising students
-  // and are open to Coordinators here.
+  // Only a Coordinator assigns advisors, and only to advising students (req 14).
   const canOpenHistory = user?.role === 'Coordinator' && student?.role === 'AdvisingStudent';
 
   return (
@@ -67,38 +67,8 @@ export default function StudentDetailsPage() {
               ? 'This student could not be opened.'
               : 'Loading the student…'
         }
-        actions={
-          student && (
-            <div className="row wrap">
-              {/* req 31: every student's weekly schedule, read-only, for the Coordinator and Administrator */}
-              <Link className="btn" to={`${listPath}/${student.id}/schedule`}>
-                <i className="ic ic-cal" aria-hidden="true" />
-                Weekly schedule
-              </Link>
-              {canOpenHistory && (
-                <>
-                  <Link className="btn" to={`/coordinator/people/${student.id}/advising`}>
-                    <i className="ic ic-user" aria-hidden="true" />
-                    Advising details
-                  </Link>
-                  <Link className="btn" to={`/coordinator/people/${student.id}/history`}>
-                    <i className="ic ic-book" aria-hidden="true" />
-                    Academic history
-                  </Link>
-                  <Link className="btn" to={`/coordinator/people/${student.id}/transcript`}>
-                    <i className="ic ic-file" aria-hidden="true" />
-                    Transcript
-                  </Link>
-                  <Link className="btn" to={`/coordinator/people/${student.id}/preferences`}>
-                    <i className="ic ic-list" aria-hidden="true" />
-                    Preferences
-                  </Link>
-                </>
-              )}
-            </div>
-          )
-        }
       />
+      {student && <StudentRecordTabs studentId={student.id} current="details" isAdvising={student.role === 'AdvisingStudent'} />}
 
       {detail.status === 'error' && (
         <div className="col" style={{ gap: 16 }}>
