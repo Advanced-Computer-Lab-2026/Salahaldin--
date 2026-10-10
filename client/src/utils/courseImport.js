@@ -27,7 +27,7 @@ export const CSV_COLUMNS = [
 // What each column holds, for the help table on the page.
 export const COLUMN_HELP = {
   courseCode: 'Like CSEN 102: 2–8 letters, then a 3–4 digit number.',
-  courseName: `Required, at most ${MAX_NAME_LENGTH} characters. No commas.`,
+  courseName: `Required, at most ${MAX_NAME_LENGTH} characters. A name with a comma goes in quotes, as Excel saves it.`,
   creditHours: `A whole number from ${MIN_CREDIT_HOURS} to ${MAX_CREDIT_HOURS}.`,
   courseType: `One of ${COURSE_TYPES.join(', ')}.`,
   facultyMajor: `${MAJORS.join(' and/or ')}, separated by ; (for example CS;DMET).`,
@@ -45,7 +45,44 @@ export const SAMPLE_CSV = [
 // The server accepts JSON bodies up to 2 MB; keep the file well under that.
 export const MAX_FILE_BYTES = 1024 * 1024;
 
-const splitLine = (line) => line.split(',').map((field) => field.trim());
+function splitCsvRecords(text) {
+     const records = [];
+     let record = [];
+     let field = '';
+     let quoted = false;
+     let wasQuoted = false;
+     const endField = () => {
+       record.push(wasQuoted ? field : field.trim());
+       field = '';
+       wasQuoted = false;
+     };
+     const endRecord = () => {
+       endField();
+       if (!(record.length === 1 && record[0] === '')) records.push(record);
+       record = [];
+     };
+     for (let i = 0; i < text.length; i += 1) {
+       const ch = text[i];
+       if (quoted) {
+         if (ch !== '"') field += ch;
+         else if (text[i + 1] === '"') {
+           field += '"';
+           i += 1;
+         } else quoted = false;
+         continue;
+       }
+       if (ch === '"' && !wasQuoted && field.trim() === '') {
+         quoted = true;
+         wasQuoted = true;
+         field = '';
+       } else if (ch === ',') endField();
+       else if (ch === '\n') endRecord();
+       else if (!(wasQuoted && /\s/.test(ch))) field += ch;
+     }
+     if (quoted) return { records, unclosed: true };
+     endRecord();
+     return { records, unclosed: false };
+   }
 const splitList = (value) =>
   value === ''
     ? []
@@ -68,37 +105,31 @@ function pickAllowed(items, allowed) {
 
 // Raw CSV text -> { fileProblems, rows }. Each row: { rowNum, raw: { column: text } } or, when its column count is
 // wrong, { rowNum, problems }. Row numbers count course rows only (1 = the first row after the header), like the server.
-export function parseCsv(text) {
-  const lines = text
-    .replace(/\r/g, '')
-    .replace(/^﻿/, '')
-    .split('\n')
-    .filter((line) => line.trim() !== '');
-  if (lines.length === 0) return { fileProblems: ['The file is empty.'], rows: [] };
+   export function parseCsv(text) {
+     const { records, unclosed } = splitCsvRecords(text.replace(/\r/g, '').replace(/^\uFEFF/, ''));
+     if (unclosed) return { fileProblems: ['A quoted value is never closed: check the file for a missing ".'], rows: [] };
+     if (records.length === 0) return { fileProblems: ['The file is empty.'], rows: [] };
 
-  const [headerLine, ...dataLines] = lines;
-  const header = splitLine(headerLine);
-  const missing = CSV_COLUMNS.filter((name) => !header.includes(name));
-  if (missing.length > 0) {
-    return { fileProblems: [`The first row is missing these column names: ${missing.join(', ')}.`], rows: [] };
-  }
-  if (dataLines.length === 0) return { fileProblems: ['The file has the column names but no course rows.'], rows: [] };
+     const [header, ...dataLines] = records;
+     const missing = CSV_COLUMNS.filter((name) => !header.includes(name));
+     if (missing.length > 0) {
+       return { fileProblems: [`The first row is missing these column names: ${missing.join(', ')}.`], rows: [] };
+     }
+     if (dataLines.length === 0) return { fileProblems: ['The file has the column names but no course rows.'], rows: [] };
 
-  const rows = dataLines.map((line, index) => {
-    const fields = splitLine(line);
-    const rowNum = index + 1;
-    if (fields.length !== header.length) {
-      return {
-        rowNum,
-        raw: { courseCode: fields[header.indexOf('courseCode')] || '' },
-        problems: [`Expected ${header.length} columns, found ${fields.length}. A comma inside a value (for example in the name) splits it.`]
-      };
-    }
-    return { rowNum, raw: Object.fromEntries(header.map((name, i) => [name, fields[i] ?? ''])), problems: [] };
-  });
-  return { fileProblems: [], rows };
-}
-
+     const rows = dataLines.map((fields, index) => {
+       const rowNum = index + 1;
+       if (fields.length !== header.length) {
+         return {
+           rowNum,
+           raw: { courseCode: fields[header.indexOf('courseCode')] || '' },
+           problems: [`Expected ${header.length} columns, found ${fields.length}. A comma inside a value must be in quotes, for example "Signals, Systems and Control".`]
+         };
+       }
+       return { rowNum, raw: Object.fromEntries(header.map((name, i) => [name, fields[i] ?? ''])), problems: [] };
+     });
+     return { fileProblems: [], rows };
+   }
 // The checks of the server's readCourseInput (req 18) for one row. Returns { input, problems }.
 function readRow(raw) {
   const problems = [];
