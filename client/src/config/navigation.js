@@ -35,13 +35,15 @@ export const NAVIGATION = {
     { label: 'Preferences', to: '/advising/preferences', icon: 'list' },
     { label: 'Academic history', to: '/advising/history', icon: 'book' },
     { label: 'Wallet & extra hours', to: '/advising/wallet', icon: 'coin' },
-    { label: 'Alerts & profile', to: '/profile', icon: 'bell' }
+    { label: 'Alerts', to: '/alerts', icon: 'bell' },
+    { label: 'Profile', to: '/profile', icon: 'id' }
   ],
   advisor: [
     { label: 'Advising students', to: '/advisor/students', icon: 'user' },
     { label: 'Schedule builder', to: '/advisor/schedule-builder', icon: 'cal' },
     { label: 'Plans & requests', to: '/advisor/plans', icon: 'grad' },
-    { label: 'Alerts & profile', to: '/profile', icon: 'bell' }
+    { label: 'Alerts', to: '/alerts', icon: 'bell' },
+    { label: 'Profile', to: '/profile', icon: 'id' }
   ],
   coordinator: [
     { label: 'Pending work', to: '/coordinator/pending', icon: 'grid' },
@@ -49,7 +51,8 @@ export const NAVIGATION = {
     { label: 'Requests inbox', to: '/coordinator/inbox', icon: 'inbox' },
     { label: 'People', to: '/coordinator/people', icon: 'user' },
     { label: 'History & finance', to: '/coordinator/history', icon: 'file' },
-    { label: 'Alerts & profile', to: '/profile', icon: 'bell' }
+    { label: 'Alerts', to: '/alerts', icon: 'bell' },
+    { label: 'Profile', to: '/profile', icon: 'id' }
   ],
   administrator: [
     { label: 'Academic terms', to: '/admin/terms', icon: 'clock' },
@@ -57,7 +60,8 @@ export const NAVIGATION = {
     { label: 'Offerings', to: '/admin/offerings', icon: 'cal' },
     { label: 'People', to: '/admin/people', icon: 'user' },
     { label: 'History & finance', to: '/admin/history', icon: 'file' },
-    { label: 'Alerts & profile', to: '/profile', icon: 'bell' }
+    { label: 'Alerts', to: '/alerts', icon: 'bell' },
+    { label: 'Profile', to: '/profile', icon: 'id' }
   ]
 };
 
