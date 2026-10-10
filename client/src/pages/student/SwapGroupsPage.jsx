@@ -210,6 +210,7 @@ export default function SwapGroupsPage() {
                   type: s.type,
                   groupNumber: s.groupNumber,
                   code: s.code,
+                  name: s.name,
                   room: s.room,
                   day: s.day,
                   startTime: s.startTime,

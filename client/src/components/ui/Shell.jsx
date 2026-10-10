@@ -3,6 +3,9 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { NAVIGATION, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
+import { useCurrentTerm } from '../../state/useCurrentTerm.js';
+import { termName } from '../../utils/academicTerms.js';
+import { tickerFor } from '../../utils/ticker.js';
 import Floppy from './Floppy.jsx';
 
 export default function Shell({
@@ -12,7 +15,7 @@ export default function Shell({
   onBack,
   tip,
   ticker,
-  term = 'WINTER 2026',
+  term,
   unread: unreadProp,
   navCounts: pageCounts = {},
   keybar = [],
@@ -26,6 +29,9 @@ export default function Shell({
   const navCounts = { '/alerts': unread, ...pageCounts };
   const navigate = useNavigate();
   const roleKey = getRoleKey(user);
+  const currentTerm = useCurrentTerm(Boolean(user));
+  const termLabel = term || (currentTerm ? termName(currentTerm).toUpperCase() : '');
+  const tickerText = ticker || tickerFor(currentTerm, roleKey);
   const links = NAVIGATION[roleKey] || [];
   const parents = path.slice(0, -1);
   const current = path[path.length - 1];
@@ -48,10 +54,10 @@ export default function Shell({
           <span className="lg" />
           CAMPUS/OS
         </div>
-        <div className="term">{term}</div>
-        {ticker ? (
+        {termLabel && <div className="term">{termLabel}</div>}
+        {tickerText ? (
           <div className="ticker" aria-hidden="true">
-            <span>{ticker}</span>
+            <span>{tickerText}</span>
           </div>
         ) : (
           <span className="sp" />

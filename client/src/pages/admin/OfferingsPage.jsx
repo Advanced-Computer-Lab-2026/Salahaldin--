@@ -271,8 +271,13 @@ export default function OfferingsPage() {
       setPicked(new Set());
       setBulkToast(`${changed} ${changed === 1 ? 'offering was' : 'offerings were'} ${verb}.`);
     } else {
-      // Keep only the refused ones ticked, so the Administrator can see them and try again after fixing the cause.
-      setPicked(new Set(failed.map((f) => f.id)));
+          // Keep only the refused ones ticked, so the Administrator can see them and try again after fixing the cause.
+         setPicked(new Set(failed.map((f) => f.id)));
+         if (changed > 0) {
+           setBulkToast(
+             `${changed} ${changed === 1 ? 'offering was' : 'offerings were'} ${verb}. ${failed.length} ${failed.length === 1 ? 'was' : 'were'} refused: see the list.`
+           );
+         }
     }
   };
 
@@ -458,6 +463,8 @@ export default function OfferingsPage() {
             rows={shown}
             getRowKey={(o) => o._id}
             onRowClick={selecting ? undefined : openOffering}
+            onRowPick={selecting ? (o) => togglePick(o._id) : undefined}
+            isRowSelected={selecting ? (o) => picked.has(o._id) : undefined}            
             getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
             sort={sort}
             onSort={toggleSort}

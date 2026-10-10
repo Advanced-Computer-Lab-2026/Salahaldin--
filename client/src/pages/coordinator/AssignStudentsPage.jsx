@@ -9,10 +9,10 @@ import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import Modal from '../../components/ui/Modal.jsx';
-import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
+import { offeringsApi } from '../../services/offeringsApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { templatesApi } from '../../services/templatesApi.js';
-import { SLOT_STYLE, defaultTerm, slotLeft, sortTerms, termLabel } from '../../utils/offerings.js';
+import { SLOT_STYLE, slotLeft, termLabel } from '../../utils/offerings.js';
 import { sessionName, sessionTime, templateName } from '../../utils/templates.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import './AssignStudentsPage.css';
@@ -37,12 +37,13 @@ const STUDENT_SORTERS = {
   group: (a, b) => (a.groupNumber ?? Infinity) - (b.groupNumber ?? Infinity) || byStudentId(a, b)
 };
 
-// Every normal student of one major and semester (active accounts), page by page.
-async function loadCohort(major, semester, signal) {
+ // Every normal student of one major and semester (active accounts), page by page, with their status and group
+// in the template's term.
+async function loadCohort(major, semester, academicTerm, signal) {
   const all = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const data = await studentsApi.list(
-      { studentType: 'NormalStudent', major, semester, accountStatus: 'active', sortBy: 'studentId', page, limit: PAGE_SIZE },
+      { studentType: 'NormalStudent', major, semester, academicTerm, accountStatus: 'active', sortBy: 'studentId', page, limit: PAGE_SIZE },
       { signal }
     );
     all.push(...(data?.students || []));
@@ -62,7 +63,6 @@ export default function AssignStudentsPage() {
   const [template, setTemplate] = useState({ status: 'loading', data: null, error: '' });
   const [students, setStudents] = useState({ status: 'idle', data: [], error: '' });
   const [seats, setSeats] = useState({ status: 'idle', bySlot: new Map(), error: '' });
-  const [currentTermId, setCurrentTermId] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
   const [search, setSearch] = useState('');
@@ -76,7 +76,7 @@ export default function AssignStudentsPage() {
   const [confirming, setConfirming] = useState(false);
   const [sort, setSort] = useState({ sortBy: 'id', sortDir: 'asc' });
 
-  // The template (its group, term and sessions) and which term is the current one.
+// The template: its group, term and sessions.
   useEffect(() => {
     const controller = new AbortController();
     setTemplate((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -87,10 +87,6 @@ export default function AssignStudentsPage() {
         if (err.name === 'AbortError') return;
         setTemplate({ status: 'error', data: null, error: err.message });
       });
-    termsApi
-      .list({ signal: controller.signal })
-      .then((data) => setCurrentTermId(defaultTerm(sortTerms(data || []))?._id || ''))
-      .catch(() => {});
     return () => controller.abort();
   }, [templateId, reloadKey]);
 
@@ -101,7 +97,7 @@ export default function AssignStudentsPage() {
     if (!t) return undefined;
     const controller = new AbortController();
     setStudents((prev) => ({ ...prev, status: 'loading', error: '' }));
-    loadCohort(t.major, t.semester, controller.signal)
+    loadCohort(t.major, t.semester, t.academicTerm?._id, controller.signal)
       .then((data) => setStudents({ status: 'ready', data, error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
@@ -129,8 +125,7 @@ export default function AssignStudentsPage() {
   }, [t]);
 
   const name = t ? templateName(t) : 'Study group';
-  // The list's schedule status is for the current term, so it only means something for a current-term template.
-  const showStatus = Boolean(t && currentTermId && t.academicTerm?._id === currentTermId);
+  const showStatus = Boolean(t);
 
   const sessions = useMemo(
     () =>
@@ -489,6 +484,13 @@ export default function AssignStudentsPage() {
             <Link className="btn" to={backTo}>
               Back to the template
             </Link>
+            <span className="help as-note" role="status">
+              {count === 0
+                ? 'Tick students in the list, or paste their IDs above.'
+                : moving.length > 0
+                  ? `${moving.length} of them ${moving.length === 1 ? 'moves' : 'move'} here from ${fromGroups.length === 1 ? 'group' : 'groups'} ${fromGroups.join(', ')}.`
+                  : `${plural(count, 'student', 'students')} ticked; nobody moves from another group.`}
+            </span>
           </div>
         </>
       )}
