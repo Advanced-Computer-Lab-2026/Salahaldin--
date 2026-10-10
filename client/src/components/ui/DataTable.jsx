@@ -26,6 +26,8 @@ export default function DataTable({
   getRowKey = (row) => row.id ?? row._id,
   onRowClick,
   getRowLabel,
+  onRowPick,
+  isRowSelected,
   selectedKey,
   sort,
   onSort,
@@ -65,7 +67,7 @@ export default function DataTable({
 
       {rows.map((row) => {
         const key = getRowKey(row);
-        const selected = selectedKey !== undefined && key === selectedKey;
+        const selected = (selectedKey !== undefined && key === selectedKey) || Boolean(isRowSelected?.(row));
         const cells = columns.map((col) => <span key={col.key}>{col.render ? col.render(row) : row[col.key]}</span>);
         const rowClass = `tr ${selected ? 'sel' : ''}`.trim();
 
@@ -82,7 +84,18 @@ export default function DataTable({
             {cells}
           </button>
         ) : (
-          <div key={key} className={rowClass} style={{ gridTemplateColumns: template }}>
+          <div
+            key={key}
+            className={rowClass}
+            style={{ gridTemplateColumns: template, ...(onRowPick ? { cursor: 'pointer' } : {}) }}
+            onClick={
+              onRowPick
+                ? (event) => {
+                    if (!event.target.closest('a, button, input, label, select, textarea')) onRowPick(row);
+                  }
+                : undefined
+            }
+          >
             {cells}
           </div>
         );
