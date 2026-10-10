@@ -373,8 +373,47 @@ async function deleteCourse(req, res) {
 
 // Splits one CSV line into trimmed field values. No quote handling (team decision) — a comma
 // inside a value, e.g. a course name, will incorrectly split that value into two fields.
-function splitCsvLine(line) {
-  return line.split(",").map((field) => field.trim());
+// Splits CSV text into rows of values the way Excel and Google Sheets write it (RFC 4180): a value that
+// contains a comma, a quote or a line break is wrapped in "...", and a quote inside it is written twice ("").
+// So "Signals, Systems and Control" is one value. Spaces around a value are trimmed (inside quotes they are
+// kept). Empty lines are skipped. A quoted value that is never closed is a 400.
+function splitCsvRecords(text) {
+  const records = [];
+  let record = [];
+  let field = "";
+  let quoted = false; // inside "..."
+  let wasQuoted = false; // the current value was written in quotes
+  const endField = () => {
+    record.push(wasQuoted ? field : field.trim());
+    field = "";
+    wasQuoted = false;
+  };
+  const endRecord = () => {
+    endField();
+    if (!(record.length === 1 && record[0] === "")) records.push(record);
+    record = [];
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch !== '"') field += ch;
+      else if (text[i + 1] === '"') {
+        field += '"'; // "" inside quotes is one quote
+        i += 1;
+      } else quoted = false;
+      continue;
+    }
+    if (ch === '"' && !wasQuoted && field.trim() === "") {
+      quoted = true;
+      wasQuoted = true;
+      field = "";
+    } else if (ch === ",") endField();
+    else if (ch === "\n") endRecord();
+    else if (!(wasQuoted && /\s/.test(ch))) field += ch; // spaces after a closing quote are ignored
+  }
+  if (quoted) throw httpError(400, 'The CSV has a quoted value that is never closed: check the file for a missing ".');
+  endRecord();
+  return records;
 }
 
 // Turns raw CSV text into an array of plain row objects keyed by column name, e.g.
@@ -386,11 +425,10 @@ function parseCsv(text) {
   let csv = text.replace(/\r/g, ""); // normalize Windows line endings (\r\n) to \n
   csv = csv.replace(/^﻿/, ""); // strip a leading BOM, e.g. from a file saved by Excel
 
-  const lines = csv.split("\n").filter((line) => line.trim() !== "");
-  if (lines.length === 0) throw httpError(400, "csv is empty.");
+  const records = splitCsvRecords(csv);
+  if (records.length === 0) throw httpError(400, "csv is empty.");
 
-  const [headerLine, ...dataLines] = lines;
-  const header = splitCsvLine(headerLine);
+  const [header, ...dataLines] = records;
 
   const missingColumns = CSV_COLUMNS.filter((name) => !header.includes(name));
   if (missingColumns.length > 0) {
@@ -400,8 +438,7 @@ function parseCsv(text) {
 
   const rows = [];
   const problems = [];
-  dataLines.forEach((line, index) => {
-    const fields = splitCsvLine(line);
+  dataLines.forEach((fields, index) => {
     if (fields.length !== header.length) {
       problems.push(`Row ${index + 1}: expected ${header.length} columns, found ${fields.length}.`);
       return;
