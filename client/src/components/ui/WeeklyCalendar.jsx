@@ -9,7 +9,7 @@ const TAG = { Lecture: 'LEC', Tutorial: 'TUT', Lab: 'LAB' };
  * Shared weekly timetable (THEME.md 7.13): Saturday to Thursday, one row per GUC period.
  *
  * <WeeklyCalendar label="Weekly preview" sessions={[
- *       * key, type: 'Lecture', code: 'CSEN 501', name: 'Database I', room: 'H13', day: 'Sunday', startTime: '08:15', endTime: '09:45', clash: false }
+ *      { key, type: 'Lecture', code: 'CSEN 501', name: 'Database I', room: 'H13', day: 'Sunday', startTime: '08:15', endTime: '09:45', clash: false }
  * ]} />
  *
  * A day with no sessions is marked as a day off. Two sessions in one cell are both shown, marked as a clash

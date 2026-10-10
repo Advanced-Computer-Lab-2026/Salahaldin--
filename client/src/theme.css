@@ -8,7 +8,7 @@
 html,body{margin:0}
 body{background:var(--desk);color:var(--ink);font-family:var(--tx);font-size:21px;line-height:1.2}
 button,input,select,textarea{font-family:var(--tx)}
-.app{position:relative;overflow:hidden;min-height:100vh;display:grid;grid-template-columns:272px minmax(0,1fr);grid-template-rows:auto 1fr auto;
+.app{position:relative;overflow:clip;min-height:100vh;display:grid;grid-template-columns:272px minmax(0,1fr);grid-template-rows:auto 1fr auto;
   background:repeating-conic-gradient(#3A8783 0 25%,#3F8F8B 0 50%) 0 0/8px 8px}
 .app.solo{grid-template-columns:minmax(0,1fr)}
 :focus-visible{outline:3px dashed var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--amber)}

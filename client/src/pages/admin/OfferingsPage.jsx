@@ -464,7 +464,8 @@ export default function OfferingsPage() {
             getRowKey={(o) => o._id}
             onRowClick={selecting ? undefined : openOffering}
             onRowPick={selecting ? (o) => togglePick(o._id) : undefined}
-            isRowSelected={selecting ? (o) => picked.has(o._id) : undefined}            getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
+            isRowSelected={selecting ? (o) => picked.has(o._id) : undefined}            
+            getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
             sort={sort}
             onSort={toggleSort}
             loading={isLoading}

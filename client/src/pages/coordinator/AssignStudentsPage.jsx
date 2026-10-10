@@ -489,6 +489,13 @@ export default function AssignStudentsPage() {
             <Link className="btn" to={backTo}>
               Back to the template
             </Link>
+            <span className="help as-note" role="status">
+              {count === 0
+                ? 'Tick students in the list, or paste their IDs above.'
+                : moving.length > 0
+                  ? `${moving.length} of them ${moving.length === 1 ? 'moves' : 'move'} here from ${fromGroups.length === 1 ? 'group' : 'groups'} ${fromGroups.join(', ')}.`
+                  : `${plural(count, 'student', 'students')} ticked; nobody moves from another group.`}
+            </span>
           </div>
         </>
       )}
