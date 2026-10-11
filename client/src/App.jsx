@@ -26,6 +26,7 @@ import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
+import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
 import SwapGroupsPage from './pages/student/SwapGroupsPage.jsx';
 import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
 import OverviewPage from './pages/advising/OverviewPage.jsx';
@@ -354,6 +355,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 33: one registered course's lecture, tutorial and lab, opened from the schedule page above. */}
+      <Route
+        path="/student/schedule/courses/:courseId"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <RegisteredCoursePage />
+          </RequireRole>
+        }
+      />
       {/* req 34: groups a normal student can swap their whole schedule with */}
       <Route
         path="/student/swap"
@@ -372,10 +382,26 @@ export default function App() {
         }
       />
       <Route
+        path="/advising/schedule/courses/:courseId"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <RegisteredCoursePage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/advisor/students/:studentId/schedule"
         element={
           <RequireRole roles={['advisor']}>
             <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/schedule/courses/:courseId"
+        element={
+          <RequireRole roles={['advisor']}>
+            <RegisteredCoursePage />
           </RequireRole>
         }
       />
@@ -388,10 +414,26 @@ export default function App() {
         }
       />
       <Route
+        path="/coordinator/people/:studentId/schedule/courses/:courseId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RegisteredCoursePage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/admin/people/:studentId/schedule"
         element={
           <RequireRole roles={['administrator']}>
             <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/people/:studentId/schedule/courses/:courseId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <RegisteredCoursePage />
           </RequireRole>
         }
       />
