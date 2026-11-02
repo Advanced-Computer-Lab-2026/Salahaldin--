@@ -25,12 +25,13 @@ const router = express.Router();
 
 router.use(authenticate);
 
+router.get("/mine", authorize("AdvisingStudent"), controller.getMyAcceptedPlan); // req 114 — Student's own accepted plan.
 router.post("/", authorize("Advisor"), controller.createPlan); // req 103 — Assign every remaining course to a future term.
 router.patch("/:id", authorize("Advisor"), controller.updatePlan); // req 104 — Edit while still Draft.
 router.delete("/:id", authorize("Advisor"), controller.deletePlan); // req 105 — Delete while still Draft.
 router.post("/:id/submit", authorize("Advisor"), controller.submitPlan); // req 107 — Only when every course is assigned (or the one exception has an approved exit exam).
-router.get("/", authorize("Advisor", "Coordinator"), controller.listPlans); // req 110,111,112 — Advisor sees own; Coordinator sees all submitted; drafts stay private to their creator.
+router.get("/", authorize("Advisor", "Coordinator"), controller.listPlans); // req 110,111,112 — Advisor sees own; Coordinator sees all submitted; drafts stay private to their creator. Query: status, search, advisor, submittedFrom, submittedTo.
+router.get("/:id", authorize("Advisor", "Coordinator"), controller.getPlan); // req 110, 113 — One plan, courses grouped by term; a draft only for its creator.
 router.post("/:id/decide", authorize("Coordinator"), controller.decidePlan); // req 113 — Accept, or reject — rejection resets status straight back to Draft, no persisted Rejected state.
-router.get("/mine", authorize("AdvisingStudent"), controller.getMyAcceptedPlan); // req 114 — Student's own accepted plan.
 
 module.exports = router;

@@ -813,7 +813,10 @@ const exitExams = [
 const assign = (codes, termKey) => codes.map((code) => ({ course: course(code)._id, academicTerm: TERMS[termKey]._id }));
 const graduationPlans = [
   { student: S.S9._id, createdBy: A.A5._id, courseAssignments: assign(["DMET 1001", "DMET 1002", "DMET 1003", "HUMA 1001", "SEM 1001"], "S27"), status: "Accepted", submittedAt: at("2026-09-21T10:00:00Z"), responseNote: "Accepted — the student can graduate after Spring 2027.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-23T10:00:00Z"), createdAt: at("2026-09-19T10:00:00Z") },
-  { student: S.S8._id, createdBy: A.A4._id, courseAssignments: [...assign(["CSEN 1001", "CSEN 1002", "CSEN 1003"], "S27"), ...assign(["HUMA 1001", "SEM 1001"], "U27")], exitExamCourse: course("CSEN 604")._id, status: "Submitted", submittedAt: at("2026-09-28T10:00:00Z"), createdAt: at("2026-09-23T10:00:00Z") },
+  // Every course sits in a term that offers it (HUMA 1001 and SEM 1001 are Spring-only), so the Coordinator can accept it (req 113).
+  { student: S.S8._id, createdBy: A.A4._id, courseAssignments: assign(["CSEN 1001", "CSEN 1002", "CSEN 1003", "HUMA 1001", "SEM 1001"], "S27"), exitExamCourse: course("CSEN 604")._id, status: "Submitted", submittedAt: at("2026-09-28T10:00:00Z"), createdAt: at("2026-09-23T10:00:00Z") },
+  // A second submitted plan, so accepting AND rejecting can both be shown from one seed (req 113).
+  { student: S.S3._id, createdBy: A.A2._id, courseAssignments: [...assign(["CSEN 1001", "CSEN 1002", "CSEN 1003", "HUMA 1001", "SEM 1001"], "S27"), ...assign(["CSEN 503"], "W27")], status: "Submitted", submittedAt: at("2026-09-30T09:00:00Z"), createdAt: at("2026-09-26T10:00:00Z") },
   // Private draft: only Tarek Adel (A4) may see it (req 106).
   { student: S.S7._id, createdBy: A.A4._id, courseAssignments: assign(["CSEN 1001", "CSEN 1002"], "S27"), status: "Draft", createdAt: at("2026-09-29T15:00:00Z") },
 ].map((p) => ({ _id: oid(), updatedAt: p.respondedAt || p.submittedAt || p.createdAt, ...p }));
