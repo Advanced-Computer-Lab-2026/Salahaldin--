@@ -376,6 +376,26 @@
     {
       "key": "dirTermId",
       "value": ""
+    },
+    {
+      "key": "removalId",
+      "value": ""
+    },
+    {
+      "key": "exitStudentId",
+      "value": ""
+    },
+    {
+      "key": "exitCourseId",
+      "value": ""
+    },
+    {
+      "key": "exitRequestId",
+      "value": ""
+    },
+    {
+      "key": "planId",
+      "value": ""
     }
   ],
   "item": [
@@ -14933,6 +14953,1117 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mandatoryCourseRemovalRequests",
+      "description": "Req 65-69. Run `npm run seed` first. Coordinator only.",
+      "item": [
+        {
+          "name": "Login as coordinator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List all (req 65)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has requests', () => pm.expect(pm.response.json().data.requests.length).to.be.above(0));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('removalId', pm.response.json().data.requests.find(r => r.status === 'Pending')?.id || '');",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search by course code (req 66)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=MATH301",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Matches MATH 301', () => pm.response.json().data.requests.forEach(r => pm.expect(r.course.courseCode).to.eql('MATH 301')));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search by advisor email (req 66)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=mona.saleh",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by status and date (req 67)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests?status=Pending&submittedFrom=2026-09-01&submittedTo=2026-09-30",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only pending', () => pm.response.json().data.requests.forEach(r => pm.expect(r.status).to.eql('Pending')));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bad filter is refused (req 67)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests?status=Maybe",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open one request (req 68)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{removalId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has affected schedules list', () => pm.expect(pm.response.json().data.affectedSchedules).to.be.an('array'));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decide without a note is refused (req 69)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{removalId}}/decide",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"Approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve (req 69)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{removalId}}/decide",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"Second makeup applies, so the course is not mandatory.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Approved', () => pm.expect(pm.response.json().data.status).to.eql('Approved'));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deciding twice is refused (req 69)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{removalId}}/decide",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"Second try.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exitExamRequests",
+      "description": "Req 108, 109, 115. Run `npm run seed` first. Ahmed Samir (52-10303, advisor Karim Fawzy) has exactly one failed course.",
+      "item": [
+        {
+          "name": "Login as coordinator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find Ahmed Samir",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users?search=52-10303",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('exitStudentId', pm.response.json().data.students[0].id);",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Coordinator list (req 109)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/exitExamRequests?status=Pending",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as advisor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eligibility (req 108)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/exitExamRequests/eligibility/{{exitStudentId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Eligible', () => pm.expect(pm.response.json().data.eligible).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('exitCourseId', pm.response.json().data.failedCourses[0].id);",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Too short justification is refused (req 108)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/exitExamRequests",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{exitStudentId}}\",\n  \"courseId\": \"{{exitCourseId}}\",\n  \"justification\": \"short\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request an exit exam (req 108)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/exitExamRequests",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{exitStudentId}}\",\n  \"courseId\": \"{{exitCourseId}}\",\n  \"justification\": \"CSEN 503 is offered only in Winter and no valid Winter placement remains before graduation.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('exitRequestId', pm.response.json().data.id);",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A second request is refused (req 108)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/exitExamRequests",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{exitStudentId}}\",\n  \"courseId\": \"{{exitCourseId}}\",\n  \"justification\": \"CSEN 503 is offered only in Winter and no valid Winter placement remains before graduation.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as coordinator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open the request (req 109)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/exitExamRequests/{{exitRequestId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve (req 109)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/exitExamRequests/{{exitRequestId}}/decide",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"Approved. An exit exam replaces CSEN 503 in the graduation plan.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as advising",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student sees status and response (req 115)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/exitExamRequests/mine",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the decision', () => pm.expect(pm.response.json().data.requests[0].responseNote).to.be.a('string'));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "graduationPlans",
+      "description": "Req 110-114. Run `npm run seed` first.",
+      "item": [
+        {
+          "name": "Login as coordinator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Coordinator list: submitted and accepted only (req 110)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No drafts', () => pm.response.json().data.plans.forEach(p => pm.expect(p.status).to.not.eql('Draft')));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('planId', pm.response.json().data.plans.find(p => p.status === 'Submitted')?.id || '');",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Drafts are refused for the Coordinator (req 111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans?status=Draft",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by status, advisor and date (req 111)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans?status=Submitted&submittedFrom=2026-09-01&submittedTo=2026-09-30",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search by student ID (req 112)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans?search=50-10808",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search by advisor email (req 112)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans?search=tarek.adel",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open one plan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans/{{planId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Grouped by term', () => pm.expect(pm.response.json().data.byTerm).to.be.an('array'));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept (req 113)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/graduationPlans/{{planId}}/decide",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"Accepted\",\n  \"responseNote\": \"Accepted. The student graduates after Spring 2027.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Accepted', () => pm.expect(pm.response.json().data.status).to.eql('Accepted'));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as advisor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Advisor sees own plans, drafts included (req 110)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as advising",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student's accepted plan (req 114)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/graduationPlans/mine",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pendingWork",
+      "description": "Req 122. Coordinator only. Read-only.",
+      "item": [
+        {
+          "name": "Login as coordinator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pending-work dashboard (req 122)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/pendingWork",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Grouped three ways', () => { const g=pm.response.json().data.groups; pm.expect(g).to.have.all.keys('byStudentType','byRequestType','byAdvisor'); });",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as advisor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Seeded accounts: coordinator.test@guc.edu.eg, karim.fawzy.test@guc.edu.eg (advisor), ahmed.samir.test@student.guc.edu.eg (advising student); password usms1234.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Advisors are refused (req 122)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/pendingWork",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
             }
           ]
         }
