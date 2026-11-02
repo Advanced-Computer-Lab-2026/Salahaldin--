@@ -1,0 +1,80 @@
+/* Requests and plans lists (req 65-68, 108-112). Tokens only. */
+.review-list {
+  gap: 18px;
+}
+
+.review-search {
+  flex: 1 1 320px;
+}
+
+.review-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 16px;
+}
+
+.review-filter-grid select,
+.review-filter-grid input {
+  width: 100%;
+  min-width: 0;
+}
+
+.review-state {
+  min-height: 260px;
+  justify-content: center;
+  align-items: center;
+}
+
+.review-active {
+  padding: 14px 16px 0;
+  gap: 8px;
+}
+
+.review-active .lbl {
+  align-self: center;
+}
+
+.review-empty-action {
+  display: block;
+  margin-top: 12px;
+}
+
+.review-table {
+  border-width: 0;
+}
+
+.review-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.tbl.review-table .tr .chip {
+  white-space: nowrap;
+}
+
+.review-email {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .review-active .chip {
+    white-space: normal;
+    text-align: left;
+    line-height: 1.6;
+  }
+}
+
+/* Tabs above a review list wrap on a phone instead of running off the screen. */
+@media (max-width: 600px) {
+  .tabs.review-tabs {
+    flex-wrap: wrap;
+    padding-left: 0;
+  }
+
+  .tabs.review-tabs .tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    border-bottom: 3px solid var(--ink);
+  }
+}

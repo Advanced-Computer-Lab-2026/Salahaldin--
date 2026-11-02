@@ -15,7 +15,13 @@ const STATUS_CHIP = {
   'Deferred to Next Installment': 'blue',
   'Schedule Not Assigned': 'blue',
   'Swap Expired': 'red',
-  'Swap Withdrawn': ''
+  'Swap Withdrawn': '',
+  // Request decisions (req 65-69, 108-115)
+  Pending: 'amber',
+  Submitted: 'amber',
+  Approved: 'green',
+  Accepted: 'green',
+  Rejected: 'red'
 };
 
 export function statusChipClass(status) {
