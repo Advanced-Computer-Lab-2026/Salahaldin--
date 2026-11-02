@@ -25,8 +25,11 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.post("/", authorize("Advisor"), controller.createRequest); // req 108 — Advisor requests, with justification.
-router.post("/:id/decide", authorize("Coordinator"), controller.decideRequest); // req 109 — Coordinator approve/reject.
-router.get("/mine", authorize("AdvisingStudent"), controller.getMyRequestStatus); // req 115 — Student's own request status + response.
+router.get("/mine", authorize("AdvisingStudent"), controller.getMyRequestStatus); // req 115 — Student's own requests: status + Coordinator response.
+router.get("/eligibility/:studentId", authorize("Advisor"), controller.getEligibility); // req 108 — Does the student have exactly one remaining failed course, and no live request?
+router.get("/", authorize("Advisor", "Coordinator"), controller.listRequests); // req 108, 109 — Coordinator: all; Advisor: own + assigned students. Query: search, status, advisor, submittedFrom, submittedTo.
+router.post("/", authorize("Advisor"), controller.createRequest); // req 108 — Advisor requests, with justification. Body: studentId, courseId, justification.
+router.get("/:id", authorize("Advisor", "Coordinator"), controller.getRequest); // req 109 — One request's details.
+router.post("/:id/decide", authorize("Coordinator"), controller.decideRequest); // req 109 — Coordinator approve/reject. Body: decision, responseNote.
 
 module.exports = router;
