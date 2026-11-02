@@ -24,6 +24,7 @@ const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const { readSlot, findGroupProblems, findClashesWithin, findRoomClashesInTerm } = require("../services/OfferingSlotsService");
 const { planOfferingUpdate } = require("../services/OfferingUpdateService");
 const { assertCanDeleteOffering, assertCanDeleteSlot } = require("../services/OfferingDeleteService");
+const { duplicateTermOfferings } = require("../services/OfferingDuplicateService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -258,9 +259,53 @@ async function getOffering(req, res) {
 }
 
 // POST /api/courseOfferings/duplicate — req 24 — Copy offerings from a source term into a target term as unpublished drafts (never copy enrollment/capacity/history).
+// Body: { sourceYear: 2025, sourceSeason: "Winter" | "Spring" | "Summer", targetTerm: <academic term id> }
+// Copies the course, instructors, eligible groups and every slot (day, times, room, maxCapacity) of each
+// offering; each copy is Unpublished with assignedCount 0 and remainingCapacity = maxCapacity.
+// A course already offered in the target term is skipped, not overwritten. Room and instructor clashes
+// are reported in conflicts for the admin to fix (req 25); they don't stop the copy.
+// The rules live in services/OfferingDuplicateService.js.
+// 201 -> { sourceTerm, targetTerm, created: [offerings, same shape as GET /:id], skipped: [{ course, courseCode, reason }],
+//          conflicts: [{ type: "Room" | "Instructor", courseCode, withCourseCode, message }] }
+// 400 -> invalid body, or source and target are the same term. 404 -> unknown source or target term,
+// or the source term has no offerings.
 async function duplicateOfferings(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const body = req.body || {};
+  const problems = [];
+
+  const sourceYear = Number(body.sourceYear);
+  if (!Number.isInteger(sourceYear)) problems.push("sourceYear must be a whole number, e.g. 2025.");
+  const sourceSeason = ["Winter", "Spring", "Summer"].find((s) => s.toLowerCase() === String(body.sourceSeason ?? "").trim().toLowerCase());
+  if (!sourceSeason) problems.push("sourceSeason must be Winter, Spring or Summer.");
+  if (!mongoose.isValidObjectId(body.targetTerm)) problems.push("targetTerm must be a valid academic term id.");
+  if (problems.length > 0) throw httpError(400, problems.join(" "));
+
+  const [sourceTerm, targetTerm] = await Promise.all([
+    AcademicTerm.findOne({ year: sourceYear, season: sourceSeason }).select("year season").lean(),
+    AcademicTerm.findById(body.targetTerm).select("year season").lean(),
+  ]);
+  if (!sourceTerm) throw httpError(404, `There is no ${sourceSeason} ${sourceYear} term to copy from.`);
+  if (!targetTerm) throw httpError(404, "The target academic term does not exist.");
+  if (String(sourceTerm._id) === String(targetTerm._id)) {
+    throw httpError(400, "The source and target terms are the same. Choose a different target term.");
+  }
+
+  const sourceCount = await CourseOffering.countDocuments({ academicTerm: sourceTerm._id });
+  if (sourceCount === 0) throw httpError(404, `${sourceSeason} ${sourceYear} has no course offerings to copy.`);
+
+  const { created, skipped, conflicts } = await duplicateTermOfferings(sourceTerm, targetTerm);
+
+  const offerings = await CourseOffering.find({ _id: { $in: created } })
+    .populate("course", COURSE_FIELDS)
+    .populate("academicTerm", "year season")
+    .lean();
+  offerings.sort((a, b) => String(a.course?.courseCode || "").localeCompare(String(b.course?.courseCode || "")));
+
+  res.status(201).json({
+    success: true,
+    data: { sourceTerm, targetTerm, created: offerings, skipped, conflicts },
+    error: null,
+  });
 }
 
 // PATCH /api/courseOfferings/:id — req 25 — Update an offering or one of its slots; must not create a clash or drop capacity below assignedCount.
