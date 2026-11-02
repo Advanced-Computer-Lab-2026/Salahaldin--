@@ -167,10 +167,15 @@ export default function OverviewPage() {
               <dd>{me.lastUpdate ? formatDateTime(me.lastUpdate) : 'No activity yet'}</dd>
             </dl>
             {/* req 31-33: the weekly schedule, registered courses and course details (the sidebar has no schedule item). */}
-            <div style={{ marginTop: 16 }}>
+            <div className="row wrap" style={{ marginTop: 16 }}>
               <Link className="btn" to="/advising/schedule">
                 <i className="ic ic-cal" aria-hidden="true" />
                 My schedule
+              </Link>
+              {/* req 114-115: accepted graduation plan and exit-exam requests */}
+              <Link className="btn" to="/advising/history/graduation">
+                <i className="ic ic-grad" aria-hidden="true" />
+                Graduation plan
               </Link>
             </div>
           </Window>

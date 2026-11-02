@@ -186,6 +186,16 @@ export default function AdvisingDetailsPage() {
       ]}
     >
       <PageHead
+        actions={
+          isReady &&
+          roleKey === 'advisor' && (
+            // req 108: request an exit exam for this student (the form checks the one-failed-course rule).
+            <Link className="btn" to={`/advisor/plans/exit-exams/new?student=${student.id}`}>
+              <i className="ic ic-grad" aria-hidden="true" />
+              Request exit exam
+            </Link>
+          )
+        }
         title={isReady ? student.fullName : 'Advising details'}
         subtitle={
           isReady
