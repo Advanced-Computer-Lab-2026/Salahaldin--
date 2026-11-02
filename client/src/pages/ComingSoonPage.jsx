@@ -7,23 +7,8 @@ import { useAuth } from '../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../config/navigation.js';
 
 const PAGES = {
-  '/coordinator/pending': {
-    title: 'Pending work',
-    home: true,
-    what: 'Your pending work will collect the requests and schedules that are waiting for you. Until then, start from Schedule templates or People.',
-    links: [
-      { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
-      { label: 'People', to: '/coordinator/people', icon: 'user' }
-    ]
-  },
-  '/coordinator/inbox': {
-    title: 'Requests inbox',
-    what: 'The requests inbox will list the students’ requests that need a coordinator decision.',
-    links: [
-      { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
-      { label: 'People', to: '/coordinator/people', icon: 'user' }
-    ]
-  },
+
+
   '/coordinator/history': {
     title: 'History & finance',
     what: 'History & finance will show activity history and payments.',
@@ -37,11 +22,7 @@ const PAGES = {
     what: 'The schedule builder is where you will build an advising student’s draft schedule.',
     links: [{ label: 'Advising students', to: '/advisor/students', icon: 'user' }]
   },
-  '/advisor/plans': {
-    title: 'Plans & requests',
-    what: 'Plans & requests will list your students’ plans and requests.',
-    links: [{ label: 'Advising students', to: '/advisor/students', icon: 'user' }]
-  },
+
   '/admin/history': {
     title: 'History & finance',
     what: 'History & finance will show activity history and payments.',

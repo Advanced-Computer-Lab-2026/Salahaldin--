@@ -36,6 +36,14 @@ import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
+import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
+import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
+import PendingWorkPage from './pages/coordinator/PendingWorkPage.jsx';
+import ExitExamRequestPage from './pages/plans/ExitExamRequestPage.jsx';
+import GraduationPlanPage from './pages/plans/GraduationPlanPage.jsx';
+import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
+import NewExitExamPage from './pages/advisor/NewExitExamPage.jsx';
+import GraduationPage from './pages/advising/GraduationPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 
 function HomeRedirect() {
@@ -476,6 +484,95 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <WalletPage />
+          </RequireRole>
+        }
+      />
+      {/* req 122: the coordinator's pending-work dashboard (sidebar "Pending work", the coordinator's home) */}
+      <Route
+        path="/coordinator/pending"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <PendingWorkPage />
+          </RequireRole>
+        }
+      />
+      {/* req 65-67, 109-112: requests inbox with removal, exit-exam and graduation-plan tabs (sidebar "Requests inbox") */}
+      <Route
+        path="/coordinator/inbox"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RequestsInboxPage />
+          </RequireRole>
+        }
+      />
+      {/* req 68-69: one mandatory-course removal request and its decision */}
+      <Route
+        path="/coordinator/inbox/removals/:requestId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RemovalRequestPage />
+          </RequireRole>
+        }
+      />
+      {/* req 109: one exit-exam request and its decision */}
+      <Route
+        path="/coordinator/inbox/exit-exams/:requestId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExitExamRequestPage />
+          </RequireRole>
+        }
+      />
+      {/* req 113: one submitted graduation plan and its decision */}
+      <Route
+        path="/coordinator/inbox/plans/:planId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <GraduationPlanPage />
+          </RequireRole>
+        }
+      />
+      {/* req 108, 110: the advisor's graduation plans and exit-exam requests (sidebar "Plans & requests") */}
+      <Route
+        path="/advisor/plans"
+        element={
+          <RequireRole roles={['advisor']}>
+            <PlansRequestsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 108: request an exit exam. Before /advisor/plans/:planId and /advisor/plans/exit-exams/:requestId. */}
+      <Route
+        path="/advisor/plans/exit-exams/new"
+        element={
+          <RequireRole roles={['advisor']}>
+            <NewExitExamPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/plans/exit-exams/:requestId"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ExitExamRequestPage />
+          </RequireRole>
+        }
+      />
+      {/* req 110: one of the advisor's own graduation plans, read-only */}
+      <Route
+        path="/advisor/plans/:planId"
+        element={
+          <RequireRole roles={['advisor']}>
+            <GraduationPlanPage />
+          </RequireRole>
+        }
+      />
+      {/* req 114-115: my accepted graduation plan and my exit-exam requests (under "Academic history") */}
+      <Route
+        path="/advising/history/graduation"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <GraduationPage />
           </RequireRole>
         }
       />
