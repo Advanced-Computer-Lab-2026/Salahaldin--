@@ -13,6 +13,11 @@ function toCourse(raw) {
   };
 }
 
+function courseIdOf(raw) {
+  if (raw && typeof raw === 'object') return String(raw._id ?? raw.id ?? '');
+  return raw ? String(raw) : '';
+}
+
 function reasonsOf(candidate, attempts) {
   const given = Array.isArray(candidate.reasons) ? candidate.reasons.filter((reason) => REASON_TONES[reason]) : [];
   if (given.length > 0) return given;
@@ -50,9 +55,17 @@ export function normalizeMandatoryCourses(data) {
     };
   });
 
+  const pending = {};
+  (Array.isArray(data?.pendingRemovals) ? data.pendingRemovals : []).forEach((request) => {
+    const id = courseIdOf(request.course);
+    if (id) pending[id] = request.createdAt || null;
+  });
+
   return {
     candidates,
     removals,
+    pending,
+    failedCount: candidates.filter((course) => course.reasons.some((reason) => reason.text === 'Failed')).length,
     hours: candidates.reduce((sum, course) => sum + (course.hours || 0), 0)
   };
 }
