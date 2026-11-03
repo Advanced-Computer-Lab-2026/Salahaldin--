@@ -6611,6 +6611,92 @@
               }
             },
             {
+              "name": "Later term into an earlier one -> 400 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2027,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupSourceTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "req 24 copies from a previous term: Spring 2027 into Spring 2026 is refused."
+              }
+            },
+            {
+              "name": "Empty sourceYear -> 400 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": \"\",\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "An empty or missing sourceYear is a 400 (not a 404 for a \"year 0\" term)."
+              }
+            },
+            {
               "name": "Missing fields -> 400 (req 24)",
               "event": [
                 {
