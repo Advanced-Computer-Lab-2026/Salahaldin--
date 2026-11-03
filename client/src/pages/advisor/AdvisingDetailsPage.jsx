@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
@@ -13,6 +14,7 @@ import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
 import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime } from '../../utils/formatDate.js';
+import RemovalRequestModal from './RemovalRequestModal.jsx';
 import './AdvisingDetailsPage.css';
 
 const VIEWERS = {
@@ -37,19 +39,27 @@ const courseCell = (course) => (
 const hoursCell = (course) => course.hours ?? '—';
 
 const CANDIDATE_COLUMNS = [
-  { key: 'course', header: 'Course', width: 'minmax(0, 1.4fr)', render: courseCell },
-  { key: 'hours', header: 'Hours', width: '80px', render: hoursCell },
+  { key: 'course', header: 'Course', width: '300px', render: courseCell },
+  { key: 'hours', header: 'Hours', width: '90px', render: hoursCell },
   {
     key: 'reasons',
     header: 'Why it is mandatory',
     width: '250px',
     render: (course) => (
-      <span className="row details-reasons">
-        {course.reasons.map((reason) => (
-          <span key={reason.text} className={`chip ${reason.tone}`}>
-            {reason.text}
-          </span>
-        ))}
+      <span className="col details-why">
+        <span className="row details-reasons">
+          {course.reasons.map((reason) => (
+            <span key={reason.text} className={`chip ${reason.tone}`}>
+              {reason.text}
+            </span>
+          ))}
+        </span>
+        {course.pending && (
+          <>
+            <span className="chip plain amber">Removal pending</span>
+            {course.pendingOn && <span className="sub mut">Requested {formatDate(course.pendingOn)}</span>}
+          </>
+        )}
       </span>
     )
   },
@@ -88,8 +98,8 @@ const CANDIDATE_COLUMNS = [
 ];
 
 const REMOVAL_COLUMNS = [
-  { key: 'course', header: 'Course', width: 'minmax(0, 1.4fr)', render: courseCell },
-  { key: 'hours', header: 'Hours', width: '80px', render: hoursCell },
+  { key: 'course', header: 'Course', width: '300px', render: courseCell },
+  { key: 'hours', header: 'Hours', width: '90px', render: hoursCell },
   { key: 'decision', header: 'Decision', width: '210px', render: () => <span className="chip green">Removal approved</span> },
   {
     key: 'approvedOn',
@@ -100,7 +110,7 @@ const REMOVAL_COLUMNS = [
   {
     key: 'note',
     header: "Coordinator's note",
-    width: 'minmax(0, 1.4fr)',
+    width: 'minmax(0, 1fr)',
     render: (course) => course.note || <span className="mut">No note</span>
   }
 ];
@@ -132,6 +142,10 @@ export default function AdvisingDetailsPage() {
   const [profileKey, setProfileKey] = useState(0);
   const [mandatory, setMandatory] = useState({ status: 'loading', data: null, error: '' });
   const [mandatoryKey, setMandatoryKey] = useState(0);
+  const [requesting, setRequesting] = useState(false);
+  const [sentNow, setSentNow] = useState({});
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,8 +176,29 @@ export default function AdvisingDetailsPage() {
   const isReady = profile.status === 'ready' && isAdvising;
   const isMine = roleKey === 'advisor' && Boolean(myId) && student?.assignedAdvisor?.id === myId;
   const step = useMemo(() => splitBlockingStep(student?.blockingStep), [student?.blockingStep]);
-  const courses = mandatory.data;
+  const isAdvisor = roleKey === 'advisor';
   const mandatoryReady = mandatory.status === 'ready';
+  const courses = useMemo(() => {
+    if (!mandatory.data) return null;
+    const pending = { ...mandatory.data.pending, ...sentNow };
+    return {
+      ...mandatory.data,
+      pending,
+      candidates: mandatory.data.candidates.map((course) => ({
+        ...course,
+        pending: course.id in pending,
+        pendingOn: pending[course.id] || null
+      }))
+    };
+  }, [mandatory.data, sentNow]);
+  const pendingCount = courses ? courses.candidates.filter((course) => course.pending).length : 0;
+  const canRequest = Boolean(courses) && courses.candidates.some((course) => !course.pending);
+
+  const removalSent = (course, created) => {
+    setRequesting(false);
+    setSentNow((current) => ({ ...current, [course.id]: created?.createdAt || new Date().toISOString() }));
+    setToast(`Removal request for ${course.code} was sent. It stays mandatory until a coordinator approves it.`);
+  };
 
   const mandatorySummary = mandatoryReady
     ? `${plural(courses.candidates.length, 'mandatory course', 'mandatory courses')} · ${courses.hours} credit hours`
@@ -175,7 +210,11 @@ export default function AdvisingDetailsPage() {
     <Shell
       path={viewer.path}
       backTo={openedDirectly ? viewer.backTo : undefined}
-      tip="Mandatory courses are selected before any other course in this student's schedule."
+      tip={
+        isAdvisor
+          ? 'A mandatory course can only leave the list when a coordinator approves your removal request.'
+          : "Mandatory courses are selected before any other course in this student's schedule."
+      }
       keybar={[
         { label: 'ROLE', value: ROLE_LABELS[roleKey] },
         { label: 'STUDENT', value: isReady ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
@@ -323,14 +362,20 @@ export default function AdvisingDetailsPage() {
                 <span aria-live="polite">{mandatorySummary}</span>
                 <span className="sp" />
                 {mandatoryReady && (
-                  <span className="mut">{plural(courses.removals.length, 'approved removal', 'approved removals')}</span>
+                  <span className="mut">
+                    {pendingCount > 0 && `${plural(pendingCount, 'removal request', 'removal requests')} pending · `}
+                    {plural(courses.removals.length, 'approved removal', 'approved removals')}
+                  </span>
                 )}
               </>
             }
           >
             <div className="alert info">
               <i className="ic ic-book lg" aria-hidden="true" />
-              <span>Failed and unattended courses are mandatory unless an approved removal applies.</span>
+              <span>
+                Failed and unattended courses are mandatory unless an approved removal applies.
+                {isAdvisor && " If one shouldn't be, request its removal and a coordinator decides."}
+              </span>
             </div>
 
             {mandatory.status === 'loading' && (
@@ -361,10 +406,22 @@ export default function AdvisingDetailsPage() {
             {mandatoryReady && (
               <>
                 <div className="col details-section">
-                  <span className="lbl">
-                    Mandatory-course candidates
-                    <b>{courses.candidates.length}</b>
-                  </span>
+                  <div className="row details-head">
+                    <span className="lbl">
+                      Mandatory-course candidates
+                      <b>{courses.candidates.length}</b>
+                    </span>
+                    <span className="sp" />
+                    {isAdvisor && courses.candidates.length > 0 && (
+                      <>
+                        {!canRequest && <span className="help">Every mandatory course already has a pending request.</span>}
+                        <button type="button" className="btn sm" disabled={!canRequest} onClick={() => setRequesting(true)}>
+                          <i className="ic ic-x" aria-hidden="true" />
+                          Request a removal
+                        </button>
+                      </>
+                    )}
+                  </div>
                   <DataTable
                     label="Mandatory-course candidates"
                     className="details-table"
@@ -396,6 +453,18 @@ export default function AdvisingDetailsPage() {
           </Window>
         </>
       )}
+
+      {requesting && isReady && courses && (
+        <RemovalRequestModal
+          student={student}
+          candidates={courses.candidates}
+          failedCount={courses.failedCount}
+          onClose={() => setRequesting(false)}
+          onSent={removalSent}
+        />
+      )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }
