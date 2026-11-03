@@ -11,14 +11,18 @@
  * the database by hand is lost each time you run it.
  *
  * What it creates (all passwords are SEED_PASSWORD below):
- *   - Staff: 1 Administrator, 1 Coordinator, 7 Advisors (5 active in the
- *     advising system, 1 never added for req 11, 1 removed for req 12 whose
+ *   - Staff: 1 Administrator, 1 Coordinator, 8 Advisors (5 active in the
+ *     advising system, 2 never added for req 11, 1 removed for req 12 whose
  *     past actions stay in the activity history).
  *   - 10 Advising Students (the Evaluation DB tab), one in EACH advising
  *     workflow status (req 6), with transcripts, failed/unattended courses,
  *     probation cases, one deactivated account and one with no advisor yet.
- *   - 17 Normal Students: 16 placed in standard schedule groups (one of them
+ *   - 18 Normal Students: 17 placed in standard schedule groups (one of them
  *     deactivated) and one with no group yet.
+ *   - Two accounts with REAL inboxes, for the emails of req 2 (password-reset OTP) and req 11/13
+ *     (advisor added or removed): Hadwa Hassan (hadwa.hassan@guc.edu.eg, an Advisor not yet in the
+ *     advising system, so the Coordinator can add her) and Ahmed Waleed (ahmed.roushdy@student.guc.edu.eg,
+ *     a Normal Student). See REAL_EMAILS below.
  *   - The full MET/DMET curriculum, the 8 English/German courses and 10
  *     electives, with prerequisites linked (req 18-21).
  *   - Academic terms from Winter 2025 to Winter 2027; Winter 2026 is the
@@ -50,9 +54,8 @@
  *     course is stored as grade "FA" with passed: false (req 61). A course whose
  *     prerequisite was never passed is not in the transcript at all (still remaining).
  *   - Extra hours cost EGP 1,000 per repeated-course hour, EGP 800 per new-course hour (req 83).
- *   - Every email has ".test" before the @ (admin.test@guc.edu.eg) so emails sent while testing
- *     req 2/13 can never reach a real GUC person. To demo them with a real inbox, change one
- *     account's gucEmail in Atlas after seeding (before the evaluation; DB edits are banned during it).
+ *   - Every other email has ".test" before the @ (admin.test@guc.edu.eg) so emails sent while testing
+ *     req 2/13 can never reach a real GUC person. Only the REAL_EMAILS accounts receive real email.
  *   - Winter 2026's advising and swap deadlines are 20 Dec 2026, so deadline-gated features
  *     still work during every sprint evaluation.
  *
@@ -252,7 +255,9 @@ const coursesFor = (major, semester) =>
 // =============================================================================
 // Every seeded email gets ".test" before the @ ("nour.hassan.test@guc.edu.eg"). Real GUC addresses are
 // first.last@..., so without the tag an OTP (req 2) or advisor email (req 13) could reach a real person.
-const testEmail = (email) => email.replace("@", ".test@");
+// The only addresses kept as they are: real inboxes the team reads, for testing req 2 and req 11/13 emails.
+const REAL_EMAILS = ["hadwa.hassan@guc.edu.eg", "ahmed.roushdy@student.guc.edu.eg"];
+const testEmail = (email) => (REAL_EMAILS.includes(email) ? email : email.replace("@", ".test@"));
 
 const staff = (fullName, gucEmail, role, extra = {}) => ({
   _id: oid(), fullName, gucEmail: testEmail(gucEmail), password: SEED_PASSWORD, role, isActive: true, ...extra,
@@ -270,6 +275,9 @@ const ADVISORS = {
   A6: staff("Hany Mostafa", "hany.mostafa@guc.edu.eg", "Advisor", { inAdvisingSystem: false }),
   // Removed from the advising system; their past actions remain in the activity history (req 12).
   A7: staff("Rania Gaber", "rania.gaber@guc.edu.eg", "Advisor", { inAdvisingSystem: false }),
+  // Real inbox (REAL_EMAILS). Not in the advising system yet: the Coordinator adds her with req 11, and
+  // she receives the "added" / "removed" emails (req 13).
+  A8: staff("Hadwa Hassan", "hadwa.hassan@guc.edu.eg", "Advisor", { inAdvisingSystem: false }),
 };
 
 // Advising Students — one per workflow status (req 6). fails: code -> outcome
@@ -326,7 +334,7 @@ for (const s of ADVISING) {
   }
 }
 
-// Normal Students: [key, studentId, fullName, major, semester, group or null, active]
+// Normal Students: [key, studentId, fullName, major, semester, group or null, active, email (optional)]
 const NORMAL = [
   ["N01", "58-20101", "Ali Hassan", "CS", 1, 1, true],
   ["N02", "58-20102", "Hana Mostafa", "CS", 1, 1, true],
@@ -345,14 +353,15 @@ const NORMAL = [
   ["N15", "56-20115", "Nour Ehab", "DMET", 5, 3, true],
   ["N16", "58-20116", "Omar Hatem", "CS", 1, null, true], // no schedule yet ("Schedule Not Assigned")
   ["N17", "57-20117", "Salma Fathy", "CS", 3, 2, false], // deactivated account (req 10)
+  ["N18", "56-20118", "Ahmed Waleed", "CS", 5, 2, true, "ahmed.roushdy@student.guc.edu.eg"], // real inbox (REAL_EMAILS)
 ];
 
 const normal = {};
-for (const [key, studentId, fullName, major, sem, group, active] of NORMAL) {
+for (const [key, studentId, fullName, major, sem, group, active, email] of NORMAL) {
   normal[key] = {
     _id: oid(),
     fullName,
-    gucEmail: studentEmail(fullName),
+    gucEmail: email ? testEmail(email) : studentEmail(fullName),
     password: SEED_PASSWORD,
     role: "NormalStudent",
     isActive: active,
@@ -909,9 +918,8 @@ async function seed() {
     const u = advising[s.key];
     console.log(`  Advising ${s.key.padEnd(4)}  ${u.gucEmail.padEnd(40)} ${s.status}${u.isActive ? "" : " (deactivated)"}`);
   }
-  console.log(`  Normal students: ${normal.N01.gucEmail} ... (17 accounts, see NORMAL in seed.js)`);
-  console.log("\nTo demo req 2 / req 13 with a real inbox: after seeding, change ONE account's gucEmail in");
-  console.log("Atlas to an address you can read (before the evaluation — DB edits are banned during it).");
+  console.log(`  Normal students: ${normal.N01.gucEmail} ... (${NORMAL.length} accounts, see NORMAL in seed.js)`);
+  console.log(`\nReal inboxes (req 2 OTP, req 11/13 advisor emails): ${REAL_EMAILS.join(", ")}`);
 
   await disconnectDB();
 }
