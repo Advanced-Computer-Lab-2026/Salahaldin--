@@ -376,6 +376,78 @@
     {
       "key": "dirTermId",
       "value": ""
+    },
+    {
+      "key": "dupSourceTermId",
+      "value": ""
+    },
+    {
+      "key": "dupTargetTermId",
+      "value": ""
+    },
+    {
+      "key": "dupSourceCount",
+      "value": ""
+    },
+    {
+      "key": "dupWinterSourceId",
+      "value": ""
+    },
+    {
+      "key": "dupWinterTargetId",
+      "value": ""
+    },
+    {
+      "key": "dupSummerSourceId",
+      "value": ""
+    },
+    {
+      "key": "dupSummerTargetId",
+      "value": ""
+    },
+    {
+      "key": "dupWinterSeats",
+      "value": ""
+    },
+    {
+      "key": "dupWinterCourses",
+      "value": ""
+    },
+    {
+      "key": "dupCourseCode",
+      "value": ""
+    },
+    {
+      "key": "dupCourse2Code",
+      "value": ""
+    },
+    {
+      "key": "dupRoom",
+      "value": ""
+    },
+    {
+      "key": "dupInstructor",
+      "value": ""
+    },
+    {
+      "key": "dupCourseId",
+      "value": ""
+    },
+    {
+      "key": "dupCourse2Id",
+      "value": ""
+    },
+    {
+      "key": "dupSourceOfferingId",
+      "value": ""
+    },
+    {
+      "key": "dupClashOfferingId",
+      "value": ""
+    },
+    {
+      "key": "dupCopyOfferingId",
+      "value": ""
     }
   ],
   "item": [
@@ -5715,6 +5787,1244 @@
                   ]
                 },
                 "description": "403: only the Administrator creates offerings."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate offerings (req 24)",
+          "description": "Administrator only. Body { sourceYear, sourceSeason: \"Winter\" | \"Spring\" | \"Summer\", targetTerm: <term id> }. Copies every offering of the source term into the target term with its instructors, eligible groups and slots (day, times, room, maxCapacity). Each copy is Unpublished, with assignedCount 0 and remainingCapacity = maxCapacity; schedules, requests and history are not copied. A course already offered in the target term (or a Winter/Spring-only course copied into the other season) is skipped, not overwritten. Room and instructor clashes come back in conflicts; they don't stop the copy. 201 -> { sourceTerm, targetTerm, created: [offerings], skipped: [{ course, courseCode, reason }], conflicts: [{ type, courseCode, withCourseCode, message }] }. Run in order. Scenarios: Spring 2026 -> Spring 2027 (copy, then again to show everything is skipped), Winter 2026 -> Spring 2027 (Winter-only courses skipped for the season), Winter 2026 -> Winter 2027 (source slots have assigned students; the copies have none), and Summer 2026 -> Summer 2027 with throwaway offerings that clash in room and instructor (deleted at the end). The 2027 targets are empty in the seed; on later runs the copies are skipped, so the folder can run again.",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts an Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables (seed: admin.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find the terms",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const terms = pm.response.json().data;",
+                      "const id = (season, year) => (terms.find((t) => t.season === season && t.year === year) || {})._id;",
+                      "pm.collectionVariables.set('dupSourceTermId', id('Spring', 2026));",
+                      "pm.collectionVariables.set('dupTargetTermId', id('Spring', 2027));",
+                      "pm.collectionVariables.set('dupWinterSourceId', id('Winter', 2026));",
+                      "pm.collectionVariables.set('dupWinterTargetId', id('Winter', 2027));",
+                      "pm.collectionVariables.set('dupSummerSourceId', id('Summer', 2026));",
+                      "pm.collectionVariables.set('dupSummerTargetId', id('Summer', 2027));",
+                      "pm.test('All six terms exist', () => pm.expect([['Spring', 2026], ['Spring', 2027], ['Winter', 2026], ['Winter', 2027], ['Summer', 2026], ['Summer', 2027]].every(([s, y]) => id(s, y))).to.eql(true));",
+                      "const n = 1000 + Math.floor(Math.random() * 9000);",
+                      "pm.collectionVariables.set('dupCourseCode', 'CSEN ' + n);",
+                      "pm.collectionVariables.set('dupCourse2Code', 'CSEN ' + (n === 9999 ? 1000 : n + 1));",
+                      "pm.collectionVariables.set('dupRoom', 'DU' + n);",
+                      "pm.collectionVariables.set('dupInstructor', 'Dr. Dup ' + n);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Saves the source and target terms of each scenario (Spring, Winter and Summer 2026 -> 2027), and random names for this run."
+              }
+            },
+            {
+              "name": "Count the source offerings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const offerings = pm.response.json().data;",
+                      "pm.test('Spring 2026 has offerings', () => pm.expect(offerings.length).to.be.above(0));",
+                      "pm.collectionVariables.set('dupSourceCount', offerings.length);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{dupSourceTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{dupSourceTermId}}"
+                    }
+                  ]
+                },
+                "description": "Saves how many offerings Spring 2026 has (dupSourceCount): every one is either copied or skipped."
+              }
+            },
+            {
+              "name": "Copy Spring 2026 into Spring 2027 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "const source = Number(pm.collectionVariables.get('dupSourceCount'));",
+                      "pm.test('Every source offering is copied or skipped', () => pm.expect(d.created.length + d.skipped.length).to.eql(source));",
+                      "pm.test('Copies are in Spring 2027', () => d.created.forEach((o) => pm.expect(o.academicTerm._id).to.eql(pm.collectionVariables.get('dupTargetTermId'))));",
+                      "pm.test('Copies are unpublished drafts', () => d.created.forEach((o) => pm.expect(o.publicationStatus).to.eql('Unpublished')));",
+                      "pm.test('No students copied, capacity recalculated', () => d.created.forEach((o) => o.slots.forEach((s) => { pm.expect(s.assignedCount).to.eql(0); pm.expect(s.remainingCapacity).to.eql(s.maxCapacity); })));",
+                      "pm.test('Instructors, groups and slots copied', () => d.created.forEach((o) => { pm.expect(o.instructors).to.not.be.empty; pm.expect(o.eligibleGroups).to.not.be.empty; pm.expect(o.slots).to.not.be.empty; }));",
+                      "pm.test('Conflicts is a list', () => pm.expect(d.conflicts).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "Copies every Spring 2026 offering. On a fresh seed all are created; on a later run they are skipped as already offered."
+              }
+            },
+            {
+              "name": "Copy again -> existing ones skipped (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Nothing new is created', () => pm.expect(d.created).to.be.empty);",
+                      "pm.test('Every offering is skipped', () => pm.expect(d.skipped.length).to.eql(Number(pm.collectionVariables.get('dupSourceCount'))));",
+                      "pm.test('Skips say why', () => d.skipped.forEach((s) => pm.expect(s.reason).to.be.a('string')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "The same copy again: every course is already offered in Spring 2027, so nothing is overwritten."
+              }
+            },
+            {
+              "name": "Winter courses into a Spring term -> skipped (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Winter-only courses are skipped for the season', () => pm.expect(d.skipped.some((s) => s.reason.includes(\"can't be offered in a Spring term\"))).to.eql(true));",
+                      "pm.test('Nothing Winter-only is created', () => pm.expect(d.created.length).to.be.below(d.skipped.length));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Winter\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "A Winter-only course can't be offered in Spring (same rule as req 22), so the copy skips it and says why. Courses offered in both seasons (languages) are copied or already there."
+              }
+            },
+            {
+              "name": "Winter 2026 has assigned students",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const offerings = pm.response.json().data;",
+                      "const seats = offerings.reduce((n, o) => n + o.slots.reduce((m, s) => m + (s.assignedCount || 0), 0), 0);",
+                      "pm.test('Some Winter 2026 slots have students', () => pm.expect(seats).to.be.above(0));",
+                      "pm.collectionVariables.set('dupWinterSeats', seats);",
+                      "pm.collectionVariables.set('dupWinterCourses', JSON.stringify(offerings.map((o) => o.course._id)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{dupWinterSourceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{dupWinterSourceId}}"
+                    }
+                  ]
+                },
+                "description": "Saves how many seats are taken in Winter 2026 (dupWinterSeats) and its courses (dupWinterCourses)."
+              }
+            },
+            {
+              "name": "Copy Winter 2026 (with students) into Winter 2027 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Every source offering is copied or skipped', () => pm.expect(d.created.length + d.skipped.length).to.eql(JSON.parse(pm.collectionVariables.get('dupWinterCourses')).length));",
+                      "pm.test('No students copied', () => d.created.forEach((o) => o.slots.forEach((s) => pm.expect(s.assignedCount).to.eql(0))));",
+                      "pm.test('Remaining capacity = max capacity', () => d.created.forEach((o) => o.slots.forEach((s) => pm.expect(s.remainingCapacity).to.eql(s.maxCapacity))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Winter\",\n  \"targetTerm\": \"{{dupWinterTargetId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "Copies Winter 2026, whose slots have assigned students. On a fresh seed all are created; on a later run they are skipped."
+              }
+            },
+            {
+              "name": "Winter 2027 copies have no students",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const offerings = pm.response.json().data;",
+                      "const courses = JSON.parse(pm.collectionVariables.get('dupWinterCourses'));",
+                      "pm.test('Every Winter 2026 course is in Winter 2027', () => courses.forEach((c) => pm.expect(offerings.some((o) => o.course._id === c)).to.eql(true)));",
+                      "pm.test('No seat is taken', () => offerings.forEach((o) => o.slots.forEach((s) => pm.expect(s.assignedCount).to.eql(0))));",
+                      "pm.test('Remaining capacity = max capacity', () => offerings.forEach((o) => o.slots.forEach((s) => pm.expect(s.remainingCapacity).to.eql(s.maxCapacity))));",
+                      "pm.test('All unpublished', () => offerings.forEach((o) => pm.expect(o.publicationStatus).to.eql('Unpublished')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{dupWinterTargetId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{dupWinterTargetId}}"
+                    }
+                  ]
+                },
+                "description": "Checks the copies in Winter 2027 themselves, so it also holds on a later run when the copy skipped everything."
+              }
+            },
+            {
+              "name": "Winter 2026 is unchanged",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const offerings = pm.response.json().data;",
+                      "const seats = offerings.reduce((n, o) => n + o.slots.reduce((m, s) => m + (s.assignedCount || 0), 0), 0);",
+                      "pm.test('Source seats untouched', () => pm.expect(seats).to.eql(Number(pm.collectionVariables.get('dupWinterSeats'))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?academicTerm={{dupWinterSourceId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTerm",
+                      "value": "{{dupWinterSourceId}}"
+                    }
+                  ]
+                },
+                "description": "The copy must not touch the source offerings."
+              }
+            },
+            {
+              "name": "Setup: create a course to copy",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('dupCourseId', pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseCode\": \"{{dupCourseCode}}\",\n  \"courseName\": \"Duplicate test course\",\n  \"creditHours\": 4,\n  \"courseType\": \"Core\",\n  \"facultyMajor\": [\n    \"CS\"\n  ],\n  \"recommendedSemester\": 7,\n  \"offeringSeason\": [\n    \"Summer\"\n  ],\n  \"prerequisites\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": "A throwaway CS course (req 18)."
+              }
+            },
+            {
+              "name": "Setup: its offering in Summer 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('dupSourceOfferingId', pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{dupCourseId}}\",\n  \"academicTerm\": \"{{dupSummerSourceId}}\",\n  \"instructors\": [\n    \"{{dupInstructor}}\"\n  ],\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"day\": \"Saturday\",\n      \"startTime\": \"08:15\",\n      \"endTime\": \"09:45\",\n      \"room\": \"{{dupRoom}}\",\n      \"maxCapacity\": 60\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "Saturday 08:15 lecture in room dupRoom, taught by dupInstructor."
+              }
+            },
+            {
+              "name": "Setup: a second course",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('dupCourse2Id', pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseCode\": \"{{dupCourse2Code}}\",\n  \"courseName\": \"Duplicate clash course\",\n  \"creditHours\": 4,\n  \"courseType\": \"Core\",\n  \"facultyMajor\": [\n    \"CS\"\n  ],\n  \"recommendedSemester\": 7,\n  \"offeringSeason\": [\n    \"Summer\"\n  ],\n  \"prerequisites\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": "Another throwaway CS course, already offered in the target term."
+              }
+            },
+            {
+              "name": "Setup: a clashing offering already in Summer 2027",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('dupClashOfferingId', pm.response.json().data._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course\": \"{{dupCourse2Id}}\",\n  \"academicTerm\": \"{{dupSummerTargetId}}\",\n  \"instructors\": [\n    \"{{dupInstructor}}\"\n  ],\n  \"eligibleGroups\": [\n    {\n      \"major\": \"CS\",\n      \"semester\": 7\n    }\n  ],\n  \"slots\": [\n    {\n      \"type\": \"Lecture\",\n      \"groupNumber\": 1,\n      \"day\": \"Saturday\",\n      \"startTime\": \"09:00\",\n      \"endTime\": \"10:30\",\n      \"room\": \"{{dupRoom}}\",\n      \"maxCapacity\": 60\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ]
+                },
+                "description": "Same room and instructor, overlapping Saturday 09:00–10:30."
+              }
+            },
+            {
+              "name": "Copy with room and instructor clashes -> flagged (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "const code = pm.collectionVariables.get('dupCourseCode');",
+                      "const other = pm.collectionVariables.get('dupCourse2Code');",
+                      "const copy = d.created.find((o) => o.course.courseCode === code);",
+                      "pm.test('The clashing course is still copied', () => pm.expect(copy).to.be.an('object'));",
+                      "if (copy) pm.collectionVariables.set('dupCopyOfferingId', copy._id);",
+                      "pm.test('Room conflict flagged', () => pm.expect(d.conflicts.some((c) => c.type === 'Room' && c.courseCode === code && c.withCourseCode === other)).to.eql(true));",
+                      "pm.test('Instructor conflict flagged', () => pm.expect(d.conflicts.some((c) => c.type === 'Instructor' && c.courseCode === code && c.withCourseCode === other)).to.eql(true));",
+                      "pm.test('Conflicts have a message', () => d.conflicts.forEach((c) => pm.expect(c.message).to.be.a('string')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Summer\",\n  \"targetTerm\": \"{{dupSummerTargetId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "The new course's lecture clashes with the Summer 2027 offering in room and instructor. The copy is still made (as a draft) and both clashes are reported."
+              }
+            },
+            {
+              "name": "The clashing offering was not overwritten",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const o = pm.response.json().data;",
+                      "pm.test('Still its own course and time', () => { pm.expect(o.course.courseCode).to.eql(pm.collectionVariables.get('dupCourse2Code')); pm.expect(o.slots[0].startTime).to.eql('09:00'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{dupClashOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{dupClashOfferingId}}"
+                  ]
+                },
+                "description": "The offering that was already in the target term is left as it was."
+              }
+            },
+            {
+              "name": "Cleanup: delete the copy",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{dupCopyOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{dupCopyOfferingId}}"
+                  ]
+                },
+                "description": "Removes this run's throwaway offerings (req 26) so the folder can run again."
+              }
+            },
+            {
+              "name": "Cleanup: delete the clashing offering",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{dupClashOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{dupClashOfferingId}}"
+                  ]
+                },
+                "description": "Removes this run's throwaway offerings (req 26) so the folder can run again."
+              }
+            },
+            {
+              "name": "Cleanup: delete the source offering",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{dupSourceOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{dupSourceOfferingId}}"
+                  ]
+                },
+                "description": "Removes this run's throwaway offerings (req 26) so the folder can run again."
+              }
+            },
+            {
+              "name": "Same source and target -> 400 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupSourceTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "400: a term can't be copied into itself."
+              }
+            },
+            {
+              "name": "Later term into an earlier one -> 400 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2027,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupSourceTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "req 24 copies from a previous term: Spring 2027 into Spring 2026 is refused."
+              }
+            },
+            {
+              "name": "Empty sourceYear -> 400 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": \"\",\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "An empty or missing sourceYear is a 400 (not a 404 for a \"year 0\" term)."
+              }
+            },
+            {
+              "name": "Missing fields -> 400 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceSeason\": \"Autumn\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "400: sourceYear, a valid sourceSeason and targetTerm are required; the message lists every problem."
+              }
+            },
+            {
+              "name": "Malformed target term id -> 400 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"not-an-id\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "400: targetTerm must be a valid academic term id."
+              }
+            },
+            {
+              "name": "Unknown source term -> 404 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 1999,\n  \"sourceSeason\": \"Winter\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "404: there is no Winter 1999 term."
+              }
+            },
+            {
+              "name": "Unknown target term -> 404 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"000000000000000000000000\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "404: the target term must already exist (req 16)."
+              }
+            },
+            {
+              "name": "Log in as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session for the 403 check below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Duplicate as Coordinator -> 403 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "403: only the Administrator duplicates offerings."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 24)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sourceYear\": 2026,\n  \"sourceSeason\": \"Spring\",\n  \"targetTerm\": \"{{dupTargetTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/duplicate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "duplicate"
+                  ]
+                },
+                "description": "401: every courseOfferings route needs a session."
               }
             }
           ]
