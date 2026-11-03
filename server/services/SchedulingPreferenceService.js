@@ -45,4 +45,5 @@ async function replaceForTerm(filter, data, deadline, projection) {
   }
 }
 
-module.exports = { replaceForTerm };
+// checkDeadline is shared with req 40 (slot-change requests close at the same advising deadline).
+module.exports = { replaceForTerm, checkDeadline };
