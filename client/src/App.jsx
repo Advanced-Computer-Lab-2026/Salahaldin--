@@ -17,6 +17,7 @@ import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
+import CopyOfferingsPage from './pages/admin/CopyOfferingsPage.jsx';
 import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
@@ -230,6 +231,15 @@ export default function App() {
         }
       />
       {/* req 22: create a course offering with its slots */}
+      {/* req 24: copy a previous term's offerings into a later term, as unpublished drafts */}
+      <Route
+        path="/admin/offerings/copy"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CopyOfferingsPage />
+          </RequireRole>
+        }
+      />
       <Route
         path="/admin/offerings/new"
         element={
