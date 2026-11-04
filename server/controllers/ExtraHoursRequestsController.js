@@ -14,6 +14,8 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
+
 // POST /api/extraHoursRequests — req 83 — Advisor requests extra hours; server enforces probation/34-hour/graduating-within-year rules.
 async function createRequest(req, res) {
   // TODO: implement — see comment above
@@ -40,8 +42,31 @@ async function reverseRecord(req, res) {
 
 // GET /api/extraHoursRequests/mine/history — req 97 — Student's own payment/deferred-charge history.
 async function getMyPaymentHistory(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  // The authenticated student is the only selector; query parameters cannot select another owner.
+  // TODO: awaiting tasks 91/92/93 — persist each payment attempt or deferred charge separately.
+  // TODO: awaiting task 102 — retain reversed settlements and their reversal timestamp.
+  const settlements = await ExtraHoursSettlement.find({ student: req.user._id })
+    .select("request method amount status transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt")
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
+
+  // Derive the option from this attempt's method, not the request's mutable current choice.
+  const options = { Wallet: "Pay Now", Gateway: "Pay Now", Deferred: "Next Installment" };
+  const records = settlements.map((entry) => ({
+    id: entry._id,
+    requestId: entry.request ?? null,
+    settlementOption: options[entry.method] ?? null,
+    method: entry.method,
+    status: entry.status,
+    amount: entry.amount ?? null,
+    transactionReference: entry.transactionReference ?? null,
+    deferredChargeReference: entry.deferredChargeReference ?? null,
+    installmentLabel: entry.installmentLabel ?? null,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    reversedAt: entry.reversedAt ?? null,
+  }));
+  res.json({ success: true, data: { studentId: req.user._id, records }, error: null });
 }
 
 // GET /api/extraHoursRequests/:id — req 88 — Full itemized breakdown once approved.

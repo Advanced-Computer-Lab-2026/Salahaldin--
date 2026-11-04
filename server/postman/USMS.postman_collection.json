@@ -480,6 +480,30 @@
     {
       "key": "scNotReviewEmail",
       "value": "omar.tamer.test@student.guc.edu.eg"
+    },
+    {
+      "key": "req97OtherEmail",
+      "value": ""
+    },
+    {
+      "key": "req97OtherPassword",
+      "value": ""
+    },
+    {
+      "key": "req97EmptyEmail",
+      "value": ""
+    },
+    {
+      "key": "req97EmptyPassword",
+      "value": ""
+    },
+    {
+      "key": "req97ExpectedHistory",
+      "value": ""
+    },
+    {
+      "key": "req97OtherExpectedHistory",
+      "value": ""
     }
   ],
   "item": [
@@ -17264,6 +17288,538 @@
                 },
                 "description": ""
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extraHoursRequests",
+      "item": [
+        {
+          "name": "Req 97 - own payment and deferred-charge history",
+          "description": "GET {{baseUrl}}/extraHoursRequests/mine/history. AdvisingStudent only; owner comes from the session, never query parameters. Response: {success:true,data:{studentId,records:[{id,requestId,settlementOption,method,status,amount,transactionReference,deferredChargeReference,installmentLabel,createdAt,updatedAt,reversedAt}]},error:null}. Newest createdAt first, then descending id. Missing optional values are null. Every settlement attempt is returned, including failed/cancelled/refunded records; Deferred remains an outstanding charge, not Paid. Option is derived from the recorded method, not the request current choice. Reads do not change wallets, requests or schedules.\n\nRun only against a designated test database. Provide the existing advising/normal/advisor/coordinator/admin email and password environment variables. Also supply req97OtherEmail/Password, req97EmptyEmail/Password, otherStudentId, and req97ExpectedHistory/req97OtherExpectedHistory as JSON arrays of the expected public records in response order. The empty student has no settlements; the other student has distinct records. Primary fixtures should cover Wallet, Gateway and Deferred, all six statuses, failed/cancelled/retried attempts for one request, equal creation timestamps, and a historic option different from the request current option. Never run the project seed script against a shared database. Tasks 91/92/93 create settlement attempts; task 102 maintains reversal information. This folder only logs in/out and reads history.",
+          "item": [
+            {
+              "name": "Clear any existing session",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/auth/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Session cleared or already absent', () => pm.expect([200,401]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated history is rejected",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Error envelope contains no financial data', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); pm.expect(b.error).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as advising student",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Login returns a student/user ID', () => { const id=pm.response.json().data.userId; pm.expect(id).to.be.a('string'); pm.collectionVariables.set('req97AuthenticatedId',id); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Own history: all attempts and settlement types",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Success envelope', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('History belongs to the logged-in student', () => pm.expect(pm.response.json().data.studentId).to.eql(pm.variables.get('req97AuthenticatedId')));",
+                      "pm.test('Newest first with stable ID ordering', () => { const r=pm.response.json().data.records; for(let i=1;i<r.length;i++){ const a=Date.parse(r[i-1].createdAt), b=Date.parse(r[i].createdAt); pm.expect(a>=b).to.eql(true); if(a===b) pm.expect(r[i-1].id>r[i].id).to.eql(true); } });",
+                      "pm.test('Explicit public fields only', () => { for(const r of pm.response.json().data.records) pm.expect(r).to.have.all.keys('id','requestId','settlementOption','method','status','amount','transactionReference','deferredChargeReference','installmentLabel','createdAt','updatedAt','reversedAt'); });",
+                      "pm.test('Each attempt retains its own option and status', () => { const options={Wallet:'Pay Now',Gateway:'Pay Now',Deferred:'Next Installment'}; for(const r of pm.response.json().data.records){ pm.expect(r.settlementOption).to.eql(options[r.method]); pm.expect(['Pending','Paid','Deferred','Failed','Cancelled','Refunded']).to.include(r.status); } });",
+                      "pm.test('All expected attempts, statuses and references are preserved', () => pm.expect(pm.response.json().data.records).to.deep.eql(JSON.parse(pm.variables.get('req97ExpectedHistory'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Query cannot select another student",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history?studentId={{otherStudentId}}&student={{otherStudentId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Success envelope', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('History belongs to the logged-in student', () => pm.expect(pm.response.json().data.studentId).to.eql(pm.variables.get('req97AuthenticatedId')));",
+                      "pm.test('Newest first with stable ID ordering', () => { const r=pm.response.json().data.records; for(let i=1;i<r.length;i++){ const a=Date.parse(r[i-1].createdAt), b=Date.parse(r[i].createdAt); pm.expect(a>=b).to.eql(true); if(a===b) pm.expect(r[i-1].id>r[i].id).to.eql(true); } });",
+                      "pm.test('Explicit public fields only', () => { for(const r of pm.response.json().data.records) pm.expect(r).to.have.all.keys('id','requestId','settlementOption','method','status','amount','transactionReference','deferredChargeReference','installmentLabel','createdAt','updatedAt','reversedAt'); });",
+                      "pm.test('Each attempt retains its own option and status', () => { const options={Wallet:'Pay Now',Gateway:'Pay Now',Deferred:'Next Installment'}; for(const r of pm.response.json().data.records){ pm.expect(r.settlementOption).to.eql(options[r.method]); pm.expect(['Pending','Paid','Deferred','Failed','Cancelled','Refunded']).to.include(r.status); } });",
+                      "pm.test('All expected attempts, statuses and references are preserved', () => pm.expect(pm.response.json().data.records).to.deep.eql(JSON.parse(pm.variables.get('req97ExpectedHistory'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Malformed owner selector cannot widen history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history?studentId=not-an-id"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Success envelope', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('History belongs to the logged-in student', () => pm.expect(pm.response.json().data.studentId).to.eql(pm.variables.get('req97AuthenticatedId')));",
+                      "pm.test('Newest first with stable ID ordering', () => { const r=pm.response.json().data.records; for(let i=1;i<r.length;i++){ const a=Date.parse(r[i-1].createdAt), b=Date.parse(r[i].createdAt); pm.expect(a>=b).to.eql(true); if(a===b) pm.expect(r[i-1].id>r[i].id).to.eql(true); } });",
+                      "pm.test('Explicit public fields only', () => { for(const r of pm.response.json().data.records) pm.expect(r).to.have.all.keys('id','requestId','settlementOption','method','status','amount','transactionReference','deferredChargeReference','installmentLabel','createdAt','updatedAt','reversedAt'); });",
+                      "pm.test('Each attempt retains its own option and status', () => { const options={Wallet:'Pay Now',Gateway:'Pay Now',Deferred:'Next Installment'}; for(const r of pm.response.json().data.records){ pm.expect(r.settlementOption).to.eql(options[r.method]); pm.expect(['Pending','Paid','Deferred','Failed','Cancelled','Refunded']).to.include(r.status); } });",
+                      "pm.test('All expected attempts, statuses and references are preserved', () => pm.expect(pm.response.json().data.records).to.deep.eql(JSON.parse(pm.variables.get('req97ExpectedHistory'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as another advising student",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{req97OtherEmail}}\",\n  \"password\": \"{{req97OtherPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Login returns a student/user ID', () => { const id=pm.response.json().data.userId; pm.expect(id).to.be.a('string'); pm.collectionVariables.set('req97AuthenticatedId',id); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Other student receives only their own history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Success envelope', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('History belongs to the logged-in student', () => pm.expect(pm.response.json().data.studentId).to.eql(pm.variables.get('req97AuthenticatedId')));",
+                      "pm.test('Newest first with stable ID ordering', () => { const r=pm.response.json().data.records; for(let i=1;i<r.length;i++){ const a=Date.parse(r[i-1].createdAt), b=Date.parse(r[i].createdAt); pm.expect(a>=b).to.eql(true); if(a===b) pm.expect(r[i-1].id>r[i].id).to.eql(true); } });",
+                      "pm.test('Explicit public fields only', () => { for(const r of pm.response.json().data.records) pm.expect(r).to.have.all.keys('id','requestId','settlementOption','method','status','amount','transactionReference','deferredChargeReference','installmentLabel','createdAt','updatedAt','reversedAt'); });",
+                      "pm.test('Each attempt retains its own option and status', () => { const options={Wallet:'Pay Now',Gateway:'Pay Now',Deferred:'Next Installment'}; for(const r of pm.response.json().data.records){ pm.expect(r.settlementOption).to.eql(options[r.method]); pm.expect(['Pending','Paid','Deferred','Failed','Cancelled','Refunded']).to.include(r.status); } });",
+                      "pm.test('All expected attempts, statuses and references are preserved', () => pm.expect(pm.response.json().data.records).to.deep.eql(JSON.parse(pm.variables.get('req97OtherExpectedHistory'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as student with no settlements",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{req97EmptyEmail}}\",\n  \"password\": \"{{req97EmptyPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Login returns a student/user ID', () => { const id=pm.response.json().data.userId; pm.expect(id).to.be.a('string'); pm.collectionVariables.set('req97AuthenticatedId',id); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Empty history is a successful empty array",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Success envelope', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(true); pm.expect(b.error).to.eql(null); });",
+                      "pm.test('History belongs to the logged-in student', () => pm.expect(pm.response.json().data.studentId).to.eql(pm.variables.get('req97AuthenticatedId')));",
+                      "pm.test('Newest first with stable ID ordering', () => { const r=pm.response.json().data.records; for(let i=1;i<r.length;i++){ const a=Date.parse(r[i-1].createdAt), b=Date.parse(r[i].createdAt); pm.expect(a>=b).to.eql(true); if(a===b) pm.expect(r[i-1].id>r[i].id).to.eql(true); } });",
+                      "pm.test('Explicit public fields only', () => { for(const r of pm.response.json().data.records) pm.expect(r).to.have.all.keys('id','requestId','settlementOption','method','status','amount','transactionReference','deferredChargeReference','installmentLabel','createdAt','updatedAt','reversedAt'); });",
+                      "pm.test('Each attempt retains its own option and status', () => { const options={Wallet:'Pay Now',Gateway:'Pay Now',Deferred:'Next Installment'}; for(const r of pm.response.json().data.records){ pm.expect(r.settlementOption).to.eql(options[r.method]); pm.expect(['Pending','Paid','Deferred','Failed','Cancelled','Refunded']).to.include(r.status); } });",
+                      "pm.test('No fabricated settlements', () => pm.expect(pm.response.json().data.records).to.deep.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as normal",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Login returns a student/user ID', () => { const id=pm.response.json().data.userId; pm.expect(id).to.be.a('string'); pm.collectionVariables.set('req97AuthenticatedId',id); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "normal cannot read student settlement history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Error envelope contains no financial data', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); pm.expect(b.error).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Login returns a student/user ID', () => { const id=pm.response.json().data.userId; pm.expect(id).to.be.a('string'); pm.collectionVariables.set('req97AuthenticatedId',id); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "advisor cannot read student settlement history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Error envelope contains no financial data', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); pm.expect(b.error).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Login returns a student/user ID', () => { const id=pm.response.json().data.userId; pm.expect(id).to.be.a('string'); pm.collectionVariables.set('req97AuthenticatedId',id); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "coordinator cannot read student settlement history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Error envelope contains no financial data', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); pm.expect(b.error).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as admin",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Login returns a student/user ID', () => { const id=pm.response.json().data.userId; pm.expect(id).to.be.a('string'); pm.collectionVariables.set('req97AuthenticatedId',id); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "admin cannot read student settlement history",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Error envelope contains no financial data', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); pm.expect(b.error).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Logout",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/auth/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "History after logout is rejected",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/extraHoursRequests/mine/history"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Error envelope contains no financial data', () => { const b=pm.response.json(); pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); pm.expect(b.error).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         }
