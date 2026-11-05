@@ -44,6 +44,16 @@ export function dateCell(value, empty = '—') {
   );
 }
 
+// The advisor's reason, cut to three lines in the table; the whole text is in the tooltip.
+export function reasonCell(reason) {
+  if (!reason) return <span className="mut">No reason given</span>;
+  return (
+    <span className="review-reason" title={reason}>
+      {reason}
+    </span>
+  );
+}
+
 export function statusCell(status) {
   return <span className={statusChipClass(status)}>{status}</span>;
 }

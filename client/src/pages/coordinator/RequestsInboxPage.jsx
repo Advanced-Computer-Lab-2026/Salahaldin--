@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReviewList from '../../components/requests/ReviewList.jsx';
-import { advisorCell, courseCell, dateCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
+import { advisorCell, courseCell, dateCell, reasonCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
 import { removalRequestsApi } from '../../services/requestsApi.js';
 
 /*
@@ -11,10 +11,11 @@ import { removalRequestsApi } from '../../services/requestsApi.js';
  */
 
 const COLUMNS = [
-  { key: 'student', header: 'Student', width: 'minmax(0, 1.1fr)', render: (r) => studentCell(r.student) },
-  { key: 'course', header: 'Course', width: 'minmax(0, 1.1fr)', render: (r) => courseCell(r.course) },
-  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 1.2fr)', render: (r) => advisorCell(r.advisor) },
-  { key: 'submitted', header: 'Submitted', width: '170px', render: (r) => dateCell(r.submittedAt) },
+  { key: 'student', header: 'Student', width: 'minmax(0, 0.9fr)', render: (r) => studentCell(r.student) },
+  { key: 'course', header: 'Course', width: 'minmax(0, 1fr)', render: (r) => courseCell(r.course) },
+  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 1.4fr)', render: (r) => advisorCell(r.advisor) },
+  { key: 'reason', header: 'Reason', width: 'minmax(0, 1.3fr)', render: (r) => reasonCell(r.reason) },
+  { key: 'submitted', header: 'Submitted', width: '150px', render: (r) => dateCell(r.submittedAt) },
   { key: 'status', header: 'Status', width: '120px', render: (r) => statusCell(r.status) }
 ];
 
