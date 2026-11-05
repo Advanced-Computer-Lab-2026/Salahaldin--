@@ -133,6 +133,15 @@ async function listEligibleCourses(req, res) {
   res.status(200).json({ success: true, data, error: null });
 }
 
+// GET /api/advisingSchedules/:studentId/credit-hours — req 73 — Credit-hour totals for the selected editable draft.
+async function getCreditHoursSummary(req, res) {
+  const data = await AdvisingScheduleService.getCreditHoursSummary({
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+  });
+  res.status(200).json({ success: true, data, error: null });
+}
+
 // PATCH /api/advisingSchedules/:studentId/courses — req 63,71,72 — Add/remove mandatory or non-mandatory courses.
 async function editDraftCourses(req, res) {
   let schedule;
@@ -221,6 +230,7 @@ module.exports = {
   getSchedule,
   createDraft,
   listEligibleCourses,
+  getCreditHoursSummary,
   editDraftCourses,
   assignOrChangeSlots,
   saveDraft,

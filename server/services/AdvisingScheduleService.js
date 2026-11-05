@@ -359,6 +359,27 @@ async function removeNonMandatoryCourse({ studentId, academicTermId, courseId })
   return schedule;
 }
 
+/** Return the credit-hour totals for the currently selected draft term (req 73). */
+async function getCreditHoursSummary({ studentId, academicTermId }) {
+  const student = await readStudent(studentId);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const summary = await creditHoursSummary(student, schedule);
+  return {
+    student: {
+      _id: student._id,
+      fullName: student.fullName,
+      studentId: student.studentId,
+    },
+    academicTerm: { _id: term._id, year: term.year, season: term.season },
+    selectedCreditHours: summary.selectedCreditHours,
+    allowedCreditHours: summary.allowedCreditHours,
+    extraCreditHours: summary.extraCreditHours,
+    remainingCreditHours: summary.remainingCreditHours,
+    maximumCreditHours: summary.maximumCreditHours,
+    allowanceRule: summary.allowanceRule,
+  };
+}
+
 module.exports = {
   readStudent,
   readTerm,
@@ -370,4 +391,5 @@ module.exports = {
   creditHoursSummary,
   addNonMandatoryCourse,
   removeNonMandatoryCourse,
+  getCreditHoursSummary,
 };
