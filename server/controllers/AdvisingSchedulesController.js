@@ -148,8 +148,14 @@ async function editDraftCourses(req, res) {
       academicTermId: req.body.academicTermId,
       courseId: req.body.courseId,
     });
+  } else if (req.body?.action === "removeNonMandatory") {
+    schedule = await AdvisingScheduleService.removeNonMandatoryCourse({
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseId: req.body.courseId,
+    });
   } else {
-    fail(400, "action must be selectMandatory or addNonMandatory");
+    fail(400, "action must be selectMandatory, addNonMandatory or removeNonMandatory");
   }
 
   await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });

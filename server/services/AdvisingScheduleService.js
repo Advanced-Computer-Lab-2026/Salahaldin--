@@ -9,6 +9,7 @@ const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const AcademicRecordsService = require("./AcademicRecordsService");
+const CapacityService = require("./CapacityService");
 const CreditHoursService = require("./CreditHoursService");
 const WorkflowStatusService = require("./WorkflowStatusService");
 
@@ -310,6 +311,54 @@ async function addNonMandatoryCourse({ studentId, academicTermId, courseId }) {
   return schedule;
 }
 
+/** Remove a non-mandatory course and release its reserved seats (req 72). */
+async function removeNonMandatoryCourse({ studentId, academicTermId, courseId }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  const student = await readStudent(studentId);
+  const { schedule } = await readSelectedDraft(student, academicTermId);
+  const index = schedule.courses.findIndex((entry) => String(entry.course) === courseId.toLowerCase());
+  if (index < 0) fail(404, "The course is not in this draft schedule");
+
+  const entry = schedule.courses[index];
+  if (entry.isMandatory !== false) {
+    fail(409, "Only a course explicitly marked non-mandatory can be removed with this action");
+  }
+
+  const slotRefs = entry.slots || [];
+  const changes = [];
+  if (slotRefs.length) {
+    if (!entry.offering) fail(409, "The scheduled course has assigned slots but no offering reference");
+    const offering = await CourseOffering.findById(entry.offering).select("slots").lean();
+    if (!offering) fail(409, "The scheduled course references a missing offering");
+    const seen = new Set();
+    for (const assigned of slotRefs) {
+      const slotId = String(assigned.slotId || "");
+      if (!mongoose.isObjectIdOrHexString(slotId) || seen.has(slotId)) {
+        fail(409, "The scheduled course has invalid or duplicate slot references");
+      }
+      seen.add(slotId);
+      if (!(offering.slots || []).some((slot) => String(slot._id) === slotId)) {
+        fail(409, "The scheduled course references a missing offering slot");
+      }
+      changes.push({ offeringId: offering._id, slotId, delta: -1 });
+    }
+  }
+
+  const capacity = await CapacityService.applySeatChanges(changes);
+  if (!capacity.ok) fail(409, "A slot's capacity changed; reload the draft and try again");
+
+  schedule.courses.splice(index, 1);
+  try {
+    await schedule.save();
+  } catch (error) {
+    await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
+    throw error;
+  }
+  return schedule;
+}
+
 module.exports = {
   readStudent,
   readTerm,
@@ -320,4 +369,5 @@ module.exports = {
   activeExtraHours,
   creditHoursSummary,
   addNonMandatoryCourse,
+  removeNonMandatoryCourse,
 };
