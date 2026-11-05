@@ -21,6 +21,7 @@ const COLUMNS = [
 
 export default function RequestsInboxPage() {
   const [pending, setPending] = useState(0);
+  const [countKey, setCountKey] = useState(0);
   const load = useCallback((params, options) => removalRequestsApi.list(params, options), []);
 
   // The waiting count is for every request, whatever is typed in the search box.
@@ -31,7 +32,7 @@ export default function RequestsInboxPage() {
       .then((data) => setPending((data?.requests || []).filter((r) => r.status === 'Pending').length))
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [countKey]);
 
   return (
     <Shell
@@ -56,6 +57,7 @@ export default function RequestsInboxPage() {
         searchPlaceholder="Student ID (64-12345), course code (CSEN 501), advisor name or GUC email"
         columns={COLUMNS}
         emptyAll={{ title: 'No removal requests', text: 'No advisor has asked to remove a mandatory course yet.' }}
+        onRefresh={() => setCountKey((key) => key + 1)}
       />
     </Shell>
   );

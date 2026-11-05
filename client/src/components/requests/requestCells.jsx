@@ -36,10 +36,13 @@ export function courseCell(course) {
 export function dateCell(value, empty = '—') {
   if (!value) return <span className="mut">{empty}</span>;
   const relative = formatRelative(value);
+  // Never show the same date or time twice: "Today, 18:31" gets the date below, "24 Sep 2026" the time.
+  const sub =
+    relative === formatDate(value) ? formatTime(value) : relative.includes(formatTime(value)) ? formatDate(value) : formatDateTime(value);
   return (
     <>
       {relative}
-      <span className="sub">{relative === formatDate(value) ? formatTime(value) : formatDateTime(value)}</span>
+      <span className="sub">{sub}</span>
     </>
   );
 }
