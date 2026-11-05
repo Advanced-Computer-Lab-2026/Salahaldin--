@@ -58,8 +58,29 @@ async function decideRequest(req, res) {
 
 // POST /api/extraHoursRequests/:id/withdraw — req 96 — Advisor withdraws before Coordinator decision.
 async function withdrawRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const mongoose = require("mongoose");
+  const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+  const { id } = req.params;
+  if (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id)) {
+    throw Object.assign(new Error("Invalid extra-hours request ID"), { statusCode: 400 });
+  }
+  const owner = { _id: id, requestedBy: req.user._id };
+  // TODO: awaiting task 87 — approval/rejection must also update only a still-Pending request.
+  // One conditional write: never withdraw a decided request or one that has entered settlement.
+  const request = await ExtraHoursRequest.findOneAndUpdate(
+    { ...owner, coordinatorDecision: "Pending", settlementOption: null, settlementStatus: null },
+    { $set: { coordinatorDecision: "Withdrawn" } },
+    { returnDocument: "after", runValidators: true }
+  ).select("coordinatorDecision updatedAt").lean();
+  if (!request) {
+    if (!await ExtraHoursRequest.exists(owner)) {
+      throw Object.assign(new Error("Extra-hours request not found"), { statusCode: 404 });
+    }
+    throw Object.assign(new Error("Only an undecided request without a settlement choice can be withdrawn"), { statusCode: 409 });
+  }
+  res.json({ success: true, data: { request: {
+    id: request._id, coordinatorDecision: request.coordinatorDecision, updatedAt: request.updatedAt,
+  } }, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/payment-choice — req 90 — Pay now vs. defer to next installment.
