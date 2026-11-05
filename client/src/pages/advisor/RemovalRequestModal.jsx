@@ -5,6 +5,8 @@ import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
 
 const REASON_MAX = 500;
+// req 64: deferral for completed hours needs more than 157 completed credit hours (the server checks it too).
+const DEFERRAL_HOURS = 157;
 
 function casesFor(student, failedCount) {
   const name = student.fullName?.split(' ')[0] || 'The student';
@@ -20,7 +22,13 @@ function casesFor(student, failedCount) {
       id: 'hours',
       label: 'Defer: the student completed more than 157 credit hours',
       prefix: 'Defer (more than 157 completed credit hours)',
-      help: hours === null ? 'Completed hours are not known for this student.' : `${name} has completed ${hours} credit hours.`
+      help:
+        hours === null
+          ? 'Completed hours are not known for this student, so this case cannot be used.'
+          : hours > DEFERRAL_HOURS
+            ? `${name} has completed ${hours} credit hours.`
+            : `Not available: ${name} has completed ${hours} credit hours, and this needs more than ${DEFERRAL_HOURS}.`,
+      disabled: !(hours > DEFERRAL_HOURS)
     },
     {
       id: 'pairs',
@@ -76,6 +84,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
       const created = await mandatoryCoursesApi.requestRemoval({
         student: student.id,
         course: courseId,
+        case: chosen.id,
         reason: `${chosen.prefix}: ${reason.trim()}`
       });
       onSent(course, created);
@@ -134,13 +143,14 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
         <fieldset className={`details-cases ${errors.case ? 'err' : ''}`.trim()} aria-describedby={errors.case ? 'removal-case-err' : undefined}>
           <legend>Why should it be removed?</legend>
           {cases.map((item, index) => (
-            <label key={item.id} className={`details-case ${caseId === item.id ? 'on' : ''}`.trim()}>
+            <label key={item.id} className={`details-case ${caseId === item.id ? 'on' : ''} ${item.disabled ? 'off' : ''}`.trim()}>
               <input
                 type="radio"
                 id={`removal-case-${index}`}
                 name="removal-case"
                 value={item.id}
                 checked={caseId === item.id}
+                disabled={item.disabled}
                 onChange={() => {
                   setCaseId(item.id);
                   clearError('case');

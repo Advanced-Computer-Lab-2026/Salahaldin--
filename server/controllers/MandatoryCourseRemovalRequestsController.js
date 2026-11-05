@@ -15,10 +15,86 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const mongoose = require("mongoose");
+const User = require("../models/User");
+const Course = require("../models/Course");
+const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const AcademicRecordsService = require("../services/AcademicRecordsService");
+
+const REASON_MAX = 500;
+const DEFERRAL_HOURS = 157;
+// The valid cases from the Requirements sheet (req 64), plus "other" because the sheet says "include".
+// The case is optional for older clients; when given, the objective part of it is checked here.
+const CASES = ["makeup", "hours", "pairs", "other"];
+
+function fail(statusCode, message) {
+  throw Object.assign(new Error(message), { statusCode });
+}
+
+function idFrom(body, name) {
+  const value = body?.[name];
+  if (typeof value !== "string" || !mongoose.isObjectIdOrHexString(value)) fail(400, `A valid ${name} id is required`);
+  return value;
+}
+
 // POST /api/mandatoryCourseRemovalRequests — req 64 — Advisor requests removal + reason.
+// Body: { student, course, reason, case? }. Only the student's assigned advisor may ask, only for a course that is
+// mandatory for the student right now (failed or unattended, never passed, not already removed), and only once while
+// a request for the same course is still pending. The course stays mandatory until a Coordinator approves (req 69).
 async function createRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const studentId = idFrom(req.body, "student");
+  const courseId = idFrom(req.body, "course");
+  const reason = typeof req.body.reason === "string" ? req.body.reason.trim() : "";
+  if (!reason) fail(400, "A reason is required");
+  if (reason.length > REASON_MAX) fail(400, `The reason must be at most ${REASON_MAX} characters`);
+  const removalCase = req.body.case;
+  if (removalCase !== undefined && !CASES.includes(removalCase)) fail(400, `Invalid case. Allowed values: ${CASES.join(", ")}`);
+
+  const student = await User.findById(studentId).select("fullName role assignedAdvisor completedHours").lean();
+  if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
+  if (String(student.assignedAdvisor || "") !== String(req.user._id)) {
+    fail(403, "Only the student's assigned advisor can request a mandatory-course removal");
+  }
+
+  const course = await Course.findById(courseId).select("courseCode courseName creditHours").lean();
+  if (!course) fail(404, "Course not found");
+
+  // Mandatory right now = failed or unattended and never passed (req 61), minus approved removals.
+  const results = await AcademicRecordsService.readResults(student._id);
+  const { failedCourses } = AcademicRecordsService.classifyResults(results);
+  if (!failedCourses.some((item) => String(item.course._id) === courseId)) {
+    fail(400, `${course.courseCode} is not a mandatory course for this student: it was never failed or unattended, or it is already passed`);
+  }
+  const existing = await MandatoryCourseRemovalRequest.find({ student: student._id, course: course._id, status: { $in: ["Pending", "Approved"] } })
+    .select("status").lean();
+  if (existing.some((r) => r.status === "Approved")) fail(409, `${course.courseCode} was already removed from this student's mandatory list`);
+  if (existing.some((r) => r.status === "Pending")) fail(409, `A removal request for ${course.courseCode} is already waiting for a coordinator`);
+
+  if (removalCase === "hours" && !(Number(student.completedHours) > DEFERRAL_HOURS)) {
+    fail(400, `Deferral for completed hours needs more than ${DEFERRAL_HOURS} completed credit hours; this student has ${student.completedHours ?? 0}`);
+  }
+
+  const created = await MandatoryCourseRemovalRequest.create({
+    student: student._id,
+    course: course._id,
+    requestedBy: req.user._id,
+    reason,
+    status: "Pending",
+  });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      _id: created._id,
+      student: student._id,
+      course,
+      requestedBy: req.user._id,
+      reason: created.reason,
+      status: created.status,
+      createdAt: created.createdAt,
+    },
+    error: null,
+  });
 }
 
 // GET /api/mandatoryCourseRemovalRequests — req 65,66,67,68 — Coordinator list/search/filter.
