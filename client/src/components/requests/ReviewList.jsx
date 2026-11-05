@@ -96,6 +96,19 @@ export default function ReviewList({
     setSearch('');
   };
 
+  // Enter searches straight away instead of waiting for the typing pause.
+  const searchNow = (event) => {
+    event.preventDefault();
+    setSearch(searchText.trim());
+  };
+
+  // Escape empties the box and shows every request again at once.
+  const onSearchKey = (event) => {
+    if (event.key !== 'Escape' || (!searchText && !search)) return;
+    event.preventDefault();
+    clearSearch();
+  };
+
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const nothingAtAll = ready && view.total === 0;
   const plural = (count) => `${count} ${count === 1 ? noun[0] : noun[1]}`;
@@ -121,14 +134,16 @@ export default function ReviewList({
   return (
     <div className="col review-list">
       <Window title="Search" icon="search">
-        <form className="row wrap" role="search" aria-label={`Search ${label.toLowerCase()}`} onSubmit={(e) => e.preventDefault()}>
+        <form className="row wrap" role="search" aria-label={`Search ${label.toLowerCase()}`} onSubmit={searchNow}>
           <Field
             id={`${idPrefix}-search`}
             label={searchLabel}
             type="search"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
+            onKeyDown={onSearchKey}
             placeholder={searchPlaceholder}
+            help="Results update as you type. Enter searches now, Esc clears."
             autoComplete="off"
             className="review-search"
           />
