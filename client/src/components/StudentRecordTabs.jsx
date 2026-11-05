@@ -10,7 +10,8 @@ const TABS = {
   schedule: { label: 'Schedule', icon: 'cal', path: '/schedule' },
   history: { label: 'History', icon: 'book', path: '/history' },
   transcript: { label: 'Transcript', icon: 'file', path: '/transcript' },
-  preferences: { label: 'Preferences', icon: 'list', path: '/preferences' }
+  preferences: { label: 'Preferences', icon: 'list', path: '/preferences' },
+  plan: { label: 'Graduation plan', icon: 'grad', path: '/graduation-plan' }
 };
 
 const ADVISING_PAGES = ['history', 'transcript', 'preferences'];
@@ -18,7 +19,7 @@ const ADVISING_PAGES = ['history', 'transcript', 'preferences'];
 function tabsFor(roleKey, id, isAdvising) {
   if (roleKey === 'advisor') {
     const base = `/advisor/students/${id}`;
-    return ['advising', 'schedule', ...ADVISING_PAGES].map((key) => ({
+    return ['advising', 'schedule', ...ADVISING_PAGES, 'plan'].map((key) => ({
       key,
       to: key === 'advising' ? base : `${base}${TABS[key].path}`
     }));

@@ -25,6 +25,7 @@ const router = express.Router();
 
 router.use(authenticate);
 
+router.get("/builder/:studentId", authorize("Advisor"), controller.getPlanBuilder); // req 103 — Plan terms and limits, remaining courses, electives and the approved exit exam for one student.
 router.post("/", authorize("Advisor"), controller.createPlan); // req 103 — Assign every remaining course to a future term.
 router.patch("/:id", authorize("Advisor"), controller.updatePlan); // req 104 — Edit while still Draft.
 router.delete("/:id", authorize("Advisor"), controller.deletePlan); // req 105 — Delete while still Draft.

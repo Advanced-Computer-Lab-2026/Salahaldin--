@@ -500,6 +500,26 @@
     {
       "key": "rmPendingCourseId",
       "value": ""
+    },
+    {
+      "key": "gpStudentId",
+      "value": ""
+    },
+    {
+      "key": "gpSubmittedStudentId",
+      "value": ""
+    },
+    {
+      "key": "gpGoodAssignments",
+      "value": ""
+    },
+    {
+      "key": "gpWrongSeason",
+      "value": ""
+    },
+    {
+      "key": "gpMissingOne",
+      "value": ""
     }
   ],
   "item": [
@@ -18165,6 +18185,478 @@
                   ],
                   "path": [
                     "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "graduationPlans",
+      "item": [
+        {
+          "name": "Create a graduation plan (req 103)",
+          "item": [
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Seed password: usms1234."
+              }
+            },
+            {
+              "name": "Find Hassan Wael (advisor Tarek Adel)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('gpStudentId', pm.response.json().data.students.find((x) => x.studentId === '50-10707').id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=50-10707",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-10707"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find Salma Yasser (submitted plan)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('gpSubmittedStudentId', pm.response.json().data.students.find((x) => x.studentId === '50-10808').id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=50-10808",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-10808"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as Advisor (Tarek Adel)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"tarek.adel.test@guc.edu.eg\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Seed password: usms1234."
+              }
+            },
+            {
+              "name": "Plan builder data (req 103)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json().data;",
+                      "pm.test('Next Winter, Spring and Summer terms with limits', () => { pm.expect(b.terms.length).to.be.within(1, 3); b.terms.forEach((t) => pm.expect(t.limitHours).to.be.a('number')); });",
+                      "pm.test('Remaining courses listed', () => pm.expect(b.remainingCourses.length).to.be.above(0));",
+                      "const d = pm.response.json().data;",
+                      "const T = Object.fromEntries(d.terms.map((t) => [t.season, t.id]));",
+                      "const ok = d.remainingCourses.map((c) => ({ course: c.id, academicTerm: c.offeringSeason.includes('Spring') ? T.Spring : T.Winter }));",
+                      "pm.collectionVariables.set('gpGoodAssignments', JSON.stringify(ok));",
+                      "const bad = ok.map((a) => ({ ...a }));",
+                      "const winterOnly = d.remainingCourses.find((c) => !c.offeringSeason.includes('Summer'));",
+                      "bad.find((a) => a.course === winterOnly.id).academicTerm = T.Summer;",
+                      "pm.collectionVariables.set('gpWrongSeason', JSON.stringify(bad));",
+                      "pm.collectionVariables.set('gpMissingOne', JSON.stringify(ok.slice(1)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/graduationPlans/builder/{{gpStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduationPlans",
+                    "builder",
+                    "{{gpStudentId}}"
+                  ],
+                  "query": []
+                },
+                "description": "On a fresh seed Tarek Adel already has a draft for Hassan Wael (req 106 test data), so canCreate is false and the create request below returns 409. Delete that draft first to see the 201."
+              }
+            },
+            {
+              "name": "Wrong season -> 400 (req 103)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 or 409', () => pm.expect(pm.response.code).to.be.oneOf([400, 409]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{gpStudentId}}\",\n  \"assignments\": {{gpWrongSeason}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/graduationPlans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduationPlans"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "A remaining course left out -> 400 (req 103)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 or 409', () => pm.expect(pm.response.code).to.be.oneOf([400, 409]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{gpStudentId}}\",\n  \"assignments\": {{gpMissingOne}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/graduationPlans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduationPlans"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "No assignments -> 400 (req 103)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{gpStudentId}}\",\n  \"assignments\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/graduationPlans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduationPlans"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Create the plan as a draft (req 103)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201, or 409 when your draft already exists', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                      "if (pm.response.code === 201) pm.test('Saved as Draft', () => pm.expect(pm.response.json().data.status).to.eql('Draft'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{gpStudentId}}\",\n  \"assignments\": {{gpGoodAssignments}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/graduationPlans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduationPlans"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Student with a submitted plan -> 409 (req 103)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{gpSubmittedStudentId}}\",\n  \"assignments\": {{gpGoodAssignments}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/graduationPlans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduationPlans"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as Advisor (Nour Hassan, not assigned)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Seed password: usms1234."
+              }
+            },
+            {
+              "name": "Not the assigned advisor -> 403 (req 103)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{gpStudentId}}\",\n  \"assignments\": {{gpGoodAssignments}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/graduationPlans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduationPlans"
                   ]
                 },
                 "description": ""

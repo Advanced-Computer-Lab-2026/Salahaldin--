@@ -1,0 +1,140 @@
+.gp-loading {
+  margin: 0;
+  font-size: 13px;
+}
+
+.kpi b.gp-kpi-text {
+  font-size: 18px;
+}
+
+.gp-plans,
+.gp-plan,
+.gp-place {
+  gap: 14px;
+}
+
+.gp-plan + .gp-plan {
+  border-top: 2px dashed var(--ink);
+  padding-top: 14px;
+}
+
+.gp-plan-head {
+  gap: 10px;
+  align-items: center;
+}
+
+.gp-plan-term {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+  padding: 10px 12px;
+}
+
+.gp-plan-term b {
+  font-size: 12px;
+}
+
+.gp-plan-term ul,
+.gp-term-list,
+.gp-problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gp-term-body {
+  gap: 8px;
+}
+
+.gp-bar {
+  height: 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper-2);
+}
+
+.gp-bar span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+
+.gp-bar.over span {
+  background: var(--tomato);
+}
+
+.gp-hours {
+  font: 400 13px/1.4 var(--px);
+}
+
+.gp-hours.over {
+  color: var(--tomato);
+}
+
+.gp-term-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--ink);
+}
+
+.gp-problems li::before {
+  content: '› ';
+}
+
+.gp-tools,
+.gp-electives {
+  gap: 10px;
+  align-items: center;
+}
+
+.gp-electives {
+  flex-wrap: nowrap;
+}
+
+.gp-electives select {
+  width: auto;
+  flex: 0 1 420px;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .gp-electives {
+    flex-wrap: wrap;
+  }
+
+  .gp-electives select {
+    flex-basis: 100%;
+  }
+}
+
+.gp-tags {
+  gap: 4px;
+}
+
+.gp-term {
+  gap: 6px;
+  align-items: center;
+}
+
+.gp-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.gp-table .tr {
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .tbl.gp-table {
+    overflow-x: auto;
+  }
+
+  .tbl.gp-table .th,
+  .tbl.gp-table .tr {
+    min-width: 820px;
+  }
+}

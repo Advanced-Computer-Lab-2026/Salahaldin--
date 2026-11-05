@@ -15,6 +15,7 @@ import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import StudentDetailsPage from './pages/students/StudentDetailsPage.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
+import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
 import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
@@ -268,6 +269,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 103: the Advisor builds an advising student's graduation plan */}
+      <Route
+        path="/advisor/students/:studentId/graduation-plan"
+        element={
+          <RequireRole roles={['advisor']}>
+            <GraduationPlanPage />
           </RequireRole>
         }
       />
