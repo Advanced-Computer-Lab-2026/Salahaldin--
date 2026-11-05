@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
+import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { normalizeHistory } from '../../utils/academicHistory.js';
 import { termName } from '../../utils/academicTerms.js';
-import { hoursByTerm, termsFor, upcomingTerms } from '../../utils/graduationPlan.js';
+import { courseField, hoursByTerm, termField, termsFor, upcomingTerms, validatePlan } from '../../utils/graduationPlan.js';
 import './GraduationPlanPage.css';
 
 // req 103 (Advisor): create a graduation plan for one advising student, assigning every remaining course to an
@@ -44,6 +47,22 @@ export default function GraduationPlanPage() {
   const [reloadKey, setReloadKey] = useState(0);
   // { [courseId]: termId } — the plan being built.
   const [assignments, setAssignments] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [saved, setSaved] = useState(null);
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  const summaryRef = useRef(null);
+  // Bumped after every failed Save; focusing in an effect waits until the summary has rendered.
+  const [failedSaves, setFailedSaves] = useState(0);
+  useEffect(() => {
+    if (failedSaves) summaryRef.current?.focus();
+  }, [failedSaves]);
+  // An approved exit exam may replace the single failed course it covers (req 103). Exit-exam requests
+  // (req 108-109, 115) are not built yet, so there is never an approved one to use; fill this in once they are.
+  const approvedExitExam = null;
+  const exitExamCourseId = approvedExitExam?.courseId || null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,6 +90,61 @@ export default function GraduationPlanPage() {
   const totals = hoursByTerm(remaining, assignments);
   const assignedCount = remaining.filter((c) => assignments[c.id]).length;
   const remainingHours = remaining.reduce((sum, c) => sum + (c.hours || 0), 0);
+
+  const allErrors = useMemo(
+    () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId }),
+    [remaining, assignments, terms, limit, exitExamCourseId]
+  );
+  // Mistakes in what is already assigned (season, prerequisite order, over the allowance) show at once;
+  // "not assigned yet" waits for the first Save, so the page does not open covered in red.
+  const errors = submitted
+    ? allErrors
+    : Object.fromEntries(Object.entries(allErrors).filter(([id]) => !id.startsWith('gp-course-') || assignments[id.slice('gp-course-'.length)]));
+  // Summary links follow the page order: the term cards come first, then the courses table.
+  const summaryItems = [
+    ...terms.map((t) => termField(t._id)),
+    ...remaining.map((c) => courseField(c.id))
+  ]
+    .filter((id) => errors[id])
+    .map((id) => ({ id, text: errors[id] }));
+
+  const blockedReason =
+    remaining.length === 0
+      ? 'This student has no remaining courses, so there is nothing to plan.'
+      : terms.length === 0
+        ? 'There are no upcoming terms to plan into yet.'
+        : '';
+
+  const save = async () => {
+    if (saving || blockedReason) return;
+    setSubmitted(true);
+    setServerError('');
+    if (Object.keys(allErrors).length > 0) {
+      setFailedSaves((n) => n + 1);
+      return;
+    }
+    setSaving(true);
+    try {
+      const plan = await graduationPlansApi.create({
+        studentId,
+        courseAssignments: remaining
+          .filter((c) => c.id !== exitExamCourseId)
+          .map((c) => ({ course: c.id, academicTerm: assignments[c.id] })),
+        ...(exitExamCourseId ? { exitExamCourse: exitExamCourseId } : {})
+      });
+      setSaved(plan || { status: 'Draft' });
+      setToast(`The graduation plan for ${student.fullName || 'this student'} was saved as a draft.`);
+    } catch (err) {
+      setServerError(
+        err.status === 501
+          ? 'Saving is not available yet: the server cannot create graduation plans yet. Your plan is still here.'
+          : `The plan was not saved. ${err.message}`
+      );
+      setFailedSaves((n) => n + 1);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const assign = (courseId, termId) =>
     setAssignments((prev) => {
@@ -120,24 +194,36 @@ export default function GraduationPlanPage() {
     {
       key: 'term',
       header: 'Term',
-      width: '200px',
+      width: '260px',
       render: (c) => {
         const options = termsFor(c, terms);
+        const error = errors[courseField(c.id)];
+        if (c.id === exitExamCourseId) return <span className="chip green">Exit exam</span>;
         return (
-          <select
-            id={`gp-course-${c.id}`}
-            aria-label={`Term for ${c.code}`}
-            value={assignments[c.id] || ''}
-            onChange={(event) => assign(c.id, event.target.value)}
-            disabled={options.length === 0}
-          >
-            <option value="">{options.length ? 'Choose a term' : 'No upcoming term offers it'}</option>
-            {options.map((t) => (
-              <option key={t._id} value={t._id}>
-                {termName(t)}
-              </option>
-            ))}
-          </select>
+          <div className={`field ${error ? 'err' : ''}`.trim()}>
+            <select
+              id={courseField(c.id)}
+              aria-label={`Term for ${c.code}`}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${courseField(c.id)}-err` : undefined}
+              value={assignments[c.id] || ''}
+              onChange={(event) => assign(c.id, event.target.value)}
+              disabled={options.length === 0 || Boolean(saved)}
+            >
+              <option value="">{options.length ? 'Choose a term' : 'No upcoming term offers it'}</option>
+              {options.map((t) => (
+                <option key={t._id} value={t._id}>
+                  {termName(t)}
+                </option>
+              ))}
+            </select>
+            {error && (
+              <span id={`${courseField(c.id)}-err`} className="msg-err">
+                <i className="ic ic-warn" aria-hidden="true" />
+                {error}
+              </span>
+            )}
+          </div>
         );
       }
     }
@@ -182,6 +268,18 @@ export default function GraduationPlanPage() {
 
       {load.status === 'ready' && (
         <>
+          <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
+
+          {saved && (
+            <div className="alert ok" role="status">
+              <i className="ic ic-check lg" aria-hidden="true" />
+              <div className="row wrap" style={{ gap: 12 }}>
+                <span className="stamp green">Draft saved</span>
+                <span>The plan is saved as a draft. You can still edit or delete it until it is submitted.</span>
+              </div>
+            </div>
+          )}
+
           <div className="g4">
             <div className="kpi">
               <span>Remaining courses</span>
@@ -220,8 +318,9 @@ export default function GraduationPlanPage() {
                 const hours = totals[t._id] || 0;
                 const over = Number.isFinite(limit) && hours > limit;
                 const courses = remaining.filter((c) => assignments[c.id] === t._id);
+                const termError = errors[termField(t._id)];
                 return (
-                  <section key={t._id} className="win in gp-term" aria-label={termName(t)}>
+                  <section key={t._id} id={termField(t._id)} tabIndex={-1} className="win in gp-term" aria-label={termName(t)}>
                     <div className="win-t">
                       <span className="t">{termName(t)}</span>
                     </div>
@@ -237,6 +336,12 @@ export default function GraduationPlanPage() {
                         <div className={`bar ${over ? 'd' : hours >= limit ? 'w' : ''}`.trim()} aria-hidden="true">
                           <i style={{ width: `${Math.min(100, (hours / limit) * 100)}%` }} />
                         </div>
+                      )}
+                      {termError && (
+                        <span className="msg-err">
+                          <i className="ic ic-warn" aria-hidden="true" />
+                          {termError}
+                        </span>
                       )}
                       {courses.length ? (
                         <div className="row wrap" style={{ gap: 6 }}>
@@ -272,8 +377,39 @@ export default function GraduationPlanPage() {
               emptyMessage="This student has no remaining courses, so there is nothing to plan."
             />
           </Window>
+
+          <Window title="Exit exam" icon="file">
+            {approvedExitExam ? (
+              <p style={{ margin: 0 }}>
+                The approved exit exam replaces <b>{remaining.find((c) => c.id === exitExamCourseId)?.code}</b>, so that course needs no term.
+              </p>
+            ) : (
+              <p className="mut" style={{ margin: 0 }}>
+                No approved exit exam for this student. With one, it would replace the single failed course it covers, and that
+                course would need no term.
+              </p>
+            )}
+          </Window>
+
+          {/* Text never sits directly on the teal desktop (THEME 3.1), so the action bar is a paper strip. */}
+          <div className="win">
+            <div className="win-b row wrap gp-actions">
+              <Link className="btn" to={`/advisor/students/${studentId}`}>
+                Cancel
+              </Link>
+              <span className="sp" />
+              {blockedReason && <span className="help">{blockedReason}</span>}
+              {saved && <span className="help">Saved as a draft.</span>}
+              <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(saved)}>
+                <i className="ic ic-disk" aria-hidden="true" />
+                {saving ? 'Saving…' : saved ? 'Saved' : 'Save draft'}
+              </button>
+            </div>
+          </div>
         </>
       )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }
