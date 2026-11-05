@@ -67,7 +67,7 @@ async function readSelectedDraft(student, academicTermId) {
   const drafts = await AdvisingStudentSchedule.find({
     student: student._id,
     status: { $in: ["Draft", "Reopened"] },
-  }).select("student academicTerm status courses").limit(2).lean();
+  }).select("student academicTerm status courses").limit(2);
   if (drafts.length > 1) {
     fail(409, "More than one editable draft exists; provide academicTermId to select the term");
   }
