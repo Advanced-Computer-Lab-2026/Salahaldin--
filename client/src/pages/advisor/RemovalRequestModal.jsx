@@ -4,7 +4,10 @@ import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
 
+// The server allows 500 characters for the whole reason it stores, which is "<case prefix>: <typed text>".
 const REASON_MAX = 500;
+// How much the advisor may type for a case: 500 minus that case's prefix and the ": " after it.
+const typedMaxFor = (item) => REASON_MAX - (item.prefix.length + 2);
 // req 64: deferral for completed hours needs more than 157 completed credit hours (the server checks it too).
 const DEFERRAL_HOURS = 157;
 
@@ -56,6 +59,9 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
   const serverRef = useRef(null);
 
   const cases = casesFor(student, failedCount);
+  // Before a case is picked, assume the longest prefix, so the counter never promises more than the server takes.
+  const chosenCase = cases.find((item) => item.id === caseId);
+  const typedMax = chosenCase ? typedMaxFor(chosenCase) : Math.min(...cases.map(typedMaxFor));
   const course = candidates.find((item) => item.id === courseId);
   const fieldErrors = [
     errors.course && { id: 'removal-course', text: errors.course },
@@ -72,6 +78,9 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
     if (!courseId) next.course = 'Choose the course to remove.';
     if (!caseId) next.case = 'Pick why the course should be removed.';
     if (!reason.trim()) next.reason = 'Write the reason for the coordinator.';
+    else if (reason.trim().length > typedMax) {
+      next.reason = `Shorten the reason to ${typedMax} characters: the case you picked takes up the rest of the ${REASON_MAX}.`;
+    }
     setErrors(next);
     setServerError('');
     if (Object.keys(next).length > 0) {
@@ -174,17 +183,17 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
             label="Reason for the coordinator"
             as="textarea"
             value={reason}
-            maxLength={REASON_MAX}
+            maxLength={typedMax}
             error={errors.reason}
             help="Say what the coordinator needs to check: makeup results, completed hours or which courses clash."
             placeholder="For example: the second makeup applies, so this course should not be mandatory this term."
             onChange={(event) => {
-              setReason(event.target.value.slice(0, REASON_MAX));
+              setReason(event.target.value.slice(0, typedMax));
               clearError('reason');
             }}
           />
           <span className="help details-removal-count" aria-live="polite">
-            {reason.length} / {REASON_MAX}
+            {reason.length} / {typedMax}
           </span>
         </div>
 
