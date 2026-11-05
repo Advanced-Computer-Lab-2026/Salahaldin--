@@ -46,8 +46,9 @@ async function getMyPaymentHistory(req, res) {
 
 // GET /api/extraHoursRequests/:id — req 88 — Full itemized breakdown once approved.
 async function getRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { readRequest } = require("../services/ExtraHoursRequestDetailsService");
+  const request = await readRequest(req.params.id, req.user);
+  res.json({ success: true, data: { request }, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/decide — req 87 — Approve confirms eligibility + itemized cost; does NOT activate hours yet.
