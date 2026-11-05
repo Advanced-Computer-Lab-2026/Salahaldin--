@@ -135,6 +135,11 @@ async function validate({ student, term, schedule }) {
         addIssue(issues, "SLOT_TYPE_MISMATCH", `${course.courseCode} has a slot reference with the wrong component type.`, { courseId, courseCode: course.courseCode, slotId });
         continue;
       }
+      if (slot.type === "Lecture" && !(slot.eligibleGroups || []).some((group) =>
+        group.major === student.major && group.semester === student.currentSemester
+      )) {
+        addIssue(issues, "LECTURE_GROUP_INELIGIBLE", `${course.courseCode}'s assigned lecture group is not available to this student's major and semester.`, { courseId, courseCode: course.courseCode, slotId });
+      }
       if (!isValidTimeRange(slot)) {
         addIssue(issues, "SLOT_TIME_INVALID", `${course.courseCode} has an assigned slot with invalid day or time data.`, { courseId, courseCode: course.courseCode, slotId });
       } else {
