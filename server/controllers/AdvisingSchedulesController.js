@@ -21,6 +21,7 @@ const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
+const AdvisingScheduleService = require("../services/AdvisingScheduleService");
 const PdfService = require("../services/PdfService");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
 
@@ -125,8 +126,18 @@ async function createDraft(req, res) {
 
 // PATCH /api/advisingSchedules/:studentId/courses — req 63,71,72 — Add/remove mandatory or non-mandatory courses.
 async function editDraftCourses(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  if (req.body?.action !== "selectMandatory") {
+    fail(400, "For requirement 63, action must be selectMandatory");
+  }
+
+  const schedule = await AdvisingScheduleService.selectMandatoryCourses({
+    studentId: req.params.studentId,
+    academicTermId: req.body.academicTermId,
+    courseIds: req.body.courseIds,
+  });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: schedule, error: null });
 }
 
 // PATCH /api/advisingSchedules/:studentId/slots — req 75,76,77,78 — Assign/change/remove a lecture/tutorial/lab slot; atomic capacity update.
