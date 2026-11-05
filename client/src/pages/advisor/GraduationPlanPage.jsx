@@ -79,12 +79,24 @@ export default function GraduationPlanPage() {
       )
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setLoad({ status: 'error', history: null, summary: null, terms: [], error: err.message });
+        // Both the academic history (404 "Advising student not found") and the advising summary (400 "...advising
+        // students only") refuse normal students, whichever answers first: say so plainly instead.
+        const notAdvising =
+          (err.status === 404 && /advising student not found/i.test(err.message)) ||
+          (err.status === 400 && /advising students only/i.test(err.message));
+        setLoad({
+          status: notAdvising ? 'not-advising' : 'error',
+          history: null,
+          summary: null,
+          terms: [],
+          error: notAdvising ? 'Graduation plans are for advising students. This student is a normal student, so there is nothing to plan.' : err.message
+        });
       });
     return () => controller.abort();
   }, [studentId, reloadKey]);
 
-  const remaining = load.history?.remaining || [];
+  // Kept stable between renders, so validatePlan only runs again when the plan or the data changes.
+  const remaining = useMemo(() => load.history?.remaining || [], [load.history]);
   const terms = useMemo(() => upcomingTerms(load.terms), [load.terms]);
   const limit = load.summary?.allowance?.allowedHours ?? null;
   const student = load.summary?.student || load.history?.student || {};
@@ -147,13 +159,16 @@ export default function GraduationPlanPage() {
     }
   };
 
-  const assign = (courseId, termId) =>
+  const assign = (courseId, termId) => {
+    // A message from the last Save no longer applies once the plan changes.
+    setServerError('');
     setAssignments((prev) => {
       const next = { ...prev };
       if (termId) next[courseId] = termId;
       else delete next[courseId];
       return next;
     });
+  };
 
   const columns = [
     {
@@ -252,6 +267,16 @@ export default function GraduationPlanPage() {
       <StudentRecordTabs studentId={studentId} current="plan" isAdvising />
 
       {load.status === 'error' && <ErrorAlert title="Could not load the plan data" message={load.error} onRetry={() => setReloadKey((k) => k + 1)} />}
+
+      {load.status === 'not-advising' && (
+        <Window title="Graduation plan" icon="grad">
+          <div className="empty">
+            <b className="px">Not an advising student</b>
+            <br />
+            {load.error}
+          </div>
+        </Window>
+      )}
 
       {load.status === 'loading' && (
         <Window title="Graduation plan" icon="grad">
