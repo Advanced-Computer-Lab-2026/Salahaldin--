@@ -273,6 +273,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 59: the Administrator opens an advising student's advising summary */}
+      <Route
+        path="/admin/people/:studentId/advising"
+        element={
+          <RequireRole roles={['administrator']}>
+            <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
       <Route
         path="/advisor/students/:studentId/history"
         element={

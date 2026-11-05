@@ -30,7 +30,8 @@ function tabsFor(roleKey, id, isAdvising) {
   }
   if (roleKey === 'administrator') {
     const base = `/admin/people/${id}`;
-    return ['details', 'schedule'].map((key) => ({ key, to: `${base}${TABS[key].path}` }));
+    const keys = isAdvising ? ['details', 'advising', 'schedule'] : ['details', 'schedule'];
+    return keys.map((key) => ({ key, to: `${base}${TABS[key].path}` }));
   }
   return [];
 }
