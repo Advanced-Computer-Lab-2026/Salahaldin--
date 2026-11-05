@@ -124,6 +124,15 @@ async function createDraft(req, res) {
   });
 }
 
+// GET /api/advisingSchedules/:studentId/eligible-courses — req 70 — Published courses for the draft term that match the student's major, semester and passed prerequisites.
+async function listEligibleCourses(req, res) {
+  const data = await AdvisingScheduleService.listEligibleCourses({
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+  });
+  res.status(200).json({ success: true, data, error: null });
+}
+
 // PATCH /api/advisingSchedules/:studentId/courses — req 63,71,72 — Add/remove mandatory or non-mandatory courses.
 async function editDraftCourses(req, res) {
   if (req.body?.action !== "selectMandatory") {
@@ -197,6 +206,7 @@ async function downloadSchedule(req, res) {
 module.exports = {
   getSchedule,
   createDraft,
+  listEligibleCourses,
   editDraftCourses,
   assignOrChangeSlots,
   saveDraft,

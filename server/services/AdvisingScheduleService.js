@@ -3,6 +3,7 @@
 const mongoose = require("mongoose");
 const User = require("../models/User");
 const AcademicTerm = require("../models/AcademicTerm");
+const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
@@ -50,6 +51,29 @@ async function readEditableSchedule(student, term) {
     fail(409, `The schedule cannot be edited while its status is ${schedule.status}`);
   }
   return schedule;
+}
+
+async function readSelectedDraft(student, academicTermId) {
+  if (academicTermId !== undefined) {
+    const term = await readTerm(academicTermId);
+    return { term, schedule: await readEditableSchedule(student, term) };
+  }
+
+  // Req 70 is scoped to the term selected for the open draft. If there is
+  // exactly one editable draft, its stored term is the selected term. Do not
+  // silently substitute the system's current term.
+  const drafts = await AdvisingStudentSchedule.find({
+    student: student._id,
+    status: { $in: ["Draft", "Reopened"] },
+  }).select("student academicTerm status courses").limit(2).lean();
+  if (drafts.length > 1) {
+    fail(409, "More than one editable draft exists; provide academicTermId to select the term");
+  }
+  if (!drafts.length) fail(404, "No draft schedule exists; open one first");
+
+  const term = await AcademicTerm.findById(drafts[0].academicTerm).lean();
+  if (!term) fail(409, "The draft references a missing academic term");
+  return { term, schedule: drafts[0] };
 }
 
 async function mandatoryCandidates(studentId) {
@@ -116,4 +140,86 @@ async function selectMandatoryCourses({ studentId, academicTermId, courseIds }) 
   return schedule;
 }
 
-module.exports = { readStudent, readTerm, readEditableSchedule, mandatoryCandidates, selectMandatoryCourses };
+/** List published courses the student can add in the draft's selected term. */
+async function listEligibleCourses({ studentId, academicTermId }) {
+  const student = await readStudent(studentId);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const transcript = await AcademicRecordsService.readResults(student._id);
+  const { passedCourseIds } = AcademicRecordsService.classifyResults(transcript);
+  const mandatory = await mandatoryCandidates(student._id);
+  const mandatoryIds = new Set(mandatory.map((candidate) => String(candidate.course._id)));
+  const selectedIds = new Set(schedule.courses.map((entry) => String(entry.course)));
+
+  const offerings = await CourseOffering.find({ academicTerm: term._id, publicationStatus: "Published" })
+    .select("_id course academicTerm eligibleGroups publicationStatus")
+    .populate({
+      path: "course",
+      model: Course,
+      select: "courseCode courseName creditHours courseType facultyMajor recommendedSemester offeringSeason prerequisites",
+      populate: { path: "prerequisites", model: Course, select: "courseCode" },
+    })
+    .lean();
+
+  const result = [];
+  const matchedCourseIds = new Set();
+  for (const offering of offerings) {
+    const course = offering.course;
+    if (!course) fail(409, "A published offering references a missing course");
+    const courseId = String(course._id);
+    if (matchedCourseIds.has(courseId)) {
+      fail(409, "Multiple published offerings exist for the same course and term");
+    }
+    matchedCourseIds.add(courseId);
+
+    if (!Array.isArray(course.offeringSeason) || !course.offeringSeason.includes(term.season)) continue;
+    const hasEligibleGroup = (offering.eligibleGroups || []).some((group) =>
+      group.major === student.major && group.semester === student.currentSemester
+    );
+    const majorEligible = (course.facultyMajor || []).includes(student.major);
+    if (!majorEligible || !hasEligibleGroup || selectedIds.has(courseId) || mandatoryIds.has(courseId) || passedCourseIds.has(courseId)) continue;
+
+    const prerequisites = course.prerequisites || [];
+    if (prerequisites.some((prerequisite) => !prerequisite?._id)) {
+      fail(409, `${course.courseCode} references a missing prerequisite course`);
+    }
+    if (!prerequisites.every((prerequisite) => passedCourseIds.has(String(prerequisite._id)))) continue;
+
+    result.push({
+      course: {
+        _id: course._id,
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        creditHours: course.creditHours ?? null,
+        courseType: course.courseType ?? null,
+        prerequisites: prerequisites.map((prerequisite) => ({ _id: prerequisite._id, courseCode: prerequisite.courseCode })),
+      },
+      offering: {
+        _id: offering._id,
+        academicTerm: offering.academicTerm,
+        publicationStatus: offering.publicationStatus,
+      },
+    });
+  }
+
+  result.sort((a, b) => a.course.courseCode.localeCompare(b.course.courseCode));
+  return {
+    student: {
+      _id: student._id,
+      fullName: student.fullName,
+      studentId: student.studentId,
+      major: student.major,
+      currentSemester: student.currentSemester,
+    },
+    academicTerm: { _id: term._id, year: term.year, season: term.season },
+    courses: result,
+  };
+}
+
+module.exports = {
+  readStudent,
+  readTerm,
+  readEditableSchedule,
+  mandatoryCandidates,
+  selectMandatoryCourses,
+  listEligibleCourses,
+};
