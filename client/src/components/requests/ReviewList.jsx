@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
 import Field from '../ui/Field.jsx';
+import { formatTime } from '../../utils/formatDate.js';
 import './ReviewList.css';
 
 /*
@@ -19,6 +20,7 @@ import './ReviewList.css';
  *   searchLabel, searchPlaceholder
  *   columns
  *   emptyAll          { title, text } when nothing exists at all
+ *   onRefresh()       optional, called when the Coordinator presses Refresh (the list itself reloads too)
  */
 
 const SEARCH_DELAY = 300;
@@ -33,11 +35,12 @@ export default function ReviewList({
   searchLabel = 'Search',
   searchPlaceholder,
   columns,
-  emptyAll
+  emptyAll,
+  onRefresh
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('search') || '';
-  const [view, setView] = useState({ status: 'loading', rows: [], total: 0, error: '' });
+  const [view, setView] = useState({ status: 'loading', rows: [], total: 0, error: '', loadedAt: null });
   const [retryKey, setRetryKey] = useState(0);
   const [searchText, setSearchText] = useState(search);
 
@@ -45,9 +48,11 @@ export default function ReviewList({
     const controller = new AbortController();
     setView((current) => ({ ...current, status: current.status === 'ready' ? 'refreshing' : 'loading', error: '' }));
     load(search ? { search } : {}, { signal: controller.signal })
-      .then((data) => setView({ status: 'ready', rows: data?.[rowsKey] || [], total: data?.total ?? 0, error: '' }))
+      .then((data) =>
+        setView({ status: 'ready', rows: data?.[rowsKey] || [], total: data?.total ?? 0, error: '', loadedAt: new Date() })
+      )
       .catch((err) => {
-        if (err.name !== 'AbortError') setView({ status: 'error', rows: [], total: 0, error: err.message });
+        if (err.name !== 'AbortError') setView({ status: 'error', rows: [], total: 0, error: err.message, loadedAt: null });
       });
     return () => controller.abort();
   }, [search, load, rowsKey, retryKey]);
@@ -80,9 +85,28 @@ export default function ReviewList({
     setSearchText((typed) => (typed.trim() === search ? typed : search));
   }, [search]);
 
+  // Load the list again, for requests sent since the page opened.
+  const refresh = () => {
+    setRetryKey((key) => key + 1);
+    onRefresh?.();
+  };
+
   const clearSearch = () => {
     setSearchText('');
     setSearch('');
+  };
+
+  // Enter searches straight away instead of waiting for the typing pause.
+  const searchNow = (event) => {
+    event.preventDefault();
+    setSearch(searchText.trim());
+  };
+
+  // Escape empties the box and shows every request again at once.
+  const onSearchKey = (event) => {
+    if (event.key !== 'Escape' || (!searchText && !search)) return;
+    event.preventDefault();
+    clearSearch();
   };
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
@@ -99,20 +123,27 @@ export default function ReviewList({
       </span>
       <span className="sp" />
       {ready && view.rows.length > 0 && <span className="mut">Newest first</span>}
+      {view.loadedAt && <span className="mut">Updated {formatTime(view.loadedAt)}</span>}
+      <button type="button" className="btn sm" onClick={refresh} disabled={view.status === 'loading' || view.status === 'refreshing'}>
+        <i className="ic ic-clock" aria-hidden="true" />
+        Refresh
+      </button>
     </>
   );
 
   return (
     <div className="col review-list">
       <Window title="Search" icon="search">
-        <form className="row wrap" role="search" aria-label={`Search ${label.toLowerCase()}`} onSubmit={(e) => e.preventDefault()}>
+        <form className="row wrap" role="search" aria-label={`Search ${label.toLowerCase()}`} onSubmit={searchNow}>
           <Field
             id={`${idPrefix}-search`}
             label={searchLabel}
             type="search"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
+            onKeyDown={onSearchKey}
             placeholder={searchPlaceholder}
+            help="Results update as you type. Enter searches now, Esc clears."
             autoComplete="off"
             className="review-search"
           />

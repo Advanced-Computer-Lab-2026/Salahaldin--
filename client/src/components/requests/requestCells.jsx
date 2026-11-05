@@ -36,11 +36,24 @@ export function courseCell(course) {
 export function dateCell(value, empty = '—') {
   if (!value) return <span className="mut">{empty}</span>;
   const relative = formatRelative(value);
+  // Never show the same date or time twice: "Today, 18:31" gets the date below, "24 Sep 2026" the time.
+  const sub =
+    relative === formatDate(value) ? formatTime(value) : relative.includes(formatTime(value)) ? formatDate(value) : formatDateTime(value);
   return (
     <>
       {relative}
-      <span className="sub">{relative === formatDate(value) ? formatTime(value) : formatDateTime(value)}</span>
+      <span className="sub">{sub}</span>
     </>
+  );
+}
+
+// The advisor's reason, cut to three lines in the table; the whole text is in the tooltip.
+export function reasonCell(reason) {
+  if (!reason) return <span className="mut">No reason given</span>;
+  return (
+    <span className="review-reason" title={reason}>
+      {reason}
+    </span>
   );
 }
 
