@@ -22,6 +22,7 @@ const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const User = require("../models/User");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
+const NotificationService = require("../services/NotificationService");
 const { checkDeadline } = require("../services/SchedulingPreferenceService");
 const { SLOT_TYPES, slotLabel } = require("../services/OfferingSlotsService");
 
@@ -156,6 +157,7 @@ async function createRequest(req, res) {
     preferenceNote,
     status: "Pending",
   });
+  await NotificationService.notifySlotChangeSubmitted(req.user, course.courseCode, assigned.type); // req 119
 
   // The slot's day, time and room, so the response says exactly which session the request is about.
   const offering = await CourseOffering.findById(entry.offering).select("slots").lean();

@@ -162,6 +162,26 @@ function notifyExitExamDecision(student, courseCode, approved) {
   return notify(student, TYPES.EXIT_EXAM_DECISION, `Your exit-exam request for ${courseCode} was ${decision}.`);
 }
 
+// --- Req 119: Advisors ---
+
+function notifyAdvisorAssigned(advisor, studentName) {
+  return notify(advisor, TYPES.ADVISOR_ASSIGNED, `${studentName} is now one of your advising students.`);
+}
+
+// `student` needs fullName and assignedAdvisor. A student with no Advisor yet has nobody to tell.
+async function notifySlotChangeSubmitted(student, courseCode, slotType) {
+  if (!student.assignedAdvisor) return null;
+  const message = `${student.fullName} submitted a slot-change request for ${courseCode} (${slotType.toLowerCase()}).`;
+  return notify(student.assignedAdvisor, TYPES.SLOT_CHANGE_SUBMITTED, message);
+}
+
+// `student` needs fullName and assignedAdvisor. A student with no Advisor yet has nobody to tell.
+async function notifySlotChangeWithdrawn(student, courseCode, slotType) {
+  if (!student.assignedAdvisor) return null;
+  const message = `${student.fullName} withdrew a slot-change request for ${courseCode} (${slotType.toLowerCase()}).`;
+  return notify(student.assignedAdvisor, TYPES.SLOT_CHANGE_WITHDRAWN, message);
+}
+
 // --- Req 120: Coordinators ---
 
 function notifyGraduationPlanSubmitted(advisorName, studentName) {
@@ -206,6 +226,9 @@ module.exports = {
   notifyRefund,
   notifyGraduationPlanDecision,
   notifyExitExamDecision,
+  notifyAdvisorAssigned,
+  notifySlotChangeSubmitted,
+  notifySlotChangeWithdrawn,
   notifyGraduationPlanSubmitted,
   notifyExitExamActionRequired,
   notifyMandatoryRemovalActionRequired,
