@@ -44,6 +44,19 @@ async function validate({ student, term, schedule }) {
     return { isValid: false, issues, creditHours: null };
   }
 
+  // Mongoose omits unresolved refs from populated arrays, so compare the
+  // populated prerequisite docs with the IDs actually stored on each course.
+  const selectedCourseIds = (populated.courses || [])
+    .map((entry) => idOf(entry.course))
+    .filter(Boolean);
+  const storedCourses = await Course.find({ _id: { $in: selectedCourseIds } })
+    .select("_id prerequisites")
+    .lean();
+  const storedPrerequisiteIds = new Map(storedCourses.map((course) => [
+    String(course._id),
+    course.prerequisites || [],
+  ]));
+
   let passedCourseIds = new Set();
   let recordsValid = true;
   try {
@@ -106,11 +119,14 @@ async function validate({ student, term, schedule }) {
       addIssue(issues, "COURSE_GROUP_INELIGIBLE", `${course.courseCode} is not offered for this student's major and semester.`, { courseId, courseCode: course.courseCode });
     }
 
+    const prerequisites = (course.prerequisites || []).filter((prerequisite) => prerequisite?._id);
+    const storedPrerequisites = storedPrerequisiteIds.get(courseId) || [];
+    if (prerequisites.length !== storedPrerequisites.length) {
+      addIssue(issues, "PREREQUISITE_REFERENCE_MISSING", `${course.courseCode} has a prerequisite reference that cannot be resolved.`, { courseId, courseCode: course.courseCode });
+    }
     if (recordsValid) {
-      for (const prerequisite of course.prerequisites || []) {
-        if (!prerequisite?._id) {
-          addIssue(issues, "PREREQUISITE_REFERENCE_MISSING", `${course.courseCode} has a prerequisite reference that cannot be resolved.`, { courseId, courseCode: course.courseCode });
-        } else if (!passedCourseIds.has(String(prerequisite._id))) {
+      for (const prerequisite of prerequisites) {
+        if (!passedCourseIds.has(String(prerequisite._id))) {
           addIssue(issues, "PREREQUISITE_UNMET", `${course.courseCode} has an unmet prerequisite: ${prerequisite.courseCode}.`, {
             courseId,
             courseCode: course.courseCode,
