@@ -471,11 +471,11 @@ function buildOfferings(termKey, season) {
         course: c._id,
         academicTerm: TERMS[termKey]._id,
         instructors: [INSTRUCTORS[(i + (key === "E" ? 3 : key)) % INSTRUCTORS.length]],
-        eligibleGroups: c.facultyMajor.map((major) => ({ major, semester: c.recommendedSemester })),
+        eligibleGroups: c.facultyMajor.map((major) => ({ major, semester: semesterFor(c, major) })),
         publicationStatus: "Published",
         // Both lecture groups are shared by every eligible group (CS and DMET attend the same lectures).
         slots: slotsByCode.get(c.courseCode).map((slot) =>
-          slot.type === "Lecture" ? Object.assign(slot, { eligibleGroups: c.facultyMajor.map((major) => ({ major, semester: c.recommendedSemester })) }) : slot
+          slot.type === "Lecture" ? Object.assign(slot, { eligibleGroups: c.facultyMajor.map((major) => ({ major, semester: semesterFor(c, major) })) }) : slot
         ),
         code: c.courseCode, // helper only, removed before insert
       };
