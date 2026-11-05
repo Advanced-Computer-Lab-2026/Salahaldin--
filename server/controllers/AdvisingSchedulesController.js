@@ -180,8 +180,13 @@ async function assignOrChangeSlots(req, res) {
 
 // POST /api/advisingSchedules/:studentId/save-draft — req 74 — Persist an incomplete draft.
 async function saveDraft(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const schedule = await AdvisingScheduleService.saveDraft({
+    studentId: req.params.studentId,
+    academicTermId: req.body?.academicTermId,
+  });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: schedule, error: null });
 }
 
 // GET /api/advisingSchedules/:studentId/validation-issues — req 79 — Computed on read — never stored (missing courses, clashes, capacity, credit-hour limits).

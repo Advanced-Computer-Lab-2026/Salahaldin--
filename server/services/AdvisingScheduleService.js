@@ -380,6 +380,15 @@ async function getCreditHoursSummary({ studentId, academicTermId }) {
   };
 }
 
+/** Persist an incomplete editable schedule without running validation (req 74). */
+async function saveDraft({ studentId, academicTermId }) {
+  const student = await readStudent(studentId);
+  const { schedule } = await readSelectedDraft(student, academicTermId);
+  schedule.status = "Draft";
+  await schedule.save();
+  return schedule;
+}
+
 module.exports = {
   readStudent,
   readTerm,
@@ -392,4 +401,5 @@ module.exports = {
   addNonMandatoryCourse,
   removeNonMandatoryCourse,
   getCreditHoursSummary,
+  saveDraft,
 };
