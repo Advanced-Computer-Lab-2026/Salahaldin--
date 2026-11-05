@@ -111,7 +111,8 @@ async function selectMandatoryCourses({ studentId, academicTermId, courseIds }) 
     };
   });
 
-  schedule.courses = [...nonMandatory, ...selected];
+  // Req 63 says mandatory courses come before the other selected courses.
+  schedule.courses = [...selected, ...nonMandatory];
   await schedule.save();
   return schedule;
 }
