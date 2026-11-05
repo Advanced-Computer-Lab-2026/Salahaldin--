@@ -2,12 +2,12 @@
  * services/NotificationService.js
  *
  * Single entry point for creating Notification documents, used by the req
- * 117-121 triggers. Controllers call notify() or notifyMany() with a type from
- * TYPES and a message that is already rendered, so no controller writes to the
- * Notification model directly.
+ * 117-121 triggers. Controllers call the function for their event (e.g.
+ * notifyRefund), which renders the message and calls notify() or notifyMany(),
+ * so no controller writes to the Notification model directly.
  *
- * Neither function throws: like EmailService, a failed notification is logged
- * and the action that triggered it (e.g. assigning an advisor) still succeeds.
+ * Nothing here throws: like EmailService, a failed notification is logged and
+ * the action that triggered it (e.g. assigning an advisor) still succeeds.
  *
  * Req 121 (reminders before the advising deadline) is time-based, and nothing
  * in the skeleton runs on a schedule yet, so that trigger still needs something
@@ -15,6 +15,7 @@
  */
 
 const Notification = require("../models/Notification");
+const User = require("../models/User");
 
 // The stored `type` of each trigger event. The Alerts page reads these names in
 // client/src/utils/notificationTypes.js, so add a new type there as well.
@@ -78,8 +79,136 @@ async function notifyMany(recipients, type, message) {
   }
 }
 
+// Requests that need action go to every active Coordinator.
+async function notifyCoordinators(type, message) {
+  try {
+    const coordinators = await User.find({ role: "Coordinator", isActive: true }).select("_id").lean();
+    return await notifyMany(coordinators, type, message);
+  } catch (error) {
+    console.error(`Failed to find the coordinators for a ${type} notification:`, error);
+    return [];
+  }
+}
+
+const termLabel = (term) => `${term.season} ${term.year}`;
+
+// --- Req 117: Normal Students, group-based swaps ---
+
+function notifySwapRequestAvailable(student) {
+  return notify(student, TYPES.SWAP_REQUEST_AVAILABLE, "A whole-schedule swap request matching your group is open.");
+}
+
+function notifySwapCompleted(student, groupNumber) {
+  return notify(student, TYPES.SWAP_COMPLETED, `Your swap is complete. You are now in group ${groupNumber}.`);
+}
+
+function notifySwapExpired(student) {
+  return notify(student, TYPES.SWAP_EXPIRED, "Your swap request expired without a match.");
+}
+
+function notifySwapWithdrawn(student) {
+  return notify(student, TYPES.SWAP_WITHDRAWN, "Your swap request was withdrawn.");
+}
+
+// --- Req 117: Advising Students ---
+
+function notifyScheduleReadyForReview(student, term) {
+  return notify(student, TYPES.SCHEDULE_READY_FOR_REVIEW, `Your ${termLabel(term)} schedule is ready for your review.`);
+}
+
+function notifyScheduleProcessed(student, term) {
+  return notify(student, TYPES.SCHEDULE_PROCESSED, `Your ${termLabel(term)} schedule was processed. You can now download it.`);
+}
+
+function notifyScheduleReopened(student, reason) {
+  return notify(student, TYPES.SCHEDULE_REOPENED, `Your schedule was reopened: ${reason}`);
+}
+
+function notifySlotChangeDecision(student, courseCode, approved) {
+  const decision = approved ? "approved" : "rejected";
+  return notify(student, TYPES.SLOT_CHANGE_DECISION, `Your slot-change request for ${courseCode} was ${decision}.`);
+}
+
+function notifyExtraHoursDecision(student, approved, amount) {
+  const message = approved
+    ? `Your extra-hours request was approved (EGP ${amount}). Choose how to pay.`
+    : "Your extra-hours request was rejected.";
+  return notify(student, TYPES.EXTRA_HOURS_DECISION, message);
+}
+
+function notifyPaymentReceived(student, amount) {
+  return notify(student, TYPES.PAYMENT_RECEIVED, `Payment of EGP ${amount} received.`);
+}
+
+function notifyPaymentFailed(student) {
+  return notify(student, TYPES.PAYMENT_FAILED, "Your payment did not go through. You can try again.");
+}
+
+function notifyDeferredCharge(student, amount, installmentLabel) {
+  return notify(student, TYPES.DEFERRED_CHARGE, `EGP ${amount} was added to your ${installmentLabel} installment.`);
+}
+
+function notifyRefund(student, amount) {
+  return notify(student, TYPES.REFUND, `EGP ${amount} was refunded to your wallet.`);
+}
+
+function notifyGraduationPlanDecision(student, accepted) {
+  const decision = accepted ? "accepted" : "rejected";
+  return notify(student, TYPES.GRADUATION_PLAN_DECISION, `Your graduation plan was ${decision}.`);
+}
+
+function notifyExitExamDecision(student, courseCode, approved) {
+  const decision = approved ? "approved" : "rejected";
+  return notify(student, TYPES.EXIT_EXAM_DECISION, `Your exit-exam request for ${courseCode} was ${decision}.`);
+}
+
+// --- Req 120: Coordinators ---
+
+function notifyGraduationPlanSubmitted(advisorName, studentName) {
+  return notifyCoordinators(TYPES.GRADUATION_PLAN_SUBMITTED, `${advisorName} submitted a graduation plan for ${studentName}.`);
+}
+
+function notifyExitExamActionRequired(studentName, courseCode) {
+  return notifyCoordinators(TYPES.EXIT_EXAM_ACTION_REQUIRED, `An exit-exam request for ${studentName} (${courseCode}) needs your decision.`);
+}
+
+function notifyMandatoryRemovalActionRequired(studentName, courseCode) {
+  return notifyCoordinators(
+    TYPES.MANDATORY_REMOVAL_ACTION_REQUIRED,
+    `A mandatory-course removal request for ${studentName} (${courseCode}) needs your decision.`
+  );
+}
+
+function notifyExtraHoursActionRequired(studentName) {
+  return notifyCoordinators(TYPES.EXTRA_HOURS_ACTION_REQUIRED, `An extra-hours request for ${studentName} needs your decision.`);
+}
+
+function notifyFinancialReversalActionRequired(studentName) {
+  return notifyCoordinators(TYPES.FINANCIAL_REVERSAL_ACTION_REQUIRED, `A financial reversal for ${studentName} needs your action.`);
+}
+
 module.exports = {
   TYPES,
   notify,
   notifyMany,
+  notifySwapRequestAvailable,
+  notifySwapCompleted,
+  notifySwapExpired,
+  notifySwapWithdrawn,
+  notifyScheduleReadyForReview,
+  notifyScheduleProcessed,
+  notifyScheduleReopened,
+  notifySlotChangeDecision,
+  notifyExtraHoursDecision,
+  notifyPaymentReceived,
+  notifyPaymentFailed,
+  notifyDeferredCharge,
+  notifyRefund,
+  notifyGraduationPlanDecision,
+  notifyExitExamDecision,
+  notifyGraduationPlanSubmitted,
+  notifyExitExamActionRequired,
+  notifyMandatoryRemovalActionRequired,
+  notifyExtraHoursActionRequired,
+  notifyFinancialReversalActionRequired,
 };

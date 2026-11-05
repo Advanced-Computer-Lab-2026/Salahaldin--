@@ -21,6 +21,7 @@ const User = require("../models/User");
 const Course = require("../models/Course");
 const Review = require("../services/RequestReviewService");
 const AcademicRecordsService = require("../services/AcademicRecordsService");
+const NotificationService = require("../services/NotificationService");
 
 const REASON_MAX = 500;
 const DEFERRAL_HOURS = 157;
@@ -108,6 +109,7 @@ async function createRequest(req, res) {
     reason,
     status: "Pending",
   });
+  await NotificationService.notifyMandatoryRemovalActionRequired(student.fullName, course.courseCode); // req 120
 
   res.status(201).json({
     success: true,
