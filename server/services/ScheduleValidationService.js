@@ -1,6 +1,8 @@
 /**
  * Computes advising-draft validation findings on read (req 79). The same
- * result gates the Ready for Student Review transition (req 80).
+ * result gates the Ready for Student Review transition (req 80): isValid is
+ * true when no issue is blocking. Each issue has blocking: true, except notes
+ * (blocking: false) such as a mandatory course this term does not offer.
  */
 
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
@@ -22,6 +24,11 @@ function isValidTimeRange(slot) {
 
 function addIssue(issues, code, message, details = {}) {
   issues.push({ code, message, blocking: true, ...details });
+}
+
+// Something the Advisor should know that does not stop the schedule from being valid (blocking: false).
+function addNote(issues, code, message, details = {}) {
+  issues.push({ code, message, blocking: false, ...details });
 }
 
 async function validate({ student, term, schedule }) {
@@ -106,15 +113,9 @@ async function validate({ student, term, schedule }) {
     if (!Array.isArray(course.offeringSeason) || !course.offeringSeason.includes(term.season)) {
       addIssue(issues, "COURSE_NOT_OFFERED_IN_SEASON", `${course.courseCode} is not offered in the selected ${term.season} season.`, { courseId, courseCode: course.courseCode });
     }
-    const eligibleGroups = offering.eligibleGroups || [];
-    const currentSemesterEligible = eligibleGroups.some((group) =>
-      group.major === student.major && group.semester === student.currentSemester
-    );
-    // A failed or unattended mandatory course may be from an earlier semester.
-    // Such a retake is still schedulable when the offering is for this major.
-    const mandatoryRetakeEligible = entry.isMandatory === true
-      && eligibleGroups.some((group) => group.major === student.major);
-    if ((!currentSemesterEligible && !mandatoryRetakeEligible)
+    // The student's major in their current semester or an earlier one: a retake, or a course skipped earlier
+    // because a prerequisite was missing (req 70). A later semester's course is not open to them.
+    if (!AdvisingScheduleService.openToStudent(offering.eligibleGroups, student)
       || !(course.facultyMajor || []).includes(student.major)) {
       addIssue(issues, "COURSE_GROUP_INELIGIBLE", `${course.courseCode} is not offered for this student's major and semester.`, { courseId, courseCode: course.courseCode });
     }
@@ -158,9 +159,8 @@ async function validate({ student, term, schedule }) {
         addIssue(issues, "SLOT_TYPE_MISMATCH", `${course.courseCode} has a slot reference with the wrong component type.`, { courseId, courseCode: course.courseCode, slotId });
         continue;
       }
-      if (slot.type === "Lecture" && !(slot.eligibleGroups || []).some((group) =>
-        group.major === student.major && group.semester === student.currentSemester
-      )) {
+      // Same rule for the lecture group: a retake joins the lecture group of the course's own semester.
+      if (slot.type === "Lecture" && !AdvisingScheduleService.openToStudent(slot.eligibleGroups, student)) {
         addIssue(issues, "LECTURE_GROUP_INELIGIBLE", `${course.courseCode}'s assigned lecture group is not available to this student's major and semester.`, { courseId, courseCode: course.courseCode, slotId });
       }
       if (!isValidTimeRange(slot)) {
@@ -224,10 +224,19 @@ async function validate({ student, term, schedule }) {
     }
   }
 
+  // Only the mandatory courses this term offers must be in the draft; a failed course with no published offering
+  // this term (e.g. Spring-only in Winter) can't be taken now, so it is a note, not a blocking issue.
   let mandatoryCandidates = [];
   if (recordsValid) {
     try {
-      mandatoryCandidates = await AdvisingScheduleService.mandatoryCandidates(student._id);
+      const mandatory = await AdvisingScheduleService.mandatoryForTerm(student._id, term._id);
+      mandatoryCandidates = mandatory.offered;
+      for (const candidate of mandatory.notOffered) {
+        addNote(issues, "MANDATORY_COURSE_NOT_OFFERED", `${candidate.course.courseCode} is mandatory but has no published offering in ${term.season} ${term.year}, so it is due in a later term that offers it.`, {
+          courseId: String(candidate.course._id),
+          courseCode: candidate.course.courseCode,
+        });
+      }
     } catch (error) {
       if (error.statusCode !== 409) throw error;
       addIssue(issues, "MANDATORY_COURSES_INVALID", error.message);
@@ -278,7 +287,8 @@ async function validate({ student, term, schedule }) {
     addIssue(issues, "CREDIT_HOURS_INVALID", error.message);
   }
 
-  return { isValid: issues.length === 0, issues, creditHours };
+  // Valid when nothing blocks; notes (blocking: false) are listed but don't count.
+  return { isValid: !issues.some((issue) => issue.blocking), issues, creditHours };
 }
 
 module.exports = { validate };

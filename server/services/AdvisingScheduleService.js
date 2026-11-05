@@ -22,10 +22,29 @@ async function readStudent(studentId) {
     fail(400, "Invalid studentId");
   }
   const student = await User.findById(studentId)
-    .select("_id fullName studentId role major currentSemester academicStanding gpa")
+    .select("_id fullName studentId role major currentSemester academicStanding gpa assignedAdvisor")
     .lean();
   if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
   return student;
+}
+
+// Team decision: an Advisor may open or edit only the drafts of their own assigned students; a Coordinator may
+// open or edit any student's draft. Reading (eligible courses, credit hours, validation) stays open to both (req 53).
+function assertCanEdit(user, student) {
+  if (user?.role === "Advisor" && String(student.assignedAdvisor || "") !== String(user._id)) {
+    fail(403, "Only this student's assigned advisor can open or edit their draft schedule");
+  }
+}
+
+// Whether an offering's (or a lecture slot's) eligible groups let this student in: a group of the student's major
+// in their current semester or an earlier one. An earlier semester covers a retake of a failed course and a course
+// the student could not take before because a prerequisite was missing: once the prerequisite is passed, the
+// course is taken in its own season (req 70, "the student's semester progression"). Later semesters stay closed.
+function openToStudent(groups, student) {
+  if (!Number.isInteger(student.currentSemester)) return false;
+  return (groups || []).some((group) =>
+    group.major === student.major && Number.isInteger(group.semester) && group.semester <= student.currentSemester
+  );
 }
 
 async function readTerm(academicTermId) {
@@ -89,6 +108,37 @@ async function mandatoryCandidates(studentId) {
   return failedCourses.filter((candidate) => !removedIds.has(String(candidate.course._id)));
 }
 
+// The mandatory candidates split by whether the term has a published offering for them. A failed course that is not
+// offered in this term (e.g. a Spring-only course in a Winter term) cannot be taken now, so this term's draft is not
+// required to hold it; it stays mandatory and is due in a term that offers it.
+async function mandatoryForTerm(studentId, termId) {
+  const candidates = await mandatoryCandidates(studentId);
+  const offerings = await CourseOffering.find({
+    academicTerm: termId,
+    publicationStatus: "Published",
+    course: { $in: candidates.map((candidate) => candidate.course._id) },
+  })
+    .select("course")
+    .lean();
+  const offered = new Set(offerings.map((offering) => String(offering.course)));
+  return {
+    offered: candidates.filter((candidate) => offered.has(String(candidate.course._id))),
+    notOffered: candidates.filter((candidate) => !offered.has(String(candidate.course._id))),
+  };
+}
+
+// Seat changes that give back every seat held by the given schedule entries' slots (req 72, 78: seats are never leaked).
+function releaseChangesFor(entries) {
+  const changes = [];
+  for (const entry of entries) {
+    for (const assigned of entry.slots || []) {
+      if (!entry.offering || !assigned.slotId) fail(409, "A scheduled course has a slot without an offering; reload the draft and try again");
+      changes.push({ offeringId: entry.offering, slotId: assigned.slotId, delta: -1 });
+    }
+  }
+  return changes;
+}
+
 async function activeExtraHours(studentId) {
   const requests = await ExtraHoursRequest.find({
     student: studentId,
@@ -141,8 +191,9 @@ async function creditHoursSummary(student, schedule) {
 }
 
 /** Replace the draft's selected mandatory-course set using the Req. 61 candidates. */
-async function selectMandatoryCourses({ studentId, academicTermId, courseIds }) {
+async function selectMandatoryCourses({ user, studentId, academicTermId, courseIds }) {
   const student = await readStudent(studentId);
+  assertCanEdit(user, student);
   const term = await readTerm(academicTermId);
   const schedule = await readEditableSchedule(student, term);
 
@@ -173,25 +224,47 @@ async function selectMandatoryCourses({ studentId, academicTermId, courseIds }) 
     if (offersByCourse.has(key)) fail(409, "Multiple published offerings exist for a selected course and term");
     offersByCourse.set(key, offer);
   }
+  // A failed course with no published offering this term can't be taken now (see mandatoryForTerm).
+  const notOffered = requestedIds.filter((id) => !offersByCourse.has(id)).map((id) => candidateById.get(id).courseCode);
+  if (notOffered.length) {
+    fail(400, `${notOffered.join(", ")} ${notOffered.length === 1 ? "has" : "have"} no published offering in ${term.season} ${term.year}, so ${notOffered.length === 1 ? "it" : "they"} cannot be taken this term`);
+  }
 
   const existingByCourse = new Map(schedule.courses.map((entry) => [String(entry.course), entry]));
   const selectedIdSet = new Set(requestedIds);
   const nonMandatory = schedule.courses.filter((entry) => !entry.isMandatory && !selectedIdSet.has(String(entry.course)));
+  // Seats to give back: mandatory courses left out of the new selection, and kept courses whose offering changed
+  // (their old slots are dropped).
+  const dropped = [];
+  for (const entry of schedule.courses) {
+    const id = String(entry.course);
+    if (entry.isMandatory && !selectedIdSet.has(id)) dropped.push(entry);
+    else if (selectedIdSet.has(id) && entry.slots?.length && String(entry.offering) !== String(offersByCourse.get(id)._id)) dropped.push(entry);
+  }
   const selected = requestedIds.map((courseId) => {
     const previous = existingByCourse.get(courseId);
-    const offering = offersByCourse.get(courseId) || null;
-    const sameOffering = previous && offering && String(previous.offering) === String(offering._id);
+    const offering = offersByCourse.get(courseId);
+    const sameOffering = previous && String(previous.offering) === String(offering._id);
     return {
       course: candidateById.get(courseId)._id,
-      offering: offering?._id || null,
+      offering: offering._id,
       slots: sameOffering ? previous.slots : [],
       isMandatory: true,
     };
   });
 
+  const changes = releaseChangesFor(dropped);
+  const capacity = await CapacityService.applySeatChanges(changes);
+  if (!capacity.ok) fail(409, "A slot's capacity changed; reload the draft and try again");
+
   // Req 63 says mandatory courses come before the other selected courses.
   schedule.courses = [...selected, ...nonMandatory];
-  await schedule.save();
+  try {
+    await schedule.save();
+  } catch (error) {
+    await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
+    throw error;
+  }
   return schedule;
 }
 
@@ -227,9 +300,8 @@ async function listEligibleCourses({ studentId, academicTermId }) {
     matchedCourseIds.add(courseId);
 
     if (!Array.isArray(course.offeringSeason) || !course.offeringSeason.includes(term.season)) continue;
-    const hasEligibleGroup = (offering.eligibleGroups || []).some((group) =>
-      group.major === student.major && group.semester === student.currentSemester
-    );
+    // The student's current semester or an earlier one (a course skipped for a missing prerequisite), never a later one.
+    const hasEligibleGroup = openToStudent(offering.eligibleGroups, student);
     const majorEligible = (course.facultyMajor || []).includes(student.major);
     if (!majorEligible || !hasEligibleGroup || selectedIds.has(courseId) || mandatoryIds.has(courseId) || passedCourseIds.has(courseId)) continue;
 
@@ -271,13 +343,15 @@ async function listEligibleCourses({ studentId, academicTermId }) {
 }
 
 /** Add a course returned by req 70 to the editable draft (req 71). */
-async function addNonMandatoryCourse({ studentId, academicTermId, courseId }) {
+async function addNonMandatoryCourse({ user, studentId, academicTermId, courseId }) {
   if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
     fail(400, "A valid courseId is required");
   }
   const student = await readStudent(studentId);
+  assertCanEdit(user, student);
   const { term, schedule } = await readSelectedDraft(student, academicTermId);
-  const requiredMandatory = await mandatoryCandidates(student._id);
+  // Only the mandatory courses this term offers have to be selected first (req 63).
+  const { offered: requiredMandatory } = await mandatoryForTerm(student._id, term._id);
   const selectedMandatory = new Set(
     schedule.courses.filter((entry) => entry.isMandatory).map((entry) => String(entry.course))
   );
@@ -312,11 +386,12 @@ async function addNonMandatoryCourse({ studentId, academicTermId, courseId }) {
 }
 
 /** Remove a non-mandatory course and release its reserved seats (req 72). */
-async function removeNonMandatoryCourse({ studentId, academicTermId, courseId }) {
+async function removeNonMandatoryCourse({ user, studentId, academicTermId, courseId }) {
   if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
     fail(400, "A valid courseId is required");
   }
   const student = await readStudent(studentId);
+  assertCanEdit(user, student);
   const { schedule } = await readSelectedDraft(student, academicTermId);
   const index = schedule.courses.findIndex((entry) => String(entry.course) === courseId.toLowerCase());
   if (index < 0) fail(404, "The course is not in this draft schedule");
@@ -381,8 +456,9 @@ async function getCreditHoursSummary({ studentId, academicTermId }) {
 }
 
 /** Persist an incomplete editable schedule without running validation (req 74). */
-async function saveDraft({ studentId, academicTermId }) {
+async function saveDraft({ user, studentId, academicTermId }) {
   const student = await readStudent(studentId);
+  assertCanEdit(user, student);
   const { schedule } = await readSelectedDraft(student, academicTermId);
   schedule.status = "Draft";
   await schedule.save();
@@ -391,6 +467,9 @@ async function saveDraft({ studentId, academicTermId }) {
 
 module.exports = {
   readStudent,
+  assertCanEdit,
+  openToStudent,
+  mandatoryForTerm,
   readTerm,
   readEditableSchedule,
   readSelectedDraft,
