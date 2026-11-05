@@ -17268,6 +17268,423 @@
           ]
         }
       ]
+    },
+    {
+      "name": "mandatoryCourseRemovalRequests",
+      "description": "Coordinator list (req 65) and search (req 66) of mandatory-course removal requests. Run `npm run seed` first: the seed has 3 requests (MATH 301 for 53-10202 by Nour Hassan, Pending; CSEN 501 for 51-10505 and DMET 501 for 51-10606, both by Mona Saleh). Run in order.",
+      "item": [
+        {
+          "name": "Login as coordinator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Laila Mansour (seed), the Coordinator."
+          }
+        },
+        {
+          "name": "List all (req 65)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Has every seeded request', () => { pm.expect(d.requests.length).to.be.above(0); pm.expect(d.filtered).to.eql(d.requests.length); pm.expect(d.total).to.eql(d.requests.length); });",
+                  "pm.test('Each row has student, course, advisor, status and date', () => d.requests.forEach(r => { pm.expect(r.student).to.have.property('studentId'); pm.expect(r.course).to.have.property('courseCode'); pm.expect(r.advisor).to.have.property('gucEmail'); pm.expect(['Pending','Approved','Rejected']).to.include(r.status); pm.expect(r.submittedAt).to.be.a('string'); }));",
+                  "pm.test('Newest first', () => { const t = d.requests.map(r => Date.parse(r.submittedAt)); pm.expect(t).to.eql([...t].sort((a, b) => b - a)); });",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ]
+            },
+            "description": "Every removal request, newest first. data: { requests, total, filtered }."
+          }
+        },
+        {
+          "name": "Search by student ID (req 66)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Only that student', () => { pm.expect(d.requests.length).to.be.above(0); d.requests.forEach(r => pm.expect(r.student.studentId).to.eql('53-10202')); });",
+                  "pm.test('total still counts every request', () => pm.expect(d.total).to.be.at.least(d.filtered));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=53-10202",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "53-10202"
+                }
+              ]
+            },
+            "description": "Matches the advising student's ID."
+          }
+        },
+        {
+          "name": "Search by course code, no space (req 66)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Only MATH 301', () => { pm.expect(d.requests.length).to.be.above(0); d.requests.forEach(r => pm.expect(r.course.courseCode).to.eql('MATH 301')); });",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=MATH301",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "MATH301"
+                }
+              ]
+            },
+            "description": "Spaces in the course code are ignored: MATH301, math 301 and MATH 301 all match."
+          }
+        },
+        {
+          "name": "Search by course code, lower case with space (req 66)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Only CSEN 501', () => { pm.expect(d.requests.length).to.be.above(0); d.requests.forEach(r => pm.expect(r.course.courseCode).to.eql('CSEN 501')); });",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=csen 501",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "csen 501"
+                }
+              ]
+            },
+            "description": "Search is not case sensitive."
+          }
+        },
+        {
+          "name": "Search by advisor name (req 66)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Only Mona Saleh', () => { pm.expect(d.requests.length).to.be.above(0); d.requests.forEach(r => pm.expect(r.advisor.fullName).to.eql('Mona Saleh')); });",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=Mona",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Mona"
+                }
+              ]
+            },
+            "description": "Matches part of the requesting Advisor's full name."
+          }
+        },
+        {
+          "name": "Search by advisor GUC email (req 66)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Only Nour Hassan', () => { pm.expect(d.requests.length).to.be.above(0); d.requests.forEach(r => pm.expect(r.advisor.gucEmail).to.eql('nour.hassan.test@guc.edu.eg')); });",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=nour.hassan.test@guc.edu.eg",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "nour.hassan.test@guc.edu.eg"
+                }
+              ]
+            },
+            "description": "Matches the requesting Advisor's GUC email."
+          }
+        },
+        {
+          "name": "Search with no match (req 66)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Empty list, total unchanged', () => { pm.expect(d.requests).to.eql([]); pm.expect(d.filtered).to.eql(0); pm.expect(d.total).to.be.above(0); });",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=zzzz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "zzzz"
+                }
+              ]
+            },
+            "description": "No error, just an empty list."
+          }
+        },
+        {
+          "name": "Search given twice is refused (req 66)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include('single value'));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=a&search=b",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "a"
+                },
+                {
+                  "key": "search",
+                  "value": "b"
+                }
+              ]
+            },
+            "description": "?search=a&search=b is not one search text."
+          }
+        },
+        {
+          "name": "Login as advisor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Karim Fawzy (seed), an Advisor: only the Coordinator sees the list."
+          }
+        },
+        {
+          "name": "Advisor cannot list (req 65)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mandatoryCourseRemovalRequests"
+              ]
+            },
+            "description": "Coordinator only."
+          }
+        }
+      ]
     }
   ]
 }
