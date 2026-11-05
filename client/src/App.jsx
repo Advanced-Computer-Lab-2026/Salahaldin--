@@ -37,6 +37,7 @@ import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
+import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 
 function HomeRedirect() {
@@ -486,6 +487,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <WalletPage />
+          </RequireRole>
+        }
+      />
+      {/* req 65-66: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
+      <Route
+        path="/coordinator/inbox"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RequestsInboxPage />
           </RequireRole>
         }
       />

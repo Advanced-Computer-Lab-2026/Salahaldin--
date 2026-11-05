@@ -1,0 +1,54 @@
+/* Request lists (req 65, 66). Tokens only. */
+.review-list {
+  gap: 18px;
+}
+
+.review-search {
+  flex: 1 1 320px;
+}
+
+.review-state {
+  min-height: 260px;
+  justify-content: center;
+  align-items: center;
+}
+
+.review-active {
+  padding: 14px 16px 0;
+  gap: 8px;
+}
+
+.review-active .lbl {
+  align-self: center;
+}
+
+.review-empty-action {
+  display: block;
+  margin-top: 12px;
+}
+
+.review-table {
+  border-width: 0;
+}
+
+.review-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.tbl.review-table .tr .chip {
+  white-space: nowrap;
+}
+
+.review-email {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .review-active .chip {
+    white-space: normal;
+    text-align: left;
+    line-height: 1.6;
+  }
+}
