@@ -54,8 +54,24 @@ async function createRequest(req, res) {
 
 // GET /api/mandatoryCourseRemovalRequests — req 65,66,67,68 — Coordinator list/search/filter.
 // req 65: every removal request, newest first. data: { requests, total, filtered }.
+// Query (optional):
+//   search   student ID, course code, or the requesting Advisor's name or GUC email (req 66)
 async function listRequests(req, res) {
+  const search = Review.readText(req.query, "search");
+
   const filter = {};
+  if (search) {
+    const [studentIds, advisorIds, courseIds] = await Promise.all([
+      Review.matchingUserIds(search, ["AdvisingStudent"], ["studentId"]),
+      Review.matchingUserIds(search, ["Advisor"], ["fullName", "gucEmail"]),
+      Review.matchingCourseIds(search),
+    ]);
+    filter.$or = [
+      { student: { $in: studentIds } },
+      { requestedBy: { $in: advisorIds } },
+      { course: { $in: courseIds } },
+    ];
+  }
 
   const [requests, total] = await Promise.all([
     populateRequest(MandatoryCourseRemovalRequest.find(filter)).sort({ createdAt: -1, _id: -1 }).lean(),
