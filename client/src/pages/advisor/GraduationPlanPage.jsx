@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -7,6 +7,7 @@ import DataTable from '../../components/ui/DataTable.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
@@ -44,6 +45,9 @@ function ErrorAlert({ title, message, onRetry }) {
 
 export default function GraduationPlanPage() {
   const { studentId } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [openedDirectly] = useState(location.key === 'default');
   const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   // { [courseId]: termId } — the plan being built.
@@ -54,6 +58,7 @@ export default function GraduationPlanPage() {
   const [saved, setSaved] = useState(null);
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
+  const unsaved = useUnsavedChanges(saved ? {} : assignments, 'this graduation plan');
   const summaryRef = useRef(null);
   // Bumped after every failed Save; focusing in an effect waits until the summary has rendered.
   const [failedSaves, setFailedSaves] = useState(0);
@@ -139,7 +144,7 @@ export default function GraduationPlanPage() {
     setSaving(true);
     try {
       const plan = await graduationPlansApi.create({
-        studentId,
+        student: studentId,
         courseAssignments: remaining
           .filter((c) => c.id !== exitExamCourseId)
           .map((c) => ({ course: c.id, academicTerm: assignments[c.id] })),
@@ -183,7 +188,7 @@ export default function GraduationPlanPage() {
         </>
       )
     },
-    { key: 'hours', header: 'Hrs', width: '56px', render: (c) => c.hours ?? '—' },
+    { key: 'hours', header: 'Hours', width: '80px', render: (c) => c.hours ?? '—' },
     {
       key: 'seasons',
       header: 'Offered in',
@@ -248,7 +253,8 @@ export default function GraduationPlanPage() {
   return (
     <Shell
       path={['ADVISOR', 'ADVISING_STUDENTS', 'GRADUATION_PLAN']}
-      backTo={`/advisor/students/${studentId}`}
+      backTo={openedDirectly ? `/advisor/students/${studentId}` : undefined}
+      onBack={unsaved.guard}
       tip="Pick a term for every remaining course. Each term only lists the seasons the course is offered in."
       keybar={[
         { label: 'STUDENT', value: student.studentId || '–' },
@@ -288,7 +294,7 @@ export default function GraduationPlanPage() {
       )}
 
       {load.status === 'ready' && (
-        <>
+        <div className="col gp-plan" {...unsaved.formProps}>
           <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
 
           {saved && (
@@ -415,7 +421,11 @@ export default function GraduationPlanPage() {
           {/* Text never sits directly on the teal desktop (THEME 3.1), so the action bar is a paper strip. */}
           <div className="win">
             <div className="win-b row wrap gp-actions">
-              <Link className="btn" to={`/advisor/students/${studentId}`}>
+              <Link
+                className="btn"
+                to={`/advisor/students/${studentId}`}
+                onClick={unsaved.guardLink(() => navigate(`/advisor/students/${studentId}`))}
+              >
                 Cancel
               </Link>
               <span className="sp" />
@@ -427,9 +437,10 @@ export default function GraduationPlanPage() {
               </button>
             </div>
           </div>
-        </>
+        </div>
       )}
 
+      {unsaved.dialog}
       <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
