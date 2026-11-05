@@ -230,7 +230,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 22: create a course offering with its slots */}
       {/* req 24: copy a previous term's offerings into a later term, as unpublished drafts */}
       <Route
         path="/admin/offerings/copy"
@@ -240,6 +239,7 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 22: create a course offering with its slots */}
       <Route
         path="/admin/offerings/new"
         element={

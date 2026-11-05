@@ -7,6 +7,7 @@ import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
+import { coursesApi } from '../../services/coursesApi.js';
 import { SEASONS } from '../../utils/courses.js';
 import { defaultTerm, slotSummary, sortTerms, termLabel } from '../../utils/offerings.js';
 import './CopyOfferingsPage.css';
@@ -14,6 +15,21 @@ import './CopyOfferingsPage.css';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Which term comes first: by start date, like the server's termOrder (sortTerms already orders newest first).
 const termTime = (term, sorted) => (term?.termStart ? new Date(term.termStart).getTime() : -sorted.indexOf(term));
+
+// The server's season rule (same as req 22): a course whose catalogue seasons don't include a Winter or Spring
+// target term is skipped. Summer takes any course. Returns the course's seasons when it would be skipped, else null.
+const SEASON_BOUND_TERMS = ['Winter', 'Spring'];
+function wrongSeason(seasons, targetSeason) {
+  if (!SEASON_BOUND_TERMS.includes(targetSeason) || !seasons?.length || seasons.includes(targetSeason)) return null;
+  return seasons;
+}
+
+// What the copy will do with one source offering: 'copy', 'already' (the target term has the course) or 'season'.
+const SKIP_CHIP = {
+  copy: () => <span className="chip blue">Copied as a draft</span>,
+  already: () => <span className="chip amber">Skipped: already there</span>,
+  season: (row) => <span className="chip amber">Skipped: {row.seasons.join(' / ')} course</span>
+};
 
 const PREVIEW_COLUMNS = [
   {
@@ -37,8 +53,8 @@ const PREVIEW_COLUMNS = [
   {
     key: 'result',
     header: 'Will be',
-    width: '180px',
-    render: (row) => (row.skip ? <span className="chip amber">Skipped: already there</span> : <span className="chip blue">Copied as a draft</span>)
+    width: '200px',
+    render: (row) => SKIP_CHIP[row.outcome](row)
   }
 ];
 
@@ -53,10 +69,12 @@ export default function CopyOfferingsPage() {
   const resultRef = useRef(null);
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [form, setForm] = useState({ sourceYear: '', sourceSeason: '', targetTerm: searchParams.get('term') || '' });
-  const [preview, setPreview] = useState({ status: 'idle', source: [], target: [], error: '' });
+  const [preview, setPreview] = useState({ status: 'idle', source: [], target: [], seasons: new Map(), error: '' });
   const [submit, setSubmit] = useState({ status: 'idle', error: '', result: null });
   const [submitted, setSubmitted] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Bumped after every copy, so the preview reloads the target term (it now has the new drafts).
+  const [previewKey, setPreviewKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,28 +111,49 @@ export default function CopyOfferingsPage() {
   }
   const valid = Object.keys(problems).length === 0;
 
-  // Preview: the source term's offerings, and which of their courses the target term already has.
+  // Preview: the source term's offerings, which of their courses the target term already has, and each course's
+  // catalogue seasons (the offering list doesn't carry them) for the season rule.
   useEffect(() => {
     if (!valid || !source || !target) {
-      setPreview({ status: 'idle', source: [], target: [], error: '' });
+      setPreview({ status: 'idle', source: [], target: [], seasons: new Map(), error: '' });
       return undefined;
     }
     const controller = new AbortController();
-    setPreview({ status: 'loading', source: [], target: [], error: '' });
-    Promise.all([offeringsApi.list(source._id, { signal: controller.signal }), offeringsApi.list(target._id, { signal: controller.signal })])
-      .then(([fromSource, inTarget]) => setPreview({ status: 'ready', source: fromSource || [], target: inTarget || [], error: '' }))
+    setPreview((prev) => ({ ...prev, status: 'loading', error: '' }));
+    Promise.all([
+      offeringsApi.list(source._id, { signal: controller.signal }),
+      offeringsApi.list(target._id, { signal: controller.signal }),
+      coursesApi.list({ signal: controller.signal })
+    ])
+      .then(([fromSource, inTarget, catalogue]) =>
+        setPreview({
+          status: 'ready',
+          source: fromSource || [],
+          target: inTarget || [],
+          seasons: new Map((catalogue || []).map((c) => [String(c._id), c.offeringSeason || []])),
+          error: ''
+        })
+      )
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setPreview({ status: 'error', source: [], target: [], error: err.message });
+        setPreview({ status: 'error', source: [], target: [], seasons: new Map(), error: err.message });
       });
     return () => controller.abort();
-  }, [valid, source?._id, target?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [valid, source?._id, target?._id, previewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const inTarget = new Set(preview.target.map((o) => String(o.course?._id || o.course)));
+  const courseId = (offering) => String(offering.course?._id || offering.course);
+  const inTarget = new Set(preview.target.map(courseId));
+  // The same order as the server: a course already in the target term first, then the season rule.
   const rows = preview.source
-    .map((offering) => ({ offering, skip: inTarget.has(String(offering.course?._id || offering.course)) }))
+    .map((offering) => {
+      if (inTarget.has(courseId(offering))) return { offering, outcome: 'already' };
+      const seasons = target ? wrongSeason(preview.seasons.get(courseId(offering)), target.season) : null;
+      return seasons ? { offering, outcome: 'season', seasons } : { offering, outcome: 'copy' };
+    })
     .sort((a, b) => String(a.offering.course?.courseCode).localeCompare(String(b.offering.course?.courseCode)));
-  const toCopy = rows.filter((r) => !r.skip).length;
+  const toCopy = rows.filter((r) => r.outcome === 'copy').length;
+  const already = rows.filter((r) => r.outcome === 'already').length;
+  const offSeason = rows.filter((r) => r.outcome === 'season').length;
 
   const setField = (name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -134,6 +173,7 @@ export default function CopyOfferingsPage() {
     try {
       const result = await offeringsApi.duplicate({ sourceYear: source.year, sourceSeason: source.season, targetTerm: target._id });
       setSubmit({ status: 'done', error: '', result });
+      setPreviewKey((k) => k + 1); // the target term now has the copies: "Copy another term" must see them
       requestAnimationFrame(() => resultRef.current?.focus());
     } catch (err) {
       setSubmit({ status: 'idle', error: err.message, result: null });
@@ -285,8 +325,13 @@ export default function CopyOfferingsPage() {
                   </span>
                   <span className="chip blue">{toCopy} to copy</span>
                   <span className="chip amber">
-                    {rows.length - toCopy} already in {termLabel(target)}
+                    {already} already in {termLabel(target)}
                   </span>
+                  {offSeason > 0 && (
+                    <span className="chip amber">
+                      {offSeason} not offered in {target.season}
+                    </span>
+                  )}
                 </div>
                 {rows.length > 0 && (
                   <div className="alert info" role="note">
@@ -294,7 +339,8 @@ export default function CopyOfferingsPage() {
                     <span>
                       Copied: the course, instructors, eligible groups, and every lecture, tutorial and lab with its day, times, room and maximum
                       capacity. Not copied: students, seat counts, schedules, swap or change requests, publication status and history. A course that
-                      is already in {termLabel(target)} is skipped, never overwritten.
+                      is already in {termLabel(target)} is skipped, never overwritten, and so is a Winter-only or Spring-only course copied into
+                      the other season.
                     </span>
                   </div>
                 )}
