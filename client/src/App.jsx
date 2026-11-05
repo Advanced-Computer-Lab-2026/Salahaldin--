@@ -277,14 +277,6 @@ export default function App() {
         }
       />
       <Route
-        path="/advisor/schedule-builder"
-        element={
-          <RequireRole roles={['advisor']}>
-            <ScheduleBuilderListPage />
-          </RequireRole>
-        }
-      />
-      <Route
         path="/advisor/students/:studentId/builder"
         element={
           <RequireRole roles={['advisor']}>
