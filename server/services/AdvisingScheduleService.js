@@ -215,6 +215,18 @@ async function listEligibleCourses({ studentId, academicTermId }) {
     })
     .lean();
 
+  // Keep the stored prerequisite references alongside the populated course.
+  // Mongoose omits dangling refs from populated arrays, which would otherwise
+  // make a broken prerequisite list look empty and therefore eligible.
+  const referencedCourseIds = offerings.map((offering) => offering.course?._id).filter(Boolean);
+  const storedCourses = await Course.find({ _id: { $in: referencedCourseIds } })
+    .select("_id prerequisites")
+    .lean();
+  const storedPrerequisiteIds = new Map(storedCourses.map((course) => [
+    String(course._id),
+    course.prerequisites || [],
+  ]));
+
   const result = [];
   const matchedCourseIds = new Set();
   for (const offering of offerings) {
@@ -234,7 +246,9 @@ async function listEligibleCourses({ studentId, academicTermId }) {
     if (!majorEligible || !hasEligibleGroup || selectedIds.has(courseId) || mandatoryIds.has(courseId) || passedCourseIds.has(courseId)) continue;
 
     const prerequisites = course.prerequisites || [];
-    if (prerequisites.some((prerequisite) => !prerequisite?._id)) {
+    const storedPrerequisites = storedPrerequisiteIds.get(courseId) || [];
+    if (prerequisites.filter((prerequisite) => prerequisite?._id).length !== storedPrerequisites.length
+      || prerequisites.some((prerequisite) => !prerequisite?._id)) {
       fail(409, `${course.courseCode} references a missing prerequisite course`);
     }
     if (!prerequisites.every((prerequisite) => passedCourseIds.has(String(prerequisite._id)))) continue;
