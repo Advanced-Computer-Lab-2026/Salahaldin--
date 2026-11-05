@@ -7,6 +7,7 @@ import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import BachelorProjectWindow from './BachelorProjectWindow.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
@@ -259,7 +260,13 @@ export default function ScheduleBuilderPage() {
       key: 'type',
       header: 'Type',
       width: '150px',
-      render: (course) => (course.mandatory ? <span className="chip red">Mandatory</span> : null)
+      render: (course) => (
+        <span className="row wrap" style={{ gap: 6 }}>
+          {course.mandatory && <span className="chip red">Mandatory</span>}
+          {/* req 60: humanities count separately with the bachelor project */}
+          {course.type === 'Huma' && <span className="chip violet">Humanities</span>}
+        </span>
+      )
     },
     {
       key: 'slots',
@@ -435,6 +442,21 @@ export default function ScheduleBuilderPage() {
                     emptyMessage="Mandatory courses are chosen first, then other eligible courses."
                   />
                 </Window>
+              )}
+
+              {hasDraft && isAdvising && (
+                <BachelorProjectWindow
+                  studentId={studentId}
+                  draft={data}
+                  editable={editable}
+                  canEdit={canEdit}
+                  name={name}
+                  onSaved={(next, message) => {
+                    setDraft({ status: 'ready', data: next, error: '' });
+                    setSavedAt(next.updatedAt || new Date().toISOString());
+                    setToast(message);
+                  }}
+                />
               )}
             </div>
 

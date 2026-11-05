@@ -172,7 +172,7 @@ async function editDraftCourses(req, res) {
     fail(400, "action must be selectMandatory, addNonMandatory or removeNonMandatory");
   }
 
-  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours courseType" });
   await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
   res.status(200).json({ success: true, data: schedule, error: null });
 }
@@ -183,6 +183,26 @@ async function assignOrChangeSlots(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
+// PATCH /api/advisingSchedules/:studentId/bachelor-project — req 60 — Add the bachelor project to an eligible
+// student's editable draft and choose Winter or Spring, or take it off.
+// Body: { included: true, season: "Winter" | "Spring", academicTermId? } or { included: false, academicTermId? }
+// In the draft's own season the draft may hold at most four courses (two core, two humanities), and they are taken
+// as extra hours: the credit-hour summary then has no standard allowance (req 73).
+// 200 -> the draft (same shape as the course actions). 400 bad body. 403 not the assigned advisor.
+// 409 not eligible, too many courses, or the draft is not editable.
+async function setBachelorProject(req, res) {
+  const schedule = await AdvisingScheduleService.setBachelorProject({
+    user: req.user,
+    studentId: req.params.studentId,
+    academicTermId: req.body?.academicTermId,
+    included: req.body?.included,
+    season: req.body?.season,
+  });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours courseType" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: schedule, error: null });
+}
+
 // POST /api/advisingSchedules/:studentId/save-draft — req 74 — Persist an incomplete draft.
 async function saveDraft(req, res) {
   const schedule = await AdvisingScheduleService.saveDraft({
@@ -190,7 +210,7 @@ async function saveDraft(req, res) {
     studentId: req.params.studentId,
     academicTermId: req.body?.academicTermId,
   });
-  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours courseType" });
   await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
   res.status(200).json({ success: true, data: schedule, error: null });
 }
@@ -238,7 +258,7 @@ async function markReadyForReview(req, res) {
     { new: true, runValidators: true }
   );
   if (!updated) fail(409, "The draft changed during validation; reload it and try again");
-  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours courseType" });
   await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
   res.status(200).json({
     success: true,
@@ -284,6 +304,7 @@ module.exports = {
   getCreditHoursSummary,
   editDraftCourses,
   assignOrChangeSlots,
+  setBachelorProject,
   saveDraft,
   getValidationIssues,
   markReadyForReview,

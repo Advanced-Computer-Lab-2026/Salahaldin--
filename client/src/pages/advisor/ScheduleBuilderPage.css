@@ -124,3 +124,51 @@
     margin-bottom: 8px;
   }
 }
+/* req 60: bachelor project */
+.bp-body {
+  gap: 14px;
+}
+
+.bp-line {
+  gap: 10px 18px;
+  align-items: center;
+}
+
+.bp-key {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.bp-seasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bp-seasons legend {
+  margin-bottom: 8px;
+}
+
+.bp-season {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.bp-season.on {
+  background: var(--amber);
+}
+
+.bp-actions {
+  gap: 12px;
+  align-items: center;
+}

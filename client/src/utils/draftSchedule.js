@@ -23,6 +23,7 @@ function toCourse(entry) {
     code: course.courseCode || 'Unknown course',
     name: course.courseName || '',
     hours: Number.isFinite(course.creditHours) ? course.creditHours : null,
+    type: course.courseType || null, // "Huma" = humanities (req 60)
     mandatory: entry.isMandatory === true,
     slots: slotLabels(entry)
   };
@@ -40,7 +41,11 @@ export function normalizeDraft(data) {
     term: term && typeof term === 'object' && term.season ? { season: term.season, year: term.year } : null,
     updatedAt: schedule.updatedAt || null,
     courses,
-    hours: courses.reduce((sum, course) => sum + (course.hours || 0), 0)
+    hours: courses.reduce((sum, course) => sum + (course.hours || 0), 0),
+    // req 60: { included, season } of the bachelor project on this draft
+    bachelorProject: schedule.bachelorProject?.included
+      ? { included: true, season: schedule.bachelorProject.season || null }
+      : { included: false, season: null }
   };
 }
 

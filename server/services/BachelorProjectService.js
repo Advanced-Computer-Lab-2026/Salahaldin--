@@ -97,4 +97,57 @@ function checkEligibility({ major, catalogue, results }) {
   };
 }
 
-module.exports = { ENGLISH_CODES, MAX_FAILED, semesterFor, isEnglish, checkEligibility };
+// req 60: eligibility for one advising student, loading their major's catalogue and transcript.
+// Returns null when the student has no CS or DMET major (eligibility can't be judged).
+async function eligibilityFor(student) {
+  if (!["CS", "DMET"].includes(student?.major)) return null;
+  const Course = require("../models/Course");
+  const [catalogue, results] = await Promise.all([
+    Course.find({ facultyMajor: student.major }).select("courseCode courseName creditHours courseType recommendedSemester").lean(),
+    AcademicRecordsService.readResults(student._id),
+  ]);
+  return checkEligibility({ major: student.major, catalogue, results });
+}
+
+// req 60: with the bachelor project a student takes at most four courses, at most two core and at most two
+// humanities. Humanities are the catalogue's "Huma" courses (German, Seminar, Introduction to Management and
+// Project Management). Team decision: every other course (Core or Elective) counts as a core course.
+const PROJECT_SEASONS = ["Winter", "Spring"];
+const MAX_WITH_PROJECT = 4;
+const MAX_CORE_WITH_PROJECT = 2;
+const MAX_HUMA_WITH_PROJECT = 2;
+const isHumanities = (course) => course?.courseType === "Huma";
+
+// What breaks the four-course rule for this list of courses ({ courseCode, courseType }), as sentences; [] when it holds.
+function projectCourseProblems(courses) {
+  const list = courses || [];
+  const huma = list.filter(isHumanities);
+  const core = list.filter((course) => !isHumanities(course));
+  const codes = (items) => items.map((course) => course.courseCode).join(", ");
+  const problems = [];
+  if (list.length > MAX_WITH_PROJECT) {
+    problems.push(`With the bachelor project at most ${MAX_WITH_PROJECT} courses are allowed; the draft has ${list.length}.`);
+  }
+  if (core.length > MAX_CORE_WITH_PROJECT) {
+    problems.push(`With the bachelor project at most ${MAX_CORE_WITH_PROJECT} core courses are allowed; the draft has ${core.length} (${codes(core)}).`);
+  }
+  if (huma.length > MAX_HUMA_WITH_PROJECT) {
+    problems.push(`With the bachelor project at most ${MAX_HUMA_WITH_PROJECT} humanities are allowed; the draft has ${huma.length} (${codes(huma)}).`);
+  }
+  return problems;
+}
+
+module.exports = {
+  ENGLISH_CODES,
+  MAX_FAILED,
+  PROJECT_SEASONS,
+  MAX_WITH_PROJECT,
+  MAX_CORE_WITH_PROJECT,
+  MAX_HUMA_WITH_PROJECT,
+  semesterFor,
+  isEnglish,
+  isHumanities,
+  checkEligibility,
+  eligibilityFor,
+  projectCourseProblems,
+};

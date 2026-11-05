@@ -11,6 +11,7 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const AcademicRecordsService = require("./AcademicRecordsService");
 const CapacityService = require("./CapacityService");
 const CreditHoursService = require("./CreditHoursService");
+const BachelorProjectService = require("./BachelorProjectService");
 const WorkflowStatusService = require("./WorkflowStatusService");
 
 function fail(statusCode, message) {
@@ -163,6 +164,12 @@ async function activeExtraHours(studentId) {
   return { total, byCourse };
 }
 
+// req 60: the bachelor project is in this draft's own term (its season is the term's season). A project planned for
+// the other season is only recorded on this draft; the four-course and extra-hours rules apply in that season.
+function projectThisTerm(schedule, term) {
+  return Boolean(schedule?.bachelorProject?.included) && schedule.bachelorProject.season === term?.season;
+}
+
 async function creditHoursSummary(student, schedule) {
   const ids = schedule.courses.map((entry) => entry.course).filter(Boolean);
   const courses = await Course.find({ _id: { $in: ids } }).select("creditHours").lean();
@@ -181,13 +188,23 @@ async function creditHoursSummary(student, schedule) {
     fail(409, "The student's credit-hour allowance cannot be calculated");
   }
   const extra = await activeExtraHours(student._id);
+  // req 60: courses taken with the bachelor project are extra hours, so the term has no standard allowance left;
+  // every course needs approved and activated extra hours (req 83-92).
+  const term = schedule.bachelorProject?.included
+    ? await AcademicTerm.findById(schedule.academicTerm).select("season").lean()
+    : null;
+  const withProject = projectThisTerm(schedule, term);
+  const allowedCreditHours = withProject ? 0 : allowance.allowedHours;
   return {
     selectedCreditHours,
-    allowedCreditHours: allowance.allowedHours,
+    allowedCreditHours,
     extraCreditHours: extra.total,
-    remainingCreditHours: allowance.allowedHours + extra.total - selectedCreditHours,
+    remainingCreditHours: allowedCreditHours + extra.total - selectedCreditHours,
     maximumCreditHours: allowance.maxWithExtraHours,
-    allowanceRule: allowance.rule,
+    allowanceRule: withProject
+      ? "Bachelor project this term: every other course is taken as extra hours and needs an approved, paid or deferred extra-hours request."
+      : allowance.rule,
+    bachelorProjectThisTerm: withProject,
     activeExtraByCourse: extra.byCourse,
   };
 }
@@ -379,6 +396,15 @@ async function addNonMandatoryCourse({ user, studentId, academicTermId, courseId
   const candidate = eligible.courses.find((item) => String(item.course._id) === courseId.toLowerCase());
   if (!candidate) fail(400, "The course is not eligible for this student in the selected term");
 
+  // req 60: with the bachelor project this term, at most four courses: two core and two humanities.
+  if (projectThisTerm(schedule, term)) {
+    const current = await Course.find({ _id: { $in: schedule.courses.map((entry) => entry.course) } })
+      .select("courseCode courseType")
+      .lean();
+    const problems = BachelorProjectService.projectCourseProblems([...current, candidate.course]);
+    if (problems.length) fail(409, `${candidate.course.courseCode} can't be added. ${problems.join(" ")}`);
+  }
+
   const courseHours = candidate.course.creditHours;
   if (!Number.isFinite(courseHours) || courseHours < 0) fail(409, "The eligible course has invalid credit-hour data");
   const summary = await creditHoursSummary(student, schedule);
@@ -468,7 +494,45 @@ async function getCreditHoursSummary({ studentId, academicTermId }) {
     remainingCreditHours: summary.remainingCreditHours,
     maximumCreditHours: summary.maximumCreditHours,
     allowanceRule: summary.allowanceRule,
+    bachelorProjectThisTerm: summary.bachelorProjectThisTerm,
   };
+}
+
+/**
+ * Add the bachelor project to an eligible student's editable draft, choosing Winter or Spring, or take it off (req 60).
+ * When the chosen season is the draft's own term, the draft's courses must already fit the four-course rule
+ * (at most two core and two humanities); those courses then count as extra hours (see creditHoursSummary).
+ */
+async function setBachelorProject({ user, studentId, academicTermId, included, season }) {
+  if (typeof included !== "boolean") fail(400, "included must be true or false");
+  if (included && !BachelorProjectService.PROJECT_SEASONS.includes(season)) {
+    fail(400, "season must be Winter or Spring");
+  }
+  const student = await readStudent(studentId);
+  assertCanEdit(user, student);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+
+  if (!included) {
+    schedule.bachelorProject = { included: false };
+    await schedule.save();
+    return schedule;
+  }
+
+  const eligibility = await BachelorProjectService.eligibilityFor(student);
+  if (!eligibility) fail(409, "Bachelor-project eligibility can't be checked: the student has no CS or DMET major.");
+  if (!eligibility.eligible) fail(409, `${student.fullName} is not eligible for the bachelor project. ${eligibility.summary}`);
+
+  if (season === term.season) {
+    const current = await Course.find({ _id: { $in: schedule.courses.map((entry) => entry.course) } })
+      .select("courseCode courseType")
+      .lean();
+    const problems = BachelorProjectService.projectCourseProblems(current);
+    if (problems.length) fail(409, `Remove courses first. ${problems.join(" ")}`);
+  }
+
+  schedule.bachelorProject = { included: true, season };
+  await schedule.save();
+  return schedule;
 }
 
 /** Persist an incomplete editable schedule without running validation (req 74). */
@@ -497,5 +561,7 @@ module.exports = {
   addNonMandatoryCourse,
   removeNonMandatoryCourse,
   getCreditHoursSummary,
+  projectThisTerm,
+  setBachelorProject,
   saveDraft,
 };

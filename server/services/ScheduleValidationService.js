@@ -9,6 +9,7 @@ const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const Course = require("../models/Course");
 const AcademicRecordsService = require("./AcademicRecordsService");
 const AdvisingScheduleService = require("./AdvisingScheduleService");
+const BachelorProjectService = require("./BachelorProjectService");
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -37,7 +38,7 @@ async function validate({ student, term, schedule }) {
     .populate({
       path: "courses.course",
       model: Course,
-      select: "courseCode courseName creditHours facultyMajor offeringSeason prerequisites",
+      select: "courseCode courseName creditHours courseType facultyMajor offeringSeason prerequisites",
       populate: { path: "prerequisites", model: Course, select: "courseCode" },
     })
     .populate({
@@ -289,6 +290,21 @@ async function validate({ student, term, schedule }) {
   } catch (error) {
     if (error.statusCode !== 409) throw error;
     addIssue(issues, "CREDIT_HOURS_INVALID", error.message);
+  }
+
+  // req 60: the bachelor project needs an eligible student, and in its own term at most four courses
+  // (two core, two humanities). The extra-hours side is covered by CREDIT_HOURS_EXCEEDED above.
+  if (populated.bachelorProject?.included) {
+    const eligibility = await BachelorProjectService.eligibilityFor(student);
+    if (!eligibility?.eligible) {
+      addIssue(issues, "BACHELOR_NOT_ELIGIBLE", `The bachelor project is on this draft but the student is not eligible. ${eligibility?.summary || ""}`.trim());
+    }
+    if (AdvisingScheduleService.projectThisTerm(populated, term)) {
+      const courses = (populated.courses || []).map((entry) => entry.course).filter(Boolean);
+      for (const problem of BachelorProjectService.projectCourseProblems(courses)) {
+        addIssue(issues, "BACHELOR_COURSE_LIMIT", problem);
+      }
+    }
   }
 
   // Valid when nothing blocks; notes (blocking: false) are listed but don't count.
