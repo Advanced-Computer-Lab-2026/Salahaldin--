@@ -1,0 +1,28 @@
+/* Request lists (req 65). Tokens only. */
+.review-list {
+  gap: 18px;
+}
+
+.review-state {
+  min-height: 260px;
+  justify-content: center;
+  align-items: center;
+}
+
+.review-table {
+  border-width: 0;
+}
+
+.review-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.tbl.review-table .tr .chip {
+  white-space: nowrap;
+}
+
+.review-email {
+  overflow-wrap: anywhere;
+}
