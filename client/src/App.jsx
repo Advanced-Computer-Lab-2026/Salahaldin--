@@ -40,6 +40,8 @@ import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
+import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
+import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -271,6 +273,30 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/schedule-builder"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ScheduleBuilderListPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/builder"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ScheduleBuilderPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/builder"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ScheduleBuilderPage />
           </RequireRole>
         }
       />
@@ -529,6 +555,14 @@ export default function App() {
           }
         />
       ))}
+      <Route
+        path="/advisor/schedule-builder"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ScheduleBuilderListPage />
+          </RequireRole>
+        }
+      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

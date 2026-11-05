@@ -24,11 +24,6 @@ const PAGES = {
       { label: 'People', to: '/coordinator/people', icon: 'user' }
     ]
   },
-  '/advisor/schedule-builder': {
-    title: 'Schedule builder',
-    what: 'The schedule builder is where you will build an advising student’s draft schedule.',
-    links: [{ label: 'Advising students', to: '/advisor/students', icon: 'user' }]
-  },
   '/advisor/plans': {
     title: 'Plans & requests',
     what: 'Plans & requests will list your students’ plans and requests.',
