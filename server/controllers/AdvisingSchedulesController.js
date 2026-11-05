@@ -50,9 +50,10 @@ async function createDraft(req, res) {
   }
 
   const student = await User.findById(studentId)
-    .select("_id fullName studentId role major currentSemester academicStanding")
+    .select("_id fullName studentId role major currentSemester academicStanding assignedAdvisor")
     .lean();
   if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor opens only their own students' drafts
 
   let term;
   if (req.body?.academicTermId !== undefined) {
@@ -148,18 +149,21 @@ async function editDraftCourses(req, res) {
   let schedule;
   if (req.body?.action === "selectMandatory") {
     schedule = await AdvisingScheduleService.selectMandatoryCourses({
+      user: req.user,
       studentId: req.params.studentId,
       academicTermId: req.body.academicTermId,
       courseIds: req.body.courseIds,
     });
   } else if (req.body?.action === "addNonMandatory") {
     schedule = await AdvisingScheduleService.addNonMandatoryCourse({
+      user: req.user,
       studentId: req.params.studentId,
       academicTermId: req.body.academicTermId,
       courseId: req.body.courseId,
     });
   } else if (req.body?.action === "removeNonMandatory") {
     schedule = await AdvisingScheduleService.removeNonMandatoryCourse({
+      user: req.user,
       studentId: req.params.studentId,
       academicTermId: req.body.academicTermId,
       courseId: req.body.courseId,
@@ -182,6 +186,7 @@ async function assignOrChangeSlots(req, res) {
 // POST /api/advisingSchedules/:studentId/save-draft — req 74 — Persist an incomplete draft.
 async function saveDraft(req, res) {
   const schedule = await AdvisingScheduleService.saveDraft({
+    user: req.user,
     studentId: req.params.studentId,
     academicTermId: req.body?.academicTermId,
   });
