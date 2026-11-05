@@ -516,6 +516,10 @@
     {
       "key": "rmPendingCourseId",
       "value": ""
+    },
+    {
+      "key": "rmCourseCode",
+      "value": ""
     }
   ],
   "item": [
@@ -19153,6 +19157,168 @@
                   ]
                 },
                 "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Coordinator finds the new request (req 65, 66)",
+          "description": "End to end with req 64: run right after \"Request a removal (req 64)\", which has Nour Hassan request CSEN 301 for Mariam Adel (53-10202). The Coordinator sees it at the top of the list (req 65) and finds it by course code and student ID (req 66).",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Laila Mansour (seed), the Coordinator."
+              }
+            },
+            {
+              "name": "New request is first in the list (req 65)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const isNew = (r) => r.course && r.student && r.course.id === pm.collectionVariables.get('rmCourseId') && r.student.id === pm.collectionVariables.get('rmStudentId');",
+                      "const first = d.requests[0];",
+                      "pm.test('Newest request is the one just sent', () => pm.expect(isNew(first)).to.eql(true));",
+                      "pm.test('Pending, with the advisor and reason', () => { pm.expect(first.status).to.eql('Pending'); pm.expect(first.advisor.fullName).to.eql('Nour Hassan'); pm.expect(first.reason).to.include('second makeup'); });",
+                      "pm.test('Submitted just now', () => pm.expect(Date.now() - Date.parse(first.submittedAt)).to.be.below(10 * 60 * 1000));",
+                      "if (first) pm.collectionVariables.set('rmCourseCode', first.course.courseCode.replace(/\\s+/g, ''));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "List newest first: the request created a moment ago is row 1."
+              }
+            },
+            {
+              "name": "Find it by course code (req 66)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const isNew = (r) => r.course && r.student && r.course.id === pm.collectionVariables.get('rmCourseId') && r.student.id === pm.collectionVariables.get('rmStudentId');",
+                      "pm.test('Found', () => pm.expect(d.requests.some(isNew)).to.eql(true));",
+                      "pm.test('Only that course', () => d.requests.forEach(r => pm.expect(r.course.id).to.eql(pm.collectionVariables.get('rmCourseId'))));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search={{rmCourseCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "{{rmCourseCode}}"
+                    }
+                  ]
+                },
+                "description": "Course code without the space (CSEN301)."
+              }
+            },
+            {
+              "name": "Find it by student ID (req 66)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const isNew = (r) => r.course && r.student && r.course.id === pm.collectionVariables.get('rmCourseId') && r.student.id === pm.collectionVariables.get('rmStudentId');",
+                      "pm.test('Found, next to her older MATH 301 request', () => { pm.expect(d.requests.some(isNew)).to.eql(true); pm.expect(d.requests.map(r => r.course.courseCode)).to.include('MATH 301'); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?search=53-10202",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-10202"
+                    }
+                  ]
+                },
+                "description": "Both of Mariam Adel's requests."
               }
             }
           ]
