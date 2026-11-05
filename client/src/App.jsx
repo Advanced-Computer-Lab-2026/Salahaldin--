@@ -18,6 +18,7 @@ import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
+import CopyOfferingsPage from './pages/admin/CopyOfferingsPage.jsx';
 import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
@@ -37,6 +38,7 @@ import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
+import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 
 function HomeRedirect() {
@@ -227,6 +229,15 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <NewOfferingPage />
+          </RequireRole>
+        }
+      />
+      {/* req 24: copy a previous term's offerings into a later term, as unpublished drafts */}
+      <Route
+        path="/admin/offerings/copy"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CopyOfferingsPage />
           </RequireRole>
         }
       />
@@ -495,6 +506,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <WalletPage />
+          </RequireRole>
+        }
+      />
+      {/* req 65-66: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
+      <Route
+        path="/coordinator/inbox"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RequestsInboxPage />
           </RequireRole>
         }
       />
