@@ -1,0 +1,16 @@
+import { api } from './api.js';
+
+// Builds ?a=1&b=2 from an object, skipping empty values.
+function toQuery(params = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) search.set(key, String(value));
+  });
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
+// req 65: mandatory-course removal requests (Coordinator).
+export const removalRequestsApi = {
+  list: (params, options) => api.get(`/mandatoryCourseRemovalRequests${toQuery(params)}`, options)
+};
