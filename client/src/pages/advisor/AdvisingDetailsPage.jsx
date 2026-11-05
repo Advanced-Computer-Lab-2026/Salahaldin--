@@ -15,6 +15,7 @@ import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime } from '../../utils/formatDate.js';
 import RemovalRequestModal from './RemovalRequestModal.jsx';
+import AdvisingSummary from './AdvisingSummary.jsx';
 import './AdvisingDetailsPage.css';
 
 const VIEWERS = {
@@ -26,6 +27,12 @@ const VIEWERS = {
     path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
     backTo: '/coordinator/people',
     assignTo: (id) => `/coordinator/people/${id}/advisor`
+  },
+  // req 59: the Administrator sees the advising summary and the student's details, read only.
+  administrator: {
+    path: ['ADMINISTRATOR', 'PEOPLE', 'ADVISING_DETAILS'],
+    backTo: '/admin/people',
+    showMandatory: false
   }
 };
 
@@ -159,7 +166,10 @@ export default function AdvisingDetailsPage() {
     return () => controller.abort();
   }, [studentId, profileKey]);
 
+  const showMandatory = viewer.showMandatory !== false;
+
   useEffect(() => {
+    if (!showMandatory) return undefined;
     const controller = new AbortController();
     setMandatory({ status: 'loading', data: null, error: '' });
     mandatoryCoursesApi
@@ -169,7 +179,7 @@ export default function AdvisingDetailsPage() {
         if (err.name !== 'AbortError') setMandatory({ status: 'error', data: null, error: err.message });
       });
     return () => controller.abort();
-  }, [studentId, mandatoryKey]);
+  }, [studentId, mandatoryKey, showMandatory]);
 
   const student = profile.data;
   const isAdvising = student?.role === 'AdvisingStudent';
@@ -213,15 +223,19 @@ export default function AdvisingDetailsPage() {
       tip={
         isAdvisor
           ? 'A mandatory course can only leave the list when a coordinator approves your removal request.'
-          : "Mandatory courses are selected before any other course in this student's schedule."
+          : showMandatory
+            ? "Mandatory courses are selected before any other course in this student's schedule."
+            : 'The allowance, schedule status and bachelor-project eligibility are calculated by the system.'
       }
       keybar={[
         { label: 'ROLE', value: ROLE_LABELS[roleKey] },
         { label: 'STUDENT', value: isReady ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        {
-          label: 'MANDATORY',
-          value: isReady && mandatoryReady ? `${plural(courses.candidates.length, 'course', 'courses')} · ${courses.hours} hours` : '–'
-        }
+        showMandatory
+          ? {
+              label: 'MANDATORY',
+              value: isReady && mandatoryReady ? `${plural(courses.candidates.length, 'course', 'courses')} · ${courses.hours} hours` : '–'
+            }
+          : { label: 'SEMESTER', value: isReady ? `${student.currentSemester ?? '–'}` : '–' }
       ]}
     >
       <PageHead
@@ -280,6 +294,8 @@ export default function AdvisingDetailsPage() {
             <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
             {isMine && <span className="chip ink">Your student</span>}
           </div>
+
+          <AdvisingSummary studentId={student.id} />
 
           <div className="g2">
             <Window title="Profile" icon="user">
@@ -347,110 +363,110 @@ export default function AdvisingDetailsPage() {
                     )}
                   </div>
                 </dd>
-                <dt>Advising reason</dt>
-                <dd>{student.advisingReason || '—'}</dd>
               </dl>
             </Window>
           </div>
 
-          <Window
-            title="MANDATORY_COURSES.DB"
-            icon="warn"
-            bodyClassName="win-b col details-mandatory"
-            footer={
-              <>
-                <span aria-live="polite">{mandatorySummary}</span>
-                <span className="sp" />
-                {mandatoryReady && (
-                  <span className="mut">
-                    {pendingCount > 0 && `${plural(pendingCount, 'removal request', 'removal requests')} pending · `}
-                    {plural(courses.removals.length, 'approved removal', 'approved removals')}
-                  </span>
-                )}
-              </>
-            }
-          >
-            <div className="alert info">
-              <i className="ic ic-book lg" aria-hidden="true" />
-              <span>
-                Failed and unattended courses are mandatory unless an approved removal applies.
-                {isAdvisor && " If one shouldn't be, request its removal and a coordinator decides."}
-              </span>
-            </div>
-
-            {mandatory.status === 'loading' && (
-              <div className="col details-state" role="status">
-                <p className="px" style={{ margin: 0, fontSize: 13 }}>
-                  Loading mandatory courses
-                  <span className="cur" style={{ marginLeft: 8 }} />
-                </p>
-              </div>
-            )}
-
-            {mandatory.status === 'error' && (
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col" style={{ gap: 8 }}>
-                  <b className="px">Could not load the mandatory courses</b>
-                  <span>{mandatory.error} The student's details above are still correct.</span>
-                  <div>
-                    <button type="button" className="btn sm" onClick={() => setMandatoryKey((key) => key + 1)}>
-                      <i className="ic ic-clock" aria-hidden="true" />
-                      Try again
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {mandatoryReady && (
-              <>
-                <div className="col details-section">
-                  <div className="row details-head">
-                    <span className="lbl">
-                      Mandatory-course candidates
-                      <b>{courses.candidates.length}</b>
+          {showMandatory && (
+            <Window
+              title="MANDATORY_COURSES.DB"
+              icon="warn"
+              bodyClassName="win-b col details-mandatory"
+              footer={
+                <>
+                  <span aria-live="polite">{mandatorySummary}</span>
+                  <span className="sp" />
+                  {mandatoryReady && (
+                    <span className="mut">
+                      {pendingCount > 0 && `${plural(pendingCount, 'removal request', 'removal requests')} pending · `}
+                      {plural(courses.removals.length, 'approved removal', 'approved removals')}
                     </span>
-                    <span className="sp" />
-                    {isAdvisor && courses.candidates.length > 0 && (
-                      <>
-                        {!canRequest && <span className="help">Every mandatory course already has a pending request.</span>}
-                        <button type="button" className="btn sm" disabled={!canRequest} onClick={() => setRequesting(true)}>
-                          <i className="ic ic-x" aria-hidden="true" />
-                          Request a removal
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  <DataTable
-                    label="Mandatory-course candidates"
-                    className="details-table"
-                    columns={CANDIDATE_COLUMNS}
-                    rows={courses.candidates}
-                    getRowKey={(course) => course.key}
-                    emptyTitle="No mandatory courses"
-                    emptyMessage="This student has no failed or unattended course that still has to be passed."
-                  />
-                </div>
+                  )}
+                </>
+              }
+            >
+              <div className="alert info">
+                <i className="ic ic-book lg" aria-hidden="true" />
+                <span>
+                  Failed and unattended courses are mandatory unless an approved removal applies.
+                  {isAdvisor && " If one shouldn't be, request its removal and a coordinator decides."}
+                </span>
+              </div>
 
-                <div className="col details-section">
-                  <span className="lbl">
-                    Removed by an approved request
-                    <b>{courses.removals.length}</b>
-                  </span>
-                  <DataTable
-                    label="Courses removed by an approved request"
-                    className="details-table"
-                    columns={REMOVAL_COLUMNS}
-                    rows={courses.removals}
-                    getRowKey={(course) => course.key}
-                    emptyTitle="No approved removals"
-                    emptyMessage="No course was taken off this student's mandatory list."
-                  />
+              {mandatory.status === 'loading' && (
+                <div className="col details-state" role="status">
+                  <p className="px" style={{ margin: 0, fontSize: 13 }}>
+                    Loading mandatory courses
+                    <span className="cur" style={{ marginLeft: 8 }} />
+                  </p>
                 </div>
-              </>
-            )}
-          </Window>
+              )}
+
+              {mandatory.status === 'error' && (
+                <div className="alert" role="alert">
+                  <i className="ic ic-warn lg" aria-hidden="true" />
+                  <div className="col" style={{ gap: 8 }}>
+                    <b className="px">Could not load the mandatory courses</b>
+                    <span>{mandatory.error} The student's details above are still correct.</span>
+                    <div>
+                      <button type="button" className="btn sm" onClick={() => setMandatoryKey((key) => key + 1)}>
+                        <i className="ic ic-clock" aria-hidden="true" />
+                        Try again
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {mandatoryReady && (
+                <>
+                  <div className="col details-section">
+                    <div className="row details-head">
+                      <span className="lbl">
+                        Mandatory-course candidates
+                        <b>{courses.candidates.length}</b>
+                      </span>
+                      <span className="sp" />
+                      {isAdvisor && courses.candidates.length > 0 && (
+                        <>
+                          {!canRequest && <span className="help">Every mandatory course already has a pending request.</span>}
+                          <button type="button" className="btn sm" disabled={!canRequest} onClick={() => setRequesting(true)}>
+                            <i className="ic ic-x" aria-hidden="true" />
+                            Request a removal
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <DataTable
+                      label="Mandatory-course candidates"
+                      className="details-table"
+                      columns={CANDIDATE_COLUMNS}
+                      rows={courses.candidates}
+                      getRowKey={(course) => course.key}
+                      emptyTitle="No mandatory courses"
+                      emptyMessage="This student has no failed or unattended course that still has to be passed."
+                    />
+                  </div>
+
+                  <div className="col details-section">
+                    <span className="lbl">
+                      Removed by an approved request
+                      <b>{courses.removals.length}</b>
+                    </span>
+                    <DataTable
+                      label="Courses removed by an approved request"
+                      className="details-table"
+                      columns={REMOVAL_COLUMNS}
+                      rows={courses.removals}
+                      getRowKey={(course) => course.key}
+                      emptyTitle="No approved removals"
+                      emptyMessage="No course was taken off this student's mandatory list."
+                    />
+                  </div>
+                </>
+              )}
+            </Window>
+          )}
         </>
       )}
 

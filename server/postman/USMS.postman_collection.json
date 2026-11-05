@@ -480,6 +480,14 @@
     {
       "key": "scNotReviewEmail",
       "value": "omar.tamer.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sumStudentId",
+      "value": ""
+    },
+    {
+      "key": "sumNormalId",
+      "value": ""
     }
   ],
   "item": [
@@ -1610,6 +1618,416 @@
                 },
                 "description": "403 Not authorized: only the Coordinator assigns advisors."
               }
+            }
+          ]
+        },
+        {
+          "name": "Advising summary (req 59)",
+          "item": [
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Find Youssef Ali (probation, semester 5)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=52-10101",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10101"
+                    }
+                  ]
+                },
+                "description": "Sets sumStudentId for the requests below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '52-10101');",
+                      "pm.test('Youssef Ali exists', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('sumStudentId', s.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find a normal student",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?type=Normal&limit=1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "type",
+                      "value": "Normal"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "Sets sumNormalId."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students[0];",
+                      "pm.test('A normal student exists', () => pm.expect(s.role).to.eql('NormalStudent'));",
+                      "pm.collectionVariables.set('sumNormalId', s.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Advising summary as Coordinator (req 59)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{sumStudentId}}/advising-summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{sumStudentId}}",
+                    "advising-summary"
+                  ],
+                  "query": []
+                },
+                "description": "Advising reason, system-calculated credit-hour allowance, schedule status and bachelor-project eligibility, all computed on read."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Advising reason', () => pm.expect(d.advisingReason).to.eql('Probation'));",
+                      "pm.test('Probation: 25% less than 30, rounded up, no increase', () => {",
+                      "  pm.expect(d.allowance.standardHours).to.eql(30);",
+                      "  pm.expect(d.allowance.allowedHours).to.eql(23);",
+                      "  pm.expect(d.allowance.canIncrease).to.eql(false);",
+                      "});",
+                      "pm.test('Schedule status is computed', () => pm.expect(d.workflow.status).to.be.a('string'));",
+                      "pm.test('Bachelor-project eligibility', () => {",
+                      "  pm.expect(d.bachelorProject.eligible).to.be.a('boolean');",
+                      "  pm.expect(d.bachelorProject.englishCourses.map((c) => c.courseCode)).to.include('RPW 401');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Normal student -> 400 (req 59)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{sumNormalId}}/advising-summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{sumNormalId}}",
+                    "advising-summary"
+                  ],
+                  "query": []
+                },
+                "description": "The summary exists for advising students only."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid id -> 400 (req 59)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/not-an-id/advising-summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "not-an-id",
+                    "advising-summary"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Administrator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the adminEmail / adminPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Advising summary as Administrator (req 59)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{sumStudentId}}/advising-summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{sumStudentId}}",
+                    "advising-summary"
+                  ],
+                  "query": []
+                },
+                "description": "The Administrator sees the same summary."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Same allowance', () => pm.expect(pm.response.json().data.allowance.allowedHours).to.eql(23));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Advising summary as Advisor (req 59)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{sumStudentId}}/advising-summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{sumStudentId}}",
+                    "advising-summary"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as Advising Student",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisingEmail / advisingPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Student cannot open the summary -> 403 (req 59)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/{{sumStudentId}}/advising-summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "{{sumStudentId}}",
+                    "advising-summary"
+                  ],
+                  "query": []
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
