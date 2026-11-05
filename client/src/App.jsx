@@ -25,6 +25,7 @@ import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
+import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
@@ -287,6 +288,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      {/* req 103: the Advisor creates a graduation plan for one of the advising students */}
+      <Route
+        path="/advisor/students/:studentId/graduation-plan"
+        element={
+          <RequireRole roles={['advisor']}>
+            <GraduationPlanPage />
           </RequireRole>
         }
       />
