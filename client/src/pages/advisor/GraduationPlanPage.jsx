@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
@@ -247,13 +248,8 @@ export default function GraduationPlanPage() {
             ? [student.fullName, student.studentId, student.major].filter(Boolean).join(' · ')
             : 'Assign every remaining course to an upcoming term.'
         }
-        actions={
-          <Link className="btn" to={`/advisor/students/${studentId}/history`}>
-            <i className="ic ic-book" aria-hidden="true" />
-            Academic history
-          </Link>
-        }
       />
+      <StudentRecordTabs studentId={studentId} current="plan" isAdvising />
 
       {load.status === 'error' && <ErrorAlert title="Could not load the plan data" message={load.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
