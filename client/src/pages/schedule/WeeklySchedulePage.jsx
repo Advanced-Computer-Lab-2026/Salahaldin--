@@ -230,6 +230,10 @@ export default function WeeklySchedulePage() {
                     ? 'Your schedule is processed and final.'
                     : 'This is your completed draft. It becomes final once your advisor processes it.'}
                 </span>
+                {/* req 40: slot-change requests are made from a course's page (RegisteredCoursePage). */}
+                {['Ready for Student Review', 'Change Request Pending'].includes(data.status) && (
+                  <span>To ask for a different lecture, tutorial or lab, open its course below and choose Request a change.</span>
+                )}
               </div>
             </div>
           )}
