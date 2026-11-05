@@ -39,6 +39,7 @@ import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
+import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
@@ -524,6 +525,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <WalletPage />
+          </RequireRole>
+        }
+      />
+      {/* req 43: the Advisor's slot-change requests from their advising students (sidebar "Plans & requests") */}
+      <Route
+        path="/advisor/plans"
+        element={
+          <RequireRole roles={['advisor']}>
+            <PlansRequestsPage />
           </RequireRole>
         }
       />

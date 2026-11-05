@@ -87,6 +87,56 @@ function requestView(request, { term, course, slot, responder = null, replacemen
   };
 }
 
+// The rows of a list of requests (req 41, 43): everything they show, loaded once for all of them.
+// withPeople adds the student and their assigned Advisor, for the staff list (req 43).
+async function requestRows(requests, { withPeople = false } = {}) {
+  const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
+  const [schedules, courses, responders, offerings, students] = await Promise.all([
+    AdvisingStudentSchedule.find({ _id: { $in: ids(requests.map((r) => r.schedule)) } }).select("academicTerm").lean(),
+    Course.find({ _id: { $in: ids(requests.map((r) => r.course)) } }).select("courseCode courseName").lean(),
+    User.find({ _id: { $in: ids(requests.map((r) => r.respondedBy)) } }).select("fullName role").lean(),
+    CourseOffering.find({
+      _id: { $in: ids(requests.flatMap((r) => [r.currentSlot?.offering, r.approvedReplacementSlot?.offering])) },
+    })
+      .select("slots")
+      .lean(),
+    withPeople
+      ? User.find({ _id: { $in: ids(requests.map((r) => r.student)) } }).select("fullName studentId gucEmail assignedAdvisor").lean()
+      : [],
+  ]);
+  const [terms, advisors] = await Promise.all([
+    AcademicTerm.find({ _id: { $in: ids(schedules.map((s) => s.academicTerm)) } }).select("year season").lean(),
+    withPeople ? User.find({ _id: { $in: ids(students.map((s) => s.assignedAdvisor)) } }).select("fullName gucEmail").lean() : [],
+  ]);
+
+  const byId = (docs) => new Map(docs.map((d) => [String(d._id), d]));
+  const termOf = new Map(schedules.map((s) => [String(s._id), byId(terms).get(String(s.academicTerm)) || null]));
+  const courseById = byId(courses);
+  const responderById = byId(responders);
+  const studentById = byId(students);
+  const advisorById = byId(advisors);
+  const slotById = new Map(offerings.flatMap((o) => o.slots.map((s) => [String(s._id), s])));
+  const slotOf = (ref) => (ref?.slotId ? slotById.get(String(ref.slotId)) || null : null);
+  const personView = (user, extra = {}) => (user ? { id: user._id, fullName: user.fullName, gucEmail: user.gucEmail, ...extra } : null);
+
+  return requests.map((r) => {
+    const row = requestView(r, {
+      term: termOf.get(String(r.schedule)) || null,
+      course: courseById.get(String(r.course)) || null,
+      slot: slotOf(r.currentSlot),
+      responder: responderById.get(String(r.respondedBy)) || null,
+      replacementSlot: slotOf(r.approvedReplacementSlot),
+    });
+    if (!withPeople) return row;
+    const student = studentById.get(String(r.student));
+    return {
+      ...row,
+      student: personView(student, { studentId: student?.studentId || null }),
+      advisor: personView(student ? advisorById.get(String(student.assignedAdvisor)) : null),
+    };
+  });
+}
+
 // POST /api/slotChangeRequests — req 40 — Only while schedule is Ready for Student Review, before the advising deadline.
 // An Advising Student asks for one assigned lecture, tutorial or lab of their completed schedule to be
 // changed. This only records the request: the slot itself is changed by an Advisor or Coordinator when
@@ -188,36 +238,7 @@ async function getMyRequests(req, res) {
   const all = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
   const requests = status ? all.filter((r) => r.status === status) : all;
 
-  // Everything the rows show, loaded once for all of them.
-  const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
-  const [schedules, courses, responders, offerings] = await Promise.all([
-    AdvisingStudentSchedule.find({ _id: { $in: ids(requests.map((r) => r.schedule)) } }).select("academicTerm").lean(),
-    Course.find({ _id: { $in: ids(requests.map((r) => r.course)) } }).select("courseCode courseName").lean(),
-    User.find({ _id: { $in: ids(requests.map((r) => r.respondedBy)) } }).select("fullName role").lean(),
-    CourseOffering.find({
-      _id: { $in: ids(requests.flatMap((r) => [r.currentSlot?.offering, r.approvedReplacementSlot?.offering])) },
-    })
-      .select("slots")
-      .lean(),
-  ]);
-  const terms = await AcademicTerm.find({ _id: { $in: ids(schedules.map((s) => s.academicTerm)) } }).select("year season").lean();
-
-  const byId = (docs) => new Map(docs.map((d) => [String(d._id), d]));
-  const termOf = new Map(schedules.map((s) => [String(s._id), byId(terms).get(String(s.academicTerm)) || null]));
-  const courseById = byId(courses);
-  const responderById = byId(responders);
-  const slotById = new Map(offerings.flatMap((o) => o.slots.map((s) => [String(s._id), s])));
-  const slotOf = (ref) => (ref?.slotId ? slotById.get(String(ref.slotId)) || null : null);
-
-  const rows = requests.map((r) =>
-    requestView(r, {
-      term: termOf.get(String(r.schedule)) || null,
-      course: courseById.get(String(r.course)) || null,
-      slot: slotOf(r.currentSlot),
-      responder: responderById.get(String(r.respondedBy)) || null,
-      replacementSlot: slotOf(r.approvedReplacementSlot),
-    })
-  );
+  const rows = await requestRows(requests);
   // How many of each status, over all of the student's requests (in the chosen term), whatever the status filter.
   const counts = Object.fromEntries(REQUEST_STATUSES.map((s) => [s, all.filter((r) => r.status === s).length]));
   res.json({ success: true, data: { requests: rows, counts }, error: null });
@@ -230,9 +251,19 @@ async function withdrawRequest(req, res) {
 }
 
 // GET /api/slotChangeRequests — req 43,44,45,46 — Advisor (own students) / Coordinator (all) list, search, filter.
+// req 43: an Advisor sees the requests of the advising students currently assigned to them; a Coordinator
+// sees every advising student's requests. Newest first. Search (req 44) and filters (req 45) are not here yet.
+// 200 -> { requests: [same shape as /mine, plus student: { id, fullName, studentId, gucEmail } and
+//          advisor: { id, fullName, gucEmail } (the student's assigned Advisor, or null)], total }
 async function listRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const filter = {};
+  if (req.user.role === "Advisor") {
+    const students = await User.find({ role: "AdvisingStudent", assignedAdvisor: req.user._id }).select("_id").lean();
+    filter.student = { $in: students.map((s) => s._id) };
+  }
+  const requests = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
+  const rows = await requestRows(requests, { withPeople: true });
+  res.json({ success: true, data: { requests: rows, total: rows.length }, error: null });
 }
 
 // GET /api/slotChangeRequests/:id/alternatives — req 47 — Compare current slot vs. alternatives, remaining seats, clashes.
