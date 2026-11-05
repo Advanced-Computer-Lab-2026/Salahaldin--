@@ -7,6 +7,7 @@ import './StudentRecordTabs.css';
 const TABS = {
   details: { label: 'Student details', icon: 'user', path: '' },
   advising: { label: 'Advising details', icon: 'grad', path: '/advising' },
+  builder: { label: 'Schedule builder', icon: 'grid', path: '/builder' },
   schedule: { label: 'Schedule', icon: 'cal', path: '/schedule' },
   history: { label: 'History', icon: 'book', path: '/history' },
   transcript: { label: 'Transcript', icon: 'file', path: '/transcript' },
@@ -20,14 +21,14 @@ function tabsFor(roleKey, id, isAdvising) {
   if (roleKey === 'advisor') {
     const base = `/advisor/students/${id}`;
     // req 103: only the Advisor creates graduation plans.
-    return ['advising', 'schedule', ...ADVISING_PAGES, 'plan'].map((key) => ({
+    return ['advising', 'builder', 'schedule', ...ADVISING_PAGES, 'plan'].map((key) => ({
       key,
       to: key === 'advising' ? base : `${base}${TABS[key].path}`
     }));
   }
   if (roleKey === 'coordinator') {
     const base = `/coordinator/people/${id}`;
-    const keys = isAdvising ? ['details', 'advising', 'schedule', ...ADVISING_PAGES] : ['details', 'schedule'];
+    const keys = isAdvising ? ['details', 'advising', 'builder', 'schedule', ...ADVISING_PAGES] : ['details', 'schedule'];
     return keys.map((key) => ({ key, to: `${base}${TABS[key].path}` }));
   }
   if (roleKey === 'administrator') {
