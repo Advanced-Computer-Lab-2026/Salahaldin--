@@ -25,4 +25,10 @@ async function readRequests(filter) {
   }));
 }
 
-module.exports = { readRequests };
+// Req 85: exact university student ID, not a MongoDB ObjectId or a regular expression.
+async function findStudentIds(studentId) {
+  const students = await User.find({ studentId, role: "AdvisingStudent" }).select("_id").lean();
+  return students.map((student) => student._id);
+}
+
+module.exports = { readRequests, findStudentIds };
