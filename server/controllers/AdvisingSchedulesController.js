@@ -215,8 +215,36 @@ async function getValidationIssues(req, res) {
 
 // POST /api/advisingSchedules/:studentId/ready-for-review — req 80 — Only when complete + valid.
 async function markReadyForReview(req, res) {
-  // Implemented separately on feature/req-80-ready-for-review.
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor acts only on their own students' drafts
+  const { term, schedule } = await AdvisingScheduleService.readSelectedDraft(
+    student,
+    req.body?.academicTermId ?? req.query.academicTermId
+  );
+  const validation = await ScheduleValidationService.validate({ student, term, schedule });
+  if (!validation.isValid) {
+    res.status(409).json({
+      success: false,
+      data: { scheduleId: schedule._id, validation },
+      error: "The schedule has blocking validation issues and cannot be marked Ready for Student Review",
+    });
+    return;
+  }
+
+  const readyAt = new Date();
+  const updated = await AdvisingStudentSchedule.findOneAndUpdate(
+    { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
+    { $set: { status: "Ready for Student Review", readyForReviewAt: readyAt } },
+    { new: true, runValidators: true }
+  );
+  if (!updated) fail(409, "The draft changed during validation; reload it and try again");
+  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({
+    success: true,
+    data: { schedule: updated, readyForReviewAt: readyAt, validation },
+    error: null,
+  });
 }
 
 // POST /api/advisingSchedules/:studentId/process — req 81 — Finalize; blocked while a slot-change request is Pending. Writes a ScheduleActivityHistory entry.

@@ -50,9 +50,13 @@ async function validate({ student, term, schedule }) {
     addIssue(issues, "SCHEDULE_MISSING", "The draft schedule no longer exists.");
     return { isValid: false, issues, creditHours: null };
   }
+  // A schedule with no course is not complete, so it can't be marked Ready for Student Review (req 80).
+  if (!(populated.courses || []).length) {
+    addIssue(issues, "SCHEDULE_EMPTY", "The draft has no courses yet.");
+  }
 
-  // Mongoose omits unresolved refs from populated arrays, so compare the
-  // populated prerequisite docs with the IDs actually stored on each course.
+  // Compare populated prerequisite refs with the stored IDs. Mongoose removes
+  // unresolved array refs during populate, so inspect raw refs to report them.
   const selectedCourseIds = (populated.courses || [])
     .map((entry) => idOf(entry.course))
     .filter(Boolean);

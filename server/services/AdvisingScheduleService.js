@@ -84,10 +84,12 @@ async function readSelectedDraft(student, academicTermId) {
   // Req 70 is scoped to the term selected for the open draft. If there is
   // exactly one editable draft, its stored term is the selected term. Do not
   // silently substitute the system's current term.
+  // The whole document, like readEditableSchedule: req 80 compares updatedAt to detect a concurrent edit, and a
+  // projection without it made every "mark ready" without academicTermId fail as "the draft changed".
   const drafts = await AdvisingStudentSchedule.find({
     student: student._id,
     status: { $in: ["Draft", "Reopened"] },
-  }).select("student academicTerm status courses").limit(2);
+  }).limit(2);
   if (drafts.length > 1) {
     fail(409, "More than one editable draft exists; provide academicTermId to select the term");
   }
@@ -288,6 +290,18 @@ async function listEligibleCourses({ studentId, academicTermId }) {
     })
     .lean();
 
+  // Keep the stored prerequisite references alongside the populated course.
+  // Mongoose omits dangling refs from populated arrays, which would otherwise
+  // make a broken prerequisite list look empty and therefore eligible.
+  const referencedCourseIds = offerings.map((offering) => offering.course?._id).filter(Boolean);
+  const storedCourses = await Course.find({ _id: { $in: referencedCourseIds } })
+    .select("_id prerequisites")
+    .lean();
+  const storedPrerequisiteIds = new Map(storedCourses.map((course) => [
+    String(course._id),
+    course.prerequisites || [],
+  ]));
+
   const result = [];
   const matchedCourseIds = new Set();
   for (const offering of offerings) {
@@ -306,7 +320,9 @@ async function listEligibleCourses({ studentId, academicTermId }) {
     if (!majorEligible || !hasEligibleGroup || selectedIds.has(courseId) || mandatoryIds.has(courseId) || passedCourseIds.has(courseId)) continue;
 
     const prerequisites = course.prerequisites || [];
-    if (prerequisites.some((prerequisite) => !prerequisite?._id)) {
+    const storedPrerequisites = storedPrerequisiteIds.get(courseId) || [];
+    if (prerequisites.filter((prerequisite) => prerequisite?._id).length !== storedPrerequisites.length
+      || prerequisites.some((prerequisite) => !prerequisite?._id)) {
       fail(409, `${course.courseCode} references a missing prerequisite course`);
     }
     if (!prerequisites.every((prerequisite) => passedCourseIds.has(String(prerequisite._id)))) continue;
