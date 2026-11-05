@@ -9,9 +9,8 @@
  * Nothing here throws: like EmailService, a failed notification is logged and
  * the action that triggered it (e.g. assigning an advisor) still succeeds.
  *
- * Req 121 (reminders before the advising deadline) is time-based, and nothing
- * in the skeleton runs on a schedule yet, so that trigger still needs something
- * to call it.
+ * Req 121 (reminders before the advising deadline) is time-based, so
+ * DeadlineReminderService calls those triggers instead of a controller.
  */
 
 const Notification = require("../models/Notification");
@@ -207,6 +206,25 @@ function notifyFinancialReversalActionRequired(studentName) {
   return notifyCoordinators(TYPES.FINANCIAL_REVERSAL_ACTION_REQUIRED, `A financial reversal for ${studentName} needs your action.`);
 }
 
+// --- Req 121: Advisors and Coordinators ---
+
+// "20 Dec 2026". Deadlines are stored as midnight UTC of that calendar date.
+const deadlineLabel = (deadline) =>
+  new Date(deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function notifyAdvisorDeadlineReminder(advisor, deadline, studentNames) {
+  const shown = studentNames.slice(0, 3).join(", ");
+  const others = studentNames.length - 3;
+  const more = others > 0 ? ` and ${others} more` : "";
+  const message = `The advising deadline is ${deadlineLabel(deadline)}. Schedules still open: ${shown}${more}.`;
+  return notify(advisor, TYPES.DEADLINE_REMINDER, message);
+}
+
+function notifyCoordinatorsDeadlineReminder(coordinators, deadline, openCount) {
+  const message = `The advising deadline is ${deadlineLabel(deadline)}. Assigned schedules still open: ${openCount}.`;
+  return notifyMany(coordinators, TYPES.DEADLINE_REMINDER, message);
+}
+
 module.exports = {
   TYPES,
   notify,
@@ -234,4 +252,6 @@ module.exports = {
   notifyMandatoryRemovalActionRequired,
   notifyExtraHoursActionRequired,
   notifyFinancialReversalActionRequired,
+  notifyAdvisorDeadlineReminder,
+  notifyCoordinatorsDeadlineReminder,
 };
