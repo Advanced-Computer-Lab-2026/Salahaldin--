@@ -504,6 +504,18 @@
     {
       "key": "sumNormalId",
       "value": ""
+    },
+    {
+      "key": "rmStudentId",
+      "value": ""
+    },
+    {
+      "key": "rmCourseId",
+      "value": ""
+    },
+    {
+      "key": "rmPendingCourseId",
+      "value": ""
     }
   ],
   "item": [
@@ -18674,6 +18686,476 @@
             },
             "description": "Coordinator only."
           }
+        },
+        {
+          "name": "Request a removal (req 64)",
+          "item": [
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Find Mariam Adel (advisor Nour Hassan)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '53-10202');",
+                      "pm.collectionVariables.set('rmStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=53-10202",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-10202"
+                    }
+                  ]
+                },
+                "description": "Sets rmStudentId. Run after a fresh seed: Nour Hassan is her assigned advisor."
+              }
+            },
+            {
+              "name": "Login as Advisor (Nour Hassan)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Her mandatory courses and pending requests",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const find = (code) => d.candidates.find((c) => c.course.courseCode === code).course._id;",
+                      "pm.collectionVariables.set('rmCourseId', find('CSEN 301'));",
+                      "pm.collectionVariables.set('rmPendingCourseId', find('MATH 301'));",
+                      "pm.test('MATH 301 already has a pending request', () => pm.expect(d.pendingRemovals.map((r) => r.course)).to.include(find('MATH 301')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{rmStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{rmStudentId}}",
+                    "mandatory-candidates"
+                  ],
+                  "query": []
+                },
+                "description": "Sets rmCourseId (CSEN 301) and rmPendingCourseId (MATH 301, seeded as pending)."
+              }
+            },
+            {
+              "name": "Missing reason -> 400 (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmStudentId}}\",\n  \"course\": \"{{rmCourseId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Unknown case -> 400 (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmStudentId}}\",\n  \"course\": \"{{rmCourseId}}\",\n  \"reason\": \"x\",\n  \"case\": \"bogus\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Hours deferral with 157 hours or fewer -> 400 (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmStudentId}}\",\n  \"course\": \"{{rmCourseId}}\",\n  \"reason\": \"Defer (more than 157 completed credit hours): test\",\n  \"case\": \"hours\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "Mariam has fewer than 157 completed hours."
+              }
+            },
+            {
+              "name": "Course already pending -> 409 (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmStudentId}}\",\n  \"course\": \"{{rmPendingCourseId}}\",\n  \"reason\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Request removal with a reason (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Saved as Pending', () => pm.expect(d.status).to.eql('Pending'));",
+                      "pm.test('Reason kept', () => pm.expect(d.reason).to.include('second makeup'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmStudentId}}\",\n  \"course\": \"{{rmCourseId}}\",\n  \"reason\": \"Wrong designation (makeup eligibility): only two failed courses remain, so the second makeup applies.\",\n  \"case\": \"makeup\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "Creates a Pending request; the course stays mandatory until a Coordinator approves it (req 69)."
+              }
+            },
+            {
+              "name": "Same course again -> 409 (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmStudentId}}\",\n  \"course\": \"{{rmCourseId}}\",\n  \"reason\": \"again\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as Coordinator",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234)."
+              }
+            },
+            {
+              "name": "Coordinator cannot request -> 403 (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmStudentId}}\",\n  \"course\": \"{{rmCourseId}}\",\n  \"reason\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
         }
       ]
     }

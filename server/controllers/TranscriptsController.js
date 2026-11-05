@@ -95,8 +95,11 @@ async function getMandatoryCourseCandidates(req, res) {
   }
   const removedIds = new Set(approvedRemovals.map((removal) => String(removal.course._id)));
   const candidates = failedCourses.filter((candidate) => !removedIds.has(String(candidate.course._id)));
+  // req 64: removal requests still waiting for a coordinator, so the page can mark those courses "Removal pending".
+  const pendingRemovals = await MandatoryCourseRemovalRequest.find({ student: student._id, status: "Pending" })
+    .select("course reason createdAt").sort({ createdAt: 1, _id: 1 }).lean();
   // TODO: awaiting task 63 — course-selection owner consumes this candidate list.
-  res.json({ success: true, data: { studentId: student._id, candidates, approvedRemovals }, error: null });
+  res.json({ success: true, data: { studentId: student._id, candidates, approvedRemovals, pendingRemovals }, error: null });
 }
 
 module.exports = {

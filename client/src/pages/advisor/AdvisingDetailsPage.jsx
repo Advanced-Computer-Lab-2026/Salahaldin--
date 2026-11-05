@@ -427,7 +427,10 @@ export default function AdvisingDetailsPage() {
                         <b>{courses.candidates.length}</b>
                       </span>
                       <span className="sp" />
-                      {isAdvisor && courses.candidates.length > 0 && (
+                      {isAdvisor && !isMine && courses.candidates.length > 0 && (
+                        <span className="help">Only this student's assigned advisor can request a removal.</span>
+                      )}
+                      {isMine && courses.candidates.length > 0 && (
                         <>
                           {!canRequest && <span className="help">Every mandatory course already has a pending request.</span>}
                           <button type="button" className="btn sm" disabled={!canRequest} onClick={() => setRequesting(true)}>
