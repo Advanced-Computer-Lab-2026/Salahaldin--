@@ -15,9 +15,18 @@
  */
 
 const mongoose = require("mongoose");
+const User = require("../models/User");
+const AcademicTerm = require("../models/AcademicTerm");
+const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const SchedulingPreference = require("../models/SchedulingPreference");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
 const PdfService = require("../services/PdfService");
+const WorkflowStatusService = require("../services/WorkflowStatusService");
+
+function fail(statusCode, message) {
+  throw Object.assign(new Error(message), { statusCode });
+}
 
 // GET /api/advisingSchedules/:studentId — req 31,54 — Current draft/ready/processed schedule.
 // Optional query: ?academicTermId=<id> (defaults to the current term, WorkflowStatusService.getCurrentTerm).
@@ -33,8 +42,85 @@ async function getSchedule(req, res) {
 
 // POST /api/advisingSchedules/:studentId — req 62 — Open a new draft, showing any submitted SchedulingPreference.
 async function createDraft(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { studentId } = req.params;
+  if (typeof studentId !== "string" || !mongoose.isObjectIdOrHexString(studentId)) {
+    fail(400, "Invalid studentId");
+  }
+
+  const student = await User.findById(studentId)
+    .select("_id fullName studentId role major currentSemester academicStanding")
+    .lean();
+  if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
+
+  let term;
+  if (req.body?.academicTermId !== undefined) {
+    const academicTermId = req.body.academicTermId;
+    if (typeof academicTermId !== "string" || !mongoose.isObjectIdOrHexString(academicTermId)) {
+      fail(400, "Invalid academicTermId");
+    }
+    term = await AcademicTerm.findById(academicTermId).select("year season termStart advisingDeadline").lean();
+    if (!term) fail(404, "Academic term not found");
+  } else {
+    term = await WorkflowStatusService.getCurrentTerm();
+    if (!term) fail(404, "No academic term is available");
+  }
+
+  const matches = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id })
+    .select("student academicTerm status courses bachelorProject readyForReviewAt processedAt version createdAt updatedAt")
+    .limit(2)
+    .lean();
+  if (matches.length > 1) {
+    fail(409, "Multiple schedules exist for this student and term; resolve them before opening a draft");
+  }
+
+  let schedule = matches[0] || null;
+  let created = false;
+  if (!schedule) {
+    schedule = await AdvisingStudentSchedule.create({
+      student: student._id,
+      academicTerm: term._id,
+      status: "Draft",
+      courses: [],
+      bachelorProject: { included: false },
+    });
+    schedule = schedule.toObject();
+    created = true;
+  } else if (schedule.status === "Not Started") {
+    schedule = await AdvisingStudentSchedule.findOneAndUpdate(
+      { _id: schedule._id, status: "Not Started" },
+      { $set: { status: "Draft" } },
+      { new: true, runValidators: true }
+    ).lean();
+    if (!schedule) fail(409, "The schedule changed while the draft was being opened; retry the request");
+  } else if (!["Draft", "Reopened"].includes(schedule.status)) {
+    fail(409, `A draft cannot be opened while the schedule is ${schedule.status}`);
+  }
+
+  const preferences = await SchedulingPreference.find({ student: student._id, academicTerm: term._id })
+    .select("preferredDays avoidedDays preferredTimeRanges avoidedTimeRanges preferredGroups desiredDaysOff note createdAt updatedAt")
+    .limit(2)
+    .lean();
+  if (preferences.length > 1) {
+    fail(409, "Multiple scheduling preferences exist for this student and term; resolve them before continuing");
+  }
+
+  res.status(created ? 201 : 200).json({
+    success: true,
+    data: {
+      student: {
+        _id: student._id,
+        fullName: student.fullName,
+        studentId: student.studentId,
+        major: student.major,
+        currentSemester: student.currentSemester,
+        academicStanding: student.academicStanding,
+      },
+      academicTerm: term,
+      schedule,
+      schedulingPreference: preferences[0] || null,
+    },
+    error: null,
+  });
 }
 
 // PATCH /api/advisingSchedules/:studentId/courses — req 63,71,72 — Add/remove mandatory or non-mandatory courses.
