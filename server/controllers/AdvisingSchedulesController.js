@@ -22,6 +22,7 @@ const SchedulingPreference = require("../models/SchedulingPreference");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
 const AdvisingScheduleService = require("../services/AdvisingScheduleService");
+const ScheduleValidationService = require("../services/ScheduleValidationService");
 const PdfService = require("../services/PdfService");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
 
@@ -191,14 +192,53 @@ async function saveDraft(req, res) {
 
 // GET /api/advisingSchedules/:studentId/validation-issues — req 79 — Computed on read — never stored (missing courses, clashes, capacity, credit-hour limits).
 async function getValidationIssues(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  const { term, schedule } = await AdvisingScheduleService.readSelectedDraft(student, req.query.academicTermId);
+  const validation = await ScheduleValidationService.validate({ student, term, schedule });
+  res.status(200).json({
+    success: true,
+    data: {
+      student: { _id: student._id, fullName: student.fullName, studentId: student.studentId },
+      academicTerm: { _id: term._id, year: term.year, season: term.season },
+      scheduleId: schedule._id,
+      status: schedule.status,
+      ...validation,
+    },
+    error: null,
+  });
 }
 
 // POST /api/advisingSchedules/:studentId/ready-for-review — req 80 — Only when complete + valid.
 async function markReadyForReview(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  const { term, schedule } = await AdvisingScheduleService.readSelectedDraft(
+    student,
+    req.body?.academicTermId ?? req.query.academicTermId
+  );
+  const validation = await ScheduleValidationService.validate({ student, term, schedule });
+  if (!validation.isValid) {
+    res.status(409).json({
+      success: false,
+      data: { scheduleId: schedule._id, validation },
+      error: "The schedule has blocking validation issues and cannot be marked Ready for Student Review",
+    });
+    return;
+  }
+
+  const readyAt = new Date();
+  const updated = await AdvisingStudentSchedule.findOneAndUpdate(
+    { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
+    { $set: { status: "Ready for Student Review", readyForReviewAt: readyAt } },
+    { new: true, runValidators: true }
+  );
+  if (!updated) fail(409, "The draft changed during validation; reload it and try again");
+  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({
+    success: true,
+    data: { schedule: updated, readyForReviewAt: readyAt, validation },
+    error: null,
+  });
 }
 
 // POST /api/advisingSchedules/:studentId/process — req 81 — Finalize; blocked while a slot-change request is Pending. Writes a ScheduleActivityHistory entry.

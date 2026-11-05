@@ -393,6 +393,7 @@ module.exports = {
   readStudent,
   readTerm,
   readEditableSchedule,
+  readSelectedDraft,
   mandatoryCandidates,
   selectMandatoryCourses,
   listEligibleCourses,
