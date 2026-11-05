@@ -93,10 +93,16 @@ async function validate({ student, term, schedule }) {
     if (!Array.isArray(course.offeringSeason) || !course.offeringSeason.includes(term.season)) {
       addIssue(issues, "COURSE_NOT_OFFERED_IN_SEASON", `${course.courseCode} is not offered in the selected ${term.season} season.`, { courseId, courseCode: course.courseCode });
     }
-    const eligibleGroup = (offering.eligibleGroups || []).some((group) =>
+    const eligibleGroups = offering.eligibleGroups || [];
+    const currentSemesterEligible = eligibleGroups.some((group) =>
       group.major === student.major && group.semester === student.currentSemester
     );
-    if (!eligibleGroup || !(course.facultyMajor || []).includes(student.major)) {
+    // A failed or unattended mandatory course may be from an earlier semester.
+    // Such a retake is still schedulable when the offering is for this major.
+    const mandatoryRetakeEligible = entry.isMandatory === true
+      && eligibleGroups.some((group) => group.major === student.major);
+    if ((!currentSemesterEligible && !mandatoryRetakeEligible)
+      || !(course.facultyMajor || []).includes(student.major)) {
       addIssue(issues, "COURSE_GROUP_INELIGIBLE", `${course.courseCode} is not offered for this student's major and semester.`, { courseId, courseCode: course.courseCode });
     }
 
@@ -116,6 +122,7 @@ async function validate({ student, term, schedule }) {
     }
 
     const offeringSlots = offering.slots || [];
+    const hasLectureSessions = offeringSlots.some((slot) => slot.type === "Lecture");
     const slotById = new Map(offeringSlots.map((slot) => [String(slot._id), slot]));
     const validRefs = [];
     const seenSlotIds = new Set();
@@ -175,14 +182,14 @@ async function validate({ student, term, schedule }) {
 
       const selectedGroup = [...selectedGroups][0];
       const selectedLectureGroup = lectureGroups.size === 1 ? [...lectureGroups][0] : null;
-      if (type !== "Lecture" && selectedLectureGroup === null) {
+      if (type !== "Lecture" && hasLectureSessions && selectedLectureGroup === null) {
         addIssue(issues, "LECTURE_GROUP_REQUIRED", `${course.courseCode} needs one lecture group before its ${type.toLowerCase()} group can be validated.`, { courseId, courseCode: course.courseCode, component: type });
         continue;
       }
       const expectedSessions = offeringSlots.filter((slot) =>
         slot.type === type
         && slot.groupNumber === selectedGroup
-        && (type === "Lecture" || slot.lectureGroup === selectedLectureGroup)
+        && (type === "Lecture" || !hasLectureSessions || slot.lectureGroup === selectedLectureGroup)
       );
       if (!expectedSessions.length) {
         addIssue(issues, "COMPONENT_GROUP_INCOMPATIBLE", `${course.courseCode}'s selected ${type.toLowerCase()} group does not match the selected lecture group.`, { courseId, courseCode: course.courseCode, component: type });
