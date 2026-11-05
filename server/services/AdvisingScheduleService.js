@@ -84,10 +84,12 @@ async function readSelectedDraft(student, academicTermId) {
   // Req 70 is scoped to the term selected for the open draft. If there is
   // exactly one editable draft, its stored term is the selected term. Do not
   // silently substitute the system's current term.
+  // The whole document, like readEditableSchedule: req 80 compares updatedAt to detect a concurrent edit, and a
+  // projection without it made every "mark ready" without academicTermId fail as "the draft changed".
   const drafts = await AdvisingStudentSchedule.find({
     student: student._id,
     status: { $in: ["Draft", "Reopened"] },
-  }).select("student academicTerm status courses").limit(2);
+  }).limit(2);
   if (drafts.length > 1) {
     fail(409, "More than one editable draft exists; provide academicTermId to select the term");
   }

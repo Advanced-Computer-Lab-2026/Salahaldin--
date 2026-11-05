@@ -216,6 +216,7 @@ async function getValidationIssues(req, res) {
 // POST /api/advisingSchedules/:studentId/ready-for-review — req 80 — Only when complete + valid.
 async function markReadyForReview(req, res) {
   const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor acts only on their own students' drafts
   const { term, schedule } = await AdvisingScheduleService.readSelectedDraft(
     student,
     req.body?.academicTermId ?? req.query.academicTermId
