@@ -7,7 +7,9 @@ const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const AcademicRecordsService = require("./AcademicRecordsService");
+const CreditHoursService = require("./CreditHoursService");
 const WorkflowStatusService = require("./WorkflowStatusService");
 
 function fail(statusCode, message) {
@@ -84,6 +86,57 @@ async function mandatoryCandidates(studentId) {
     .lean();
   const removedIds = new Set(approved.map((request) => String(request.course)));
   return failedCourses.filter((candidate) => !removedIds.has(String(candidate.course._id)));
+}
+
+async function activeExtraHours(studentId) {
+  const requests = await ExtraHoursRequest.find({
+    student: studentId,
+    coordinatorDecision: "Approved",
+    settlementStatus: { $in: ["Paid", "Deferred to Next Installment"] },
+  }).select("courses").lean();
+
+  let total = 0;
+  const byCourse = new Map();
+  for (const request of requests) {
+    for (const item of request.courses || []) {
+      if (!item.course || !Number.isFinite(item.hours) || item.hours < 0) {
+        fail(409, "An activated extra-hours request has invalid course-hour data");
+      }
+      const id = String(item.course);
+      total += item.hours;
+      byCourse.set(id, (byCourse.get(id) || 0) + item.hours);
+    }
+  }
+  return { total, byCourse };
+}
+
+async function creditHoursSummary(student, schedule) {
+  const ids = schedule.courses.map((entry) => entry.course).filter(Boolean);
+  const courses = await Course.find({ _id: { $in: ids } }).select("creditHours").lean();
+  const byId = new Map(courses.map((course) => [String(course._id), course]));
+  let selectedCreditHours = 0;
+  for (const entry of schedule.courses) {
+    const course = byId.get(String(entry.course));
+    if (!course || !Number.isFinite(course.creditHours) || course.creditHours < 0) {
+      fail(409, "A selected course is missing valid credit-hour data");
+    }
+    selectedCreditHours += course.creditHours;
+  }
+
+  const allowance = CreditHoursService.allowanceFor(student);
+  if (!Number.isFinite(allowance.allowedHours) || !Number.isFinite(allowance.maxWithExtraHours)) {
+    fail(409, "The student's credit-hour allowance cannot be calculated");
+  }
+  const extra = await activeExtraHours(student._id);
+  return {
+    selectedCreditHours,
+    allowedCreditHours: allowance.allowedHours,
+    extraCreditHours: extra.total,
+    remainingCreditHours: allowance.allowedHours + extra.total - selectedCreditHours,
+    maximumCreditHours: allowance.maxWithExtraHours,
+    allowanceRule: allowance.rule,
+    activeExtraByCourse: extra.byCourse,
+  };
 }
 
 /** Replace the draft's selected mandatory-course set using the Req. 61 candidates. */
@@ -216,6 +269,47 @@ async function listEligibleCourses({ studentId, academicTermId }) {
   };
 }
 
+/** Add a course returned by req 70 to the editable draft (req 71). */
+async function addNonMandatoryCourse({ studentId, academicTermId, courseId }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  const student = await readStudent(studentId);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const requiredMandatory = await mandatoryCandidates(student._id);
+  const selectedMandatory = new Set(
+    schedule.courses.filter((entry) => entry.isMandatory).map((entry) => String(entry.course))
+  );
+  if (requiredMandatory.some((item) => !selectedMandatory.has(String(item.course._id)))) {
+    fail(409, "Select all current mandatory courses before adding a non-mandatory course");
+  }
+
+  const eligible = await listEligibleCourses({ studentId, academicTermId: String(term._id) });
+  const candidate = eligible.courses.find((item) => String(item.course._id) === courseId.toLowerCase());
+  if (!candidate) fail(400, "The course is not eligible for this student in the selected term");
+
+  const courseHours = candidate.course.creditHours;
+  if (!Number.isFinite(courseHours) || courseHours < 0) fail(409, "The eligible course has invalid credit-hour data");
+  const summary = await creditHoursSummary(student, schedule);
+  const nextTotal = summary.selectedCreditHours + courseHours;
+  if (nextTotal > summary.maximumCreditHours) {
+    fail(409, "Adding this course would exceed the maximum credit-hour limit");
+  }
+  if (nextTotal > summary.allowedCreditHours
+    && (summary.activeExtraByCourse.get(courseId.toLowerCase()) || 0) < courseHours) {
+    fail(409, "This course needs activated extra hours covering the course before it can be added");
+  }
+
+  schedule.courses.push({
+    course: candidate.course._id,
+    offering: candidate.offering._id,
+    slots: [],
+    isMandatory: false,
+  });
+  await schedule.save();
+  return schedule;
+}
+
 module.exports = {
   readStudent,
   readTerm,
@@ -223,4 +317,7 @@ module.exports = {
   mandatoryCandidates,
   selectMandatoryCourses,
   listEligibleCourses,
+  activeExtraHours,
+  creditHoursSummary,
+  addNonMandatoryCourse,
 };

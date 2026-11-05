@@ -135,15 +135,23 @@ async function listEligibleCourses(req, res) {
 
 // PATCH /api/advisingSchedules/:studentId/courses — req 63,71,72 — Add/remove mandatory or non-mandatory courses.
 async function editDraftCourses(req, res) {
-  if (req.body?.action !== "selectMandatory") {
-    fail(400, "For requirement 63, action must be selectMandatory");
+  let schedule;
+  if (req.body?.action === "selectMandatory") {
+    schedule = await AdvisingScheduleService.selectMandatoryCourses({
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseIds: req.body.courseIds,
+    });
+  } else if (req.body?.action === "addNonMandatory") {
+    schedule = await AdvisingScheduleService.addNonMandatoryCourse({
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseId: req.body.courseId,
+    });
+  } else {
+    fail(400, "action must be selectMandatory or addNonMandatory");
   }
 
-  const schedule = await AdvisingScheduleService.selectMandatoryCourses({
-    studentId: req.params.studentId,
-    academicTermId: req.body.academicTermId,
-    courseIds: req.body.courseIds,
-  });
   await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
   await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
   res.status(200).json({ success: true, data: schedule, error: null });
