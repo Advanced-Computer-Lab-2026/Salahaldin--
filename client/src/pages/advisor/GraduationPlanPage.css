@@ -1,4 +1,7 @@
 /* Graduation plan (req 103). Only theme tokens and existing theme classes. */
+.gp-plan {
+  gap: 20px;
+}
 .gp-terms {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

@@ -202,7 +202,13 @@ export default function AdvisingDetailsPage() {
     };
   }, [mandatory.data, sentNow]);
   const pendingCount = courses ? courses.candidates.filter((course) => course.pending).length : 0;
-  const canRequest = Boolean(courses) && courses.candidates.some((course) => !course.pending);
+  const hasOpenCourse = Boolean(courses) && courses.candidates.some((course) => !course.pending);
+  const canRequest = isMine && hasOpenCourse;
+  const requestHelp = !isMine
+    ? `Only ${student?.fullName?.split(' ')[0] || 'this student'}'s assigned advisor can request a removal.`
+    : !hasOpenCourse
+      ? 'Every mandatory course already has a pending request.'
+      : '';
 
   const removalSent = (course, created) => {
     setRequesting(false);
@@ -432,7 +438,7 @@ export default function AdvisingDetailsPage() {
                       )}
                       {isMine && courses.candidates.length > 0 && (
                         <>
-                          {!canRequest && <span className="help">Every mandatory course already has a pending request.</span>}
+                          {requestHelp && <span className="help">{requestHelp}</span>}
                           <button type="button" className="btn sm" disabled={!canRequest} onClick={() => setRequesting(true)}>
                             <i className="ic ic-x" aria-hidden="true" />
                             Request a removal
