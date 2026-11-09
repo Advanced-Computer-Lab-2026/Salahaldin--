@@ -69,6 +69,7 @@ const userSchema = new Schema(
       enum: ["Probation", "More Than Two Failed Courses", "Unattended Courses", "Undeclared Major", "Transfer"],
     },
     consecutiveProbationSemesters: Number, // added — req 118: warning email after the second in a row
+    probationWarningSentAt: Date, // added — req 118: set once the email is sent, so it goes out only once
 
     // --- Advisor-only fields ---
     // added — req 11-12: true once a Coordinator adds this advisor, false once removed.

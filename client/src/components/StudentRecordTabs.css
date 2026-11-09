@@ -8,10 +8,10 @@
   color: var(--ink);
 }
 
-@media (max-width: 1100px) {
-  .record-tabs {
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding-top: 4px;
-  }
+/* An Advisor has eight tabs, wider than the page even at 1440 px: the row scrolls sideways at every width
+   (the open tab is scrolled into view by StudentRecordTabs.jsx). */
+.record-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-top: 4px;
 }
