@@ -7,6 +7,9 @@ import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import BuilderHours from './BuilderHours.jsx';
+import BuilderMandatory from './BuilderMandatory.jsx';
+import BuilderEligible from './BuilderEligible.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
@@ -130,6 +133,9 @@ export default function ScheduleBuilderPage() {
   const [savedAt, setSavedAt] = useState(null);
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
+  const [changeKey, setChangeKey] = useState(0);
+  const [remaining, setRemaining] = useState(null);
+  const [mandatoryReady, setMandatoryReady] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -191,6 +197,14 @@ export default function ScheduleBuilderPage() {
   const locked = hasDraft && !editable;
   const name = firstName(student);
   const blockedHelp = !canEdit ? `Only ${name}'s assigned advisor can build this draft.` : '';
+  const canChange = editable && canEdit && !busy;
+
+  const draftChanged = (next, message) => {
+    setDraft({ status: 'ready', data: next, error: '' });
+    setSavedAt(next.updatedAt || new Date().toISOString());
+    setChangeKey((key) => key + 1);
+    setToast(message);
+  };
 
   const create = async () => {
     if (busy || !canEdit) return;
@@ -199,9 +213,8 @@ export default function ScheduleBuilderPage() {
     try {
       const opened = normalizeDraft(await draftSchedulesApi.create(studentId, termId || undefined));
       const view = await draftSchedulesApi.get(studentId, opened.termId || undefined).then(normalizeDraft).catch(() => opened);
-      setDraft({ status: 'ready', data: keepTerm(opened, view), error: '' });
+      draftChanged(keepTerm(opened, view), `Draft opened for ${opened.term ? termName(opened.term) : 'this term'}. ${name} can't see it yet.`);
       setSavedAt(opened.updatedAt);
-      setToast(`Draft opened for ${opened.term ? termName(opened.term) : 'this term'}. ${name} can't see it yet.`);
     } catch (err) {
       setActionError({ title: 'Could not open the draft', message: err.message });
     } finally {
@@ -231,9 +244,7 @@ export default function ScheduleBuilderPage() {
     setRemoveError('');
     try {
       const next = normalizeDraft(await draftSchedulesApi.removeCourse(studentId, data.termId || undefined, removing.id));
-      setDraft({ status: 'ready', data: keepTerm(data, next), error: '' });
-      setSavedAt(next.updatedAt || new Date().toISOString());
-      setToast(`${removing.code} was removed from the draft.`);
+      draftChanged(keepTerm(data, next), `${removing.code} was removed from the draft.`);
       setRemoving(null);
     } catch (err) {
       setRemoveError(err.message);
@@ -412,6 +423,10 @@ export default function ScheduleBuilderPage() {
               )}
 
               {hasDraft && (
+                <BuilderHours studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={(hours) => setRemaining(hours.remaining)} />
+              )}
+
+              {hasDraft && (
                 <Window
                   title="DRAFT_COURSES.DB"
                   icon="cal"
@@ -432,9 +447,36 @@ export default function ScheduleBuilderPage() {
                     rows={data.courses}
                     getRowKey={(course) => course.id || course.code}
                     emptyTitle="No courses yet"
-                    emptyMessage="Mandatory courses are chosen first, then other eligible courses."
+                    emptyMessage="Choose the mandatory courses below first, then add other eligible courses."
                   />
                 </Window>
+              )}
+
+              {hasDraft && (
+                <BuilderMandatory
+                  studentId={studentId}
+                  draft={data}
+                  termLabel={termLabel}
+                  name={name}
+                  canChange={canChange}
+                  refreshKey={changeKey}
+                  onChanged={draftChanged}
+                  onStatus={setMandatoryReady}
+                />
+              )}
+
+              {hasDraft && (
+                <BuilderEligible
+                  studentId={studentId}
+                  draft={data}
+                  termLabel={termLabel}
+                  name={name}
+                  canChange={canChange}
+                  mandatoryReady={mandatoryReady}
+                  remaining={remaining}
+                  refreshKey={changeKey}
+                  onChanged={draftChanged}
+                />
               )}
             </div>
 
