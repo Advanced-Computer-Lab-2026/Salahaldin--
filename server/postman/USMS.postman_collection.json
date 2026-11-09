@@ -532,6 +532,30 @@
     {
       "key": "ehEmptyAdvisorEmail",
       "value": "nour.hassan.test@guc.edu.eg"
+    },
+    {
+      "key": "rvAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "rvToday",
+      "value": ""
+    },
+    {
+      "key": "rvPendingId",
+      "value": ""
+    },
+    {
+      "key": "rvStudentId",
+      "value": ""
+    },
+    {
+      "key": "rvRejectId",
+      "value": ""
+    },
+    {
+      "key": "rvLongNote",
+      "value": ""
     }
   ],
   "item": [
@@ -19331,6 +19355,1086 @@
                   ]
                 },
                 "description": "Both of Mariam Adel's requests."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Review removal requests (req 67-69)",
+          "description": "Run the whole mandatoryCourseRemovalRequests folder on a fresh seed: this part needs the CSEN 301 request that \"Request a removal (req 64)\" sends for Mariam Adel. Filters (req 67), details (req 68), then approve and reject with a response note (req 69).",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the coordinatorEmail / coordinatorPassword variables (seed password: usms1234).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Advisors for the filter (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const a = pm.response.json().data.find((x) => x.fullName === 'Nour Hassan');",
+                      "pm.test('Nour Hassan is listed', () => pm.expect(a).to.be.an('object'));",
+                      "pm.collectionVariables.set('rvAdvisorId', a.id);",
+                      "pm.collectionVariables.set('rvToday', new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors"
+                  ]
+                },
+                "description": "Sets rvAdvisorId (Nour Hassan) and rvToday (today in Cairo, YYYY-MM-DD)."
+              }
+            },
+            {
+              "name": "Filter by advisor (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Has rows', () => pm.expect(d.requests.length).to.be.above(0));",
+                      "pm.test('Only Nour Hassan', () => d.requests.forEach((r) => pm.expect(r.advisor.id).to.eql(pm.collectionVariables.get('rvAdvisorId'))));",
+                      "pm.test('filtered counts the rows, total counts all', () => { pm.expect(d.filtered).to.eql(d.requests.length); pm.expect(d.total).to.be.at.least(d.filtered); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?advisor={{rvAdvisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "{{rvAdvisorId}}"
+                    }
+                  ]
+                },
+                "description": "Only the requests Nour Hassan submitted."
+              }
+            },
+            {
+              "name": "Filter by status Pending (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Only Pending', () => d.requests.forEach((r) => pm.expect(r.status).to.eql('Pending')));",
+                      "const math = d.requests.find((r) => r.course.courseCode === 'MATH 301' && r.student.studentId === '53-10202');",
+                      "pm.test('Seeded MATH 301 request for Mariam Adel is Pending', () => pm.expect(math).to.be.an('object'));",
+                      "pm.collectionVariables.set('rvPendingId', math.id);",
+                      "pm.collectionVariables.set('rvStudentId', math.student.id);",
+                      "const csen = d.requests.find((r) => r.course.courseCode === 'CSEN 301' && r.student.studentId === '53-10202');",
+                      "pm.test('The CSEN 301 request from req 64 is Pending', () => pm.expect(csen).to.be.an('object'));",
+                      "if (csen) pm.collectionVariables.set('rvRejectId', csen.id);",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?status=Pending",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    }
+                  ]
+                },
+                "description": "Sets rvPendingId (MATH 301, seeded) and rvRejectId (CSEN 301, sent by the req 64 folder) for Mariam Adel."
+              }
+            },
+            {
+              "name": "Filter by status Approved (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Has rows', () => pm.expect(d.requests.length).to.be.above(0));",
+                      "pm.test('Only Approved', () => d.requests.forEach((r) => pm.expect(r.status).to.eql('Approved')));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?status=Approved",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Approved"
+                    }
+                  ]
+                },
+                "description": "Seed has DMET 501 for Farah Hesham approved."
+              }
+            },
+            {
+              "name": "Filter by submission date, today (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const today = pm.collectionVariables.get('rvToday');",
+                      "pm.test('Has the request sent today', () => pm.expect(d.requests.some((r) => r.id === pm.collectionVariables.get('rvRejectId'))).to.eql(true));",
+                      "pm.test('Every row was submitted today in Cairo', () => d.requests.forEach((r) => pm.expect(new Date(r.submittedAt).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })).to.eql(today)));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?submittedFrom={{rvToday}}&submittedTo={{rvToday}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedFrom",
+                      "value": "{{rvToday}}"
+                    },
+                    {
+                      "key": "submittedTo",
+                      "value": "{{rvToday}}"
+                    }
+                  ]
+                },
+                "description": "From and to are inclusive Cairo days."
+              }
+            },
+            {
+              "name": "Filter by submission date, no match (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('No rows', () => { pm.expect(d.requests).to.eql([]); pm.expect(d.filtered).to.eql(0); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?submittedTo=2000-01-01",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedTo",
+                      "value": "2000-01-01"
+                    }
+                  ]
+                },
+                "description": "Nothing was submitted before 2000."
+              }
+            },
+            {
+              "name": "Advisor + status + date together (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Only the CSEN 301 request', () => { pm.expect(d.requests.map((r) => r.id)).to.include(pm.collectionVariables.get('rvRejectId')); d.requests.forEach((r) => { pm.expect(r.status).to.eql('Pending'); pm.expect(r.advisor.id).to.eql(pm.collectionVariables.get('rvAdvisorId')); }); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?advisor={{rvAdvisorId}}&status=Pending&submittedFrom={{rvToday}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "{{rvAdvisorId}}"
+                    },
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    },
+                    {
+                      "key": "submittedFrom",
+                      "value": "{{rvToday}}"
+                    }
+                  ]
+                },
+                "description": "All filters combine with AND."
+              }
+            },
+            {
+              "name": "Unknown status -> 400 (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"status\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?status=Done",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Done"
+                    }
+                  ]
+                },
+                "description": "Only Pending, Approved or Rejected."
+              }
+            },
+            {
+              "name": "Bad advisor id -> 400 (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"advisor\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?advisor=nope",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "nope"
+                    }
+                  ]
+                },
+                "description": "Must be a user id."
+              }
+            },
+            {
+              "name": "Impossible date -> 400 (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"submittedFrom\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?submittedFrom=2026-02-30",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedFrom",
+                      "value": "2026-02-30"
+                    }
+                  ]
+                },
+                "description": "30 February does not exist."
+              }
+            },
+            {
+              "name": "From after to -> 400 (req 67)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"submittedFrom\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests?submittedFrom=2026-11-02&submittedTo=2026-11-01",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedFrom",
+                      "value": "2026-11-02"
+                    },
+                    {
+                      "key": "submittedTo",
+                      "value": "2026-11-01"
+                    }
+                  ]
+                },
+                "description": "The range must not be backwards."
+              }
+            },
+            {
+              "name": "Open one request (req 68)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('The MATH 301 request', () => { pm.expect(d.id).to.eql(pm.collectionVariables.get('rvPendingId')); pm.expect(d.course.courseCode).to.eql('MATH 301'); pm.expect(d.status).to.eql('Pending'); });",
+                      "pm.test('Student, advisor and reason', () => { pm.expect(d.student.studentId).to.eql('53-10202'); pm.expect(d.advisor.fullName).to.eql('Nour Hassan'); pm.expect(d.reason).to.be.a('string').and.not.empty; });",
+                      "pm.test('Advising details', () => { pm.expect(d.studentAdvising).to.have.all.keys('advisingReason', 'assignedAdvisor'); });",
+                      "pm.test('Shows the unprocessed Draft that holds the course', () => pm.expect(d.affectedSchedules.some((s) => s.status === 'Draft')).to.eql(true));",
+                      "pm.test('No decision yet', () => { pm.expect(d.responseNote).to.eql(null); pm.expect(d.respondedBy).to.eql(null); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}"
+                  ]
+                },
+                "description": "The details the Coordinator opens from the list."
+              }
+            },
+            {
+              "name": "Unknown request -> 404 (req 68)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/6af214d7a4e2b09d3342e9b8",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "6af214d7a4e2b09d3342e9b8"
+                  ]
+                },
+                "description": "A valid id that does not exist."
+              }
+            },
+            {
+              "name": "Bad request id -> 400 (req 68)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"id\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/nope",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "nope"
+                  ]
+                },
+                "description": "Not an id."
+              }
+            },
+            {
+              "name": "Unknown decision -> 400 (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"decision\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Approved or Rejected only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Maybe\",\n  \"responseNote\": \"Not sure.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Missing note -> 400 (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"response note\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "The note is required and blank text does not count.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"   \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Note over 1000 characters -> 400 (req 69)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('rvLongNote', 'x'.repeat(1001));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include('1000'));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "The pre-request script builds a 1001-character note.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"{{rvLongNote}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Approve with a note (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Approved with the trimmed note', () => { pm.expect(d.status).to.eql('Approved'); pm.expect(d.responseNote).to.eql('Covered by an equivalent elective.'); });",
+                      "pm.test('Recorded who and when', () => { pm.expect(d.respondedBy.fullName).to.eql('Laila Mansour'); pm.expect(Date.now() - Date.parse(d.respondedAt)).to.be.below(10 * 60 * 1000); });",
+                      "pm.test('Removed from the unprocessed Draft', () => pm.expect(d.removedFromSchedules).to.be.at.least(1));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Approval takes MATH 301 off Mariam Adel's mandatory list and out of her unprocessed schedules.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"  Covered by an equivalent elective.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Decide again -> 409 (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include('already decided'));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "A request is decided only once.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"Changed my mind.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Approved course is no longer mandatory (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('MATH 301 left the candidates', () => pm.expect(d.candidates.map((c) => c.course.courseCode)).to.not.include('MATH 301'));",
+                      "pm.test('MATH 301 is in approvedRemovals', () => pm.expect(d.approvedRemovals.map((r) => r.course.courseCode)).to.include('MATH 301'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{rvStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{rvStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Reads the student's mandatory list after the approval."
+              }
+            },
+            {
+              "name": "Approved request has no affected schedule left (req 68, 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Approved, decision shown', () => { pm.expect(d.status).to.eql('Approved'); pm.expect(d.responseNote).to.eql('Covered by an equivalent elective.'); });",
+                      "pm.test('Affected schedules are only listed while Pending', () => pm.expect(d.affectedSchedules).to.eql([]));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}"
+                  ]
+                },
+                "description": "Details after the decision."
+              }
+            },
+            {
+              "name": "Reject with a note (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Rejected', () => { pm.expect(d.status).to.eql('Rejected'); pm.expect(d.responseNote).to.eql('CSEN 301 stays: it is core for the major.'); });",
+                      "pm.test('No schedule touched', () => pm.expect(d.removedFromSchedules).to.eql(0));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvRejectId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvRejectId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Rejection leaves the course mandatory.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"CSEN 301 stays: it is core for the major.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Rejected course stays mandatory (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('CSEN 301 is still a candidate', () => pm.expect(d.candidates.map((c) => c.course.courseCode)).to.include('CSEN 301'));",
+                      "pm.test('No pending request left for it', () => pm.expect(d.pendingRemovals.length).to.eql(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{rvStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{rvStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Reads the student's mandatory list after the rejection."
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Advisor cannot open details (req 68)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvPendingId}}"
+                  ]
+                },
+                "description": "Coordinator only."
+              }
+            },
+            {
+              "name": "Advisor cannot decide (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests/{{rvRejectId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests",
+                    "{{rvRejectId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Coordinator only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"Trying.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               }
             }
           ]
