@@ -1,24 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Field from '../../components/ui/Field.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { getRoleKey } from '../../config/navigation.js';
 import { notificationsApi } from '../../services/notificationsApi.js';
 import { notifyNotificationsChanged } from '../../state/useUnreadNotifications.js';
+import { CATEGORIES, describeNotification } from '../../utils/notificationTypes.js';
 import { formatDateTime, formatRelative } from '../../utils/formatDate.js';
 
 // req 5: my in-app notifications (every role), newest first, and marking them as read one by one or all at once.
-// The server only ever returns and changes the logged-in user's own notifications.
-
-// "ScheduleReadyForReview" -> "Schedule ready for review"
-const typeLabel = (type = '') => {
-  const words = type.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
+// req 117 (students): the events about swaps, schedule review / processing / reopening, slot-change decisions,
+// extra hours and payments, graduation plans and exit exams get readable labels, a category filter and a link to
+// their page. The server only ever returns and changes the logged-in user's own notifications.
 
 export default function AlertsPanel() {
+  const { user } = useAuth();
+  const roleKey = getRoleKey(user);
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [show, setShow] = useState('all');
+  const [category, setCategory] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -37,9 +41,14 @@ export default function AlertsPanel() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  const notifications = list.data;
+  // Each notification with its label, category and page (utils/notificationTypes.js).
+  const notifications = useMemo(() => list.data.map((n) => ({ ...n, ...describeNotification(n, roleKey) })), [list.data, roleKey]);
   const unreadCount = notifications.filter((n) => !n.isRead).length;
-  const shown = show === 'unread' ? notifications.filter((n) => !n.isRead) : notifications;
+  // Only categories this user actually has, in the requirement's order.
+  const categories = Object.keys(CATEGORIES).filter((key) => notifications.some((n) => n.category === key));
+  const shown = notifications
+    .filter((n) => show !== 'unread' || !n.isRead)
+    .filter((n) => !category || n.category === category);
 
   const markRead = async (notification) => {
     setBusyId(notification._id);
@@ -85,7 +94,9 @@ export default function AlertsPanel() {
       render: (n) => (
         <span>
           {n.message}
-          <span className="sub">{typeLabel(n.type)}</span>
+          <span className="sub">
+            {n.label} · {CATEGORIES[n.category]}
+          </span>
         </span>
       )
     },
@@ -98,16 +109,25 @@ export default function AlertsPanel() {
     {
       key: 'action',
       header: '',
-      width: '150px',
-      render: (n) =>
-        n.isRead ? (
-          <span className="mut">—</span>
-        ) : (
-          <button type="button" className="btn sm" onClick={() => markRead(n)} disabled={busyId !== null} aria-label={`Mark as read: ${n.message}`}>
-            <i className="ic ic-check" aria-hidden="true" />
-            {busyId === n._id ? 'Saving' : 'Mark read'}
-          </button>
-        )
+      width: '230px',
+      render: (n) => (
+        <span className="row wrap alerts-actions">
+          {n.to && (
+            // Opening the page counts as seeing the notification, so it is marked read on the way.
+            <Link className="btn sm" to={n.to} onClick={() => !n.isRead && notificationsApi.markRead(n._id).then(notifyNotificationsChanged, () => {})} aria-label={`Open: ${n.message}`}>
+              Open
+              <i className="ic ic-left alerts-next" aria-hidden="true" />
+            </Link>
+          )}
+          {!n.isRead && (
+            <button type="button" className="btn sm" onClick={() => markRead(n)} disabled={busyId !== null} aria-label={`Mark as read: ${n.message}`}>
+              <i className="ic ic-check" aria-hidden="true" />
+              {busyId === n._id ? 'Saving' : 'Mark read'}
+            </button>
+          )}
+          {n.isRead && !n.to && <span className="mut">—</span>}
+        </span>
+      )
     }
   ];
 
@@ -152,13 +172,25 @@ export default function AlertsPanel() {
             </>
           }
         >
-          <div className="seg" role="group" aria-label="Show">
-            <button type="button" className={show === 'all' ? 'on' : ''} aria-pressed={show === 'all'} onClick={() => setShow('all')}>
-              All ({notifications.length})
-            </button>
-            <button type="button" className={show === 'unread' ? 'on' : ''} aria-pressed={show === 'unread'} onClick={() => setShow('unread')}>
-              Unread ({unreadCount})
-            </button>
+          <div className="row wrap alerts-filters">
+            <div className="seg" role="group" aria-label="Show">
+              <button type="button" className={show === 'all' ? 'on' : ''} aria-pressed={show === 'all'} onClick={() => setShow('all')}>
+                All ({notifications.length})
+              </button>
+              <button type="button" className={show === 'unread' ? 'on' : ''} aria-pressed={show === 'unread'} onClick={() => setShow('unread')}>
+                Unread ({unreadCount})
+              </button>
+            </div>
+            {categories.length > 1 && (
+              <Field id="alerts-category" label="Type" as="select" value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="">All types</option>
+                {categories.map((key) => (
+                  <option key={key} value={key}>
+                    {CATEGORIES[key]} ({notifications.filter((n) => n.category === key).length})
+                  </option>
+                ))}
+              </Field>
+            )}
           </div>
 
           {error && (
@@ -175,11 +207,13 @@ export default function AlertsPanel() {
             rows={shown}
             getRowKey={(n) => n._id}
             loading={list.status === 'loading'}
-            emptyTitle={show === 'unread' && notifications.length ? 'All caught up' : 'No notifications'}
+            emptyTitle={category ? 'Nothing here' : show === 'unread' && notifications.length ? 'All caught up' : 'No notifications'}
             emptyMessage={
-              show === 'unread' && notifications.length
-                ? 'You have read every notification. Switch to All to see them again.'
-                : 'Updates about your schedule, requests and deadlines will appear here.'
+              category
+                ? `No ${show === 'unread' ? 'unread ' : ''}${CATEGORIES[category].toLowerCase()} notifications. Choose All types to see the rest.`
+                : show === 'unread' && notifications.length
+                  ? 'You have read every notification. Switch to All to see them again.'
+                  : 'Updates about your schedule, requests and deadlines will appear here.'
             }
           />
         </Window>

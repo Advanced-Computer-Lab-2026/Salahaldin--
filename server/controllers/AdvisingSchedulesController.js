@@ -15,9 +15,20 @@
  */
 
 const mongoose = require("mongoose");
+const User = require("../models/User");
+const AcademicTerm = require("../models/AcademicTerm");
+const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const SchedulingPreference = require("../models/SchedulingPreference");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
+const AdvisingScheduleService = require("../services/AdvisingScheduleService");
+const ScheduleValidationService = require("../services/ScheduleValidationService");
 const PdfService = require("../services/PdfService");
+const WorkflowStatusService = require("../services/WorkflowStatusService");
+
+function fail(statusCode, message) {
+  throw Object.assign(new Error(message), { statusCode });
+}
 
 // GET /api/advisingSchedules/:studentId — req 31,54 — Current draft/ready/processed schedule.
 // Optional query: ?academicTermId=<id> (defaults to the current term, WorkflowStatusService.getCurrentTerm).
@@ -33,14 +44,137 @@ async function getSchedule(req, res) {
 
 // POST /api/advisingSchedules/:studentId — req 62 — Open a new draft, showing any submitted SchedulingPreference.
 async function createDraft(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { studentId } = req.params;
+  if (typeof studentId !== "string" || !mongoose.isObjectIdOrHexString(studentId)) {
+    fail(400, "Invalid studentId");
+  }
+
+  const student = await User.findById(studentId)
+    .select("_id fullName studentId role major currentSemester academicStanding assignedAdvisor")
+    .lean();
+  if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor opens only their own students' drafts
+
+  let term;
+  if (req.body?.academicTermId !== undefined) {
+    const academicTermId = req.body.academicTermId;
+    if (typeof academicTermId !== "string" || !mongoose.isObjectIdOrHexString(academicTermId)) {
+      fail(400, "Invalid academicTermId");
+    }
+    term = await AcademicTerm.findById(academicTermId).select("year season termStart advisingDeadline").lean();
+    if (!term) fail(404, "Academic term not found");
+  } else {
+    term = await WorkflowStatusService.getCurrentTerm();
+    if (!term) fail(404, "No academic term is available");
+  }
+
+  const matches = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id })
+    .select("student academicTerm status courses bachelorProject readyForReviewAt processedAt version createdAt updatedAt")
+    .limit(2)
+    .lean();
+  if (matches.length > 1) {
+    fail(409, "Multiple schedules exist for this student and term; resolve them before opening a draft");
+  }
+
+  let schedule = matches[0] || null;
+  let created = false;
+  if (!schedule) {
+    schedule = await AdvisingStudentSchedule.create({
+      student: student._id,
+      academicTerm: term._id,
+      status: "Draft",
+      courses: [],
+      bachelorProject: { included: false },
+    });
+    schedule = schedule.toObject();
+    created = true;
+  } else if (schedule.status === "Not Started") {
+    schedule = await AdvisingStudentSchedule.findOneAndUpdate(
+      { _id: schedule._id, status: "Not Started" },
+      { $set: { status: "Draft" } },
+      { new: true, runValidators: true }
+    ).lean();
+    if (!schedule) fail(409, "The schedule changed while the draft was being opened; retry the request");
+  } else if (!["Draft", "Reopened"].includes(schedule.status)) {
+    fail(409, `A draft cannot be opened while the schedule is ${schedule.status}`);
+  }
+
+  const preferences = await SchedulingPreference.find({ student: student._id, academicTerm: term._id })
+    .select("preferredDays avoidedDays preferredTimeRanges avoidedTimeRanges preferredGroups desiredDaysOff note createdAt updatedAt")
+    .limit(2)
+    .lean();
+  if (preferences.length > 1) {
+    fail(409, "Multiple scheduling preferences exist for this student and term; resolve them before continuing");
+  }
+
+  res.status(created ? 201 : 200).json({
+    success: true,
+    data: {
+      student: {
+        _id: student._id,
+        fullName: student.fullName,
+        studentId: student.studentId,
+        major: student.major,
+        currentSemester: student.currentSemester,
+        academicStanding: student.academicStanding,
+      },
+      academicTerm: term,
+      schedule,
+      schedulingPreference: preferences[0] || null,
+    },
+    error: null,
+  });
+}
+
+// GET /api/advisingSchedules/:studentId/eligible-courses — req 70 — Published courses for the draft term that match the student's major, semester and passed prerequisites.
+async function listEligibleCourses(req, res) {
+  const data = await AdvisingScheduleService.listEligibleCourses({
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+  });
+  res.status(200).json({ success: true, data, error: null });
+}
+
+// GET /api/advisingSchedules/:studentId/credit-hours — req 73 — Credit-hour totals for the selected editable draft.
+async function getCreditHoursSummary(req, res) {
+  const data = await AdvisingScheduleService.getCreditHoursSummary({
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+  });
+  res.status(200).json({ success: true, data, error: null });
 }
 
 // PATCH /api/advisingSchedules/:studentId/courses — req 63,71,72 — Add/remove mandatory or non-mandatory courses.
 async function editDraftCourses(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  let schedule;
+  if (req.body?.action === "selectMandatory") {
+    schedule = await AdvisingScheduleService.selectMandatoryCourses({
+      user: req.user,
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseIds: req.body.courseIds,
+    });
+  } else if (req.body?.action === "addNonMandatory") {
+    schedule = await AdvisingScheduleService.addNonMandatoryCourse({
+      user: req.user,
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseId: req.body.courseId,
+    });
+  } else if (req.body?.action === "removeNonMandatory") {
+    schedule = await AdvisingScheduleService.removeNonMandatoryCourse({
+      user: req.user,
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseId: req.body.courseId,
+    });
+  } else {
+    fail(400, "action must be selectMandatory, addNonMandatory or removeNonMandatory");
+  }
+
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: schedule, error: null });
 }
 
 // PATCH /api/advisingSchedules/:studentId/slots — req 75,76,77,78 — Assign/change/remove a lecture/tutorial/lab slot; atomic capacity update.
@@ -51,20 +185,66 @@ async function assignOrChangeSlots(req, res) {
 
 // POST /api/advisingSchedules/:studentId/save-draft — req 74 — Persist an incomplete draft.
 async function saveDraft(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const schedule = await AdvisingScheduleService.saveDraft({
+    user: req.user,
+    studentId: req.params.studentId,
+    academicTermId: req.body?.academicTermId,
+  });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: schedule, error: null });
 }
 
 // GET /api/advisingSchedules/:studentId/validation-issues — req 79 — Computed on read — never stored (missing courses, clashes, capacity, credit-hour limits).
 async function getValidationIssues(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  const { term, schedule } = await AdvisingScheduleService.readSelectedDraft(student, req.query.academicTermId);
+  const validation = await ScheduleValidationService.validate({ student, term, schedule });
+  res.status(200).json({
+    success: true,
+    data: {
+      student: { _id: student._id, fullName: student.fullName, studentId: student.studentId },
+      academicTerm: { _id: term._id, year: term.year, season: term.season },
+      scheduleId: schedule._id,
+      status: schedule.status,
+      ...validation,
+    },
+    error: null,
+  });
 }
 
 // POST /api/advisingSchedules/:studentId/ready-for-review — req 80 — Only when complete + valid.
 async function markReadyForReview(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor acts only on their own students' drafts
+  const { term, schedule } = await AdvisingScheduleService.readSelectedDraft(
+    student,
+    req.body?.academicTermId ?? req.query.academicTermId
+  );
+  const validation = await ScheduleValidationService.validate({ student, term, schedule });
+  if (!validation.isValid) {
+    res.status(409).json({
+      success: false,
+      data: { scheduleId: schedule._id, validation },
+      error: "The schedule has blocking validation issues and cannot be marked Ready for Student Review",
+    });
+    return;
+  }
+
+  const readyAt = new Date();
+  const updated = await AdvisingStudentSchedule.findOneAndUpdate(
+    { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
+    { $set: { status: "Ready for Student Review", readyForReviewAt: readyAt } },
+    { new: true, runValidators: true }
+  );
+  if (!updated) fail(409, "The draft changed during validation; reload it and try again");
+  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({
+    success: true,
+    data: { schedule: updated, readyForReviewAt: readyAt, validation },
+    error: null,
+  });
 }
 
 // POST /api/advisingSchedules/:studentId/process — req 81 — Finalize; blocked while a slot-change request is Pending. Writes a ScheduleActivityHistory entry.
@@ -100,6 +280,8 @@ async function downloadSchedule(req, res) {
 module.exports = {
   getSchedule,
   createDraft,
+  listEligibleCourses,
+  getCreditHoursSummary,
   editDraftCourses,
   assignOrChangeSlots,
   saveDraft,

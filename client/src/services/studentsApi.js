@@ -13,5 +13,7 @@ function toQuery(params) {
 export const studentsApi = {
   list: (params, options) => api.get(`/users${toQuery(params)}`, options),
   detail: (id, options) => api.get(`/users/${id}`, options),
+  // req 59: advising reason, credit-hour allowance, schedule status and bachelor-project eligibility (advising students only).
+  advisingSummary: (id, options) => api.get(`/users/${id}/advising-summary`, options),
   filterOptions: (options) => api.get('/users/studentFilters', options)
 };
