@@ -26,7 +26,6 @@ import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
-import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
@@ -40,7 +39,6 @@ import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
-import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
@@ -320,15 +318,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 108: the Advisor requests an exit exam for a student's one remaining failed course */}
-      <Route
-        path="/advisor/students/:studentId/exit-exam"
-        element={
-          <RequireRole roles={['advisor']}>
-            <ExitExamPage />
-          </RequireRole>
-        }
-      />
       <Route
         path="/coordinator/people/:studentId/history"
         element={
@@ -538,21 +527,12 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 65-67: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
+      {/* req 65-66: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
       <Route
         path="/coordinator/inbox"
         element={
           <RequireRole roles={['coordinator']}>
             <RequestsInboxPage />
-          </RequireRole>
-        }
-      />
-      {/* req 68: one mandatory-course removal request, opened from the Requests inbox */}
-      <Route
-        path="/coordinator/inbox/removals/:requestId"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <RemovalRequestPage />
           </RequireRole>
         }
       />
