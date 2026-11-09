@@ -25,6 +25,7 @@ const AdvisingScheduleService = require("../services/AdvisingScheduleService");
 const ScheduleValidationService = require("../services/ScheduleValidationService");
 const PdfService = require("../services/PdfService");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
+const NotificationService = require("../services/NotificationService");
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -238,6 +239,7 @@ async function markReadyForReview(req, res) {
     { new: true, runValidators: true }
   );
   if (!updated) fail(409, "The draft changed during validation; reload it and try again");
+  await NotificationService.notifyScheduleReadyForReview(student, term); // req 117
   await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
   await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
   res.status(200).json({

@@ -24,6 +24,7 @@ const AcademicRecordsService = require("../services/AcademicRecordsService");
 const CreditHoursService = require("../services/CreditHoursService");
 const BachelorProjectService = require("../services/BachelorProjectService");
 const EmailService = require("../services/EmailService");
+const NotificationService = require("../services/NotificationService");
 const {
   PENDING_REQUEST_TYPES,
   findStudentIdsByPendingRequestType,
@@ -548,6 +549,7 @@ async function assignAdvisor(req, res) {
   student.assignedAdvisor = advisor._id;
   student.advisorHistory = history;
   await student.save();
+  await NotificationService.notifyAdvisorAssigned(advisor, student.fullName); // req 119
   // Same shape as getStudentDetail's advisorHistory (req 14 follow-up).
   await student.populate("advisorHistory.advisor", "fullName gucEmail");
 
