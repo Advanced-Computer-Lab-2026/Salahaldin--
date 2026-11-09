@@ -39,7 +39,6 @@ import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
-import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
@@ -528,21 +527,12 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 65-67: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
+      {/* req 65-66: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
       <Route
         path="/coordinator/inbox"
         element={
           <RequireRole roles={['coordinator']}>
             <RequestsInboxPage />
-          </RequireRole>
-        }
-      />
-      {/* req 68: one mandatory-course removal request, opened from the Requests inbox */}
-      <Route
-        path="/coordinator/inbox/removals/:requestId"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <RemovalRequestPage />
           </RequireRole>
         }
       />

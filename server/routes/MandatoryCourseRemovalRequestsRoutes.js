@@ -26,8 +26,7 @@ const router = express.Router();
 router.use(authenticate);
 
 router.post("/", authorize("Advisor"), controller.createRequest); // req 64 — Advisor requests removal + reason.
-router.get("/", authorize("Coordinator"), controller.listRequests); // req 65,66,67 — Coordinator list/search/filter.
-router.get("/:id", authorize("Coordinator"), controller.getRequest); // req 68 — Coordinator opens one request's details.
+router.get("/", authorize("Coordinator"), controller.listRequests); // req 65,66,67,68 — Coordinator list/search/filter.
 router.post("/:id/decide", authorize("Coordinator"), controller.decideRequest); // req 69 — Approve removes the course from the mandatory list + any unprocessed draft.
 
 module.exports = router;

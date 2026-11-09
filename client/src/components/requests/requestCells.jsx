@@ -1,7 +1,7 @@
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime, formatRelative, formatTime } from '../../utils/formatDate.js';
 
-// Shared table cells and text for the request lists and details pages (req 65-68).
+// Shared table cells for the request lists (req 65).
 
 export function studentCell(student) {
   if (!student) return <span className="mut">Student not found</span>;
@@ -59,11 +59,4 @@ export function reasonCell(reason) {
 
 export function statusCell(status) {
   return <span className={statusChipClass(status)}>{status}</span>;
-}
-
-// "Approved by Laila Mansour on 24 Sep 2026", or null while nobody has decided.
-export function decisionText(item) {
-  if (!item.respondedAt) return null;
-  const who = item.respondedBy?.fullName || 'the Coordinator';
-  return `${item.status} by ${who} on ${formatDate(item.respondedAt)}`;
 }

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReviewList from '../../components/requests/ReviewList.jsx';
@@ -8,8 +7,7 @@ import { removalRequestsApi } from '../../services/requestsApi.js';
 
 /*
  * Coordinator "Requests inbox": advising requests that need a Coordinator decision.
- *   Course removals   req 65 list, 66 search by student ID, course code, advisor name or GUC email,
- *                     67 filter by advisor, status and submission date, 68 open a request from the results
+ *   Course removals   req 65 list, 66 search by student ID, course code, advisor name or GUC email
  */
 
 const COLUMNS = [
@@ -22,7 +20,6 @@ const COLUMNS = [
 ];
 
 export default function RequestsInboxPage() {
-  const navigate = useNavigate();
   const [pending, setPending] = useState(0);
   const [countKey, setCountKey] = useState(0);
   const load = useCallback((params, options) => removalRequestsApi.list(params, options), []);
@@ -42,7 +39,7 @@ export default function RequestsInboxPage() {
       path={['COORDINATOR', 'REQUESTS_INBOX']}
       showBack={false}
       navCounts={{ '/coordinator/inbox': pending }}
-      tip="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date. Open a row to see the whole request."
+      tip="Search by student ID, course code, or the advisor's name or GUC email."
       keybar={[
         { label: 'ROLE', value: 'Coordinator' },
         { label: 'WAITING', value: `${pending} pending` }
@@ -57,12 +54,8 @@ export default function RequestsInboxPage() {
         noun={['request', 'requests']}
         load={load}
         rowsKey="requests"
-        statuses={['Pending', 'Approved', 'Rejected']}
-        showAdvisorFilter
         searchPlaceholder="Student ID (64-12345), course code (CSEN 501), advisor name or GUC email"
         columns={COLUMNS}
-        onOpen={(r) => navigate(`/coordinator/inbox/removals/${r.id}`)}
-        getRowLabel={(r) => `Open the removal request for ${r.course?.courseCode} of ${r.student?.fullName}`}
         emptyAll={{ title: 'No removal requests', text: 'No advisor has asked to remove a mandatory course yet.' }}
         onRefresh={() => setCountKey((key) => key + 1)}
       />
