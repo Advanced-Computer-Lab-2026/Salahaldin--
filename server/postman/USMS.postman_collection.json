@@ -10,6 +10,34 @@
       "value": "http://localhost:5000/api"
     },
     {
+      "key": "eeAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "eeStudentId",
+      "value": ""
+    },
+    {
+      "key": "eeNoneId",
+      "value": ""
+    },
+    {
+      "key": "eeManyId",
+      "value": ""
+    },
+    {
+      "key": "eeCourseId",
+      "value": ""
+    },
+    {
+      "key": "eeRequestId",
+      "value": ""
+    },
+    {
+      "key": "eeLongText",
+      "value": ""
+    },
+    {
       "key": "studentId",
       "value": ""
     },
@@ -532,34 +560,6 @@
     {
       "key": "ehEmptyAdvisorEmail",
       "value": "nour.hassan.test@guc.edu.eg"
-    },
-    {
-      "key": "eeAdvisorEmail",
-      "value": "karim.fawzy.test@guc.edu.eg"
-    },
-    {
-      "key": "eeStudentId",
-      "value": ""
-    },
-    {
-      "key": "eeNoneId",
-      "value": ""
-    },
-    {
-      "key": "eeManyId",
-      "value": ""
-    },
-    {
-      "key": "eeCourseId",
-      "value": ""
-    },
-    {
-      "key": "eeRequestId",
-      "value": ""
-    },
-    {
-      "key": "eeLongText",
-      "value": ""
     }
   ],
   "item": [
