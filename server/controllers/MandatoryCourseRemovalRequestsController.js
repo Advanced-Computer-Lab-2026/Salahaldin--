@@ -23,6 +23,7 @@ const User = require("../models/User");
 const Course = require("../models/Course");
 const Review = require("../services/RequestReviewService");
 const AcademicRecordsService = require("../services/AcademicRecordsService");
+const CapacityService = require("../services/CapacityService");
 const NotificationService = require("../services/NotificationService");
 
 const REASON_MAX = 500;
@@ -219,17 +220,20 @@ async function getRequest(req, res) {
 // Body: { decision: "Approved" | "Rejected", responseNote }.
 // Approved: the request's Approved status is what takes the course off the student's mandatory
 // list (GET /api/transcripts/:studentId/mandatory-candidates reads it), and the course is pulled
-// from every schedule of the student that is not Processed. Rejected: nothing else changes, so the
-// course stays mandatory. Both happen in one transaction; a request can be decided only once.
+// from every schedule of the student that is not Processed, giving back the seat of each of its sessions.
+// Rejected: nothing else changes, so the course stays mandatory. All of it happens in one transaction;
+// a request can be decided only once. data adds removedFromSchedules and seatsReleased.
 async function decideRequest(req, res) {
   const { decision, responseNote } = Review.readDecision(req.body, DECISIONS);
 
   let removedFrom = 0;
+  let seatsReleased = 0;
   let decided;
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
       removedFrom = 0;
+      seatsReleased = 0;
       decided = await Review.decideOnce(
         MandatoryCourseRemovalRequest,
         req.params.id,
@@ -239,11 +243,21 @@ async function decideRequest(req, res) {
         { session }
       );
       if (decision === "Approved") {
-        const result = await AdvisingStudentSchedule.updateMany(
-          { student: decided.student, status: { $ne: "Processed" }, "courses.course": decided.course },
-          { $pull: { courses: { course: decided.course } } },
-          { session }
-        );
+        const filter = { student: decided.student, status: { $ne: "Processed" }, "courses.course": decided.course };
+        // Every session of the course held a seat in its offering: give each one back in this same
+        // transaction, so pulling the course never leaves seats counted for a student who no longer has it.
+        const schedules = await AdvisingStudentSchedule.find(filter).select("courses").session(session).lean();
+        for (const schedule of schedules) {
+          for (const entry of schedule.courses.filter((c) => String(c.course) === String(decided.course))) {
+            for (const slot of entry.slots || []) {
+              // false only when the seat count was already 0 (nothing to give back); the course still leaves.
+              if (entry.offering && (await CapacityService.releaseSeats(entry.offering, slot.slotId, 1, { session }))) {
+                seatsReleased += 1;
+              }
+            }
+          }
+        }
+        const result = await AdvisingStudentSchedule.updateMany(filter, { $pull: { courses: { course: decided.course } } }, { session });
         removedFrom = result.modifiedCount;
       }
     });
@@ -254,7 +268,7 @@ async function decideRequest(req, res) {
   const request = await populateRequest(MandatoryCourseRemovalRequest.findById(decided._id)).lean();
   res.json({
     success: true,
-    data: { ...requestRow(request), removedFromSchedules: removedFrom },
+    data: { ...requestRow(request), removedFromSchedules: removedFrom, seatsReleased },
     error: null,
   });
 }

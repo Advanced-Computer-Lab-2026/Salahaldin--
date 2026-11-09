@@ -556,6 +556,18 @@
     {
       "key": "rvLongNote",
       "value": ""
+    },
+    {
+      "key": "rvCourseId",
+      "value": ""
+    },
+    {
+      "key": "rvSlotIds",
+      "value": ""
+    },
+    {
+      "key": "rvSeatsBefore",
+      "value": ""
     }
   ],
   "item": [
@@ -19848,7 +19860,8 @@
                       "pm.test('Advising details', () => { pm.expect(d.studentAdvising).to.have.all.keys('advisingReason', 'assignedAdvisor'); });",
                       "pm.test('Shows the unprocessed Draft that holds the course', () => pm.expect(d.affectedSchedules.some((s) => s.status === 'Draft')).to.eql(true));",
                       "pm.test('No decision yet', () => { pm.expect(d.responseNote).to.eql(null); pm.expect(d.respondedBy).to.eql(null); });",
-                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });",
+                      "pm.collectionVariables.set('rvCourseId', pm.response.json().data.course.id);"
                     ]
                   }
                 }
@@ -20078,6 +20091,85 @@
               }
             },
             {
+              "name": "The course's sessions in the draft (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const entry = pm.response.json().data.courses.find((c) => c.course._id === pm.collectionVariables.get('rvCourseId'));",
+                      "pm.test('The draft holds the course with its sessions', () => { pm.expect(entry).to.be.an('object'); pm.expect(entry.slots.length).to.be.above(0); });",
+                      "pm.collectionVariables.set('rvSlotIds', JSON.stringify(entry.slots.map((s) => s.slotId)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rvStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rvStudentId}}"
+                  ]
+                },
+                "description": "Saves the sessions (slot ids) the student holds in the course the request is about, before it is approved."
+              }
+            },
+            {
+              "name": "Their seats before approval (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const offering = (pm.response.json().data || [])[0];",
+                      "const slotIds = JSON.parse(pm.collectionVariables.get('rvSlotIds'));",
+                      "const seats = Object.fromEntries(offering.slots.filter((s) => slotIds.includes(s._id)).map((s) => [s._id, s.assignedCount]));",
+                      "pm.test('Every session is found and holds a seat', () => { pm.expect(Object.keys(seats).length).to.eql(slotIds.length); Object.values(seats).forEach((n) => pm.expect(n).to.be.above(0)); });",
+                      "pm.collectionVariables.set('rvSeatsBefore', JSON.stringify(seats));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?year=2026&season=Winter&course={{rvCourseId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "year",
+                      "value": "2026"
+                    },
+                    {
+                      "key": "season",
+                      "value": "Winter"
+                    },
+                    {
+                      "key": "course",
+                      "value": "{{rvCourseId}}"
+                    }
+                  ]
+                },
+                "description": "Saves each session's assignedCount, to compare after the approval."
+              }
+            },
+            {
               "name": "Approve with a note (req 69)",
               "event": [
                 {
@@ -20090,6 +20182,7 @@
                       "pm.test('Approved with the trimmed note', () => { pm.expect(d.status).to.eql('Approved'); pm.expect(d.responseNote).to.eql('Covered by an equivalent elective.'); });",
                       "pm.test('Recorded who and when', () => { pm.expect(d.respondedBy.fullName).to.eql('Laila Mansour'); pm.expect(Date.now() - Date.parse(d.respondedAt)).to.be.below(10 * 60 * 1000); });",
                       "pm.test('Removed from the unprocessed Draft', () => pm.expect(d.removedFromSchedules).to.be.at.least(1));",
+                      "pm.test('One seat given back per session', () => pm.expect(d.seatsReleased).to.eql(JSON.parse(pm.collectionVariables.get('rvSlotIds')).length));",
                       "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
                     ]
                   }
@@ -20124,6 +20217,54 @@
                     }
                   }
                 }
+              }
+            },
+            {
+              "name": "Seats given back after approval (req 69)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const offering = (pm.response.json().data || [])[0];",
+                      "const slotIds = JSON.parse(pm.collectionVariables.get('rvSlotIds'));",
+                      "const seats = Object.fromEntries(offering.slots.filter((s) => slotIds.includes(s._id)).map((s) => [s._id, s.assignedCount]));",
+                      "const before = JSON.parse(pm.collectionVariables.get('rvSeatsBefore'));",
+                      "pm.test('Each session has one seat fewer taken', () => slotIds.forEach((id) => pm.expect(seats[id]).to.eql(before[id] - 1)));",
+                      "pm.test('Remaining capacity went up by the same', () => offering.slots.filter((s) => slotIds.includes(s._id)).forEach((s) => pm.expect(s.remainingCapacity).to.eql(s.maxCapacity - s.assignedCount)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings?year=2026&season=Winter&course={{rvCourseId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings"
+                  ],
+                  "query": [
+                    {
+                      "key": "year",
+                      "value": "2026"
+                    },
+                    {
+                      "key": "season",
+                      "value": "Winter"
+                    },
+                    {
+                      "key": "course",
+                      "value": "{{rvCourseId}}"
+                    }
+                  ]
+                },
+                "description": "Approving took the course out of the student's draft, so each of its sessions gives its seat back (no seat stays counted for a student who no longer has the course)."
               }
             },
             {
