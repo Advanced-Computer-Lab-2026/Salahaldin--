@@ -16,14 +16,6 @@ const PAGES = {
       { label: 'People', to: '/coordinator/people', icon: 'user' }
     ]
   },
-  '/coordinator/inbox': {
-    title: 'Requests inbox',
-    what: 'The requests inbox will list the students’ requests that need a coordinator decision.',
-    links: [
-      { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
-      { label: 'People', to: '/coordinator/people', icon: 'user' }
-    ]
-  },
   '/coordinator/history': {
     title: 'History & finance',
     what: 'History & finance will show activity history and payments.',
@@ -31,11 +23,6 @@ const PAGES = {
       { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
       { label: 'People', to: '/coordinator/people', icon: 'user' }
     ]
-  },
-  '/advisor/schedule-builder': {
-    title: 'Schedule builder',
-    what: 'The schedule builder is where you will build an advising student’s draft schedule.',
-    links: [{ label: 'Advising students', to: '/advisor/students', icon: 'user' }]
   },
   '/advisor/plans': {
     title: 'Plans & requests',
