@@ -7,7 +7,8 @@ import { removalRequestsApi } from '../../services/requestsApi.js';
 
 /*
  * Coordinator "Requests inbox": advising requests that need a Coordinator decision.
- *   Course removals   req 65 list, 66 search by student ID, course code, advisor name or GUC email
+ *   Course removals   req 65 list, 66 search by student ID, course code, advisor name or GUC email,
+ *                     67 filter by advisor, status and submission date
  */
 
 const COLUMNS = [
@@ -39,7 +40,7 @@ export default function RequestsInboxPage() {
       path={['COORDINATOR', 'REQUESTS_INBOX']}
       showBack={false}
       navCounts={{ '/coordinator/inbox': pending }}
-      tip="Search by student ID, course code, or the advisor's name or GUC email."
+      tip="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date."
       keybar={[
         { label: 'ROLE', value: 'Coordinator' },
         { label: 'WAITING', value: `${pending} pending` }
@@ -54,6 +55,8 @@ export default function RequestsInboxPage() {
         noun={['request', 'requests']}
         load={load}
         rowsKey="requests"
+        statuses={['Pending', 'Approved', 'Rejected']}
+        showAdvisorFilter
         searchPlaceholder="Student ID (64-12345), course code (CSEN 501), advisor name or GUC email"
         columns={COLUMNS}
         emptyAll={{ title: 'No removal requests', text: 'No advisor has asked to remove a mandatory course yet.' }}
