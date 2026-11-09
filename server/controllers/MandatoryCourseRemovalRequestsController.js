@@ -17,10 +17,13 @@
 
 const mongoose = require("mongoose");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const AcademicTerm = require("../models/AcademicTerm");
 const User = require("../models/User");
 const Course = require("../models/Course");
 const Review = require("../services/RequestReviewService");
 const AcademicRecordsService = require("../services/AcademicRecordsService");
+const CapacityService = require("../services/CapacityService");
 const NotificationService = require("../services/NotificationService");
 
 const REASON_MAX = 500;
@@ -39,17 +42,19 @@ function idFrom(body, name) {
   return value;
 }
 
+const STATUSES = ["Pending", "Approved", "Rejected"];
+const DECISIONS = ["Approved", "Rejected"];
 const COURSE_FIELDS = "courseCode courseName creditHours offeringSeason";
 
 function populateRequest(query) {
   return query
-    .populate({ path: "student", model: User, select: Review.PERSON_FIELDS })
+    .populate({ path: "student", model: User, select: `${Review.PERSON_FIELDS} advisingReason assignedAdvisor` })
     .populate({ path: "course", model: Course, select: COURSE_FIELDS })
     .populate({ path: "requestedBy", model: User, select: "fullName gucEmail" })
     .populate({ path: "respondedBy", model: User, select: "fullName gucEmail" });
 }
 
-// One request as the Coordinator's list shows it.
+// One request as the Coordinator's list and details page show it.
 function requestRow(request) {
   return {
     id: request._id,
@@ -126,14 +131,23 @@ async function createRequest(req, res) {
   });
 }
 
-// GET /api/mandatoryCourseRemovalRequests — req 65,66,67,68 — Coordinator list/search/filter.
+// GET /api/mandatoryCourseRemovalRequests — req 65,66,67 — Coordinator list/search/filter.
 // req 65: every removal request, newest first. data: { requests, total, filtered }.
-// Query (optional):
-//   search   student ID, course code, or the requesting Advisor's name or GUC email (req 66)
+// Query (all optional, combined with AND):
+//   search        student ID, course code, or the requesting Advisor's name or GUC email (req 66)
+//   advisor       the requesting Advisor's user id (req 67)
+//   status        Pending | Approved | Rejected (req 67)
+//   submittedFrom, submittedTo   YYYY-MM-DD, inclusive, Cairo calendar days (req 67)
 async function listRequests(req, res) {
   const search = Review.readText(req.query, "search");
+  const advisor = Review.readObjectId(req.query, "advisor");
+  const status = Review.readChoice(req.query, "status", STATUSES);
+  const submitted = Review.submittedRange(req.query);
 
   const filter = {};
+  if (advisor) filter.requestedBy = new mongoose.Types.ObjectId(advisor);
+  if (status) filter.status = status;
+  if (submitted) filter.createdAt = submitted;
   if (search) {
     const [studentIds, advisorIds, courseIds] = await Promise.all([
       Review.matchingUserIds(search, ["AdvisingStudent"], ["studentId"]),
@@ -155,14 +169,113 @@ async function listRequests(req, res) {
   res.json({ success: true, data: { requests: rows, total, filtered: rows.length }, error: null });
 }
 
+// The student's schedules that are not processed yet and still hold the course: what an approval changes.
+async function unprocessedSchedulesWith(studentId, courseId) {
+  const schedules = await AdvisingStudentSchedule.find({
+    student: studentId,
+    status: { $ne: "Processed" },
+    "courses.course": courseId,
+  })
+    .select("academicTerm status")
+    .populate({ path: "academicTerm", model: AcademicTerm, select: "year season" })
+    .lean();
+  return schedules.map((schedule) => ({
+    id: schedule._id,
+    status: schedule.status,
+    academicTerm: schedule.academicTerm ? `${schedule.academicTerm.season} ${schedule.academicTerm.year}` : null,
+  }));
+}
+
+// GET /api/mandatoryCourseRemovalRequests/:id — req 68 — Open one request from the search/filter results.
+// Adds the student's advising details and, while Pending, the unprocessed schedules an approval would change.
+async function getRequest(req, res) {
+  Review.requireObjectId(req.params.id, "request id");
+  const request = await populateRequest(MandatoryCourseRemovalRequest.findById(req.params.id)).lean();
+  if (!request) throw Review.httpError(404, "Mandatory-course removal request not found");
+  if (!request.student || !request.course) {
+    throw Review.httpError(409, "This request points at a student or course that no longer exists");
+  }
+
+  const assignedAdvisor = request.student.assignedAdvisor
+    ? await User.findById(request.student.assignedAdvisor).select("fullName gucEmail").lean()
+    : null;
+  const affectedSchedules =
+    request.status === "Pending" ? await unprocessedSchedulesWith(request.student._id, request.course._id) : [];
+
+  res.json({
+    success: true,
+    data: {
+      ...requestRow(request),
+      studentAdvising: {
+        advisingReason: request.student.advisingReason || null,
+        assignedAdvisor: Review.person(assignedAdvisor),
+      },
+      affectedSchedules,
+    },
+    error: null,
+  });
+}
+
 // POST /api/mandatoryCourseRemovalRequests/:id/decide — req 69 — Approve removes the course from the mandatory list + any unprocessed draft.
+// Body: { decision: "Approved" | "Rejected", responseNote }.
+// Approved: the request's Approved status is what takes the course off the student's mandatory
+// list (GET /api/transcripts/:studentId/mandatory-candidates reads it), and the course is pulled
+// from every schedule of the student that is not Processed, giving back the seat of each of its sessions.
+// Rejected: nothing else changes, so the course stays mandatory. All of it happens in one transaction;
+// a request can be decided only once. data adds removedFromSchedules and seatsReleased.
 async function decideRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { decision, responseNote } = Review.readDecision(req.body, DECISIONS);
+
+  let removedFrom = 0;
+  let seatsReleased = 0;
+  let decided;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      removedFrom = 0;
+      seatsReleased = 0;
+      decided = await Review.decideOnce(
+        MandatoryCourseRemovalRequest,
+        req.params.id,
+        "Pending",
+        { $set: { status: decision, responseNote, respondedBy: req.user._id, respondedAt: new Date() } },
+        "Mandatory-course removal request",
+        { session }
+      );
+      if (decision === "Approved") {
+        const filter = { student: decided.student, status: { $ne: "Processed" }, "courses.course": decided.course };
+        // Every session of the course held a seat in its offering: give each one back in this same
+        // transaction, so pulling the course never leaves seats counted for a student who no longer has it.
+        const schedules = await AdvisingStudentSchedule.find(filter).select("courses").session(session).lean();
+        for (const schedule of schedules) {
+          for (const entry of schedule.courses.filter((c) => String(c.course) === String(decided.course))) {
+            for (const slot of entry.slots || []) {
+              // false only when the seat count was already 0 (nothing to give back); the course still leaves.
+              if (entry.offering && (await CapacityService.releaseSeats(entry.offering, slot.slotId, 1, { session }))) {
+                seatsReleased += 1;
+              }
+            }
+          }
+        }
+        const result = await AdvisingStudentSchedule.updateMany(filter, { $pull: { courses: { course: decided.course } } }, { session });
+        removedFrom = result.modifiedCount;
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  const request = await populateRequest(MandatoryCourseRemovalRequest.findById(decided._id)).lean();
+  res.json({
+    success: true,
+    data: { ...requestRow(request), removedFromSchedules: removedFrom, seatsReleased },
+    error: null,
+  });
 }
 
 module.exports = {
   createRequest,
   listRequests,
+  getRequest,
   decideRequest,
 };

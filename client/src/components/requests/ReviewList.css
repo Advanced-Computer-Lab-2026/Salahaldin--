@@ -1,10 +1,22 @@
-/* Request lists (req 65, 66). Tokens only. */
+/* Request lists (req 65, 66, 67). Tokens only. */
 .review-list {
   gap: 18px;
 }
 
 .review-search {
   flex: 1 1 320px;
+}
+
+.review-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 16px;
+}
+
+.review-filter-grid select,
+.review-filter-grid input {
+  width: 100%;
+  min-width: 0;
 }
 
 .review-state {
