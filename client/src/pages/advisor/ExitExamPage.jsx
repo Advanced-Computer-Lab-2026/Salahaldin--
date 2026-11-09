@@ -15,7 +15,8 @@ import { formatDateTime } from '../../utils/formatDate.js';
  * Advisor: request an exit exam for an advising student (req 108). Allowed only when the student has exactly one
  * remaining failed course that cannot be repeated before graduation. The server says which course that is, or
  * why no request is possible, so the form only appears when a request can really be sent. The request names the
- * course and explains why it cannot be placed in the next Winter, Spring or Summer term. Every request already
+ * course and explains why it cannot be placed in the next Winter, Spring or Summer term. A placement check lists those
+ * three terms and whether the course is offered in each, so the Advisor sees what the explanation has to answer. Every request already
  * sent for the student is listed with its status and, once decided, the Coordinator's response.
  */
 
@@ -24,6 +25,19 @@ const MAX = 1000;
 const FIELD_ID = 'exit-justification';
 
 const attemptText = (attempt) => `${attempt.season} ${attempt.academicYear}: ${attempt.grade}`;
+const termText = (term) => `${term.season} ${term.year}`;
+
+// The placement check in one sentence, for the alert above the explanation.
+function placementText(code, placement) {
+  const offered = placement.terms.filter((term) => term.offered);
+  const missing = placement.missingSeasons.length
+    ? ` No upcoming ${placement.missingSeasons.join(' or ')} term is set up yet.`
+    : '';
+  if (offered.length === 0) {
+    return `${code} is not offered in any of the next terms, so it cannot be repeated there.${missing}`;
+  }
+  return `${code} is offered in ${offered.map(termText).join(', ')}. Explain why no valid placement remains there, for example the student graduates before it or the credit-hour allowance is full.${missing}`;
+}
 
 export default function ExitExamPage() {
   const { studentId } = useParams();
@@ -199,8 +213,17 @@ export default function ExitExamPage() {
                       {course.courseCode} · {course.courseName}
                     </dd>
                     <dt>Offered in</dt>
-                    <dd>{course.offeringSeason.join(', ') || 'No season'}</dd>
+                    <dd>{course.offeringSeason.join(', ') || 'Any season'}</dd>
+                    {data.placement?.terms.map((term) => (
+                      <PlacementRow key={term.id} term={term} />
+                    ))}
                   </dl>
+                  {data.placement && (
+                    <div className={`alert ${data.placement.offeredInNextTerms ? 'warn' : 'info'}`} role="status">
+                      <i className={`ic ${data.placement.offeredInNextTerms ? 'ic-warn' : 'ic-cal'} lg`} aria-hidden="true" />
+                      <span>{placementText(course.courseCode, data.placement)}</span>
+                    </div>
+                  )}
                   <Field
                     id={FIELD_ID}
                     label="Why it cannot be placed in the next Winter, Spring or Summer term"
@@ -265,5 +288,17 @@ export default function ExitExamPage() {
 
       <Toast message={toast} onClose={closeToast} />
     </Shell>
+  );
+}
+
+// One of the next Winter, Spring and Summer terms, and whether the course is offered in it.
+function PlacementRow({ term }) {
+  return (
+    <>
+      <dt>{termText(term)}</dt>
+      <dd>
+        <span className={`chip ${term.offered ? 'amber' : ''}`.trim()}>{term.offered ? 'Offered' : 'Not offered'}</span>
+      </dd>
+    </>
   );
 }
