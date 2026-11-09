@@ -17,6 +17,8 @@
 
 const mongoose = require("mongoose");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+const AcademicTerm = require("../models/AcademicTerm");
 const User = require("../models/User");
 const Course = require("../models/Course");
 const Review = require("../services/RequestReviewService");
@@ -44,13 +46,13 @@ const COURSE_FIELDS = "courseCode courseName creditHours offeringSeason";
 
 function populateRequest(query) {
   return query
-    .populate({ path: "student", model: User, select: Review.PERSON_FIELDS })
+    .populate({ path: "student", model: User, select: `${Review.PERSON_FIELDS} advisingReason assignedAdvisor` })
     .populate({ path: "course", model: Course, select: COURSE_FIELDS })
     .populate({ path: "requestedBy", model: User, select: "fullName gucEmail" })
     .populate({ path: "respondedBy", model: User, select: "fullName gucEmail" });
 }
 
-// One request as the Coordinator's list shows it.
+// One request as the Coordinator's list and details page show it.
 function requestRow(request) {
   return {
     id: request._id,
@@ -127,7 +129,7 @@ async function createRequest(req, res) {
   });
 }
 
-// GET /api/mandatoryCourseRemovalRequests — req 65,66,67,68 — Coordinator list/search/filter.
+// GET /api/mandatoryCourseRemovalRequests — req 65,66,67 — Coordinator list/search/filter.
 // req 65: every removal request, newest first. data: { requests, total, filtered }.
 // Query (all optional, combined with AND):
 //   search        student ID, course code, or the requesting Advisor's name or GUC email (req 66)
@@ -165,6 +167,53 @@ async function listRequests(req, res) {
   res.json({ success: true, data: { requests: rows, total, filtered: rows.length }, error: null });
 }
 
+// The student's schedules that are not processed yet and still hold the course: what an approval changes.
+async function unprocessedSchedulesWith(studentId, courseId) {
+  const schedules = await AdvisingStudentSchedule.find({
+    student: studentId,
+    status: { $ne: "Processed" },
+    "courses.course": courseId,
+  })
+    .select("academicTerm status")
+    .populate({ path: "academicTerm", model: AcademicTerm, select: "year season" })
+    .lean();
+  return schedules.map((schedule) => ({
+    id: schedule._id,
+    status: schedule.status,
+    academicTerm: schedule.academicTerm ? `${schedule.academicTerm.season} ${schedule.academicTerm.year}` : null,
+  }));
+}
+
+// GET /api/mandatoryCourseRemovalRequests/:id — req 68 — Open one request from the search/filter results.
+// Adds the student's advising details and, while Pending, the unprocessed schedules an approval would change.
+async function getRequest(req, res) {
+  Review.requireObjectId(req.params.id, "request id");
+  const request = await populateRequest(MandatoryCourseRemovalRequest.findById(req.params.id)).lean();
+  if (!request) throw Review.httpError(404, "Mandatory-course removal request not found");
+  if (!request.student || !request.course) {
+    throw Review.httpError(409, "This request points at a student or course that no longer exists");
+  }
+
+  const assignedAdvisor = request.student.assignedAdvisor
+    ? await User.findById(request.student.assignedAdvisor).select("fullName gucEmail").lean()
+    : null;
+  const affectedSchedules =
+    request.status === "Pending" ? await unprocessedSchedulesWith(request.student._id, request.course._id) : [];
+
+  res.json({
+    success: true,
+    data: {
+      ...requestRow(request),
+      studentAdvising: {
+        advisingReason: request.student.advisingReason || null,
+        assignedAdvisor: Review.person(assignedAdvisor),
+      },
+      affectedSchedules,
+    },
+    error: null,
+  });
+}
+
 // POST /api/mandatoryCourseRemovalRequests/:id/decide — req 69 — Approve removes the course from the mandatory list + any unprocessed draft.
 async function decideRequest(req, res) {
   // TODO: implement — see comment above
@@ -174,5 +223,6 @@ async function decideRequest(req, res) {
 module.exports = {
   createRequest,
   listRequests,
+  getRequest,
   decideRequest,
 };

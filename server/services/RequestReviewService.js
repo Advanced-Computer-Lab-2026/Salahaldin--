@@ -4,7 +4,8 @@
  * Shared rules for the Coordinator's review lists of advising requests,
  * starting with mandatory-course removal requests (req 65, 66).
  *
- * - readText / readChoice / readObjectId: read one query parameter safely.
+ * - readText / readChoice / readObjectId: read one query parameter safely;
+ *   requireObjectId: check an :id route parameter (req 68).
  * - submittedRange: turn ?submittedFrom=YYYY-MM-DD&submittedTo=YYYY-MM-DD
  *   into a Mongo date range. Days are calendar days in Africa/Cairo (THEME.md
  *   copy rules), and both ends are inclusive (req 67).
@@ -49,6 +50,12 @@ function readChoice(query, name, allowed) {
 function readObjectId(query, name) {
   const value = readText(query, name);
   if (value && !mongoose.isObjectIdOrHexString(value)) throw httpError(400, `Invalid ${name}`);
+  return value;
+}
+
+// A route parameter that must be an id; 400 otherwise, so a typo never reaches the database.
+function requireObjectId(value, label) {
+  if (typeof value !== "string" || !mongoose.isObjectIdOrHexString(value)) throw httpError(400, `Invalid ${label}`);
   return value;
 }
 
@@ -151,6 +158,7 @@ module.exports = {
   readText,
   readChoice,
   readObjectId,
+  requireObjectId,
   submittedRange,
   cairoMidnight,
   matchingUserIds,
