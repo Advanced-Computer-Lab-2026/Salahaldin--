@@ -19972,6 +19972,7 @@
                       "pm.test('The one failed course is CSEN 503', () => { pm.expect(d.failedCourses).to.have.lengthOf(1); pm.expect(d.failedCourses[0].courseCode).to.eql('CSEN 503'); pm.expect(d.failedCourses[0].attempts.length).to.be.above(0); });",
                       "pm.test('No request yet', () => pm.expect(d.requests).to.eql([]));",
                       "pm.collectionVariables.set('eeCourseId', d.failedCourses[0].id);",
+                      "pm.test('Placement check: the next Winter, Spring and Summer terms', () => { const p = d.placement; pm.expect(p.terms.map((t) => t.season).sort()).to.eql(['Spring', 'Summer', 'Winter']); p.terms.forEach((t) => pm.expect(t.offered).to.eql(t.season === 'Winter')); pm.expect(p.offeredInNextTerms).to.eql(true); pm.expect(p.missingSeasons).to.eql([]); });",
                       "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
                     ]
                   }
@@ -19991,7 +19992,7 @@
                     "{{eeStudentId}}"
                   ]
                 },
-                "description": "Sets eeCourseId. Run on a fresh seed."
+                "description": "Sets eeCourseId. CSEN 503 is offered in Winter only, so of the next three terms only the Winter one offers it. Run on a fresh seed."
               }
             },
             {
@@ -20005,6 +20006,7 @@
                       "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                       "const d = pm.response.json().data;",
                       "pm.test('Not eligible, with the reason', () => { pm.expect(d.eligible).to.eql(false); pm.expect(d.reason).to.include('no remaining failed course'); });",
+                      "pm.test('No placement check without exactly one failed course', () => pm.expect(d.placement).to.eql(null));",
                       "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
                     ]
                   }
