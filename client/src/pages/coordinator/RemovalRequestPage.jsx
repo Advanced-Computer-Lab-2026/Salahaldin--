@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import DecisionPanel from '../../components/requests/DecisionPanel.jsx';
 import { DecisionResult, LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
 import { removalRequestsApi } from '../../services/requestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
@@ -11,6 +13,9 @@ import { formatDateTime } from '../../utils/formatDate.js';
 /*
  * One mandatory-course removal request, opened from the Requests inbox search or filter results (req 68):
  * the course, the advisor's reason, the student, and the Coordinator's decision once there is one.
+ * While it is Pending, the Coordinator approves or rejects it with a response note (req 69).
+ * Approval takes the course off the mandatory list and out of every unprocessed schedule;
+ * rejection leaves it mandatory.
  */
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -19,6 +24,8 @@ export default function RemovalRequestPage() {
   const { requestId } = useParams();
   const [view, setView] = useState({ status: 'loading', data: null, error: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const [toast, setToast] = useState('');
+  const [notice, setNotice] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   // Opened from the inbox: Back goes back in history, so the inbox keeps its search and filters.
@@ -37,9 +44,45 @@ export default function RemovalRequestPage() {
     return () => controller.abort();
   }, [requestId, reloadKey]);
 
+  useEffect(() => setNotice(''), [requestId]);
+
   const request = view.data;
   const courseCode = request?.course?.courseCode || 'the course';
   const schedules = request?.affectedSchedules || [];
+  const closeToast = useCallback(() => setToast(''), []);
+
+  const decide = async (decision, responseNote) => {
+    let result;
+    try {
+      result = await removalRequestsApi.decide(requestId, { decision, responseNote });
+    } catch (err) {
+      // Another coordinator decided it first: show their decision instead of the form.
+      if (err.status === 409) {
+        setNotice(err.message);
+        setReloadKey((k) => k + 1);
+      }
+      throw err;
+    }
+    setView({ status: 'ready', data: { ...request, ...result, affectedSchedules: [] }, error: null });
+    setToast(
+      decision === 'Approved'
+        ? `Approved. ${result.course?.courseCode} is no longer mandatory${
+            result.removedFromSchedules
+              ? ` and was removed from ${plural(result.removedFromSchedules, 'unprocessed schedule', 'unprocessed schedules')}`
+              : ''
+          }.`
+        : `Rejected. ${result.course?.courseCode} stays mandatory.`
+    );
+  };
+
+  const approveConsequence =
+    `${courseCode} will be taken off ${request?.student?.fullName || 'the student'}'s mandatory list` +
+    (schedules.length
+      ? ` and removed from ${plural(schedules.length, 'unprocessed schedule', 'unprocessed schedules')} (${schedules
+          .map((s) => `${s.academicTerm}, ${s.status}`)
+          .join('; ')}).`
+      : '. No unprocessed schedule holds it right now.') +
+    ' This cannot be undone.';
 
   return (
     <Shell
@@ -124,23 +167,50 @@ export default function RemovalRequestPage() {
             </Window>
           </div>
 
-          {request.status === 'Pending' ? (
-            <div className="alert info" role="status">
-              <i className="ic ic-cal lg" aria-hidden="true" />
-              <span>
-                {schedules.length
-                  ? `${courseCode} is in ${plural(schedules.length, 'unprocessed schedule', 'unprocessed schedules')} of this student: ${schedules
-                      .map((s) => `${s.academicTerm} (${s.status})`)
-                      .join(', ')}.`
-                  : `No unprocessed schedule of this student holds ${courseCode} right now.`}{' '}
-                This request is waiting for a coordinator decision.
-              </span>
+          {notice && (
+            <div className="alert warn" role="status">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <span>{notice}</span>
             </div>
+          )}
+
+          {request.status === 'Pending' ? (
+            <>
+              <div className="alert info" role="status">
+                <i className="ic ic-cal lg" aria-hidden="true" />
+                <span>
+                  {schedules.length
+                    ? `If you approve, ${courseCode} is removed from: ${schedules
+                        .map((s) => `${s.academicTerm} (${s.status})`)
+                        .join(', ')}.`
+                    : `No unprocessed schedule of this student holds ${courseCode} right now.`}{' '}
+                  Processed schedules are never changed.
+                </span>
+              </div>
+              <DecisionPanel
+                idPrefix="removal"
+                intro="Approve to take the course off the mandatory list. Reject to keep it mandatory."
+                noteHelp="Required. Saved with your decision."
+                options={[
+                  {
+                    value: 'Rejected',
+                    label: 'Reject',
+                    tone: 'dan',
+                    icon: 'x',
+                    consequence: `${courseCode} stays mandatory for ${request.student.fullName}. This cannot be undone.`
+                  },
+                  { value: 'Approved', label: 'Approve', tone: 'ok', icon: 'check', consequence: approveConsequence }
+                ]}
+                onDecide={decide}
+              />
+            </>
           ) : (
             <DecisionResult item={request} />
           )}
         </>
       )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }
