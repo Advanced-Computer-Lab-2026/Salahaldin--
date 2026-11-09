@@ -47,3 +47,27 @@ export function normalizeDraft(data) {
 export function keepTerm(current, next) {
   return { ...next, term: next.term || current?.term || null, termId: next.termId || current?.termId || '' };
 }
+export function normalizeEligible(data) {
+  return (Array.isArray(data?.courses) ? data.courses : []).map((item) => {
+    const course = item.course && typeof item.course === 'object' ? item.course : {};
+    return {
+      id: idOf(course),
+      code: course.courseCode || 'Unknown course',
+      name: course.courseName || '',
+      hours: Number.isFinite(course.creditHours) ? course.creditHours : null,
+      prerequisites: (Array.isArray(course.prerequisites) ? course.prerequisites : []).map((pre) => pre?.courseCode).filter(Boolean)
+    };
+  });
+}
+
+export function normalizeHours(data) {
+  const number = (value) => (Number.isFinite(value) ? value : 0);
+  return {
+    selected: number(data?.selectedCreditHours),
+    allowed: number(data?.allowedCreditHours),
+    extra: number(data?.extraCreditHours),
+    remaining: number(data?.remainingCreditHours),
+    maximum: number(data?.maximumCreditHours),
+    rule: data?.allowanceRule || ''
+  };
+}
