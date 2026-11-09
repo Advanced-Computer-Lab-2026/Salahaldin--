@@ -532,6 +532,34 @@
     {
       "key": "ehEmptyAdvisorEmail",
       "value": "nour.hassan.test@guc.edu.eg"
+    },
+    {
+      "key": "eeAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "eeStudentId",
+      "value": ""
+    },
+    {
+      "key": "eeNoneId",
+      "value": ""
+    },
+    {
+      "key": "eeManyId",
+      "value": ""
+    },
+    {
+      "key": "eeCourseId",
+      "value": ""
+    },
+    {
+      "key": "eeRequestId",
+      "value": ""
+    },
+    {
+      "key": "eeLongText",
+      "value": ""
     }
   ],
   "item": [
@@ -19721,6 +19749,941 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exitExamRequests",
+      "description": "Exit-exam requests. Req 108: an Advisor requests an exit exam for an assigned advising student with exactly one remaining failed course. Run on a fresh seed.",
+      "item": [
+        {
+          "name": "Request an exit exam (req 108)",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Laila Mansour (seed), to look up student ids.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Find Ahmed Samir (one failed course)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '52-10303');",
+                      "pm.test('Found 52-10303', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('eeStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=52-10303",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10303"
+                    }
+                  ]
+                },
+                "description": "Sets eeStudentId."
+              }
+            },
+            {
+              "name": "Find Nada Khaled (no failed course)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '54-10404');",
+                      "pm.test('Found 54-10404', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('eeNoneId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=54-10404",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "54-10404"
+                    }
+                  ]
+                },
+                "description": "Sets eeNoneId."
+              }
+            },
+            {
+              "name": "Find Omar Tamer (three failed courses)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '51-10505');",
+                      "pm.test('Found 51-10505', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('eeManyId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=51-10505",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "51-10505"
+                    }
+                  ]
+                },
+                "description": "Sets eeManyId."
+              }
+            },
+            {
+              "name": "Login as Karim Fawzy (Ahmed's advisor)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy is the assigned advisor of Ahmed Samir and Nada Khaled (seed password: usms1234).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eeAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Eligible: exactly one failed course (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Eligible', () => { pm.expect(d.eligible).to.eql(true); pm.expect(d.reason).to.eql(null); pm.expect(d.isAssignedAdvisor).to.eql(true); });",
+                      "pm.test('The one failed course is CSEN 503', () => { pm.expect(d.failedCourses).to.have.lengthOf(1); pm.expect(d.failedCourses[0].courseCode).to.eql('CSEN 503'); pm.expect(d.failedCourses[0].attempts.length).to.be.above(0); });",
+                      "pm.test('No request yet', () => pm.expect(d.requests).to.eql([]));",
+                      "pm.collectionVariables.set('eeCourseId', d.failedCourses[0].id);",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests/eligibility/{{eeStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests",
+                    "eligibility",
+                    "{{eeStudentId}}"
+                  ]
+                },
+                "description": "Sets eeCourseId. Run on a fresh seed."
+              }
+            },
+            {
+              "name": "Not eligible: no failed course (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Not eligible, with the reason', () => { pm.expect(d.eligible).to.eql(false); pm.expect(d.reason).to.include('no remaining failed course'); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests/eligibility/{{eeNoneId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests",
+                    "eligibility",
+                    "{{eeNoneId}}"
+                  ]
+                },
+                "description": "Nada Khaled passed everything."
+              }
+            },
+            {
+              "name": "Eligibility with a bad id -> 400 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"student id\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests/eligibility/nope",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests",
+                    "eligibility",
+                    "nope"
+                  ]
+                },
+                "description": "Not an id."
+              }
+            },
+            {
+              "name": "Eligibility for an unknown student -> 404 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"not found\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests/eligibility/6af214d7a4e2b09d3342e9b8",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests",
+                    "eligibility",
+                    "6af214d7a4e2b09d3342e9b8"
+                  ]
+                },
+                "description": "A valid id that is no advising student."
+              }
+            },
+            {
+              "name": "Explanation too short -> 400 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"at least 20\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "At least 20 characters after trimming.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"   Not offered.   \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Explanation too long -> 400 (req 108)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('eeLongText', 'x'.repeat(1001));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"at most 1000\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "At most 1000 characters.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"{{eeLongText}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Bad course id -> 400 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"course id\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "Not an id.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"nope\",\n  \"justification\": \"  CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Not the failed course -> 400 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"CSEN 503\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "The request must name the student's one remaining failed course.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"6af214d7a4e2b09d3342e9b8\",\n  \"justification\": \"  CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Student with no failed course -> 409 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"no remaining failed course\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "Nada Khaled has nothing to replace.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeNoneId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"  CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Not the assigned advisor -> 403 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"assigned advisor\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "Omar Tamer's advisor is Mona Saleh, not Karim Fawzy.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeManyId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"  CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Request an exit exam (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Pending, for CSEN 503', () => { pm.expect(d.status).to.eql('Pending'); pm.expect(d.course.courseCode).to.eql('CSEN 503'); });",
+                      "pm.test('Explanation trimmed and kept', () => pm.expect(d.justification).to.eql('CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.'));",
+                      "pm.test('Sent by Karim Fawzy, not decided yet', () => { pm.expect(d.advisor.fullName).to.eql('Karim Fawzy'); pm.expect(d.responseNote).to.eql(null); pm.expect(d.respondedBy).to.eql(null); });",
+                      "pm.collectionVariables.set('eeRequestId', d.id);",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "Names the course and explains why it cannot be placed in the next Winter, Spring or Summer term.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"  CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Second request while Pending -> 409 (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"already waiting\"));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "One live request per student.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"  CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Eligibility now shows the request (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Not eligible while Pending', () => { pm.expect(d.eligible).to.eql(false); pm.expect(d.reason).to.include('already waiting'); });",
+                      "pm.test('Lists the request', () => { pm.expect(d.requests).to.have.lengthOf(1); pm.expect(d.requests[0].id).to.eql(pm.collectionVariables.get('eeRequestId')); pm.expect(d.requests[0].status).to.eql('Pending'); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests/eligibility/{{eeStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests",
+                    "eligibility",
+                    "{{eeStudentId}}"
+                  ]
+                },
+                "description": "The Advisor follows the request's status here."
+              }
+            },
+            {
+              "name": "Login as another advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Nour Hassan, who is not Ahmed Samir's advisor.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Other advisor sees why they cannot request (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Not the assigned advisor', () => { pm.expect(d.isAssignedAdvisor).to.eql(false); pm.expect(d.eligible).to.eql(false); pm.expect(d.reason).to.include('Karim Fawzy'); });",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests/eligibility/{{eeStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests",
+                    "eligibility",
+                    "{{eeStudentId}}"
+                  ]
+                },
+                "description": "Read-only for other advisors."
+              }
+            },
+            {
+              "name": "Login as coordinator again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Laila Mansour.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Coordinator cannot request (req 108)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/exitExamRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "exitExamRequests"
+                  ]
+                },
+                "description": "Advisor only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"  CSEN 503 is offered only in Winter, and the student graduates after the next Spring and Summer.  \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Coordinator was notified (req 108, 120)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "const n = pm.response.json().data.find((x) => x.type === 'ExitExamActionRequired' && x.message.includes('Ahmed Samir') && x.message.includes('CSEN 503'));",
+                      "pm.test('Has the exit-exam notification', () => pm.expect(n).to.be.an('object'));",
+                      "pm.test('Unread', () => pm.expect(n.isRead).to.eql(false));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "Every Coordinator is told the request needs a decision."
+              }
             }
           ]
         }
