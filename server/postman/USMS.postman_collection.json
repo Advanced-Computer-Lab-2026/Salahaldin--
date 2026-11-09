@@ -520,6 +520,14 @@
     {
       "key": "rmCourseCode",
       "value": ""
+    },
+    {
+      "key": "thirdAdvisorEmail",
+      "value": ""
+    },
+    {
+      "key": "fourthAdvisorEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -1615,7 +1623,7 @@
                     "login"
                   ]
                 },
-                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+                "description": "Starts a session using otherAdvisorEmail and advisorPassword (seed password: usms1234)."
               }
             },
             {
@@ -18759,7 +18767,7 @@
                     }
                   ]
                 },
-                "description": "Sets rmStudentId. Run after a fresh seed: Nour Hassan is her assigned advisor."
+                "description": "Sets rmFirstStudentId. Run after a fresh seed: Karim Fawzy is Ahmed Samir's assigned advisor."
               }
             },
             {
@@ -18827,7 +18835,7 @@
                   ],
                   "query": []
                 },
-                "description": "Sets rmCourseId (CSEN 301) and rmPendingCourseId (MATH 301, seeded as pending)."
+                "description": "Sets rmFirstCourseId to CSEN 503, the seeded unattended mandatory course."
               }
             },
             {
@@ -19320,6 +19328,464 @@
                 },
                 "description": "Both of Mariam Adel's requests."
               }
+            }
+          ]
+        },
+        {
+          "name": "Req64 makeup eligibility edge cases",
+          "description": "Independent Req64 makeup eligibility scenarios. Uses seeded students and runs after the Req65/66 request-chain checks so it does not change their expected record.",
+          "item": [
+            {
+              "name": "Login as Advisor (Karim Fawzy)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{otherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session using thirdAdvisorEmail and advisorPassword (seed password: usms1234)."
+              },
+              "description": "Starts a session for the selected seeded advisor; password: usms1234."
+            },
+            {
+              "name": "Find Ahmed Samir for first-makeup eligibility",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '52-10303');",
+                      "pm.test('Seeded student 52-10303 is visible to assigned advisor', () => pm.expect(s).to.exist);",
+                      "if (s) pm.collectionVariables.set('rmFirstStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=52-10303",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10303"
+                    }
+                  ]
+                },
+                "description": "Sets rmManyFailsStudentId. Run after a fresh seed: Mona Saleh is Omar Tamer's assigned advisor."
+              }
+            },
+            {
+              "name": "Find Ahmed Samir mandatory candidate CSEN 503",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const candidate = d.candidates.find((c) => c.course.courseCode === 'CSEN 503');",
+                      "pm.test('CSEN 503 is a mandatory candidate', () => pm.expect(candidate).to.exist);",
+                      "if (candidate) pm.collectionVariables.set('rmFirstCourseId', candidate.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{rmFirstStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{rmFirstStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Sets rmManyFailsCourseId to CSEN 501, one of Omar Tamer's failed mandatory courses."
+              }
+            },
+            {
+              "name": "First makeup is eligible (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Saved as Pending', () => pm.expect(d.status).to.eql('Pending'));",
+                      "pm.test('First makeup request reason is kept', () => pm.expect(d.reason.toLowerCase()).to.include('first makeup'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmFirstStudentId}}\",\n  \"course\": \"{{rmFirstCourseId}}\",\n  \"reason\": \"Wrong designation (makeup eligibility): first makeup has not been attempted.\",\n  \"case\": \"makeup\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "Creates a Pending request; the course stays mandatory until a Coordinator approves it (req 69)."
+              },
+              "description": "A failed/unattended course with no first-makeup attempt is eligible for the universal first makeup."
+            },
+            {
+              "name": "Login as Advisor (Mona Saleh)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{thirdAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session using fourthAdvisorEmail and advisorPassword (seed password: usms1234)."
+              },
+              "description": "Starts a session for the selected seeded advisor; password: usms1234."
+            },
+            {
+              "name": "Find Omar Tamer for failed-course threshold",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '51-10505');",
+                      "pm.test('Seeded student 51-10505 is visible to assigned advisor', () => pm.expect(s).to.exist);",
+                      "if (s) pm.collectionVariables.set('rmManyFailsStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=51-10505",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "51-10505"
+                    }
+                  ]
+                },
+                "description": "Sets rmExhaustedStudentId. Run after a fresh seed: Tarek Adel is Hassan Wael's assigned advisor."
+              }
+            },
+            {
+              "name": "Find Omar Tamer mandatory candidate CSEN 501",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const candidate = d.candidates.find((c) => c.course.courseCode === 'CSEN 501');",
+                      "pm.test('CSEN 501 is a mandatory candidate', () => pm.expect(candidate).to.exist);",
+                      "if (candidate) pm.collectionVariables.set('rmManyFailsCourseId', candidate.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{rmManyFailsStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{rmManyFailsStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Sets rmExhaustedCourseId to CSEN 602, which already has a Second Makeup attempt."
+              }
+            },
+            {
+              "name": "Second makeup rejected with more than two failed courses (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Second makeup is restricted to 1-2 failed courses', () => pm.expect(pm.response.json().error).to.include('not eligible for another makeup'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmManyFailsStudentId}}\",\n  \"course\": \"{{rmManyFailsCourseId}}\",\n  \"reason\": \"Wrong designation (makeup eligibility): test second makeup eligibility.\",\n  \"case\": \"makeup\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "Creates a Pending request; the course stays mandatory until a Coordinator approves it (req 69)."
+              },
+              "description": "Rejects a second/third makeup when the transcript does not meet Req64 eligibility."
+            },
+            {
+              "name": "Login as Advisor (Tarek Adel)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{fourthAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a session for the advisorEmail / advisorPassword variables (seed password: usms1234)."
+              },
+              "description": "Starts a session for the selected seeded advisor; password: usms1234."
+            },
+            {
+              "name": "Find Hassan Wael for exhausted makeup attempts",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '50-10707');",
+                      "pm.test('Seeded student 50-10707 is visible to assigned advisor', () => pm.expect(s).to.exist);",
+                      "if (s) pm.collectionVariables.set('rmExhaustedStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=50-10707",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-10707"
+                    }
+                  ]
+                },
+                "description": "Sets rmStudentId. Run after a fresh seed: Nour Hassan is her assigned advisor."
+              }
+            },
+            {
+              "name": "Find Hassan Wael mandatory candidate CSEN 602",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const candidate = d.candidates.find((c) => c.course.courseCode === 'CSEN 602');",
+                      "pm.test('CSEN 602 is a mandatory candidate', () => pm.expect(candidate).to.exist);",
+                      "if (candidate) pm.collectionVariables.set('rmExhaustedCourseId', candidate.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{rmExhaustedStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{rmExhaustedStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Sets rmCourseId (CSEN 301) and rmPendingCourseId (MATH 301, seeded as pending)."
+              }
+            },
+            {
+              "name": "Second makeup rejected after it was already attempted (req 64)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('A third makeup is not available', () => pm.expect(pm.response.json().error).to.include('not eligible for another makeup'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{rmExhaustedStudentId}}\",\n  \"course\": \"{{rmExhaustedCourseId}}\",\n  \"reason\": \"Wrong designation (makeup eligibility): test exhausted second makeup.\",\n  \"case\": \"makeup\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "Creates a Pending request; the course stays mandatory until a Coordinator approves it (req 69)."
+              },
+              "description": "Rejects a second/third makeup when the transcript does not meet Req64 eligibility."
             }
           ]
         }

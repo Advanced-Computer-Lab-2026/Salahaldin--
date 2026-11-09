@@ -32,6 +32,24 @@ function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
 }
 
+function eligibleForMakeup(courseResults, failedCourses) {
+  const attempts = courseResults.attempts;
+  const firstMakeup = attempts.find((attempt) => attempt.season === "First Makeup");
+  const hasSecondMakeup = attempts.some((attempt) => attempt.season === "Second Makeup");
+
+  // Every student is eligible for a first makeup. A second one is available
+  // only after a failed first makeup, only once, and only with 1-2 failed
+  // courses overall (unattended-only courses are not failed courses).
+  if (hasSecondMakeup) return false;
+  if (!firstMakeup) return true;
+  if (firstMakeup.passed) return false;
+
+  const failedCourseCount = failedCourses.filter(({ attempts: courseAttempts }) =>
+    courseAttempts.some((attempt) => attempt.grade !== "FA")
+  ).length;
+  return failedCourseCount >= 1 && failedCourseCount <= 2;
+}
+
 function idFrom(body, name) {
   const value = body?.[name];
   if (typeof value !== "string" || !mongoose.isObjectIdOrHexString(value)) fail(400, `A valid ${name} id is required`);
@@ -89,8 +107,12 @@ async function createRequest(req, res) {
   // Mandatory right now = failed or unattended and never passed (req 61), minus approved removals.
   const results = await AcademicRecordsService.readResults(student._id);
   const { failedCourses } = AcademicRecordsService.classifyResults(results);
-  if (!failedCourses.some((item) => String(item.course._id) === courseId)) {
+  const mandatoryCourse = failedCourses.find((item) => String(item.course._id) === courseId);
+  if (!mandatoryCourse) {
     fail(400, `${course.courseCode} is not a mandatory course for this student: it was never failed or unattended, or it is already passed`);
+  }
+  if (removalCase === "makeup" && !eligibleForMakeup(mandatoryCourse, failedCourses)) {
+    fail(400, `${course.courseCode} is not eligible for another makeup based on this student's recorded results and failed-course count`);
   }
   const existing = await MandatoryCourseRemovalRequest.find({ student: student._id, course: course._id, status: { $in: ["Pending", "Approved"] } })
     .select("status").lean();
