@@ -9,7 +9,7 @@ import './ReviewList.css';
 
 /*
  * A searchable, filterable list of requests (THEME.md 7.9, 7.10), used by the Coordinator's Requests inbox
- * (req 65 list, 66 search, 67 filter). The search and filters live in the URL (?search=&status=&advisor=
+ * (req 65 list, 66 search, 67 filter, 68 open a request from the results). The search and filters live in the URL (?search=&status=&advisor=
  * &submittedFrom=&submittedTo=), so a reload or Back shows the same results.
  * Searching and filtering happen on the server; this component only sends the query.
  *
@@ -22,7 +22,7 @@ import './ReviewList.css';
  *   statuses          the status filter's options
  *   showAdvisorFilter adds the Advisor filter
  *   searchLabel, searchPlaceholder, dateLabel
- *   columns
+ *   columns, onOpen(row), getRowLabel(row)   the whole row opens the request's details (req 68)
  *   emptyAll          { title, text } when nothing exists at all
  *   onRefresh()       optional, called when the Coordinator presses Refresh (the list itself reloads too)
  */
@@ -50,6 +50,8 @@ export default function ReviewList({
   searchPlaceholder,
   dateLabel = 'Submitted',
   columns,
+  onOpen,
+  getRowLabel,
   emptyAll,
   onRefresh
 }) {
@@ -342,6 +344,8 @@ export default function ReviewList({
               columns={columns}
               rows={view.rows}
               getRowKey={(row) => row.id}
+              onRowClick={onOpen}
+              getRowLabel={getRowLabel}
               loading={view.status === 'refreshing'}
               emptyTitle={nothingAtAll ? emptyAll.title : 'No matches'}
               emptyMessage={

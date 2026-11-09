@@ -10,7 +10,8 @@ function toQuery(params = {}) {
   return text ? `?${text}` : '';
 }
 
-// req 65: mandatory-course removal requests (Coordinator).
+// req 65-68: mandatory-course removal requests (Coordinator).
 export const removalRequestsApi = {
-  list: (params, options) => api.get(`/mandatoryCourseRemovalRequests${toQuery(params)}`, options)
+  list: (params, options) => api.get(`/mandatoryCourseRemovalRequests${toQuery(params)}`, options),
+  detail: (id, options) => api.get(`/mandatoryCourseRemovalRequests/${id}`, options)
 };
