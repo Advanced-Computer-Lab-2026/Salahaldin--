@@ -12,6 +12,9 @@
  * - matchingUserIds / matchingCourseIds: the ids a free-text search matches,
  *   so a list can be searched by student ID, advisor name or GUC email and
  *   course code without loading every document first (req 66).
+ * - readDecision: validate a decision body ({ decision, responseNote }) (req 69).
+ * - decideOnce: write a decision only while the document is still waiting,
+ *   in one atomic update, so two Coordinators can never both decide it (req 69).
  * - person / courseSummary: the fields every review list shows for a
  *   student, an advisor and a course.
  */
@@ -20,7 +23,35 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const Course = require("../models/Course");
 
+const NOTE_MAX = 1000;
 const TIME_ZONE = "Africa/Cairo";
+
+// { decision, responseNote } from the request body, validated.
+function readDecision(body, allowed) {
+  const { decision, responseNote } = body || {};
+  if (!allowed.includes(decision)) throw httpError(400, `decision must be one of: ${allowed.join(", ")}`);
+  if (typeof responseNote !== "string" || !responseNote.trim()) {
+    throw httpError(400, "Write a response note that explains the decision");
+  }
+  const note = responseNote.trim();
+  if (note.length > NOTE_MAX) throw httpError(400, `The response note must be at most ${NOTE_MAX} characters`);
+  return { decision, responseNote: note };
+}
+
+// Applies `update` only if the document still has `waitingStatus`. Returns the updated document.
+// 404 when it does not exist, 409 when someone already decided it.
+async function decideOnce(Model, id, waitingStatus, update, label, options = {}) {
+  requireObjectId(id, `${label} id`);
+  const updated = await Model.findOneAndUpdate({ _id: id, status: waitingStatus }, update, {
+    new: true,
+    runValidators: true,
+    ...options,
+  });
+  if (updated) return updated;
+  const existing = await Model.findById(id).select("status").lean();
+  if (!existing) throw httpError(404, `${label} not found`);
+  throw httpError(409, `This ${label.toLowerCase()} was already decided (status: ${existing.status})`);
+}
 
 // The person fields every review list shows.
 const PERSON_FIELDS = "fullName gucEmail studentId role major currentSemester";
@@ -163,6 +194,8 @@ module.exports = {
   cairoMidnight,
   matchingUserIds,
   matchingCourseIds,
+  readDecision,
+  decideOnce,
   PERSON_FIELDS,
   person,
   courseSummary,

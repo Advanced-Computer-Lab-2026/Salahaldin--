@@ -42,6 +42,7 @@ function idFrom(body, name) {
 }
 
 const STATUSES = ["Pending", "Approved", "Rejected"];
+const DECISIONS = ["Approved", "Rejected"];
 const COURSE_FIELDS = "courseCode courseName creditHours offeringSeason";
 
 function populateRequest(query) {
@@ -215,9 +216,47 @@ async function getRequest(req, res) {
 }
 
 // POST /api/mandatoryCourseRemovalRequests/:id/decide — req 69 — Approve removes the course from the mandatory list + any unprocessed draft.
+// Body: { decision: "Approved" | "Rejected", responseNote }.
+// Approved: the request's Approved status is what takes the course off the student's mandatory
+// list (GET /api/transcripts/:studentId/mandatory-candidates reads it), and the course is pulled
+// from every schedule of the student that is not Processed. Rejected: nothing else changes, so the
+// course stays mandatory. Both happen in one transaction; a request can be decided only once.
 async function decideRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { decision, responseNote } = Review.readDecision(req.body, DECISIONS);
+
+  let removedFrom = 0;
+  let decided;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      removedFrom = 0;
+      decided = await Review.decideOnce(
+        MandatoryCourseRemovalRequest,
+        req.params.id,
+        "Pending",
+        { $set: { status: decision, responseNote, respondedBy: req.user._id, respondedAt: new Date() } },
+        "Mandatory-course removal request",
+        { session }
+      );
+      if (decision === "Approved") {
+        const result = await AdvisingStudentSchedule.updateMany(
+          { student: decided.student, status: { $ne: "Processed" }, "courses.course": decided.course },
+          { $pull: { courses: { course: decided.course } } },
+          { session }
+        );
+        removedFrom = result.modifiedCount;
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  const request = await populateRequest(MandatoryCourseRemovalRequest.findById(decided._id)).lean();
+  res.json({
+    success: true,
+    data: { ...requestRow(request), removedFromSchedules: removedFrom },
+    error: null,
+  });
 }
 
 module.exports = {
