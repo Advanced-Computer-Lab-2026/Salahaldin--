@@ -37,8 +37,10 @@ function requestRow(request) {
 }
 
 // GET /api/exitExamRequests/eligibility/:studentId — req 108 — Can this Advisor request an exit exam for the student?
-// Returns the student's remaining failed courses, every exit-exam request already sent for them, and whether a
-// new request is possible right now (with the reason when it is not), so the form never offers an impossible request.
+// Returns the student's remaining failed courses, every exit-exam request already sent for them, whether a new
+// request is possible right now (with the reason when it is not), and, when there is exactly one failed course, the
+// placement check: is it offered in the next Winter, Spring or Summer term? So the form never offers an impossible
+// request and the Advisor sees what the explanation has to answer.
 async function getEligibility(req, res) {
   const result = await ExitExamService.checkEligibility(req.params.studentId, req.user._id);
   res.json({
@@ -62,6 +64,7 @@ async function getEligibility(req, res) {
         })),
       })),
       requests: result.requests.map(requestRow),
+      placement: result.placement,
     },
     error: null,
   });
