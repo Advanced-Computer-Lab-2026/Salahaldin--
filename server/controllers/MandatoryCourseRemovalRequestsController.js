@@ -39,6 +39,7 @@ function idFrom(body, name) {
   return value;
 }
 
+const STATUSES = ["Pending", "Approved", "Rejected"];
 const COURSE_FIELDS = "courseCode courseName creditHours offeringSeason";
 
 function populateRequest(query) {
@@ -128,12 +129,21 @@ async function createRequest(req, res) {
 
 // GET /api/mandatoryCourseRemovalRequests — req 65,66,67,68 — Coordinator list/search/filter.
 // req 65: every removal request, newest first. data: { requests, total, filtered }.
-// Query (optional):
-//   search   student ID, course code, or the requesting Advisor's name or GUC email (req 66)
+// Query (all optional, combined with AND):
+//   search        student ID, course code, or the requesting Advisor's name or GUC email (req 66)
+//   advisor       the requesting Advisor's user id (req 67)
+//   status        Pending | Approved | Rejected (req 67)
+//   submittedFrom, submittedTo   YYYY-MM-DD, inclusive, Cairo calendar days (req 67)
 async function listRequests(req, res) {
   const search = Review.readText(req.query, "search");
+  const advisor = Review.readObjectId(req.query, "advisor");
+  const status = Review.readChoice(req.query, "status", STATUSES);
+  const submitted = Review.submittedRange(req.query);
 
   const filter = {};
+  if (advisor) filter.requestedBy = new mongoose.Types.ObjectId(advisor);
+  if (status) filter.status = status;
+  if (submitted) filter.createdAt = submitted;
   if (search) {
     const [studentIds, advisorIds, courseIds] = await Promise.all([
       Review.matchingUserIds(search, ["AdvisingStudent"], ["studentId"]),
