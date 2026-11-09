@@ -26,6 +26,7 @@ import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
+import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
@@ -315,6 +316,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <GraduationPlanPage />
+          </RequireRole>
+        }
+      />
+      {/* req 108: the Advisor requests an exit exam for a student's one remaining failed course */}
+      <Route
+        path="/advisor/students/:studentId/exit-exam"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ExitExamPage />
           </RequireRole>
         }
       />
