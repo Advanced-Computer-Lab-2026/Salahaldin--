@@ -12,7 +12,8 @@ const TABS = {
   history: { label: 'History', icon: 'book', path: '/history' },
   transcript: { label: 'Transcript', icon: 'file', path: '/transcript' },
   preferences: { label: 'Preferences', icon: 'list', path: '/preferences' },
-  plan: { label: 'Graduation plan', icon: 'clock', path: '/graduation-plan' }
+  plan: { label: 'Graduation plan', icon: 'clock', path: '/graduation-plan' },
+  exam: { label: 'Exit exam', icon: 'file', path: '/exit-exam' }
 };
 
 const ADVISING_PAGES = ['history', 'transcript', 'preferences'];
@@ -20,8 +21,8 @@ const ADVISING_PAGES = ['history', 'transcript', 'preferences'];
 function tabsFor(roleKey, id, isAdvising) {
   if (roleKey === 'advisor') {
     const base = `/advisor/students/${id}`;
-    // req 103: only the Advisor creates graduation plans.
-    return ['advising', 'builder', 'schedule', ...ADVISING_PAGES, 'plan'].map((key) => ({
+    // req 103: only the Advisor creates graduation plans. req 108: only the Advisor requests exit exams.
+    return ['advising', 'builder', 'schedule', ...ADVISING_PAGES, 'plan', 'exam'].map((key) => ({
       key,
       to: key === 'advising' ? base : `${base}${TABS[key].path}`
     }));
