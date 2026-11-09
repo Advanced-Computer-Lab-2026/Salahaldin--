@@ -14,9 +14,10 @@
  *   - Staff: 1 Administrator, 1 Coordinator, 8 Advisors (5 active in the
  *     advising system, 2 never added for req 11, 1 removed for req 12 whose
  *     past actions stay in the activity history).
- *   - 10 Advising Students (the Evaluation DB tab), one in EACH advising
+ *   - 11 Advising Students (the Evaluation DB tab), one in EACH advising
  *     workflow status (req 6), with transcripts, failed/unattended courses,
- *     probation cases, one deactivated account and one with no advisor yet.
+ *     probation cases, one deactivated account and one with no advisor yet,
+ *     plus Tamer Hossam (S11), eligible for an exit exam (req 108).
  *   - 18 Normal Students: 17 placed in standard schedule groups (one of them
  *     deactivated) and one with no group yet.
  *   - Two accounts with REAL inboxes, for the emails of req 2 (password-reset OTP) and req 11/13
@@ -296,6 +297,10 @@ const ADVISING = [
   { key: "S8", studentId: "50-10808", fullName: "Salma Yasser", major: "CS", sem: 9, gpa: 3.2, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A4", active: true, fails: { "CSEN 701": "F>F", "CSEN 703": "F>D", "CSEN 704": "F>D", "CSEN 604": "F>F" }, status: "Ready to Process" },
   { key: "S9", studentId: "49-10909", fullName: "Karim Nabil", major: "DMET", sem: 9, gpa: 1.9, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A5", active: true, fails: { "PHYST 301": "F>D", "ELCT 301": "F>S", "MATH 301": "F>D" }, status: "Processed" },
   { key: "S10", studentId: "53-11010", fullName: "Layla Mahmoud", major: "CS", sem: 3, gpa: 3.4, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A5", active: true, fails: { "DE 202": "FA" }, status: "Reopened" },
+  // req 108: eligible for an exit exam. Karim Fawzy's student, close to graduating, with exactly ONE remaining
+  // failed course: CSEN 603 (Spring only, no prerequisites, so failing it blocks nothing else). No exit-exam request
+  // and no schedule yet, so Karim can request one from the student's Exit exam tab.
+  { key: "S11", studentId: "50-11111", fullName: "Tamer Hossam", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Transfer", advisor: "A2", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
 ];
 
 const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
