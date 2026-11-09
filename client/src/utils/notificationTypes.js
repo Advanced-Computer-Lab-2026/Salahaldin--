@@ -1,0 +1,74 @@
+// What each notification type means on the Alerts page (req 5, and the student events of req 117): a readable
+// label, the category it is filtered under, and the page it opens. `type` is the trigger event the server stores
+// (Notification.type, e.g. "ScheduleReadyForReview"). Unknown types still show, under "Other", with no link.
+//
+// Student categories follow the requirement: group swaps, advising schedule review and slot-change decisions,
+// schedule processing or reopening, extra hours, payments, deferred charges and refunds, graduation-plan decisions
+// and exit-exam decisions. Links only point at pages that exist; add one here when its page is built.
+
+export const CATEGORIES = {
+  swap: 'Swaps',
+  schedule: 'Schedule',
+  slot: 'Slot changes',
+  money: 'Extra hours & payments',
+  plan: 'Graduation plan',
+  exam: 'Exit exam',
+  requests: 'Requests',
+  other: 'Other'
+};
+
+// A student's own schedule page: normal and advising students each have one.
+const mySchedule = (roleKey) => (roleKey === 'normalStudent' ? '/student/schedule' : '/advising/schedule');
+
+const TYPES = {
+  // Normal students: group-based whole-schedule swaps.
+  SwapRequestAvailable: { label: 'Swap request open', category: 'swap', to: () => '/student/swap' },
+  SwapCompleted: { label: 'Swap completed', category: 'swap', to: () => '/student/swap' },
+  SwapExpired: { label: 'Swap expired', category: 'swap', to: () => '/student/swap' },
+  SwapWithdrawn: { label: 'Swap withdrawn', category: 'swap', to: () => '/student/swap' },
+
+  // Advising students: the schedule through review, processing and reopening.
+  ScheduleReadyForReview: { label: 'Schedule ready for review', category: 'schedule', to: mySchedule },
+  ScheduleProcessed: { label: 'Schedule processed', category: 'schedule', to: mySchedule },
+  ScheduleReopened: { label: 'Schedule reopened', category: 'schedule', to: mySchedule },
+
+  // A slot-change decision changes the schedule, so it opens the schedule (there is no request page yet).
+  SlotChangeDecision: { label: 'Slot-change decision', category: 'slot', to: mySchedule },
+
+  // Extra hours and their money.
+  ExtraHoursDecision: { label: 'Extra-hours decision', category: 'money', to: () => '/advising/wallet' },
+  PaymentReceived: { label: 'Payment received', category: 'money', to: () => '/advising/wallet' },
+  PaymentFailed: { label: 'Payment failed', category: 'money', to: () => '/advising/wallet' },
+  DeferredCharge: { label: 'Deferred charge', category: 'money', to: () => '/advising/wallet' },
+  Refund: { label: 'Refund', category: 'money', to: () => '/advising/wallet' },
+
+  // No student page for these yet (req 114, req 115).
+  GraduationPlanDecision: { label: 'Graduation-plan decision', category: 'plan' },
+  ExitExamDecision: { label: 'Exit-exam decision', category: 'exam' },
+
+  // Staff: work waiting for them.
+  SlotChangeSubmitted: { label: 'Slot-change request', category: 'requests', to: () => '/advisor/students' },
+  ExtraHoursActionRequired: { label: 'Extra-hours request', category: 'requests', to: () => '/coordinator/inbox' },
+  MandatoryRemovalActionRequired: { label: 'Mandatory-course removal request', category: 'requests', to: () => '/coordinator/inbox' },
+  ExitExamActionRequired: { label: 'Exit-exam request', category: 'requests', to: () => '/coordinator/inbox' },
+  GraduationPlanSubmitted: { label: 'Graduation plan submitted', category: 'requests' },
+  AdvisorAssigned: { label: 'New advising student', category: 'other', to: () => '/advisor/students' },
+  DeadlineReminder: { label: 'Deadline reminder', category: 'other', to: (roleKey) => (roleKey === 'advisor' ? '/advisor/students' : null) },
+  OfferingsMissing: { label: 'Offerings missing', category: 'other', to: () => '/admin/offerings' },
+  TermCreated: { label: 'Term created', category: 'other', to: () => '/admin/terms' }
+};
+
+// "ScheduleReadyForReview" -> "Schedule ready for review", for types not listed above.
+const fallbackLabel = (type = '') => {
+  const words = type.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+export function describeNotification(notification, roleKey) {
+  const known = TYPES[notification.type];
+  return {
+    label: known?.label || fallbackLabel(notification.type),
+    category: known?.category || 'other',
+    to: known?.to?.(roleKey) || null
+  };
+}

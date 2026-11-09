@@ -1,0 +1,19 @@
+.sbl-table .tr {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.sbl-table .tr > :last-child {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.sbl-open {
+  font: 400 10px/1.5 var(--px);
+  text-transform: uppercase;
+  color: var(--blue);
+}
+
+.tbl.sbl-table .tr .chip {
+  white-space: nowrap;
+}

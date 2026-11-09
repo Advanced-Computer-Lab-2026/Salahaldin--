@@ -315,10 +315,16 @@ export default function OfferingsPage() {
         title="Course offerings"
         subtitle="The courses taught in each term, with their slots and seats."
         actions={
-          <Link className="btn pri" to={termId ? `/admin/offerings/new?term=${termId}` : '/admin/offerings/new'}>
-            <i className="ic ic-plus" aria-hidden="true" />
-            New offering
-          </Link>
+          <>
+            <Link className="btn" to={termId ? `/admin/offerings/copy?term=${termId}` : '/admin/offerings/copy'}>
+              <i className="ic ic-file" aria-hidden="true" />
+              Copy from a previous term
+            </Link>
+            <Link className="btn pri" to={termId ? `/admin/offerings/new?term=${termId}` : '/admin/offerings/new'}>
+              <i className="ic ic-plus" aria-hidden="true" />
+              New offering
+            </Link>
+          </>
         }
       />
 

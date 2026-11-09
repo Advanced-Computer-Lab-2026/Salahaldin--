@@ -19,6 +19,10 @@ const User = require("../models/User");
 const WalletTransaction = require("../models/WalletTransaction");
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
+const Course = require("../models/Course");
+const AcademicRecordsService = require("../services/AcademicRecordsService");
+const CreditHoursService = require("../services/CreditHoursService");
+const BachelorProjectService = require("../services/BachelorProjectService");
 const EmailService = require("../services/EmailService");
 const {
   PENDING_REQUEST_TYPES,
@@ -311,6 +315,59 @@ async function getStudentDetail(req, res) {
     })),
   };
   res.json({ success: true, data: detail, error: null });
+}
+
+// GET /api/users/:id/advising-summary — req 59 — An advising student's advising reason, system-calculated
+// credit-hour allowance, schedule status and bachelor-project eligibility. All of it is computed on read.
+async function getAdvisingSummary(req, res) {
+  if (!req.user) throw httpError(401, "Not logged in");
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid student id");
+
+  const student = await User.findOne({ _id: id, role: { $in: STUDENT_ROLES } })
+    .select("fullName studentId role major currentSemester academicStanding gpa completedHours advisingReason updatedAt")
+    .lean();
+  if (!student) throw httpError(404, "Student not found");
+  if (student.role !== "AdvisingStudent") throw httpError(400, "This summary exists for advising students only");
+
+  const workflow = (await WorkflowStatusService.computeForStudents([student])).get(String(student._id));
+  const allowance = CreditHoursService.allowanceFor(student);
+
+  let bachelorProject = null;
+  if (MAJORS.includes(student.major)) {
+    const [catalogue, results] = await Promise.all([
+      Course.find({ facultyMajor: student.major }).select("courseCode courseName creditHours courseType recommendedSemester").lean(),
+      AcademicRecordsService.readResults(student._id),
+    ]);
+    bachelorProject = BachelorProjectService.checkEligibility({ major: student.major, catalogue, results });
+  }
+
+  res.json({
+    success: true,
+    data: {
+      student: {
+        id: student._id,
+        fullName: student.fullName,
+        studentId: student.studentId || null,
+        major: student.major || null,
+        currentSemester: student.currentSemester ?? null,
+        academicStanding: student.academicStanding || null,
+        gpa: student.gpa ?? null,
+        completedHours: student.completedHours ?? null,
+      },
+      advisingReason: student.advisingReason || null,
+      allowance,
+      workflow: {
+        status: workflow.status,
+        blockingStep: workflow.blockingStep,
+        academicTerm: workflow.academicTerm,
+        lastUpdate: workflow.lastUpdate,
+      },
+      // null when the student has no CS/DMET major yet (an undeclared major has no curriculum to check).
+      bachelorProject,
+    },
+    error: null,
+  });
 }
 
 // PATCH /api/users/:id/status — req 10 — Activate/deactivate a user (Administrator).
@@ -622,6 +679,7 @@ module.exports = {
   listAdvisors,
   listStaff,
   getStudentDetail,
+  getAdvisingSummary,
   setActiveStatus,
   lookupAdvisor,
   addAdvisor,
