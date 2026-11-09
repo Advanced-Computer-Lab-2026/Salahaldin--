@@ -22,7 +22,7 @@ async function createRequest(req, res) {
 
 // GET /api/extraHoursRequests — req 84,85,86 — Coordinator list/search/filter.
 async function listRequests(req, res) {
-  const { readRequests, findStudentIds } = require("../services/ExtraHoursRequestListService");
+  const { readRequests, findStudentIds, requestFilters } = require("../services/ExtraHoursRequestListService");
   // The existing Advisor route is restricted to requests made by that Advisor.
   const filter = req.user.role === "Advisor" ? { requestedBy: req.user._id } : {};
   const studentId = req.query.studentId;
@@ -30,6 +30,8 @@ async function listRequests(req, res) {
     throw Object.assign(new Error("studentId must be a single university student ID"), { statusCode: 400 });
   }
   if (studentId?.trim()) filter.student = { $in: await findStudentIds(studentId.trim()) };
+  // AND preserves the authenticated Advisor restriction even when another advisorId is supplied.
+  filter.$and = [requestFilters(req.query)];
   const requests = await readRequests(filter);
   res.json({ success: true, data: { requests }, error: null });
 }

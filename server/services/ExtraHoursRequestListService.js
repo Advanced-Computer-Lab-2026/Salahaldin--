@@ -2,6 +2,7 @@
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const User = require("../models/User");
 const Course = require("../models/Course");
+const mongoose = require("mongoose");
 
 async function readRequests(filter) {
   // TODO: awaiting tasks 83/87 — persist eligibility checks and the approved itemized cost.
@@ -31,4 +32,30 @@ async function findStudentIds(studentId) {
   return students.map((student) => student._id);
 }
 
-module.exports = { readRequests, findStudentIds };
+// Req 86: validate only the documented filters; combine nonblank values with AND.
+function requestFilters(query) {
+  const filter = {};
+  for (const key of ["advisorId", "coordinatorDecision", "settlementOption", "settlementStatus"]) {
+    const value = query[key];
+    if (value === undefined) continue;
+    if (typeof value !== "string") {
+      throw Object.assign(new Error(`${key} must be a single value`), { statusCode: 400 });
+    }
+    const text = value.trim();
+    if (!text) continue;
+    if (key === "advisorId") {
+      if (!mongoose.isObjectIdOrHexString(text)) {
+        throw Object.assign(new Error("advisorId must be a valid Advisor ID"), { statusCode: 400 });
+      }
+      filter.requestedBy = text;
+    } else {
+      if (!ExtraHoursRequest.schema.path(key).enumValues.includes(text)) {
+        throw Object.assign(new Error(`Invalid ${key}`), { statusCode: 400 });
+      }
+      filter[key] = text;
+    }
+  }
+  return filter;
+}
+
+module.exports = { readRequests, findStudentIds, requestFilters };
