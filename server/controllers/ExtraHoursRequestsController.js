@@ -22,8 +22,11 @@ async function createRequest(req, res) {
 
 // GET /api/extraHoursRequests — req 84,85,86 — Coordinator list/search/filter.
 async function listRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { readRequests } = require("../services/ExtraHoursRequestListService");
+  // The existing Advisor route is restricted to requests made by that Advisor.
+  const filter = req.user.role === "Advisor" ? { requestedBy: req.user._id } : {};
+  const requests = await readRequests(filter);
+  res.json({ success: true, data: { requests }, error: null });
 }
 
 // GET /api/extraHoursRequests/financial-records — req 98,99,100,101 — Coordinator/Administrator list/search/filter across ExtraHoursSettlement.

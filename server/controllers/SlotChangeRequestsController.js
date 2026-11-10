@@ -20,7 +20,9 @@ const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const AcademicTerm = require("../models/AcademicTerm");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
+const User = require("../models/User");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
+const NotificationService = require("../services/NotificationService");
 const { checkDeadline } = require("../services/SchedulingPreferenceService");
 const { SLOT_TYPES, slotLabel } = require("../services/OfferingSlotsService");
 
@@ -38,27 +40,51 @@ const REVIEW_STATUSES = ["Ready for Student Review", "Change Request Pending"];
 
 const termLabel = (term) => `${term.season} ${term.year}`;
 
-// One request as the API returns it: the course, the slot it is about (with its day, time and room)
-// and the student's note.
-function requestView(request, { term, course, slot }) {
+const REQUEST_STATUSES = ["Pending", "Approved", "Rejected", "Withdrawn"];
+
+// A slot reference ({ offering, slotId, type }) with the slot's group, day, time and room from its
+// offering. `slot` is null when the offering no longer has that slot; the reference is still returned.
+function slotView(ref, slot) {
+  if (!ref || !ref.slotId) return null;
+  return {
+    offering: ref.offering,
+    slotId: ref.slotId,
+    type: ref.type,
+    groupNumber: slot?.groupNumber ?? null,
+    day: slot?.day ?? null,
+    startTime: slot?.startTime ?? null,
+    endTime: slot?.endTime ?? null,
+    room: slot?.room ?? null,
+    label: slot ? slotLabel(slot) : null, // e.g. "tutorial 4 (Monday 10:00–11:30)"
+  };
+}
+
+// The Advisor's or Coordinator's answer (req 41): null while Pending, and for a Withdrawn request (the
+// student withdrew it, nobody answered). An Approved answer names the exact replacement slot (req 48).
+function responseView(request, { responder, replacementSlot }) {
+  if (request.status !== "Approved" && request.status !== "Rejected") return null;
+  return {
+    decision: request.status,
+    note: request.responseNote || "",
+    respondedBy: responder ? { id: responder._id, fullName: responder.fullName, role: responder.role } : null,
+    respondedAt: request.respondedAt || null,
+    replacementSlot: request.status === "Approved" ? slotView(request.approvedReplacementSlot, replacementSlot) : null,
+  };
+}
+
+// One request as the API returns it: its term, the course, the slot it is about (with its day, time and
+// room), the student's note, and the Advisor's or Coordinator's response.
+function requestView(request, { term, course, slot, responder = null, replacementSlot = null }) {
   return {
     id: request._id,
     status: request.status,
-    academicTerm: { id: term._id, label: termLabel(term) },
-    course: { id: course._id, courseCode: course.courseCode, courseName: course.courseName },
-    currentSlot: {
-      offering: request.currentSlot.offering,
-      slotId: request.currentSlot.slotId,
-      type: request.currentSlot.type,
-      groupNumber: slot?.groupNumber ?? null,
-      day: slot?.day ?? null,
-      startTime: slot?.startTime ?? null,
-      endTime: slot?.endTime ?? null,
-      room: slot?.room ?? null,
-      label: slot ? slotLabel(slot) : null,
-    },
+    academicTerm: term ? { id: term._id, label: termLabel(term) } : null,
+    course: course ? { id: course._id, courseCode: course.courseCode, courseName: course.courseName } : null,
+    currentSlot: slotView(request.currentSlot, slot),
     preferenceNote: request.preferenceNote || "",
     submittedAt: request.createdAt,
+    updatedAt: request.updatedAt, // e.g. when it was withdrawn (req 42)
+    response: responseView(request, { responder, replacementSlot }),
   };
 }
 
@@ -131,6 +157,7 @@ async function createRequest(req, res) {
     preferenceNote,
     status: "Pending",
   });
+  await NotificationService.notifySlotChangeSubmitted(req.user, course.courseCode, assigned.type); // req 119
 
   // The slot's day, time and room, so the response says exactly which session the request is about.
   const offering = await CourseOffering.findById(entry.offering).select("slots").lean();
@@ -139,9 +166,63 @@ async function createRequest(req, res) {
 }
 
 // GET /api/slotChangeRequests/mine — req 41 — My requests + Advisor/Coordinator response.
+// Every slot-change request of the logged-in Advising Student, newest first, each with its status
+// (Pending, Approved, Rejected or Withdrawn), the slot it asked to change, the student's note and the
+// response: who answered (Advisor or Coordinator), when, their note, and for an Approved request the
+// exact replacement slot. Only the student's own requests are ever returned.
+// Query (optional): status (one of the four), academicTermId (only that term's requests).
+// 200 -> { requests: [...], counts: { Pending, Approved, Rejected, Withdrawn } }. 400 -> invalid query.
 async function getMyRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { status, academicTermId } = req.query;
+  if (status !== undefined && !REQUEST_STATUSES.includes(status)) {
+    throw httpError(400, `status must be one of: ${REQUEST_STATUSES.join(", ")}`);
+  }
+  if (academicTermId !== undefined && !mongoose.isValidObjectId(academicTermId)) {
+    throw httpError(400, "academicTermId must be an academic term id");
+  }
+
+  // A request knows its schedule, and the schedule knows its term.
+  const filter = { student: req.user._id };
+  if (academicTermId) {
+    const schedules = await AdvisingStudentSchedule.find({ student: req.user._id, academicTerm: academicTermId }).select("_id").lean();
+    filter.schedule = { $in: schedules.map((s) => s._id) };
+  }
+  const all = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
+  const requests = status ? all.filter((r) => r.status === status) : all;
+
+  // Everything the rows show, loaded once for all of them.
+  const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
+  const [schedules, courses, responders, offerings] = await Promise.all([
+    AdvisingStudentSchedule.find({ _id: { $in: ids(requests.map((r) => r.schedule)) } }).select("academicTerm").lean(),
+    Course.find({ _id: { $in: ids(requests.map((r) => r.course)) } }).select("courseCode courseName").lean(),
+    User.find({ _id: { $in: ids(requests.map((r) => r.respondedBy)) } }).select("fullName role").lean(),
+    CourseOffering.find({
+      _id: { $in: ids(requests.flatMap((r) => [r.currentSlot?.offering, r.approvedReplacementSlot?.offering])) },
+    })
+      .select("slots")
+      .lean(),
+  ]);
+  const terms = await AcademicTerm.find({ _id: { $in: ids(schedules.map((s) => s.academicTerm)) } }).select("year season").lean();
+
+  const byId = (docs) => new Map(docs.map((d) => [String(d._id), d]));
+  const termOf = new Map(schedules.map((s) => [String(s._id), byId(terms).get(String(s.academicTerm)) || null]));
+  const courseById = byId(courses);
+  const responderById = byId(responders);
+  const slotById = new Map(offerings.flatMap((o) => o.slots.map((s) => [String(s._id), s])));
+  const slotOf = (ref) => (ref?.slotId ? slotById.get(String(ref.slotId)) || null : null);
+
+  const rows = requests.map((r) =>
+    requestView(r, {
+      term: termOf.get(String(r.schedule)) || null,
+      course: courseById.get(String(r.course)) || null,
+      slot: slotOf(r.currentSlot),
+      responder: responderById.get(String(r.respondedBy)) || null,
+      replacementSlot: slotOf(r.approvedReplacementSlot),
+    })
+  );
+  // How many of each status, over all of the student's requests (in the chosen term), whatever the status filter.
+  const counts = Object.fromEntries(REQUEST_STATUSES.map((s) => [s, all.filter((r) => r.status === s).length]));
+  res.json({ success: true, data: { requests: rows, counts }, error: null });
 }
 
 // DELETE /api/slotChangeRequests/:id — req 42 — Withdraw my own Pending request.

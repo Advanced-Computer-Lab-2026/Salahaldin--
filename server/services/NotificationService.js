@@ -1,15 +1,257 @@
 /**
  * services/NotificationService.js
  *
- * Single entry point for creating Notification documents. One function per
- * trigger event (req 117-121) so the ~15 triggers aren't reimplemented ad
- * hoc across every controller that needs to fire one.
+ * Single entry point for creating Notification documents, used by the req
+ * 117-121 triggers. Controllers call the function for their event (e.g.
+ * notifyRefund), which renders the message and calls notify() or notifyMany(),
+ * so no controller writes to the Notification model directly.
  *
- * Deliverable: export one function per trigger that writes a Notification
- * with its message already rendered. Req 121 (reminders before the advising
- * deadline) is time-based, and nothing in the skeleton runs on a schedule
- * yet, so that trigger still needs something to call it.
+ * Nothing here throws: like EmailService, a failed notification is logged and
+ * the action that triggered it (e.g. assigning an advisor) still succeeds.
+ *
+ * Req 121 (reminders before the advising deadline) is time-based, so
+ * DeadlineReminderService calls those triggers instead of a controller.
  */
 
-// TODO: implement the functions this service needs to export.
-module.exports = {};
+const Notification = require("../models/Notification");
+const User = require("../models/User");
+
+// The stored `type` of each trigger event. The Alerts page reads these names in
+// client/src/utils/notificationTypes.js, so add a new type there as well.
+const TYPES = Object.freeze({
+  // Normal students (req 117)
+  SWAP_REQUEST_AVAILABLE: "SwapRequestAvailable",
+  SWAP_COMPLETED: "SwapCompleted",
+  SWAP_EXPIRED: "SwapExpired",
+  SWAP_WITHDRAWN: "SwapWithdrawn",
+
+  // Advising students (req 117)
+  SCHEDULE_READY_FOR_REVIEW: "ScheduleReadyForReview",
+  SCHEDULE_PROCESSED: "ScheduleProcessed",
+  SCHEDULE_REOPENED: "ScheduleReopened",
+  SLOT_CHANGE_DECISION: "SlotChangeDecision",
+  EXTRA_HOURS_DECISION: "ExtraHoursDecision",
+  PAYMENT_RECEIVED: "PaymentReceived",
+  PAYMENT_FAILED: "PaymentFailed",
+  DEFERRED_CHARGE: "DeferredCharge",
+  REFUND: "Refund",
+  GRADUATION_PLAN_DECISION: "GraduationPlanDecision",
+  EXIT_EXAM_DECISION: "ExitExamDecision",
+
+  // Advisors (req 119)
+  ADVISOR_ASSIGNED: "AdvisorAssigned",
+  SLOT_CHANGE_SUBMITTED: "SlotChangeSubmitted",
+  SLOT_CHANGE_WITHDRAWN: "SlotChangeWithdrawn",
+
+  // Coordinators (req 120)
+  GRADUATION_PLAN_SUBMITTED: "GraduationPlanSubmitted",
+  EXIT_EXAM_ACTION_REQUIRED: "ExitExamActionRequired",
+  MANDATORY_REMOVAL_ACTION_REQUIRED: "MandatoryRemovalActionRequired",
+  EXTRA_HOURS_ACTION_REQUIRED: "ExtraHoursActionRequired",
+  FINANCIAL_REVERSAL_ACTION_REQUIRED: "FinancialReversalActionRequired",
+
+  // Advisors and Coordinators (req 121)
+  DEADLINE_REMINDER: "DeadlineReminder",
+});
+
+// Sends one notification. `recipient` is a User or a User id. Returns the saved
+// Notification, or null if it could not be saved.
+async function notify(recipient, type, message) {
+  try {
+    return await Notification.create({ recipient, type, message });
+  } catch (error) {
+    console.error(`Failed to create ${type} notification:`, error);
+    return null;
+  }
+}
+
+// Sends the same notification to several users, once each. Returns the saved
+// Notifications, or an empty list if they could not be saved.
+async function notifyMany(recipients, type, message) {
+  const ids = recipients.filter(Boolean).map((recipient) => String(recipient._id ?? recipient));
+  const uniqueIds = [...new Set(ids)];
+  try {
+    return await Notification.insertMany(uniqueIds.map((recipient) => ({ recipient, type, message })));
+  } catch (error) {
+    console.error(`Failed to create ${type} notifications:`, error);
+    return [];
+  }
+}
+
+// Requests that need action go to every active Coordinator.
+async function notifyCoordinators(type, message) {
+  try {
+    const coordinators = await User.find({ role: "Coordinator", isActive: true }).select("_id").lean();
+    return await notifyMany(coordinators, type, message);
+  } catch (error) {
+    console.error(`Failed to find the coordinators for a ${type} notification:`, error);
+    return [];
+  }
+}
+
+const termLabel = (term) => `${term.season} ${term.year}`;
+
+// --- Req 117: Normal Students, group-based swaps ---
+
+function notifySwapRequestAvailable(student) {
+  return notify(student, TYPES.SWAP_REQUEST_AVAILABLE, "A whole-schedule swap request matching your group is open.");
+}
+
+function notifySwapCompleted(student, groupNumber) {
+  return notify(student, TYPES.SWAP_COMPLETED, `Your swap is complete. You are now in group ${groupNumber}.`);
+}
+
+function notifySwapExpired(student) {
+  return notify(student, TYPES.SWAP_EXPIRED, "Your swap request expired without a match.");
+}
+
+function notifySwapWithdrawn(student) {
+  return notify(student, TYPES.SWAP_WITHDRAWN, "Your swap request was withdrawn.");
+}
+
+// --- Req 117: Advising Students ---
+
+function notifyScheduleReadyForReview(student, term) {
+  return notify(student, TYPES.SCHEDULE_READY_FOR_REVIEW, `Your ${termLabel(term)} schedule is ready for your review.`);
+}
+
+function notifyScheduleProcessed(student, term) {
+  return notify(student, TYPES.SCHEDULE_PROCESSED, `Your ${termLabel(term)} schedule was processed. You can now download it.`);
+}
+
+function notifyScheduleReopened(student, reason) {
+  return notify(student, TYPES.SCHEDULE_REOPENED, `Your schedule was reopened: ${reason}`);
+}
+
+function notifySlotChangeDecision(student, courseCode, approved) {
+  const decision = approved ? "approved" : "rejected";
+  return notify(student, TYPES.SLOT_CHANGE_DECISION, `Your slot-change request for ${courseCode} was ${decision}.`);
+}
+
+function notifyExtraHoursDecision(student, approved, amount) {
+  const message = approved
+    ? `Your extra-hours request was approved (EGP ${amount}). Choose how to pay.`
+    : "Your extra-hours request was rejected.";
+  return notify(student, TYPES.EXTRA_HOURS_DECISION, message);
+}
+
+function notifyPaymentReceived(student, amount) {
+  return notify(student, TYPES.PAYMENT_RECEIVED, `Payment of EGP ${amount} received.`);
+}
+
+function notifyPaymentFailed(student) {
+  return notify(student, TYPES.PAYMENT_FAILED, "Your payment did not go through. You can try again.");
+}
+
+function notifyDeferredCharge(student, amount, installmentLabel) {
+  return notify(student, TYPES.DEFERRED_CHARGE, `EGP ${amount} was added to your ${installmentLabel} installment.`);
+}
+
+function notifyRefund(student, amount) {
+  return notify(student, TYPES.REFUND, `EGP ${amount} was refunded to your wallet.`);
+}
+
+function notifyGraduationPlanDecision(student, accepted) {
+  const decision = accepted ? "accepted" : "rejected";
+  return notify(student, TYPES.GRADUATION_PLAN_DECISION, `Your graduation plan was ${decision}.`);
+}
+
+function notifyExitExamDecision(student, courseCode, approved) {
+  const decision = approved ? "approved" : "rejected";
+  return notify(student, TYPES.EXIT_EXAM_DECISION, `Your exit-exam request for ${courseCode} was ${decision}.`);
+}
+
+// --- Req 119: Advisors ---
+
+function notifyAdvisorAssigned(advisor, studentName) {
+  return notify(advisor, TYPES.ADVISOR_ASSIGNED, `${studentName} is now one of your advising students.`);
+}
+
+// `student` needs fullName and assignedAdvisor. A student with no Advisor yet has nobody to tell.
+async function notifySlotChangeSubmitted(student, courseCode, slotType) {
+  if (!student.assignedAdvisor) return null;
+  const message = `${student.fullName} submitted a slot-change request for ${courseCode} (${slotType.toLowerCase()}).`;
+  return notify(student.assignedAdvisor, TYPES.SLOT_CHANGE_SUBMITTED, message);
+}
+
+// `student` needs fullName and assignedAdvisor. A student with no Advisor yet has nobody to tell.
+async function notifySlotChangeWithdrawn(student, courseCode, slotType) {
+  if (!student.assignedAdvisor) return null;
+  const message = `${student.fullName} withdrew a slot-change request for ${courseCode} (${slotType.toLowerCase()}).`;
+  return notify(student.assignedAdvisor, TYPES.SLOT_CHANGE_WITHDRAWN, message);
+}
+
+// --- Req 120: Coordinators ---
+
+function notifyGraduationPlanSubmitted(advisorName, studentName) {
+  return notifyCoordinators(TYPES.GRADUATION_PLAN_SUBMITTED, `${advisorName} submitted a graduation plan for ${studentName}.`);
+}
+
+function notifyExitExamActionRequired(studentName, courseCode) {
+  return notifyCoordinators(TYPES.EXIT_EXAM_ACTION_REQUIRED, `An exit-exam request for ${studentName} (${courseCode}) needs your decision.`);
+}
+
+function notifyMandatoryRemovalActionRequired(studentName, courseCode) {
+  return notifyCoordinators(
+    TYPES.MANDATORY_REMOVAL_ACTION_REQUIRED,
+    `A mandatory-course removal request for ${studentName} (${courseCode}) needs your decision.`
+  );
+}
+
+function notifyExtraHoursActionRequired(studentName) {
+  return notifyCoordinators(TYPES.EXTRA_HOURS_ACTION_REQUIRED, `An extra-hours request for ${studentName} needs your decision.`);
+}
+
+function notifyFinancialReversalActionRequired(studentName) {
+  return notifyCoordinators(TYPES.FINANCIAL_REVERSAL_ACTION_REQUIRED, `A financial reversal for ${studentName} needs your action.`);
+}
+
+// --- Req 121: Advisors and Coordinators ---
+
+// "20 Dec 2026". Deadlines are stored as midnight UTC of that calendar date.
+const deadlineLabel = (deadline) =>
+  new Date(deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function notifyAdvisorDeadlineReminder(advisor, deadline, studentNames) {
+  const shown = studentNames.slice(0, 3).join(", ");
+  const others = studentNames.length - 3;
+  const more = others > 0 ? ` and ${others} more` : "";
+  const message = `The advising deadline is ${deadlineLabel(deadline)}. Schedules still open: ${shown}${more}.`;
+  return notify(advisor, TYPES.DEADLINE_REMINDER, message);
+}
+
+function notifyCoordinatorsDeadlineReminder(coordinators, deadline, openCount) {
+  const message = `The advising deadline is ${deadlineLabel(deadline)}. Assigned schedules still open: ${openCount}.`;
+  return notifyMany(coordinators, TYPES.DEADLINE_REMINDER, message);
+}
+
+module.exports = {
+  TYPES,
+  notify,
+  notifyMany,
+  notifySwapRequestAvailable,
+  notifySwapCompleted,
+  notifySwapExpired,
+  notifySwapWithdrawn,
+  notifyScheduleReadyForReview,
+  notifyScheduleProcessed,
+  notifyScheduleReopened,
+  notifySlotChangeDecision,
+  notifyExtraHoursDecision,
+  notifyPaymentReceived,
+  notifyPaymentFailed,
+  notifyDeferredCharge,
+  notifyRefund,
+  notifyGraduationPlanDecision,
+  notifyExitExamDecision,
+  notifyAdvisorAssigned,
+  notifySlotChangeSubmitted,
+  notifySlotChangeWithdrawn,
+  notifyGraduationPlanSubmitted,
+  notifyExitExamActionRequired,
+  notifyMandatoryRemovalActionRequired,
+  notifyExtraHoursActionRequired,
+  notifyFinancialReversalActionRequired,
+  notifyAdvisorDeadlineReminder,
+  notifyCoordinatorsDeadlineReminder,
+};

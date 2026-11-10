@@ -47,16 +47,18 @@ async function sendOtpEmail(to, otp)
 }
 
 // Shared by the emails below. Like sendOtpEmail it never throws: a failed email is logged and the
-// action that triggered it (e.g. adding an advisor) still succeeds.
+// action that triggered it (e.g. adding an advisor) still succeeds. Returns whether the email was sent.
 async function sendEmail(to, subject, text, label) {
     if (!ActiveService) {
         console.log(`Email service is not active. Skipping ${label} email to ${to}.`);
-        return;
+        return false;
     }
     try {
         await transporter.sendMail({ from: config.gmailUser, to, subject, text });
+        return true;
     } catch (error) {
         console.error(`Failed to send ${label} email to ${to}:`, error);
+        return false;
     }
 }
 
@@ -82,8 +84,20 @@ async function sendAdvisorRemovedEmail(to, fullName) {
     );
 }
 
+// req 118 — sent after a student's second consecutive semester on probation. Returns whether it was sent.
+function sendProbationWarningEmail(to, fullName) {
+    return sendEmail(
+        to,
+        'Academic probation warning',
+        `Dear ${fullName},\n\nYou have remained on academic probation for two consecutive semesters. ` +
+            'If you do not leave probation in the following semester, you may be exposed to termination from the university.',
+        'probation-warning'
+    );
+}
+
 module.exports = {
     sendOtpEmail,
     sendAdvisorAddedEmail,
-    sendAdvisorRemovedEmail
+    sendAdvisorRemovedEmail,
+    sendProbationWarningEmail
 };
