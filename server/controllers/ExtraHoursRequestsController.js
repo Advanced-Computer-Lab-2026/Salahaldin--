@@ -22,8 +22,11 @@ async function createRequest(req, res) {
 
 // GET /api/extraHoursRequests — req 84,85,86 — Coordinator list/search/filter.
 async function listRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { readRequests } = require("../services/ExtraHoursRequestListService");
+  // The existing Advisor route is restricted to requests made by that Advisor.
+  const filter = req.user.role === "Advisor" ? { requestedBy: req.user._id } : {};
+  const requests = await readRequests(filter);
+  res.json({ success: true, data: { requests }, error: null });
 }
 
 // GET /api/extraHoursRequests/financial-records — req 98,99,100,101 — Coordinator/Administrator list/search/filter across ExtraHoursSettlement.
@@ -58,12 +61,10 @@ async function decideRequest(req, res) {
 
 // POST /api/extraHoursRequests/:id/withdraw — req 96 — Advisor withdraws before Coordinator decision.
 async function withdrawRequest(req, res) {
-  const mongoose = require("mongoose");
+  const { requireObjectId, httpError } = require("../services/RequestReviewService");
   const ExtraHoursRequest = require("../models/ExtraHoursRequest");
   const { id } = req.params;
-  if (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id)) {
-    throw Object.assign(new Error("Invalid extra-hours request ID"), { statusCode: 400 });
-  }
+  requireObjectId(id, "extra-hours request ID");
   const owner = { _id: id, requestedBy: req.user._id };
   // TODO: awaiting task 87 — approval/rejection must also update only a still-Pending request.
   // One conditional write: never withdraw a decided request or one that has entered settlement.
@@ -74,9 +75,9 @@ async function withdrawRequest(req, res) {
   ).select("coordinatorDecision updatedAt").lean();
   if (!request) {
     if (!await ExtraHoursRequest.exists(owner)) {
-      throw Object.assign(new Error("Extra-hours request not found"), { statusCode: 404 });
+      throw httpError(404, "Extra-hours request not found");
     }
-    throw Object.assign(new Error("Only an undecided request without a settlement choice can be withdrawn"), { statusCode: 409 });
+    throw httpError(409, "Only an undecided request without a settlement choice can be withdrawn");
   }
   res.json({ success: true, data: { request: {
     id: request._id, coordinatorDecision: request.coordinatorDecision, updatedAt: request.updatedAt,

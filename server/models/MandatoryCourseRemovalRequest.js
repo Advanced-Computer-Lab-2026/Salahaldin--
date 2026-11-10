@@ -26,4 +26,11 @@ const mandatoryCourseRemovalRequestSchema = new Schema(
   { timestamps: true }
 );
 
+// The Coordinator's list (req 65) is sorted newest first; the search (req 66) looks requests up by
+// student, requesting advisor or course. student + course also serves req 64's duplicate check.
+mandatoryCourseRemovalRequestSchema.index({ createdAt: -1, _id: -1 });
+mandatoryCourseRemovalRequestSchema.index({ student: 1, course: 1 });
+mandatoryCourseRemovalRequestSchema.index({ requestedBy: 1 });
+mandatoryCourseRemovalRequestSchema.index({ course: 1 });
+
 module.exports = mongoose.model("MandatoryCourseRemovalRequest", mandatoryCourseRemovalRequestSchema);

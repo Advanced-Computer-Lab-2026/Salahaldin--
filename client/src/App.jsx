@@ -17,6 +17,7 @@ import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
 import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
+import CopyOfferingsPage from './pages/admin/CopyOfferingsPage.jsx';
 import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
@@ -24,6 +25,8 @@ import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
+import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
+import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
@@ -36,7 +39,11 @@ import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
+import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
+import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
+import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
+import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -229,6 +236,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 24: copy a previous term's offerings into a later term, as unpublished drafts */}
+      <Route
+        path="/admin/offerings/copy"
+        element={
+          <RequireRole roles={['administrator']}>
+            <CopyOfferingsPage />
+          </RequireRole>
+        }
+      />
       {/* req 22: create a course offering with its slots */}
       <Route
         path="/admin/offerings/new"
@@ -263,10 +279,53 @@ export default function App() {
         }
       />
       <Route
+        path="/advisor/students/:studentId/builder"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ScheduleBuilderPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/builder"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ScheduleBuilderPage />
+          </RequireRole>
+        }
+      />
+      {/* req 59: the Administrator opens an advising student's advising summary */}
+      <Route
+        path="/admin/people/:studentId/advising"
+        element={
+          <RequireRole roles={['administrator']}>
+            <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/advisor/students/:studentId/history"
         element={
           <RequireRole roles={['advisor']}>
             <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      {/* req 103: the Advisor creates a graduation plan for one of the advising students */}
+      <Route
+        path="/advisor/students/:studentId/graduation-plan"
+        element={
+          <RequireRole roles={['advisor']}>
+            <GraduationPlanPage />
+          </RequireRole>
+        }
+      />
+      {/* req 108: the Advisor requests an exit exam for a student's one remaining failed course */}
+      <Route
+        path="/advisor/students/:studentId/exit-exam"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ExitExamPage />
           </RequireRole>
         }
       />
@@ -479,6 +538,24 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 65-67: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
+      <Route
+        path="/coordinator/inbox"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RequestsInboxPage />
+          </RequireRole>
+        }
+      />
+      {/* req 68: one mandatory-course removal request, opened from the Requests inbox */}
+      <Route
+        path="/coordinator/inbox/removals/:requestId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RemovalRequestPage />
+          </RequireRole>
+        }
+      />
       {COMING_SOON_PATHS.map((path) => (
         <Route
           key={path}
@@ -490,6 +567,14 @@ export default function App() {
           }
         />
       ))}
+      <Route
+        path="/advisor/schedule-builder"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ScheduleBuilderListPage />
+          </RequireRole>
+        }
+      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
