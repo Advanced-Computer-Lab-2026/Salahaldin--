@@ -189,8 +189,15 @@ async function getMyRequests(req, res) {
   }
   const all = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
   const requests = status ? all.filter((r) => r.status === status) : all;
+  const rows = await requestRows(requests);
+  // How many of each status, over all of the student's requests (in the chosen term), whatever the status filter.
+  const counts = Object.fromEntries(REQUEST_STATUSES.map((s) => [s, all.filter((r) => r.status === s).length]));
+  res.json({ success: true, data: { requests: rows, counts }, error: null });
+}
 
-  // Everything the rows show, loaded once for all of them.
+// The requests as the API returns them (requestView), with everything their rows show (term, course, slot
+// details, responder) loaded once for all of them. Used by req 41's list and req 42's withdrawal.
+async function requestRows(requests) {
   const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
   const [schedules, courses, responders, offerings] = await Promise.all([
     AdvisingStudentSchedule.find({ _id: { $in: ids(requests.map((r) => r.schedule)) } }).select("academicTerm").lean(),
@@ -211,7 +218,7 @@ async function getMyRequests(req, res) {
   const slotById = new Map(offerings.flatMap((o) => o.slots.map((s) => [String(s._id), s])));
   const slotOf = (ref) => (ref?.slotId ? slotById.get(String(ref.slotId)) || null : null);
 
-  const rows = requests.map((r) =>
+  return requests.map((r) =>
     requestView(r, {
       term: termOf.get(String(r.schedule)) || null,
       course: courseById.get(String(r.course)) || null,
@@ -220,15 +227,35 @@ async function getMyRequests(req, res) {
       replacementSlot: slotOf(r.approvedReplacementSlot),
     })
   );
-  // How many of each status, over all of the student's requests (in the chosen term), whatever the status filter.
-  const counts = Object.fromEntries(REQUEST_STATUSES.map((s) => [s, all.filter((r) => r.status === s).length]));
-  res.json({ success: true, data: { requests: rows, counts }, error: null });
 }
 
 // DELETE /api/slotChangeRequests/:id — req 42 — Withdraw my own Pending request.
+// Only the Advising Student who sent it, and only while it is Pending. One conditional write turns Pending into
+// Withdrawn, so a double click, or a withdrawal racing an Advisor's decision (req 48), can never both succeed.
+// Nothing else changes: a request never moves the student (only an approval does, req 48), so no seat or schedule
+// is touched. The student's assigned Advisor is notified (req 119). The workflow status follows by itself: with no
+// Pending request left it goes from "Change Request Pending" back to "Ready for Student Review".
+// 200 -> the request, same shape as GET /mine (status Withdrawn; updatedAt is when it was withdrawn).
+// 400 -> bad id. 404 -> no such request, or not this student's. 409 -> already Approved, Rejected or Withdrawn.
 async function withdrawRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid slot-change request id");
+  const mine = { _id: id, student: req.user._id };
+  const withdrawn = await SlotChangeRequest.findOneAndUpdate(
+    { ...mine, status: "Pending" },
+    { $set: { status: "Withdrawn" } },
+    { returnDocument: "after", runValidators: true }
+  ).lean();
+  if (!withdrawn) {
+    const existing = await SlotChangeRequest.findOne(mine).select("status").lean();
+    // Another student's request reads as "not found", so its existence is never revealed.
+    if (!existing) throw httpError(404, "Slot-change request not found");
+    throw httpError(409, `Only a Pending request can be withdrawn. This request is already ${existing.status}.`);
+  }
+
+  const [row] = await requestRows([withdrawn]);
+  await NotificationService.notifySlotChangeWithdrawn(req.user, row.course?.courseCode || "a course", withdrawn.currentSlot.type); // req 119
+  res.json({ success: true, data: row, error: null });
 }
 
 // GET /api/slotChangeRequests — req 43,44,45,46 — Advisor (own students) / Coordinator (all) list, search, filter.
