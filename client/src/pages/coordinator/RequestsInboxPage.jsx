@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReviewList from '../../components/requests/ReviewList.jsx';
+import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
 import { advisorCell, courseCell, dateCell, reasonCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
 import { removalRequestsApi } from '../../services/requestsApi.js';
 
@@ -23,32 +24,24 @@ const COLUMNS = [
 
 export default function RequestsInboxPage() {
   const navigate = useNavigate();
-  const [pending, setPending] = useState(0);
   const [countKey, setCountKey] = useState(0);
   const load = useCallback((params, options) => removalRequestsApi.list(params, options), []);
-
-  // The waiting count is for every request, whatever is typed in the search box.
-  useEffect(() => {
-    const controller = new AbortController();
-    removalRequestsApi
-      .list({}, { signal: controller.signal })
-      .then((data) => setPending((data?.requests || []).filter((r) => r.status === 'Pending').length))
-      .catch(() => {});
-    return () => controller.abort();
-  }, [countKey]);
+  const counts = useInboxCounts(countKey);
+  const pending = counts.removals;
 
   return (
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX']}
       showBack={false}
-      navCounts={{ '/coordinator/inbox': pending }}
+      navCounts={{ '/coordinator/inbox': counts.removals + counts.extraHours }}
       tip="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date. Open a row to see the whole request."
       keybar={[
         { label: 'ROLE', value: 'Coordinator' },
         { label: 'WAITING', value: `${pending} pending` }
       ]}
     >
-      <PageHead title="Requests inbox" subtitle="Mandatory-course removal requests sent by advisors." />
+      <PageHead title="Requests inbox" subtitle="Requests from advisors that need a coordinator's decision." />
+      <InboxTabs current="removals" counts={counts} />
 
       <ReviewList
         idPrefix="inbox-removals"

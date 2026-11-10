@@ -596,6 +596,38 @@
     {
       "key": "rvSeatsBefore",
       "value": ""
+    },
+    {
+      "key": "ehDetailsStudentId",
+      "value": "49-10909"
+    },
+    {
+      "key": "ehDetailsForeignStudentId",
+      "value": "51-10505"
+    },
+    {
+      "key": "ehApprovedId",
+      "value": ""
+    },
+    {
+      "key": "ehPendingId",
+      "value": ""
+    },
+    {
+      "key": "ehForeignId",
+      "value": ""
+    },
+    {
+      "key": "ehExpectedCost",
+      "value": ""
+    },
+    {
+      "key": "ehDetailsStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "ehDetailsAdvisorEmail",
+      "value": ""
     }
   ],
   "item": [
@@ -20980,6 +21012,535 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/extraHoursRequests",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Req 88 - extra-hours approved details",
+          "description": "Req 88: GET /extraHoursRequests/:id returns {request:{...}} with the stored approval prices (courses, credit hours, price per hour, subtotals, total), populated courses and safe identities. Advising Students may read only their own Approved requests (another student's -> 404, their own not-approved -> 409); the requesting Advisor and the Coordinator may open requests. Malformed ID 400, absent 404, Normal Students and Administrators 403. Runs on the seed: the Coordinator step finds Karim Nabil's (49-10909) approved and not-approved requests and Omar Tamer's (51-10505) request, so nothing has to be filled in by hand.",
+          "item": [
+            {
+              "name": "Clear previous session",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Session cleared or absent',()=>pm.expect([200,401]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find the requests to open",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.requests;",
+                      "const target = pm.collectionVariables.get('ehDetailsStudentId');",
+                      "const other = pm.collectionVariables.get('ehDetailsForeignStudentId');",
+                      "const mine = rows.filter((r) => r.student && r.student.studentId === target);",
+                      "const approved = mine.find((r) => r.coordinatorDecision === 'Approved');",
+                      "const notApproved = mine.find((r) => r.coordinatorDecision !== 'Approved');",
+                      "pm.test('The student has an approved request', () => pm.expect(approved).to.be.an('object'));",
+                      "pm.test('The student has a request that is not approved', () => pm.expect(notApproved).to.be.an('object'));",
+                      "const advisorEmail = approved.requestedBy.gucEmail;",
+                      "const foreign = rows.find((r) => r.student && r.student.studentId === other && r.requestedBy && r.requestedBy.gucEmail !== advisorEmail);",
+                      "pm.test('Another student has a request from another advisor', () => pm.expect(foreign).to.be.an('object'));",
+                      "pm.collectionVariables.set('ehApprovedId', approved._id);",
+                      "pm.collectionVariables.set('ehPendingId', notApproved._id);",
+                      "pm.collectionVariables.set('ehForeignId', foreign._id);",
+                      "pm.collectionVariables.set('ehExpectedCost', JSON.stringify({ itemizedCost: approved.itemizedCost, totalCost: approved.totalCost }));",
+                      "pm.collectionVariables.set('ehDetailsStudentEmail', approved.student.gucEmail);",
+                      "pm.collectionVariables.set('ehDetailsAdvisorEmail', advisorEmail);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "Coordinator list (req 84): saves the approved request (ehApprovedId) and a not-approved request (ehPendingId) of ehDetailsStudentId (Karim Nabil, 49-10909), a request of ehDetailsForeignStudentId (Omar Tamer, 51-10505) sent by another advisor (ehForeignId), the stored cost of the approved one, and the student's and requesting advisor's emails."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Back to no session for the next request."
+              }
+            },
+            {
+              "name": "Unauthenticated access",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehApprovedId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as advising",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{ehDetailsStudentEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Karim Nabil (seed), who owns the approved request."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Own approved itemized request",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehApprovedId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Stored cost snapshot',()=>{const r=pm.response.json().data.request,e=JSON.parse(pm.collectionVariables.get('ehExpectedCost'));pm.expect(r.itemizedCost).to.deep.eql(e.itemizedCost);pm.expect(r.totalCost).to.eql(e.totalCost);pm.expect(r.coordinatorDecision).to.eql('Approved');});",
+                      "pm.test('No private user fields',()=>{const r=pm.response.json().data.request;for(const u of [r.student,r.requestedBy,r.respondedBy].filter(Boolean))pm.expect(u).not.to.have.property('password');});",
+                      "pm.test('Each subtotal is hours x price per hour, and they add up to the total', () => { const r = pm.response.json().data.request; let sum = 0; r.itemizedCost.forEach((l) => { pm.expect(l.subtotal).to.eql(l.hours * l.ratePerHour); pm.expect(l.course.courseCode).to.be.a('string'); sum += l.subtotal; }); pm.expect(sum).to.eql(r.totalCost); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Own pending request unavailable",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehPendingId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Foreign request hidden",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehForeignId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/invalid",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Absent request",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/000000000000000000000000",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as advisor",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{ehDetailsAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "The advisor who sent the approved request (Salma Ibrahim in the seed)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Requesting Advisor can inspect",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehApprovedId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Advisor cannot inspect another Advisor request",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehForeignId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Coordinator can inspect pending request",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehPendingId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as normal",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "normal forbidden",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehApprovedId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as admin",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "admin forbidden",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/{{ehApprovedId}}",
                 "header": []
               },
               "event": [
