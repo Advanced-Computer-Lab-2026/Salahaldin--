@@ -10,6 +10,7 @@ import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import BuilderHours from './BuilderHours.jsx';
 import BuilderMandatory from './BuilderMandatory.jsx';
 import BuilderEligible from './BuilderEligible.jsx';
+import BuilderValidation from './BuilderValidation.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
@@ -136,6 +137,9 @@ export default function ScheduleBuilderPage() {
   const [changeKey, setChangeKey] = useState(0);
   const [remaining, setRemaining] = useState(null);
   const [mandatoryReady, setMandatoryReady] = useState(null);
+  const [validation, setValidation] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [readyError, setReadyError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -198,6 +202,7 @@ export default function ScheduleBuilderPage() {
   const name = firstName(student);
   const blockedHelp = !canEdit ? `Only ${name}'s assigned advisor can build this draft.` : '';
   const canChange = editable && canEdit && !busy;
+  const canMark = canChange && validation?.isValid === true;
 
   const draftChanged = (next, message) => {
     setDraft({ status: 'ready', data: next, error: '' });
@@ -233,6 +238,25 @@ export default function ScheduleBuilderPage() {
       setToast(`Draft saved. You can keep editing it later; ${name} still can't see it.`);
     } catch (err) {
       setActionError({ title: 'Could not save the draft', message: err.message });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const markReady = async () => {
+    if (busy || !canMark) return;
+    setBusy('ready');
+    setReadyError('');
+    try {
+      const next = normalizeDraft(await draftSchedulesApi.markReady(studentId, data.termId || undefined));
+      setDraft({ status: 'ready', data: keepTerm(data, next), error: '' });
+      setSavedAt(next.updatedAt || new Date().toISOString());
+      setValidation(null);
+      setConfirming(false);
+      setToast(`${name}'s schedule is Ready for Student Review. ${name} was notified and can see it read-only.`);
+    } catch (err) {
+      setReadyError(err.message);
+      setChangeKey((key) => key + 1);
     } finally {
       setBusy('');
     }
@@ -316,6 +340,17 @@ export default function ScheduleBuilderPage() {
         )
     }
   ];
+
+  const blockingCount = validation?.blocking ?? 0;
+  const barNote =
+    blockedHelp ||
+    (locked
+      ? `${data.status}: nothing can be changed or saved.`
+      : !validation
+        ? 'Changes are kept as you make them. The schedule can be marked ready once the check below finishes with nothing blocking.'
+        : blockingCount > 0
+          ? `Fix the ${plural(blockingCount, 'blocking issue', 'blocking issues')} in Validation issues before marking the schedule ready. Save draft keeps it as an incomplete Draft.`
+          : `Nothing blocks review. Marking it ready lets ${name} see it read-only; Save draft keeps it hidden as a Draft.`);
 
   const statusText = hasDraft ? data.status : draft.status === 'none' ? 'Not Started' : '–';
 
@@ -422,7 +457,7 @@ export default function ScheduleBuilderPage() {
                 </Window>
               )}
 
-              {hasDraft && (
+              {editable && (
                 <BuilderHours studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={(hours) => setRemaining(hours.remaining)} />
               )}
 
@@ -452,7 +487,7 @@ export default function ScheduleBuilderPage() {
                 </Window>
               )}
 
-              {hasDraft && (
+              {editable && (
                 <BuilderMandatory
                   studentId={studentId}
                   draft={data}
@@ -465,7 +500,7 @@ export default function ScheduleBuilderPage() {
                 />
               )}
 
-              {hasDraft && (
+              {editable && (
                 <BuilderEligible
                   studentId={studentId}
                   draft={data}
@@ -478,6 +513,8 @@ export default function ScheduleBuilderPage() {
                   onChanged={draftChanged}
                 />
               )}
+
+              {editable && <BuilderValidation studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={setValidation} />}
             </div>
 
             <PreferencesWindow prefs={prefs} student={student} termLabel={termLabel} onRetry={() => setPrefsKey((key) => key + 1)} />
@@ -485,15 +522,22 @@ export default function ScheduleBuilderPage() {
 
           {hasDraft && (
             <div className="row sb-bar">
-              <span className="sb-note">
-                {blockedHelp ||
-                  (locked
-                    ? `${data.status}: nothing can be changed or saved.`
-                    : `Changes are kept as you make them. Save draft keeps the schedule as an incomplete Draft that only advisors and coordinators can see.`)}
-              </span>
-              <button type="button" className="btn pri" onClick={save} disabled={!editable || !canEdit || Boolean(busy)}>
+              <span className="sb-note" aria-live="polite">{barNote}</span>
+              <button type="button" className="btn" onClick={save} disabled={!editable || !canEdit || Boolean(busy)}>
                 <i className="ic ic-disk" aria-hidden="true" />
                 {busy === 'save' ? 'Saving…' : 'Save draft'}
+              </button>
+              <button
+                type="button"
+                className="btn pri"
+                onClick={() => {
+                  setReadyError('');
+                  setConfirming(true);
+                }}
+                disabled={!canMark}
+              >
+                <i className="ic ic-check" aria-hidden="true" />
+                Mark ready for student review
               </button>
             </div>
           )}
@@ -540,6 +584,57 @@ export default function ScheduleBuilderPage() {
             <button type="button" className="btn dan" onClick={remove} disabled={busy === 'remove'}>
               <i className="ic ic-x" aria-hidden="true" />
               {busy === 'remove' ? 'Removing…' : 'Remove course'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {confirming && hasDraft && (
+        <Modal title={`Mark ${name}'s schedule ready for review?`} icon="check" onClose={() => setConfirming(false)} busy={busy === 'ready'}>
+          <dl className="dl">
+            <dt>Student</dt>
+            <dd>{[student?.fullName, student?.studentId].filter(Boolean).join(' · ')}</dd>
+            <dt>Term</dt>
+            <dd>{termLabel || '—'}</dd>
+            <dt>Courses</dt>
+            <dd>
+              {plural(data.courses.length, 'course', 'courses')} · {data.hours} credit hours
+            </dd>
+            <dt>Check</dt>
+            <dd>
+              {validation
+                ? `${validation.blocking > 0 ? plural(validation.blocking, 'blocking issue', 'blocking issues') : 'No blocking issues'} · ${plural(validation.notes, 'note', 'notes')}`
+                : 'Checking again'}
+            </dd>
+          </dl>
+          <div className="alert warn">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col" style={{ gap: 6 }}>
+              <b className="px">What happens</b>
+              <span>
+                {name} is notified and can see the schedule read-only, and can ask for slot changes before it is processed. You can't change courses
+                or slots while it is Ready for Student Review.
+              </span>
+            </div>
+          </div>
+          {readyError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">Could not mark it ready</b>
+                <span>{readyError}</span>
+                <span>Nothing was changed. The issues were checked again.</span>
+              </div>
+            </div>
+          )}
+          <div className="row" style={{ gap: 12 }}>
+            <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy === 'ready'} data-autofocus>
+              Cancel
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn pri" onClick={markReady} disabled={busy === 'ready' || !canMark}>
+              <i className="ic ic-check" aria-hidden="true" />
+              {busy === 'ready' ? 'Marking…' : readyError ? 'Try again' : 'Mark ready'}
             </button>
           </div>
         </Modal>
