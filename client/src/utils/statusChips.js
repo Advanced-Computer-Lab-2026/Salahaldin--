@@ -19,7 +19,10 @@ const STATUS_CHIP = {
   // Request decisions (req 65)
   Pending: 'amber',
   Approved: 'green',
-  Rejected: 'red'
+  Rejected: 'red',
+  Paid: 'green',
+  Failed: 'red',
+  Refunded: 'blue'
 };
 
 export function statusChipClass(status) {

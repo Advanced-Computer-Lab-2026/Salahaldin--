@@ -48,7 +48,7 @@ const TYPES = {
 
   // Staff: work waiting for them.
   SlotChangeSubmitted: { label: 'Slot-change request', category: 'requests', to: () => '/advisor/students' },
-  ExtraHoursActionRequired: { label: 'Extra-hours request', category: 'requests', to: () => '/coordinator/inbox' },
+  ExtraHoursActionRequired: { label: 'Extra-hours request', category: 'requests', to: () => '/coordinator/inbox/extra-hours' },
   MandatoryRemovalActionRequired: { label: 'Mandatory-course removal request', category: 'requests', to: () => '/coordinator/inbox' },
   ExitExamActionRequired: { label: 'Exit-exam request', category: 'requests', to: () => '/coordinator/inbox' },
   GraduationPlanSubmitted: { label: 'Graduation plan submitted', category: 'requests' },
