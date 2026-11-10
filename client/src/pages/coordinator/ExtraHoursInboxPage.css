@@ -1,0 +1,88 @@
+.ehi-page {
+  gap: 18px;
+}
+
+.ehi-top {
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.ehi-search {
+  flex: 1 1 320px;
+}
+
+.ehi-btn {
+  margin-top: 22px;
+}
+
+.ehi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 16px;
+}
+
+.ehi-grid[hidden] {
+  display: none;
+}
+
+.ehi-grid select {
+  width: 100%;
+  min-width: 0;
+}
+
+.ehi-state {
+  min-height: 260px;
+  justify-content: center;
+  align-items: center;
+}
+
+.ehi-active {
+  padding: 14px 16px 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ehi-active .lbl {
+  align-self: center;
+}
+
+.ehi-empty-action {
+  display: block;
+  margin-top: 12px;
+}
+
+.ehi-table {
+  border-width: 0;
+}
+
+.ehi-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ehi-table .th > :nth-child(3),
+.ehi-table .tr > :nth-child(3) {
+  text-align: center;
+}
+
+.tbl.ehi-table .tr .chip {
+  white-space: nowrap;
+}
+
+.ehi-table .sub {
+  overflow-wrap: anywhere;
+}
+
+.ehi-tags {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ehi-set {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}

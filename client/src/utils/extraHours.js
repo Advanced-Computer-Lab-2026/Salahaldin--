@@ -1,0 +1,100 @@
+export const DECISIONS = ['Pending', 'Approved', 'Rejected', 'Withdrawn'];
+export const SETTLEMENT_OPTIONS = ['Pay Now', 'Next Installment'];
+export const SETTLEMENT_STATUSES = ['Awaiting Payment Choice', 'Paid', 'Deferred to Next Installment', 'Failed', 'Cancelled', 'Refunded'];
+export const NONE = 'none';
+export const FILTER_KEYS = ['search', 'advisor', 'decision', 'option', 'status'];
+
+const idOf = (value) => (value && typeof value === 'object' ? String(value._id ?? value.id ?? '') : value ? String(value) : '');
+
+function person(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    id: idOf(raw),
+    fullName: raw.fullName || 'Unknown',
+    studentId: raw.studentId || '',
+    gucEmail: raw.gucEmail || ''
+  };
+}
+
+function course(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return {
+    id: idOf(raw),
+    code: source.courseCode || 'Unknown course',
+    name: source.courseName || ''
+  };
+}
+
+const number = (value) => (Number.isFinite(value) ? value : null);
+
+export function normalizeExtraHoursRequest(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const courses = (Array.isArray(source.courses) ? source.courses : []).map((item, index) => ({
+    ...course(item?.course),
+    key: `${idOf(item?.course) || 'course'}-${index}`,
+    hours: number(item?.hours) ?? number(item?.course?.creditHours),
+    costType: item?.costType || ''
+  }));
+  const cost = (Array.isArray(source.itemizedCost) ? source.itemizedCost : []).map((item) => ({
+    id: idOf(item?.course),
+    rate: number(item?.ratePerHour),
+    subtotal: number(item?.subtotal)
+  }));
+  const lines = courses.map((item) => {
+    const priced = cost.find((entry) => entry.id && entry.id === item.id);
+    return { ...item, rate: priced?.rate ?? null, subtotal: priced?.subtotal ?? null };
+  });
+  return {
+    id: idOf(source),
+    student: person(source.student),
+    advisor: person(source.requestedBy),
+    courses: lines,
+    hours: lines.reduce((sum, item) => sum + (item.hours || 0), 0),
+    checks: (Array.isArray(source.eligibilityChecks) ? source.eligibilityChecks : []).map((check, index) => ({
+      key: `${check?.rule || 'check'}-${index}`,
+      rule: check?.rule || 'Unnamed check',
+      passed: check?.passed === true,
+      detail: check?.detail || ''
+    })),
+    priced: cost.length > 0,
+    total: number(source.totalCost),
+    decision: source.coordinatorDecision || 'Pending',
+    option: source.settlementOption || null,
+    status: source.settlementStatus || null,
+    note: source.responseNote || '',
+    respondedBy: person(source.respondedBy),
+    respondedAt: source.respondedAt || null,
+    submittedAt: source.createdAt || null
+  };
+}
+
+export function normalizeExtraHoursList(data) {
+  const list = Array.isArray(data?.requests) ? data.requests : Array.isArray(data) ? data : [];
+  return list.map(normalizeExtraHoursRequest);
+}
+
+const compact = (text) => String(text || '').replace(/\s+/g, '').toLowerCase();
+
+export function filterExtraHours(rows, filters) {
+  const search = compact(filters.search);
+  return rows.filter((row) => {
+    if (search && !compact(row.student?.studentId).includes(search)) return false;
+    if (filters.advisor && row.advisor?.id !== filters.advisor) return false;
+    if (filters.decision && row.decision !== filters.decision) return false;
+    if (filters.option && (filters.option === NONE ? row.option : row.option !== filters.option)) return false;
+    if (filters.status && (filters.status === NONE ? row.status : row.status !== filters.status)) return false;
+    return true;
+  });
+}
+
+export function advisorsOf(rows) {
+  const seen = new Map();
+  rows.forEach((row) => {
+    if (row.advisor?.id && !seen.has(row.advisor.id)) seen.set(row.advisor.id, row.advisor.fullName);
+  });
+  return [...seen.entries()].map(([id, fullName]) => ({ id, fullName })).sort((a, b) => a.fullName.localeCompare(b.fullName));
+}
+
+export function formatMoney(amount) {
+  return Number.isFinite(amount) ? `EGP ${amount.toLocaleString('en-US')}` : '—';
+}

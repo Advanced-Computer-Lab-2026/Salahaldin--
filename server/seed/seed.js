@@ -782,7 +782,8 @@ const wallet = (student, type, amount, relatedSettlement, date) => {
 };
 
 // S5 — Pending Coordinator decision (schedule "Pending Approval").
-extra({ student: S.S5._id, requestedBy: A.A3._id, courses: asked([["EDPT 201", "Repeated"]]), eligibilityChecks: checks(28, 31, false), itemizedCost: [], coordinatorDecision: "Pending", createdAt: at("2026-09-28T10:00:00Z") });
+// scheduleStatusBefore: his schedule was Ready for Student Review when Mona asked; withdrawing the request (req 96) puts it back.
+extra({ student: S.S5._id, requestedBy: A.A3._id, courses: asked([["EDPT 201", "Repeated"]]), eligibilityChecks: checks(28, 31, false), itemizedCost: [], coordinatorDecision: "Pending", scheduleStatusBefore: "Ready for Student Review", createdAt: at("2026-09-28T10:00:00Z") });
 
 // S6 — Approved, waiting for the student to choose pay now / next installment.
 const s6Items = [["CHEMP 102", "Repeated"]];
