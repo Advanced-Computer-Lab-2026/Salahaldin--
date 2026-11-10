@@ -22,10 +22,14 @@ async function createRequest(req, res) {
 
 // GET /api/extraHoursRequests — req 84,85,86 — Coordinator list/search/filter.
 async function listRequests(req, res) {
-  const { readRequests } = require("../services/ExtraHoursRequestListService");
+  const { readRequests, findStudentIds, requestFilters } = require("../services/ExtraHoursRequestListService");
   // The existing Advisor route is restricted to requests made by that Advisor.
   const filter = req.user.role === "Advisor" ? { requestedBy: req.user._id } : {};
-  const requests = await readRequests(filter);
+  const { readText } = require("../services/RequestReviewService");
+  const studentId = readText(req.query, "studentId");
+  if (studentId) filter.student = { $in: await findStudentIds(studentId) };
+  // AND the caller's scope with filters: advisorId must never override ownership.
+  const requests = await readRequests({ $and: [filter, requestFilters(req.query)] });
   res.json({ success: true, data: { requests }, error: null });
 }
 
