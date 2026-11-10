@@ -1,0 +1,15 @@
+.inbox-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-top: 4px;
+}
+
+.inbox-tabs .tab {
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+}
+
+.inbox-tabs .tab:hover {
+  color: var(--ink);
+}

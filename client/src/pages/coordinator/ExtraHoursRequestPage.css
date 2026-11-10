@@ -1,0 +1,83 @@
+.ehr-chips {
+  gap: 10px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ehr-grid {
+  align-items: start;
+}
+
+.ehr-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.ehr-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ehr-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 14px;
+}
+
+.ehr-check {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: start;
+}
+
+.ehr-rule {
+  gap: 2px;
+  min-width: 0;
+}
+
+.ehr-cost {
+  gap: 14px;
+}
+
+.ehr-cost-box {
+  gap: 0;
+}
+
+.ehr-table .tr {
+  align-items: start;
+}
+
+.ehr-table .th > :nth-child(2),
+.ehr-table .tr > :nth-child(2) {
+  text-align: center;
+}
+
+.ehr-total {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 3px solid var(--ink);
+  border-top: 0;
+  background: var(--paper-3);
+  font-size: 22px;
+}
+
+.ehr-total b {
+  font-weight: 400;
+}
+
+.ehr-help {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 600px) {
+  .ehr-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
