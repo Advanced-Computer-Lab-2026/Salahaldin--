@@ -7,10 +7,13 @@ import './StudentRecordTabs.css';
 const TABS = {
   details: { label: 'Student details', icon: 'user', path: '' },
   advising: { label: 'Advising details', icon: 'grad', path: '/advising' },
+  builder: { label: 'Schedule builder', icon: 'grid', path: '/builder' },
   schedule: { label: 'Schedule', icon: 'cal', path: '/schedule' },
   history: { label: 'History', icon: 'book', path: '/history' },
   transcript: { label: 'Transcript', icon: 'file', path: '/transcript' },
-  preferences: { label: 'Preferences', icon: 'list', path: '/preferences' }
+  preferences: { label: 'Preferences', icon: 'list', path: '/preferences' },
+  plan: { label: 'Graduation plan', icon: 'clock', path: '/graduation-plan' },
+  exam: { label: 'Exit exam', icon: 'file', path: '/exit-exam' }
 };
 
 const ADVISING_PAGES = ['history', 'transcript', 'preferences'];
@@ -18,19 +21,21 @@ const ADVISING_PAGES = ['history', 'transcript', 'preferences'];
 function tabsFor(roleKey, id, isAdvising) {
   if (roleKey === 'advisor') {
     const base = `/advisor/students/${id}`;
-    return ['advising', 'schedule', ...ADVISING_PAGES].map((key) => ({
+    // req 103: only the Advisor creates graduation plans. req 108: only the Advisor requests exit exams.
+    return ['advising', 'builder', 'schedule', ...ADVISING_PAGES, 'plan', 'exam'].map((key) => ({
       key,
       to: key === 'advising' ? base : `${base}${TABS[key].path}`
     }));
   }
   if (roleKey === 'coordinator') {
     const base = `/coordinator/people/${id}`;
-    const keys = isAdvising ? ['details', 'advising', 'schedule', ...ADVISING_PAGES] : ['details', 'schedule'];
+    const keys = isAdvising ? ['details', 'advising', 'builder', 'schedule', ...ADVISING_PAGES] : ['details', 'schedule'];
     return keys.map((key) => ({ key, to: `${base}${TABS[key].path}` }));
   }
   if (roleKey === 'administrator') {
     const base = `/admin/people/${id}`;
-    return ['details', 'schedule'].map((key) => ({ key, to: `${base}${TABS[key].path}` }));
+    const keys = isAdvising ? ['details', 'advising', 'schedule'] : ['details', 'schedule'];
+    return keys.map((key) => ({ key, to: `${base}${TABS[key].path}` }));
   }
   return [];
 }
