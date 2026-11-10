@@ -218,3 +218,29 @@
 .sb-mandatory .tr > :nth-child(3) {
   text-align: center;
 }
+
+.sb-check {
+  gap: 10px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.sb-issues .tr {
+  align-items: start;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.tbl.sb-issues .tr .chip {
+  white-space: nowrap;
+}
+
+.sb-bar .btn {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  .sb-bar .btn {
+    flex: 1 1 auto;
+  }
+}
