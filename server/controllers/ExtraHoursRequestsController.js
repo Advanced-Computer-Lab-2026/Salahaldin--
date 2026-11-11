@@ -14,6 +14,8 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
+
 // POST /api/extraHoursRequests — req 83 — Advisor requests extra hours; server enforces probation/34-hour/graduating-within-year rules.
 async function createRequest(req, res) {
   // TODO: implement — see comment above
@@ -47,14 +49,38 @@ async function reverseRecord(req, res) {
 
 // GET /api/extraHoursRequests/mine/history — req 97 — Student's own payment/deferred-charge history.
 async function getMyPaymentHistory(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  // The authenticated student is the only selector; query parameters cannot select another owner.
+  // TODO: awaiting tasks 91/92/93 — persist each payment attempt or deferred charge separately.
+  // TODO: awaiting task 102 — retain reversed settlements and their reversal timestamp.
+  const settlements = await ExtraHoursSettlement.find({ student: req.user._id })
+    .select("request method amount status transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt")
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
+
+  // Derive the option from this attempt's method, not the request's mutable current choice.
+  const options = { Wallet: "Pay Now", Gateway: "Pay Now", Deferred: "Next Installment" };
+  const records = settlements.map((entry) => ({
+    id: entry._id,
+    requestId: entry.request ?? null,
+    settlementOption: options[entry.method] ?? null,
+    method: entry.method,
+    status: entry.status,
+    amount: entry.amount ?? null,
+    transactionReference: entry.transactionReference ?? null,
+    deferredChargeReference: entry.deferredChargeReference ?? null,
+    installmentLabel: entry.installmentLabel ?? null,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    reversedAt: entry.reversedAt ?? null,
+  }));
+  res.json({ success: true, data: { studentId: req.user._id, records }, error: null });
 }
 
 // GET /api/extraHoursRequests/:id — req 88 — Full itemized breakdown once approved.
 async function getRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { readRequest } = require("../services/ExtraHoursRequestDetailsService");
+  const request = await readRequest(req.params.id, req.user);
+  res.json({ success: true, data: { request }, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/decide — req 87 — Approve confirms eligibility + itemized cost; does NOT activate hours yet.
@@ -63,10 +89,81 @@ async function decideRequest(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
+// The advising schedule stage that waits for the Coordinator's extra-hours decision.
+const WAITING_FOR_EXTRA_HOURS = "Pending Approval";
+
+// req 96: once the student has no live extra-hours request left, the schedules that were waiting for it go back
+// to the status they had before the request (scheduleStatusBefore; without it Ready for Student Review if the
+// schedule had been marked ready, else Draft). Returns the status the schedule now has, or null if none changed.
+async function restoreScheduleStatus(request, session) {
+  const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+  const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+  const live = await ExtraHoursRequest.exists({
+    student: request.student,
+    _id: { $ne: request._id },
+    coordinatorDecision: { $nin: ["Rejected", "Withdrawn"] },
+  }).session(session);
+  if (live) return null;
+  const schedules = await AdvisingStudentSchedule.find({ student: request.student, status: WAITING_FOR_EXTRA_HOURS })
+    .select("readyForReviewAt")
+    .session(session)
+    .lean();
+  let restored = null;
+  for (const schedule of schedules) {
+    restored = request.scheduleStatusBefore || (schedule.readyForReviewAt ? "Ready for Student Review" : "Draft");
+    await AdvisingStudentSchedule.updateOne(
+      { _id: schedule._id, status: WAITING_FOR_EXTRA_HOURS },
+      { $set: { status: restored } },
+      { session, runValidators: true }
+    );
+  }
+  return restored;
+}
+
 // POST /api/extraHoursRequests/:id/withdraw — req 96 — Advisor withdraws before Coordinator decision.
+// Only the Advisor who sent the request, and only while it is undecided with no settlement choice. Records who
+// withdrew it and when (respondedBy, respondedAt) and puts the student's schedule back to its status from before
+// the request (restoreScheduleStatus), all in one transaction.
+// 200 -> { request: { id, coordinatorDecision, respondedBy, respondedAt, updatedAt }, scheduleStatus }
+//   scheduleStatus: the schedule's restored status, or null when no schedule was waiting on this request.
 async function withdrawRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const mongoose = require("mongoose");
+  const { requireObjectId, httpError } = require("../services/RequestReviewService");
+  const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+  const { id } = req.params;
+  requireObjectId(id, "extra-hours request ID");
+  const owner = { _id: id, requestedBy: req.user._id };
+  // TODO: awaiting task 87 — approval/rejection must also update only a still-Pending request.
+  // One conditional write: never withdraw a decided request or one that has entered settlement.
+  let request = null;
+  let scheduleStatus = null;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      scheduleStatus = null;
+      request = await ExtraHoursRequest.findOneAndUpdate(
+        { ...owner, coordinatorDecision: "Pending", settlementOption: null, settlementStatus: null },
+        { $set: { coordinatorDecision: "Withdrawn", respondedBy: req.user._id, respondedAt: new Date() } },
+        { returnDocument: "after", runValidators: true, session }
+      ).lean();
+      if (request) scheduleStatus = await restoreScheduleStatus(request, session);
+    });
+  } finally {
+    await session.endSession();
+  }
+  if (!request) {
+    if (!await ExtraHoursRequest.exists(owner)) {
+      throw httpError(404, "Extra-hours request not found");
+    }
+    throw httpError(409, "Only an undecided request without a settlement choice can be withdrawn");
+  }
+  res.json({ success: true, data: { request: {
+    id: request._id,
+    coordinatorDecision: request.coordinatorDecision,
+    respondedBy: request.respondedBy,
+    respondedAt: request.respondedAt,
+    updatedAt: request.updatedAt,
+  }, scheduleStatus }, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/payment-choice — req 90 — Pay now vs. defer to next installment.

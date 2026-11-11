@@ -16,3 +16,7 @@ export const removalRequestsApi = {
   detail: (id, options) => api.get(`/mandatoryCourseRemovalRequests/${id}`, options),
   decide: (id, body, options) => api.post(`/mandatoryCourseRemovalRequests/${id}/decide`, body, options)
 };
+
+export const extraHoursRequestsApi = {
+  list: (options) => api.get('/extraHoursRequests', options)
+};

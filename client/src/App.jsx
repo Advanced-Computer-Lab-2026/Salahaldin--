@@ -41,6 +41,8 @@ import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
+import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
+import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
@@ -553,6 +555,22 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <RemovalRequestPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/inbox/extra-hours"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExtraHoursInboxPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/inbox/extra-hours/:requestId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExtraHoursRequestPage />
           </RequireRole>
         }
       />
