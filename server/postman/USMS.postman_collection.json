@@ -604,6 +604,30 @@
     {
       "key": "fourthAdvisorEmail",
       "value": ""
+    },
+    {
+      "key": "pairMissingStudentId",
+      "value": ""
+    },
+    {
+      "key": "pairMissingCourseId",
+      "value": ""
+    },
+    {
+      "key": "pairPositiveStudentId",
+      "value": ""
+    },
+    {
+      "key": "pairPositiveCourseId",
+      "value": ""
+    },
+    {
+      "key": "pairUnsupportedStudentId",
+      "value": ""
+    },
+    {
+      "key": "pairUnsupportedCourseId",
+      "value": ""
     }
   ],
   "item": [
@@ -21071,6 +21095,445 @@
                 "description": "Creates a Pending request; the course stays mandatory until a Coordinator approves it (req 69)."
               },
               "description": "Rejects a second/third makeup when the transcript does not meet Req64 eligibility."
+            }
+          ]
+        },
+        {
+          "name": "Req64 restricted prerequisite pairs",
+          "description": "The pairs case is valid only when the requested CSEN/MATH/PHYS course has a prerequisite on that student's current-term schedule. Standard-seed negative cases run directly. The positive S8 case needs CSEN 501 on S8's current-term schedule; the standard seed does not include that pair, so prepare it only in a disposable test database before running the positive case.",
+          "item": [
+            {
+              "name": "Login as Advisor (Tarek Adel)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Advisor login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{fourthAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Uses the seeded advisor account; seed password is usms1234."
+              }
+            },
+            {
+              "name": "Find Hassan Wael (no scheduled prerequisite)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Advisor can find the seeded student', () => pm.response.to.have.status(200));",
+                      "const student = pm.response.json().data.students.find((item) => item.studentId === '50-10707');",
+                      "pm.test('Expected student is present', () => pm.expect(student).to.exist);",
+                      "if (student) pm.collectionVariables.set('pairMissingStudentId', student.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=50-10707",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-10707"
+                    }
+                  ]
+                },
+                "description": "Uses seeded student 50-10707."
+              }
+            },
+            {
+              "name": "Find CSEN 602 mandatory candidate",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Mandatory candidates load', () => pm.response.to.have.status(200));",
+                      "const candidate = pm.response.json().data.candidates.find((item) => item.course.courseCode === 'CSEN 602');",
+                      "pm.test('CSEN 602 is a mandatory candidate', () => pm.expect(candidate).to.exist);",
+                      "if (candidate) pm.collectionVariables.set('pairMissingCourseId', candidate.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{pairMissingStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{pairMissingStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Sets pairMissingCourseId to CSEN 602."
+              }
+            },
+            {
+              "name": "Reject CSEN 602 when CSEN 301 is not scheduled",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Req64 pair eligibility returns HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response explains the pair rule', () => pm.expect(pm.response.json().error).to.include('not in a restricted pair'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{pairMissingStudentId}}\",\n  \"course\": \"{{pairMissingCourseId}}\",\n  \"reason\": \"Deferral: CSEN 602 has no prerequisite scheduled in the current term.\",\n  \"case\": \"pairs\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "No prerequisite for CSEN 602 is on Hassan Wael's current-term schedule."
+              }
+            },
+            {
+              "name": "Find Salma Yasser (positive pair fixture)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Advisor can find the seeded student', () => pm.response.to.have.status(200));",
+                      "const student = pm.response.json().data.students.find((item) => item.studentId === '50-10808');",
+                      "pm.test('Expected student is present', () => pm.expect(student).to.exist);",
+                      "if (student) pm.collectionVariables.set('pairPositiveStudentId', student.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=50-10808",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-10808"
+                    }
+                  ]
+                },
+                "description": "Uses seeded student 50-10808."
+              }
+            },
+            {
+              "name": "Find CSEN 604 mandatory candidate",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Mandatory candidates load', () => pm.response.to.have.status(200));",
+                      "const candidate = pm.response.json().data.candidates.find((item) => item.course.courseCode === 'CSEN 604');",
+                      "pm.test('CSEN 604 is a mandatory candidate', () => pm.expect(candidate).to.exist);",
+                      "if (candidate) pm.collectionVariables.set('pairPositiveCourseId', candidate.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{pairPositiveStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{pairPositiveStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Sets pairPositiveCourseId to CSEN 604."
+              }
+            },
+            {
+              "name": "Accept CSEN 604 when CSEN 501 is scheduled",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Req64 pair eligibility returns HTTP 201', () => pm.response.to.have.status(201));",
+                      "const pairResult = pm.response.json().data;",
+                      "pm.test('Accepted request is pending', () => pm.expect(pairResult.status).to.eql('Pending'));",
+                      "pm.test('Response envelope succeeds', () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{pairPositiveStudentId}}\",\n  \"course\": \"{{pairPositiveCourseId}}\",\n  \"reason\": \"Deferral: CSEN 604 and its prerequisite CSEN 501 are both scheduled this term.\",\n  \"case\": \"pairs\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "Requires CSEN 501 to appear in S8's current-term schedule."
+              }
+            },
+            {
+              "name": "Login as Advisor (Mona Saleh)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Advisor login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{thirdAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Uses the seeded advisor account; seed password is usms1234."
+              }
+            },
+            {
+              "name": "Find Farah Hesham (unsupported prefix)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Advisor can find the seeded student', () => pm.response.to.have.status(200));",
+                      "const student = pm.response.json().data.students.find((item) => item.studentId === '51-10606');",
+                      "pm.test('Expected student is present', () => pm.expect(student).to.exist);",
+                      "if (student) pm.collectionVariables.set('pairUnsupportedStudentId', student.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/advisors/students?search=51-10606",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "advisors",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "51-10606"
+                    }
+                  ]
+                },
+                "description": "Uses seeded student 51-10606."
+              }
+            },
+            {
+              "name": "Find CHEMP 102 mandatory candidate",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Mandatory candidates load', () => pm.response.to.have.status(200));",
+                      "const candidate = pm.response.json().data.candidates.find((item) => item.course.courseCode === 'CHEMP 102');",
+                      "pm.test('CHEMP 102 is a mandatory candidate', () => pm.expect(candidate).to.exist);",
+                      "if (candidate) pm.collectionVariables.set('pairUnsupportedCourseId', candidate.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/transcripts/{{pairUnsupportedStudentId}}/mandatory-candidates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "transcripts",
+                    "{{pairUnsupportedStudentId}}",
+                    "mandatory-candidates"
+                  ]
+                },
+                "description": "Sets pairUnsupportedCourseId to CHEMP 102."
+              }
+            },
+            {
+              "name": "Reject CHEMP 102 for the pairs case",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Req64 pair eligibility returns HTTP 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Response explains the pair rule', () => pm.expect(pm.response.json().error).to.include('only available for CSEN, MATH, and PHYS'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{pairUnsupportedStudentId}}\",\n  \"course\": \"{{pairUnsupportedCourseId}}\",\n  \"reason\": \"Deferral: testing a course outside the restricted prefixes.\",\n  \"case\": \"pairs\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mandatoryCourseRemovalRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mandatoryCourseRemovalRequests"
+                  ]
+                },
+                "description": "CHEMP 102 is not one of the course prefixes permitted for the pairs case."
+              }
             }
           ]
         }

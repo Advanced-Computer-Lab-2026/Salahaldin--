@@ -23,11 +23,13 @@ const User = require("../models/User");
 const Course = require("../models/Course");
 const Review = require("../services/RequestReviewService");
 const AcademicRecordsService = require("../services/AcademicRecordsService");
+const WorkflowStatusService = require("../services/WorkflowStatusService");
 const CapacityService = require("../services/CapacityService");
 const NotificationService = require("../services/NotificationService");
 
 const REASON_MAX = 500;
 const DEFERRAL_HOURS = 157;
+const RESTRICTED_PAIR_PREFIXES = ["CSEN", "MATH", "PHYS"];
 // The valid cases from the Requirements sheet (req 64), plus "other" because the sheet says "include".
 // The case is optional for older clients; when given, the objective part of it is checked here.
 const CASES = ["makeup", "hours", "pairs", "other"];
@@ -52,6 +54,27 @@ function eligibleForMakeup(courseResults, failedCourses) {
     courseAttempts.some((attempt) => attempt.grade !== "FA")
   ).length;
   return failedCourseCount >= 1 && failedCourseCount <= 2;
+}
+
+async function hasScheduledPrerequisite(studentId, course) {
+  const courseCode = String(course.courseCode || "").trim().toUpperCase();
+  if (!RESTRICTED_PAIR_PREFIXES.some((prefix) => courseCode.startsWith(prefix))) {
+    fail(400, "The pairs case is only available for CSEN, MATH, and PHYS courses");
+  }
+
+  const term = await WorkflowStatusService.getCurrentTerm();
+  if (!term || !Array.isArray(course.prerequisites) || course.prerequisites.length === 0) return false;
+
+  const schedules = await AdvisingStudentSchedule.find({ student: studentId, academicTerm: term._id })
+    .select("courses.course")
+    .limit(2)
+    .lean();
+  if (schedules.length > 1) {
+    fail(409, "Multiple schedules exist for this student and current term; resolve them before checking restricted pairs");
+  }
+
+  const scheduledCourseIds = new Set((schedules[0]?.courses || []).map((entry) => String(entry.course)));
+  return course.prerequisites.some((prerequisiteId) => scheduledCourseIds.has(String(prerequisiteId)));
 }
 
 function idFrom(body, name) {
@@ -107,7 +130,7 @@ async function createRequest(req, res) {
     fail(403, "Only the student's assigned advisor can request a mandatory-course removal");
   }
 
-  const course = await Course.findById(courseId).select("courseCode courseName creditHours").lean();
+  const course = await Course.findById(courseId).select("courseCode courseName creditHours prerequisites").lean();
   if (!course) fail(404, "Course not found");
 
   // Mandatory right now = failed or unattended and never passed (req 61), minus approved removals.
@@ -119,6 +142,9 @@ async function createRequest(req, res) {
   }
   if (removalCase === "makeup" && !eligibleForMakeup(mandatoryCourse, failedCourses)) {
     fail(400, `${course.courseCode} is not eligible for another makeup based on this student's recorded results and failed-course count`);
+  }
+  if (removalCase === "pairs" && !(await hasScheduledPrerequisite(student._id, course))) {
+    fail(400, `${course.courseCode} is not in a restricted pair with any course on this student's schedule.`);
   }
   const existing = await MandatoryCourseRemovalRequest.find({ student: student._id, course: course._id, status: { $in: ["Pending", "Approved"] } })
     .select("status").lean();
@@ -143,7 +169,12 @@ async function createRequest(req, res) {
     data: {
       _id: created._id,
       student: student._id,
-      course,
+      course: {
+        _id: course._id,
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        creditHours: course.creditHours,
+      },
       requestedBy: req.user._id,
       reason: created.reason,
       status: created.status,
