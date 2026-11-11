@@ -724,6 +724,62 @@
     {
       "key": "req97AuthenticatedId",
       "value": ""
+    },
+    {
+      "key": "ehAllIds",
+      "value": ""
+    },
+    {
+      "key": "ehSearchStudentId",
+      "value": "51-10606"
+    },
+    {
+      "key": "ehSearchIds",
+      "value": ""
+    },
+    {
+      "key": "ehAdvisorSearchIds",
+      "value": ""
+    },
+    {
+      "key": "ehForeignStudentId",
+      "value": "50-10808"
+    },
+    {
+      "key": "ehFilterAdvisorEmail",
+      "value": "tarek.adel.test@guc.edu.eg"
+    },
+    {
+      "key": "ehFilterStudentId",
+      "value": "50-10808"
+    },
+    {
+      "key": "ehAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "ehOtherAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "ehFilterAdvisorIds",
+      "value": ""
+    },
+    {
+      "key": "ehFilterDecisionIds",
+      "value": ""
+    },
+    {
+      "key": "ehFilterOptionIds",
+      "value": ""
+    },
+    {
+      "key": "ehFilterStatusIds",
+      "value": ""
+    },
+    {
+      "key": "ehFilterCombinedIds",
+      "value": ""
     }
   ],
   "item": [
@@ -21118,6 +21174,771 @@
                     "exec": [
                       "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
                       "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Req 85 - extra-hours search",
+          "description": "Req 85 extends req 84. Optional studentId is an exact university student ID string (not a MongoDB ID), trimmed; blank clears the search. Unknown IDs return an empty list. Repeated/non-string values return 400. Search does not widen the Advisor ownership scope. Runs on the seed: ehSearchStudentId is Farah Hesham (51-10606, Mona Saleh's student), ehForeignStudentId is Salma Yasser (50-10808, Tarek Adel's student); the second step saves the expected results, so nothing has to be filled in by hand.",
+          "item": [
+            {
+              "name": "Clear previous session",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Session cleared or absent',()=>pm.expect([200,401]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated access",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List all to know the expected results",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.requests;",
+                      "const target = pm.collectionVariables.get('ehSearchStudentId');",
+                      "const foreign = pm.collectionVariables.get('ehForeignStudentId');",
+                      "const advisor = pm.collectionVariables.get('ehAdvisorEmail');",
+                      "const idOf = (r) => r.student && r.student.studentId;",
+                      "const byAdvisor = (r) => r.requestedBy && r.requestedBy.gucEmail === advisor;",
+                      "pm.collectionVariables.set('ehAllIds', JSON.stringify(rows.map((r) => r._id)));",
+                      "pm.collectionVariables.set('ehSearchIds', JSON.stringify(rows.filter((r) => idOf(r) === target).map((r) => r._id)));",
+                      "pm.collectionVariables.set('ehAdvisorSearchIds', JSON.stringify(rows.filter((r) => idOf(r) === target && byAdvisor(r)).map((r) => r._id)));",
+                      "pm.test('The searched student has requests', () => pm.expect(rows.some((r) => idOf(r) === target)).to.eql(true));",
+                      "pm.test(\"The searched student's requests were sent by ehAdvisorEmail\", () => pm.expect(rows.some((r) => idOf(r) === target && byAdvisor(r))).to.eql(true));",
+                      "pm.test('The foreign student has requests from another advisor', () => pm.expect(rows.some((r) => idOf(r) === foreign && !byAdvisor(r))).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "No search: saves every request (ehAllIds), the requests of ehSearchStudentId (ehSearchIds) and those of them sent by ehAdvisorEmail (ehAdvisorSearchIds), so the searches below are compared with real seed data."
+              }
+            },
+            {
+              "name": "Exact university student ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId={{ehSearchStudentId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehSearchIds'))));",
+                      "pm.test('Only that student', () => pm.response.json().data.requests.forEach((r) => pm.expect(r.student.studentId).to.eql(pm.collectionVariables.get('ehSearchStudentId'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Whitespace is trimmed",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId=%20{{ehSearchStudentId}}%20",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehSearchIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown student ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId=NO-SUCH-TEST-STUDENT",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty search',()=>pm.expect(pm.response.json().data.requests).to.deep.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Regex is literal",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId=.*",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('No wildcard search',()=>pm.expect(pm.response.json().data.requests).to.deep.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Repeated selector invalid",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId=a&studentId=b",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Blank clears search",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId=",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehAllIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as advisor",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{ehAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Mona Saleh (seed): advisor of Farah Hesham (51-10606), who has 2 extra-hours requests."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Search stays inside Advisor scope",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId={{ehSearchStudentId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehAdvisorSearchIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Another Advisor student excluded",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?studentId={{ehForeignStudentId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('No foreign requests',()=>pm.expect(pm.response.json().data.requests).to.deep.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Req 86 - extra-hours filters",
+          "description": "Req 86 extends req 84/85. Query parameters: advisorId (MongoDB ID), coordinatorDecision (Pending|Approved|Rejected|Withdrawn), settlementOption (Pay Now|Next Installment), settlementStatus (Awaiting Payment Choice|Paid|Deferred to Next Installment|Failed|Cancelled|Refunded). Nonblank filters and studentId search combine with AND. Blank clears a filter. Invalid/repeated values return 400. Advisor scope cannot be overridden. Runs on the seed: the filtered advisor is ehFilterAdvisorEmail (Tarek Adel) and the combined search uses ehFilterStudentId (Salma Yasser, 50-10808); the second step saves the expected results, so nothing has to be filled in by hand.",
+          "item": [
+            {
+              "name": "Clear previous session",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Session cleared or absent',()=>pm.expect([200,401]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated access",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List all to know the expected results",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.requests;",
+                      "const ids = (list) => JSON.stringify(list.map((r) => r._id));",
+                      "const advisorEmail = pm.collectionVariables.get('ehFilterAdvisorEmail');",
+                      "const student = pm.collectionVariables.get('ehFilterStudentId');",
+                      "const advisorRow = rows.find((r) => r.requestedBy && r.requestedBy.gucEmail === advisorEmail);",
+                      "pm.test('The filtered advisor has requests', () => pm.expect(advisorRow).to.be.an('object'));",
+                      "const advisorId = advisorRow.requestedBy._id;",
+                      "const byAdvisor = (r) => r.requestedBy && r.requestedBy._id === advisorId;",
+                      "pm.collectionVariables.set('ehAdvisorId', advisorId);",
+                      "pm.collectionVariables.set('ehOtherAdvisorId', advisorId); // another advisor than ehAdvisorEmail (who logs in below)",
+                      "pm.collectionVariables.set('ehAllIds', ids(rows));",
+                      "const lists = {",
+                      "  ehFilterAdvisorIds: rows.filter(byAdvisor),",
+                      "  ehFilterDecisionIds: rows.filter((r) => r.coordinatorDecision === 'Approved'),",
+                      "  ehFilterOptionIds: rows.filter((r) => r.settlementOption === 'Next Installment'),",
+                      "  ehFilterStatusIds: rows.filter((r) => r.settlementStatus === 'Paid'),",
+                      "  ehFilterCombinedIds: rows.filter((r) => byAdvisor(r) && r.coordinatorDecision === 'Approved' && r.settlementOption === 'Pay Now' && r.settlementStatus === 'Paid' && r.student && r.student.studentId === student),",
+                      "};",
+                      "for (const [key, list] of Object.entries(lists)) pm.collectionVariables.set(key, ids(list));",
+                      "pm.test('Every filter has seed data to find', () => Object.values(lists).forEach((list) => pm.expect(list.length).to.be.above(0)));",
+                      "pm.test('The filters narrow the list', () => [lists.ehFilterAdvisorIds, lists.ehFilterOptionIds, lists.ehFilterStatusIds].forEach((list) => pm.expect(list.length).to.be.below(rows.length)));",
+                      "pm.test('The advisor who logs in below is not the filtered advisor', () => pm.expect(advisorEmail).to.not.eql(pm.collectionVariables.get('ehAdvisorEmail')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "No filter: saves every request (ehAllIds), the id of ehFilterAdvisorEmail (ehAdvisorId, also used as the foreign advisor for the Advisor step) and what each filter below must return (ehFilter*Ids), so the filters are compared with real seed data."
+              }
+            },
+            {
+              "name": "Filter advisorId",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?advisorId={{ehAdvisorId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehFilterAdvisorIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Filter coordinatorDecision",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?coordinatorDecision=Approved",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehFilterDecisionIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Filter settlementOption",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?settlementOption=Next%20Installment",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehFilterOptionIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Filter settlementStatus",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?settlementStatus=Paid",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehFilterStatusIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "All filters plus search combine",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests?advisorId={{ehAdvisorId}}&coordinatorDecision=Approved&settlementOption=Pay%20Now&settlementStatus=Paid&studentId={{ehFilterStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisorId",
+                      "value": "{{ehAdvisorId}}"
+                    },
+                    {
+                      "key": "coordinatorDecision",
+                      "value": "Approved"
+                    },
+                    {
+                      "key": "settlementOption",
+                      "value": "Pay%20Now"
+                    },
+                    {
+                      "key": "settlementStatus",
+                      "value": "Paid"
+                    },
+                    {
+                      "key": "studentId",
+                      "value": "{{ehFilterStudentId}}"
+                    }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehFilterCombinedIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid advisorId",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?advisorId=INVALID",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid coordinatorDecision",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?coordinatorDecision=INVALID",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid settlementOption",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?settlementOption=INVALID",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Invalid settlementStatus",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?settlementStatus=INVALID",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Repeated filter rejected",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?settlementStatus=Paid&settlementStatus=Failed",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Blank filters cleared",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?advisorId=&coordinatorDecision=&settlementOption=&settlementStatus=",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Exactly the expected records',()=>pm.expect(pm.response.json().data.requests.map(r=>r._id)).to.deep.eql(JSON.parse(pm.collectionVariables.get('ehAllIds'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as advisor",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{ehAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Mona Saleh (seed). The next request asks for Tarek Adel's requests (ehOtherAdvisorId)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Foreign Advisor cannot override scope",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests?advisorId={{ehOtherAdvisorId}}",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('No foreign requests',()=>pm.expect(pm.response.json().data.requests).to.deep.eql([]));"
                     ]
                   }
                 }
