@@ -1,4 +1,5 @@
-// What each notification type means on the Alerts page (req 5, and the student events of req 117): a readable
+// What each notification type means on the Alerts page (req 5, the student events of req 117 and the advising
+// deadline reminders of req 121): a readable
 // label, the category it is filtered under, and the page it opens. `type` is the trigger event the server stores
 // (Notification.type, e.g. "ScheduleReadyForReview"). Unknown types still show, under "Other", with no link.
 //
@@ -13,6 +14,7 @@ export const CATEGORIES = {
   money: 'Extra hours & payments',
   plan: 'Graduation plan',
   exam: 'Exit exam',
+  reminders: 'Deadline reminders',
   requests: 'Requests',
   other: 'Other'
 };
@@ -53,7 +55,14 @@ const TYPES = {
   ExitExamActionRequired: { label: 'Exit-exam request', category: 'requests', to: () => '/coordinator/inbox' },
   GraduationPlanSubmitted: { label: 'Graduation plan submitted', category: 'requests' },
   AdvisorAssigned: { label: 'New advising student', category: 'other', to: () => '/advisor/students' },
-  DeadlineReminder: { label: 'Deadline reminder', category: 'other', to: (roleKey) => (roleKey === 'advisor' ? '/advisor/students' : null) },
+  // req 121: DeadlineReminderService reminds Advisors (their own open schedules) and Coordinators (how many are
+  // open) once a day in the last week before the advising deadline. An Advisor lands on their own students;
+  // the Coordinator on the people list.
+  DeadlineReminder: {
+    label: 'Advising deadline reminder',
+    category: 'reminders',
+    to: (roleKey) => (roleKey === 'advisor' ? '/advisor/students?advisor=me' : roleKey === 'coordinator' ? '/coordinator/people' : null)
+  },
   OfferingsMissing: { label: 'Offerings missing', category: 'other', to: () => '/admin/offerings' },
   TermCreated: { label: 'Term created', category: 'other', to: () => '/admin/terms' }
 };
