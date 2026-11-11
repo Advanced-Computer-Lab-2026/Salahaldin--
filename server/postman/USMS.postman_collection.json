@@ -780,6 +780,26 @@
     {
       "key": "ehFilterCombinedIds",
       "value": ""
+    },
+    {
+      "key": "scWdId",
+      "value": ""
+    },
+    {
+      "key": "scWdCourseCode",
+      "value": ""
+    },
+    {
+      "key": "scWdApprovedId",
+      "value": ""
+    },
+    {
+      "key": "scWdRejectedId",
+      "value": ""
+    },
+    {
+      "key": "scWdAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
     }
   ],
   "item": [
@@ -18527,6 +18547,636 @@
                   "path": [
                     "slotChangeRequests",
                     "mine"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw my slot-change request (req 42)",
+          "description": "Advising Student only. DELETE /api/slotChangeRequests/:id withdraws the student's own Pending request: it becomes Withdrawn, nothing on the schedule changes, and the student's advisor is notified. An Approved, Rejected or already Withdrawn request -> 409; another student's or an unknown request -> 404; a bad id -> 400. Runs on the seed (Nada Khaled's pending request; Ahmed Samir's approved and rejected ones); run it after reseeding, because the withdrawal stays.",
+          "item": [
+            {
+              "name": "Login as an advising student with a pending request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{scPendingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Nada Khaled (seed): one Pending request; her advisor is Karim Fawzy."
+              }
+            },
+            {
+              "name": "Her pending request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const pending = pm.response.json().data.requests[0];",
+                      "pm.test('Has a Pending request', () => pm.expect(pending && pending.status).to.eql('Pending'));",
+                      "pm.collectionVariables.set('scWdId', pending.id);",
+                      "pm.collectionVariables.set('scWdCourseCode', pending.course.courseCode);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/mine?status=Pending",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "mine"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    }
+                  ]
+                },
+                "description": "req 41 list, Pending only: saves the request to withdraw (scWdId)."
+              }
+            },
+            {
+              "name": "Status while it is pending",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Change Request Pending', () => pm.expect(pm.response.json().data.workflowStatus).to.eql('Change Request Pending'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "A Pending slot-change request shows as Change Request Pending."
+              }
+            },
+            {
+              "name": "Withdraw my pending request (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Withdrawn', () => { pm.expect(d.id).to.eql(pm.collectionVariables.get('scWdId')); pm.expect(d.status).to.eql('Withdrawn'); });",
+                      "pm.test('Same request, same course and slot', () => { pm.expect(d.course.courseCode).to.eql(pm.collectionVariables.get('scWdCourseCode')); pm.expect(d.currentSlot.label).to.be.a('string'); });",
+                      "pm.test('Nobody answered it', () => pm.expect(d.response).to.eql(null));",
+                      "pm.test('updatedAt is when it was withdrawn', () => pm.expect(Date.now() - Date.parse(d.updatedAt)).to.be.below(10 * 60 * 1000));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scWdId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scWdId}}"
+                  ]
+                },
+                "description": "DELETE /api/slotChangeRequests/:id. Only the student who sent it, only while Pending. 200 with the request (same shape as GET /mine), status Withdrawn. Nothing on the schedule changes. The student's advisor is notified (req 119)."
+              }
+            },
+            {
+              "name": "Withdraw it again -> 409 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already Withdrawn\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scWdId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scWdId}}"
+                  ]
+                },
+                "description": "A withdrawn request cannot be withdrawn again."
+              }
+            },
+            {
+              "name": "It shows as Withdrawn (req 41)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const { requests, counts } = pm.response.json().data;",
+                      "pm.test('Listed as Withdrawn', () => pm.expect(requests.find((r) => r.id === pm.collectionVariables.get('scWdId')).status).to.eql('Withdrawn'));",
+                      "pm.test('No Pending request left', () => pm.expect(counts.Pending).to.eql(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Status after withdrawing",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Back to Ready for Student Review', () => pm.expect(pm.response.json().data.workflowStatus).to.eql('Ready for Student Review'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": "With no Pending request left the schedule is back to Ready for Student Review."
+              }
+            },
+            {
+              "name": "Login as an advising student with approved and rejected requests",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ahmed Samir (seed): one Approved and one Rejected request."
+              }
+            },
+            {
+              "name": "His approved and rejected requests",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.requests;",
+                      "const approved = rows.find((r) => r.status === 'Approved'), rejected = rows.find((r) => r.status === 'Rejected');",
+                      "pm.test('Has both', () => { pm.expect(approved).to.be.an('object'); pm.expect(rejected).to.be.an('object'); });",
+                      "pm.collectionVariables.set('scWdApprovedId', approved.id);",
+                      "pm.collectionVariables.set('scWdRejectedId', rejected.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Approved -> 409 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already Approved\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scWdApprovedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scWdApprovedId}}"
+                  ]
+                },
+                "description": "An approved request cannot be withdrawn."
+              }
+            },
+            {
+              "name": "Rejected -> 409 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already Rejected\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scWdRejectedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scWdRejectedId}}"
+                  ]
+                },
+                "description": "A rejected request cannot be withdrawn."
+              }
+            },
+            {
+              "name": "Another student's request -> 404 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scWdId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scWdId}}"
+                  ]
+                },
+                "description": "Nada's request reads as not found for Ahmed Samir: a student only reaches their own requests."
+              }
+            },
+            {
+              "name": "Unknown request -> 404 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Invalid id -> 400 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "not-an-id"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as her advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{scWdAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed), Nada Khaled's advisor."
+              }
+            },
+            {
+              "name": "Her advisor was notified (req 42, 119)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const n = pm.response.json().data.find((x) => x.type === 'SlotChangeWithdrawn');",
+                      "pm.test('Has the withdrawal notification', () => { pm.expect(n).to.be.an('object'); pm.expect(n.message).to.include('Nada Khaled'); pm.expect(n.message).to.include(pm.collectionVariables.get('scWdCourseCode')); });",
+                      "pm.test('Unread', () => pm.expect(n.isRead).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor cannot withdraw -> 403 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scWdApprovedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scWdApprovedId}}"
+                  ]
+                },
+                "description": "Only the Advising Student withdraws their own request."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scWdApprovedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scWdApprovedId}}"
                   ]
                 },
                 "description": ""
