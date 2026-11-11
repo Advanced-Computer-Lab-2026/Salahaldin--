@@ -48,6 +48,10 @@ const extraHoursRequestSchema = new Schema(
     responseNote: String,
     respondedBy: { type: Schema.Types.ObjectId, ref: "User" },
     respondedAt: Date,
+    // added — req 96: the advising schedule's status when this request was made (req 83 sets it), so a
+    // withdrawal puts the schedule back to it. Without it the schedule goes back to Ready for Student Review
+    // if it had been marked ready, else Draft.
+    scheduleStatusBefore: String,
   },
   { timestamps: true }
 );
