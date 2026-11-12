@@ -24,3 +24,15 @@ export const extraHoursRequestsApi = {
   decide: (id, body, options) => api.post(`/extraHoursRequests/${id}/decide`, body, options),
   withdraw: (id, options) => api.post(`/extraHoursRequests/${id}/withdraw`, {}, options)
 };
+
+// req 43: advising-student slot-change requests for the Advisor (their assigned students) and the Coordinator
+// (every advising student). The server part is a teammate's and still answers 501 on main; the page shows a
+// "not available yet" message until it is done. Expected reply of GET /api/slotChangeRequests, newest first:
+//   { requests: [{ id, status, academicTerm: { id, label } | null, course: { id, courseCode, courseName } | null,
+//                  currentSlot: { type, groupNumber, day, startTime, endTime, room } | null, preferenceNote, submittedAt,
+//                  updatedAt, response, student: { id, fullName, studentId, gucEmail }, advisor: { id, fullName, gucEmail } | null }],
+//     total }
+// Each request has the same fields as GET /api/slotChangeRequests/mine (req 41), plus student and advisor.
+export const slotChangeReviewApi = {
+  list: (options) => api.get('/slotChangeRequests', options)
+};

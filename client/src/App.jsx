@@ -42,6 +42,8 @@ import WalletPage from './pages/advising/WalletPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
+import SlotChangeInboxPage from './pages/coordinator/SlotChangeInboxPage.jsx';
+import AdvisorSlotChangesPage from './pages/advisor/AdvisorSlotChangesPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
 import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
@@ -576,6 +578,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 43: every advising student's slot-change requests (Requests inbox, Slot changes tab) */}
+      <Route
+        path="/coordinator/inbox/slot-changes"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <SlotChangeInboxPage />
+          </RequireRole>
+        }
+      />
       <Route
         path="/advisor/students/:studentId/extra-hours/new"
         element={
@@ -589,6 +600,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <PlansRequestsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 43: slot-change requests from the Advisor's assigned advising students (Plans & requests, Slot changes tab) */}
+      <Route
+        path="/advisor/plans/slot-changes"
+        element={
+          <RequireRole roles={['advisor']}>
+            <AdvisorSlotChangesPage />
           </RequireRole>
         }
       />

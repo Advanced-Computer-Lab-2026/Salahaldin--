@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import PlansTabs, { usePlansCounts } from '../../components/requests/PlansTabs.jsx';
 import WithdrawExtraHoursModal from '../../components/requests/WithdrawExtraHoursModal.jsx';
 import { dateCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
@@ -22,6 +23,8 @@ export default function PlansRequestsPage() {
   const [withdrawing, setWithdrawing] = useState(null);
   const [toast, setToast] = useState(location.state?.toast || '');
   const closeToast = useCallback(() => setToast(''), []);
+  // req 43: the Slot changes tab's pending count.
+  const tabCounts = usePlansCounts(reloadKey);
 
   useEffect(() => {
     if (location.state?.toast) navigate(location.pathname, { replace: true, state: null });
@@ -98,25 +101,15 @@ export default function PlansRequestsPage() {
   return (
     <Shell
       path={['ADVISOR', 'PLANS_AND_REQUESTS', 'EXTRA_HOURS']}
-      navCounts={{ '/advisor/plans': pending }}
+      navCounts={{ '/advisor/plans': pending + tabCounts.slotChanges }}
       tip="Every extra-hours request you sent. Withdraw one while the coordinator hasn't decided."
       keybar={[
         { label: 'ROLE', value: 'Advisor' },
         { label: 'WAITING', value: ready ? `${pending} pending` : '–' }
       ]}
     >
-      <PageHead title="Plans & requests" subtitle="Requests you sent for your advising students." />
-      <nav className="tabs prq-tabs" aria-label="Request type">
-        <span className="tab on" aria-current="page">
-          <i className="ic ic-clock" aria-hidden="true" />
-          Extra hours
-          {pending > 0 && (
-            <span className="n" aria-label={`${pending} pending`}>
-              {pending}
-            </span>
-          )}
-        </span>
-      </nav>
+      <PageHead title="Plans & requests" subtitle="Requests you sent, and requests from your advising students." />
+      <PlansTabs current="extraHours" counts={{ extraHours: pending, slotChanges: tabCounts.slotChanges }} />
 
       <Window
         title="MY_EXTRA_HOURS_REQUESTS.DB"
