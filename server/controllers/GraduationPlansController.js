@@ -14,10 +14,59 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const mongoose = require("mongoose");
+const GraduationPlan = require("../models/GraduationPlan");
+const ExitExamService = require("../services/ExitExamService");
+const GraduationPlanService = require("../services/GraduationPlanService");
+
+function fail(statusCode, message) {
+  throw Object.assign(new Error(message), { statusCode });
+}
+const isId = (v) => typeof v === "string" && mongoose.isObjectIdOrHexString(v);
+
 // POST /api/graduationPlans — req 103 — Assign every remaining course to a future term.
 async function createPlan(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { student: studentId, courseAssignments, exitExamCourse } = req.body || {};
+
+  // 1. Shape of the body → 400
+  if (!Array.isArray(courseAssignments)) fail(400, "courseAssignments must be a list");
+  if (courseAssignments.some((a) => !isId(a?.course) || !isId(a?.academicTerm))) {
+    fail(400, "Every assignment needs a valid course id and academicTerm id");
+  }
+  if (exitExamCourse !== undefined && !isId(exitExamCourse)) fail(400, "exitExamCourse must be a valid course id");
+
+  // 2. The student (404 / 400 handled inside) and ownership → 403
+  const student = await ExitExamService.findAdvisingStudent(studentId);
+  if (String(student.assignedAdvisor?._id || "") !== String(req.user._id)) {
+    fail(403, "Only the student's assigned advisor can create a graduation plan");
+  }
+
+  // 3. One plan at a time → 409
+  const existing = await GraduationPlan.findOne({
+    student: student._id,
+    $or: [{ status: { $in: ["Submitted", "Accepted"] } }, { status: "Draft", createdBy: req.user._id }],
+  }).lean();
+  if (existing) {
+    fail(409, existing.status === "Draft"
+      ? "You already have a draft plan for this student. Update it instead (req 104)."
+      : `The student already has a ${existing.status.toLowerCase()} graduation plan.`);
+  }
+
+  // 4. The rules → 409 when there's nothing to plan into, 400 when the plan breaks a rule
+  const ctx = await GraduationPlanService.loadContext(student);
+  if (ctx.terms.length === 0) fail(409, "No upcoming Winter, Spring or Summer term exists yet");
+  const problems = GraduationPlanService.checkPlan(ctx, courseAssignments, exitExamCourse);
+  if (problems.length) fail(400, problems.join(" "));
+
+  // 5. Save as a private draft
+  const plan = await GraduationPlan.create({
+    student: student._id,
+    createdBy: req.user._id,
+    courseAssignments,
+    exitExamCourse: exitExamCourse || undefined,
+    status: "Draft",
+  });
+  res.status(201).json({ success: true, data: plan, error: null });
 }
 
 // PATCH /api/graduationPlans/:id — req 104 — Edit while still Draft.

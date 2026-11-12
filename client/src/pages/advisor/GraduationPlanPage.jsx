@@ -10,16 +10,19 @@ import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
+import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { normalizeHistory } from '../../utils/academicHistory.js';
 import { termName } from '../../utils/academicTerms.js';
-import { courseField, hoursByTerm, termField, termsFor, upcomingTerms, validatePlan } from '../../utils/graduationPlan.js';
+import { courseField, hoursByTerm, nextTerms, termField, termsFor, validatePlan } from '../../utils/graduationPlan.js';
 import './GraduationPlanPage.css';
 
-// req 103 (Advisor): create a graduation plan for one advising student, assigning every remaining course to an
-// upcoming Winter, Spring or Summer term. Remaining courses come from the academic history (req 54), the
-// per-term credit-hour allowance from the advising summary (req 59), and the terms from the academic calendar.
+// req 103 (Advisor): create a graduation plan for one advising student, assigning every remaining course to the
+// next Winter, Spring or Summer term. Remaining courses come from the academic history (req 54) without the
+// electives (none is forced), the per-term credit-hour allowance from the advising summary (req 59), the terms
+// from the academic calendar, and an approved exit exam (req 108-109) from the exit-exam eligibility data.
+// The server (GraduationPlanService) checks the same rules again when the plan is saved.
 // /advisor/students/:studentId/graduation-plan
 
 const PREREQ_CHIP = { passed: 'green', taking: 'blue', missing: 'amber' };
@@ -48,7 +51,7 @@ export default function GraduationPlanPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [openedDirectly] = useState(location.key === 'default');
-  const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], error: '' });
+  const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], exitExams: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   // { [courseId]: termId } — the plan being built.
   const [assignments, setAssignments] = useState({});
@@ -65,10 +68,6 @@ export default function GraduationPlanPage() {
   useEffect(() => {
     if (failedSaves) summaryRef.current?.focus();
   }, [failedSaves]);
-  // An approved exit exam may replace the single failed course it covers (req 103). Exit-exam requests
-  // (req 108-109, 115) are not built yet, so there is never an approved one to use; fill this in once they are.
-  const approvedExitExam = null;
-  const exitExamCourseId = approvedExitExam?.courseId || null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -77,10 +76,18 @@ export default function GraduationPlanPage() {
     Promise.all([
       academicHistoryApi.get(studentId, { signal }),
       studentsApi.advisingSummary(studentId, { signal }),
-      academicTermsApi.list({ signal })
+      academicTermsApi.list({ signal }),
+      exitExamsApi.eligibility(studentId, { signal })
     ])
-      .then(([history, summary, terms]) =>
-        setLoad({ status: 'ready', history: normalizeHistory(history), summary, terms: Array.isArray(terms) ? terms : [], error: '' })
+      .then(([history, summary, terms, exitExam]) =>
+        setLoad({
+          status: 'ready',
+          history: normalizeHistory(history),
+          summary,
+          terms: Array.isArray(terms) ? terms : [],
+          exitExams: Array.isArray(exitExam?.requests) ? exitExam.requests : [],
+          error: ''
+        })
       )
       .catch((err) => {
         if (err.name === 'AbortError') return;
@@ -94,6 +101,7 @@ export default function GraduationPlanPage() {
           history: null,
           summary: null,
           terms: [],
+          exitExams: [],
           error: notAdvising ? 'Graduation plans are for advising students. This student is a normal student, so there is nothing to plan.' : err.message
         });
       });
@@ -101,17 +109,29 @@ export default function GraduationPlanPage() {
   }, [studentId, reloadKey]);
 
   // Kept stable between renders, so validatePlan only runs again when the plan or the data changes.
-  const remaining = useMemo(() => load.history?.remaining || [], [load.history]);
-  const terms = useMemo(() => upcomingTerms(load.terms), [load.terms]);
+  // Everything not passed and not being taken, electives included: an elective can be a prerequisite.
+  const unfinishedIds = useMemo(() => new Set((load.history?.remaining || []).map((c) => c.id)), [load.history]);
+  // Only the non-electives must be planned: the catalogue cannot say which electives count towards graduation.
+  const remaining = useMemo(() => (load.history?.remaining || []).filter((c) => c.type !== 'Elective'), [load.history]);
+  const terms = useMemo(() => nextTerms(load.terms), [load.terms]);
+  // An approved exit exam replaces the single failed course it covers, so that course needs no term (req 103).
+  // Only counts while the course is still one of the remaining ones.
+  const approvedExitExam = useMemo(
+    () => load.exitExams.find((r) => r.status === 'Approved' && remaining.some((c) => c.id === r.course?.id)) || null,
+    [load.exitExams, remaining]
+  );
+  const exitExamCourseId = approvedExitExam?.course?.id || null;
   const limit = load.summary?.allowance?.allowedHours ?? null;
   const student = load.summary?.student || load.history?.student || {};
   const totals = hoursByTerm(remaining, assignments);
+  // The course an approved exit exam covers needs no term, so it is not counted as one still to place.
+  const toPlaceCount = remaining.filter((c) => c.id !== exitExamCourseId).length;
   const assignedCount = remaining.filter((c) => assignments[c.id]).length;
   const remainingHours = remaining.reduce((sum, c) => sum + (c.hours || 0), 0);
 
   const allErrors = useMemo(
-    () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId }),
-    [remaining, assignments, terms, limit, exitExamCourseId]
+    () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds }),
+    [remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds]
   );
   // Mistakes in what is already assigned (season, prerequisite order, over the allowance) show at once;
   // "not assigned yet" waits for the first Save, so the page does not open covered in red.
@@ -153,11 +173,8 @@ export default function GraduationPlanPage() {
       setSaved(plan || { status: 'Draft' });
       setToast(`The graduation plan for ${student.fullName || 'this student'} was saved as a draft.`);
     } catch (err) {
-      setServerError(
-        err.status === 501
-          ? 'Saving is not available yet: the server cannot create graduation plans yet. Your plan is still here.'
-          : `The plan was not saved. ${err.message}`
-      );
+      // The server lists every rule the plan breaks as one run of sentences: show each on its own line.
+      setServerError(err.message.split(/(?<=\.)\s+(?=[A-Z])/).map((sentence, i) => (i === 0 ? `The plan was not saved. ${sentence}` : sentence)));
       setFailedSaves((n) => n + 1);
     } finally {
       setSaving(false);
@@ -258,7 +275,7 @@ export default function GraduationPlanPage() {
       tip="Pick a term for every remaining course. Each term only lists the seasons the course is offered in."
       keybar={[
         { label: 'STUDENT', value: student.studentId || '–' },
-        { label: 'ASSIGNED', value: load.status === 'ready' ? `${assignedCount} of ${remaining.length}` : '–' },
+        { label: 'ASSIGNED', value: load.status === 'ready' ? `${assignedCount} of ${toPlaceCount}` : '–' },
         { label: 'ALLOWANCE', value: Number.isFinite(limit) ? `${limit} hrs a term` : '–' }
       ]}
     >
@@ -295,7 +312,7 @@ export default function GraduationPlanPage() {
 
       {load.status === 'ready' && (
         <div className="col gp-plan" {...unsaved.formProps}>
-          <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
+          <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError].flat()} />
 
           {saved && (
             <div className="alert ok" role="status">
@@ -316,9 +333,9 @@ export default function GraduationPlanPage() {
             <div className="kpi">
               <span>Assigned</span>
               <b>
-                {assignedCount}/{remaining.length}
+                {assignedCount}/{toPlaceCount}
               </b>
-              <small>{assignedCount === remaining.length ? 'Every course has a term' : 'Courses still to place'}</small>
+              <small>{assignedCount === toPlaceCount ?'Every course has a term' : 'Courses still to place'}</small>
             </div>
             <div className="kpi">
               <span>Allowance</span>
@@ -326,7 +343,7 @@ export default function GraduationPlanPage() {
               <small>{load.summary?.allowance?.rule || 'Credit hours per term'}</small>
             </div>
             <div className="kpi">
-              <span>Upcoming terms</span>
+              <span>Plan terms</span>
               <b>{terms.length}</b>
               <small>{terms.length ? terms.map(termName).join(', ') : 'None created yet'}</small>
             </div>
@@ -335,7 +352,7 @@ export default function GraduationPlanPage() {
           {terms.length === 0 && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div>There are no upcoming terms yet. The Administrator creates them under Academic terms (req 16).</div>
+              <div>There is no upcoming Winter, Spring or Summer term yet. The Administrator creates them under Academic terms (req 16).</div>
             </div>
           )}
 
@@ -392,7 +409,7 @@ export default function GraduationPlanPage() {
             title="Remaining courses"
             icon="book"
             bodyClassName="win-b col"
-            footer={<span className="mut">{`${assignedCount} of ${remaining.length} courses assigned`}</span>}
+            footer={<span className="mut">{`${assignedCount} of ${toPlaceCount} courses assigned`}</span>}
           >
             <DataTable
               label="Remaining courses"
