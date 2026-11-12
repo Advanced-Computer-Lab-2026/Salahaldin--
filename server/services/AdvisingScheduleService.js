@@ -1,4 +1,4 @@
-/** Shared draft-schedule operations for requirements 63, 70, 71 and 72. */
+/** Shared draft-schedule operations for requirements 63, 70, 71, 72 and 78. */
 
 const mongoose = require("mongoose");
 const User = require("../models/User");
@@ -8,6 +8,7 @@ const CourseOffering = require("../models/CourseOffering");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
 const AcademicRecordsService = require("./AcademicRecordsService");
 const CapacityService = require("./CapacityService");
 const CreditHoursService = require("./CreditHoursService");
@@ -450,6 +451,56 @@ async function removeNonMandatoryCourse({ user, studentId, academicTermId, cours
   return schedule;
 }
 
+/**
+ * Remove one assigned lecture, tutorial or lab slot from a draft course and give its seat back (req 78).
+ * The course stays in the draft; req 79 then reports the missing slot until another one is assigned.
+ * The slot reference is pulled in one conditional write first, so two removals of the same slot can't both
+ * release a seat; if the seat can't be released afterwards, the reference is put back.
+ */
+async function removeSlot({ user, studentId, academicTermId, courseId, slotId }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  if (typeof slotId !== "string" || !mongoose.isObjectIdOrHexString(slotId)) {
+    fail(400, "A valid slotId is required");
+  }
+  const student = await readStudent(studentId);
+  assertCanEdit(user, student);
+  const { schedule } = await readSelectedDraft(student, academicTermId);
+
+  const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
+  if (!entry) fail(404, "The course is not in this draft schedule");
+  const assigned = (entry.slots || []).find((item) => String(item.slotId) === slotId.toLowerCase());
+  if (!assigned) fail(404, "The slot is not assigned to this course in the draft");
+  if (!entry.offering) fail(409, "The scheduled course has assigned slots but no offering reference");
+
+  // A pending slot-change request (req 40) is about this exact slot; it must be answered or withdrawn first.
+  const pending = await SlotChangeRequest.exists({ schedule: schedule._id, status: "Pending", "currentSlot.slotId": assigned.slotId });
+  if (pending) fail(409, "A pending slot-change request is about this slot; answer or withdraw it before removing the slot");
+
+  const removed = await AdvisingStudentSchedule.updateOne(
+    {
+      _id: schedule._id,
+      status: { $in: ["Draft", "Reopened"] },
+      courses: { $elemMatch: { _id: entry._id, "slots.slotId": assigned.slotId } },
+    },
+    { $pull: { "courses.$.slots": { slotId: assigned.slotId } } }
+  );
+  if (removed.modifiedCount !== 1) fail(409, "The draft changed while the slot was being removed; reload it and try again");
+
+  try {
+    // false only when the slot shows no taken seat, so there is nothing left to give back.
+    await CapacityService.releaseSeats(entry.offering, assigned.slotId);
+  } catch (error) {
+    await AdvisingStudentSchedule.updateOne(
+      { _id: schedule._id, "courses._id": entry._id },
+      { $push: { "courses.$.slots": { slotId: assigned.slotId, type: assigned.type } } }
+    );
+    throw error;
+  }
+  return AdvisingStudentSchedule.findById(schedule._id);
+}
+
 /** Return the credit-hour totals for the currently selected draft term (req 73). */
 async function getCreditHoursSummary({ studentId, academicTermId }) {
   const student = await readStudent(studentId);
@@ -496,6 +547,7 @@ module.exports = {
   creditHoursSummary,
   addNonMandatoryCourse,
   removeNonMandatoryCourse,
+  removeSlot,
   getCreditHoursSummary,
   saveDraft,
 };
