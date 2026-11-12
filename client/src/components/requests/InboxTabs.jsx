@@ -27,7 +27,7 @@ export function useInboxCounts(refreshKey) {
       .catch(() => {});
     // req 43: stays 0 while the server can't list slot-change requests yet.
     slotChangeReviewApi
-      .list({}, options)
+      .list(options)
       .then((data) => setCounts((current) => ({ ...current, slotChanges: (data?.requests || []).filter((r) => r.status === 'Pending').length })))
       .catch(() => {});
     return () => controller.abort();

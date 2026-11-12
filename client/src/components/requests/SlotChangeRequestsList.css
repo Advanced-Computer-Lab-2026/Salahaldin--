@@ -1,0 +1,10 @@
+/* req 44: slot-change search box (same layout as the extra-hours inbox). Tokens only. */
+.scr-top {
+  gap: 12px;
+  align-items: flex-start;
+}
+
+/* Level with the search box: below the field's label. */
+.scr-clear {
+  margin-top: 22px;
+}

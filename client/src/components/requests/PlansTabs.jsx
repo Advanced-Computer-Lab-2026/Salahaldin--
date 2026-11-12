@@ -27,7 +27,7 @@ export function usePlansCounts(refreshKey) {
       )
       .catch(() => {});
     slotChangeReviewApi
-      .list({}, options)
+      .list(options)
       .then((data) =>
         setCounts((current) => ({ ...current, slotChanges: (data?.requests || []).filter((r) => r.status === 'Pending').length }))
       )

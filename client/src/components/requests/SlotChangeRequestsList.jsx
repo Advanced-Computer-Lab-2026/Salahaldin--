@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
@@ -9,12 +9,14 @@ import { SLOT_STYLE } from '../../utils/offerings.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatTime } from '../../utils/formatDate.js';
 import './ReviewList.css';
+import './SlotChangeRequestsList.css';
 
 /*
  * req 43: the list of advising-student slot-change requests, for the Advisor (their assigned students, on
  * Plans & requests) and the Coordinator (every advising student, in the Requests inbox). Newest first.
- * req 44: search by student ID, student name or course code. The search lives in the URL (?search=), so a reload or
- * Back shows the same results, and the server does the searching (GET /api/slotChangeRequests?search=).
+ * req 44: search by student ID, student name or course code. The full list is loaded once and searched here in the
+ * browser (case and spaces ignored, part of the text is enough), like the extra-hours inbox. The search lives in the
+ * URL (?search=), so a reload or Back shows the same results.
  * Filters (req 45) and opening a request (req 46) are separate requirements.
  *
  * <SlotChangeRequestsList showAdvisor emptyText="..." onLoaded={(requests) => ...} />
@@ -32,6 +34,14 @@ const time = (r) => {
   return Number.isNaN(t) ? -Infinity : t;
 };
 const newestFirst = (rows) => [...rows].sort((a, b) => time(b) - time(a));
+
+// req 44: "csen 50", "CSEN501" and "csen501" all find CSEN 501; "52-103" finds student 52-10303.
+const compact = (text) =>
+  String(text || '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+const matches = (r, search) =>
+  [r.student?.studentId, r.student?.fullName, r.course?.courseCode].some((value) => compact(value).includes(search));
 
 // 501 (stub) or 404 (no route): the server part of this list is not on this server yet.
 const notBuiltYet = (err) => err?.status === 501 || err?.status === 404;
@@ -70,25 +80,30 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
   const [searchParams, setSearchParams] = useSearchParams();
   const search = (searchParams.get('search') || '').trim();
   const [searchText, setSearchText] = useState(search);
-  const [view, setView] = useState({ status: 'loading', rows: [], total: 0, error: '', loadedAt: null });
+  const [view, setView] = useState({ status: 'loading', rows: [], error: '', loadedAt: null });
   const [loadKey, setLoadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setView((current) => ({ ...current, status: current.status === 'ready' ? 'refreshing' : 'loading', error: '' }));
     slotChangeReviewApi
-      .list(search ? { search } : {}, { signal: controller.signal })
+      .list({ signal: controller.signal })
       .then((data) => {
         const rows = newestFirst(Array.isArray(data?.requests) ? data.requests : []);
-        setView({ status: 'ready', rows, total: Number.isFinite(data?.total) ? data.total : rows.length, error: '', loadedAt: new Date() });
+        setView({ status: 'ready', rows, error: '', loadedAt: new Date() });
         onLoaded?.(rows);
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setView({ status: notBuiltYet(err) ? 'unavailable' : 'error', rows: [], total: 0, error: err.message, loadedAt: null });
+        setView({ status: notBuiltYet(err) ? 'unavailable' : 'error', rows: [], error: err.message, loadedAt: null });
       });
     return () => controller.abort();
-  }, [loadKey, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shown = useMemo(() => {
+    const wanted = compact(search);
+    return wanted ? view.rows.filter((r) => matches(r, wanted)) : view.rows;
+  }, [view.rows, search]);
 
   const setSearch = useCallback(
     (value) =>
@@ -104,11 +119,14 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
     [setSearchParams]
   );
 
-  // Search a moment after the last key press, not on every letter.
+  // Search a moment after the last key press, not on every letter. Only spaces empty the box.
   useEffect(() => {
     const typed = searchText.trim();
-    if (typed === search) return undefined;
-    const timer = setTimeout(() => setSearch(typed), SEARCH_DELAY);
+    if (typed === search && typed === searchText) return undefined;
+    const timer = setTimeout(() => {
+      if (typed !== search) setSearch(typed);
+      if (!typed) setSearchText('');
+    }, SEARCH_DELAY);
     return () => clearTimeout(timer);
   }, [searchText, search, setSearch]);
 
@@ -124,7 +142,9 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
   // Enter searches straight away; Esc clears.
   const searchNow = (event) => {
     event.preventDefault();
-    setSearch(searchText.trim());
+    const typed = searchText.trim();
+    if (!typed) setSearchText('');
+    setSearch(typed);
   };
   const onSearchKey = (event) => {
     if (event.key !== 'Escape' || (!searchText && !search)) return;
@@ -162,11 +182,11 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
         {busy
           ? 'Loading…'
           : search && ready
-            ? `Showing ${view.rows.length} of ${plural(view.total, 'request', 'requests')}`
+            ? `Showing ${shown.length} of ${plural(view.rows.length, 'request', 'requests')}`
             : `Showing ${plural(view.rows.length, 'request', 'requests')}`}
       </span>
       <span className="sp" />
-      {ready && view.rows.length > 0 && <span className="mut">Newest first</span>}
+      {ready && shown.length > 0 && <span className="mut">Newest first</span>}
       {view.loadedAt && <span className="mut">Updated {formatTime(view.loadedAt)}</span>}
       <button type="button" className="btn sm" onClick={retry} disabled={busy}>
         <i className="ic ic-clock" aria-hidden="true" />
@@ -175,12 +195,12 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
     </>
   );
 
-  const nothingAtAll = ready && view.total === 0;
+  const nothingAtAll = ready && view.rows.length === 0;
 
   return (
     <div className="col review-list">
-      <Window title="Search" icon="search">
-        <form className="row wrap" role="search" aria-label="Search slot-change requests" onSubmit={searchNow}>
+      <Window title="Search and filters" icon="search">
+        <form className="row wrap scr-top" role="search" aria-label="Search slot-change requests" onSubmit={searchNow}>
           <Field
             id="slot-change-search"
             label="Search"
@@ -193,13 +213,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
             autoComplete="off"
             className="review-search"
           />
-          <button
-            type="button"
-            className="btn"
-            style={{ alignSelf: 'flex-start', marginTop: 22 }}
-            onClick={clearSearch}
-            disabled={!search && !searchText}
-          >
+          <button type="button" className="btn scr-clear" onClick={clearSearch} disabled={!search && !searchText}>
             <i className="ic ic-x" aria-hidden="true" />
             Clear search
           </button>
@@ -273,7 +287,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
               label="Slot-change requests"
               className="review-table"
               columns={columns}
-              rows={view.rows}
+              rows={shown}
               getRowKey={(row) => row.id}
               loading={view.status === 'refreshing'}
               emptyTitle={nothingAtAll || !search ? 'No slot-change requests' : 'No matches'}
