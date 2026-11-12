@@ -12,6 +12,7 @@ const AcademicRecordsService = require("./AcademicRecordsService");
 const CapacityService = require("./CapacityService");
 const CreditHoursService = require("./CreditHoursService");
 const WorkflowStatusService = require("./WorkflowStatusService");
+const { DAYS } = require("./OfferingSlotsService");
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -358,6 +359,127 @@ async function listEligibleCourses({ studentId, academicTermId }) {
   };
 }
 
+const SLOT_TYPE_ORDER = ["Lecture", "Tutorial", "Lab"];
+const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;
+const sessionView = (slot) => ({
+  slotId: slot._id,
+  day: slot.day,
+  startTime: slot.startTime,
+  endTime: slot.endTime,
+  room: slot.room,
+  maxCapacity: slot.maxCapacity,
+  assignedCount: slot.assignedCount,
+  remainingCapacity: slot.remainingCapacity,
+});
+
+/**
+ * The lecture, tutorial and lab groups a draft course can be given, with their remaining seats (req 75).
+ * Groups are listed the way they are assigned (req 79 expects every session of one group): lecture groups
+ * open to the student's major and semester, then the tutorials and labs of those lecture groups. Full groups
+ * are listed too (isFull) so the advisor can see why one can't be picked. Each group says whether the student
+ * already holds it and which assigned sessions it overlaps: other courses', and this course's sessions of the
+ * other types (a warning, not a block).
+ */
+async function listCourseSlots({ studentId, academicTermId, courseId }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  const student = await readStudent(studentId);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
+  if (!entry) fail(404, "The course is not in this draft schedule; add it first");
+  if (!entry.offering) fail(409, "The scheduled course has no offering reference");
+
+  const offering = await CourseOffering.findById(entry.offering)
+    .select("course publicationStatus slots")
+    .populate({ path: "course", model: Course, select: "courseCode courseName creditHours" })
+    .lean();
+  if (!offering || !offering.course) fail(409, "The scheduled course references a missing offering");
+
+  // The sessions the student already holds, for the clash warnings: every other course's, and this course's own
+  // sessions of the other types (a new tutorial replaces the held tutorial, but must still fit around the held lab).
+  const holding = schedule.courses.filter((item) => item.offering && (item.slots || []).length > 0);
+  const heldOfferings = await CourseOffering.find({ _id: { $in: holding.map((item) => item.offering) } })
+    .select("course slots")
+    .populate({ path: "course", model: Course, select: "courseCode" })
+    .lean();
+  const offeringById = new Map(heldOfferings.map((item) => [String(item._id), item]));
+  const held = [];
+  for (const item of holding) {
+    const heldOffering = offeringById.get(String(item.offering));
+    for (const assigned of item.slots) {
+      const slot = (heldOffering?.slots || []).find((s) => String(s._id) === String(assigned.slotId));
+      if (slot) held.push({ courseId: item.course, courseCode: heldOffering.course?.courseCode, own: item === entry, slot });
+    }
+  }
+
+  const slots = offering.slots || [];
+  const hasLectures = slots.some((slot) => slot.type === "Lecture");
+  const groupsByKey = new Map();
+  for (const slot of slots) {
+    const key = `${slot.type}-${slot.groupNumber}`;
+    if (!groupsByKey.has(key)) groupsByKey.set(key, []);
+    groupsByKey.get(key).push(slot);
+  }
+  // A lecture group's sessions share their eligible groups (req 22), so its first session decides.
+  const openLectureGroups = new Set(
+    [...groupsByKey.values()]
+      .filter((sessions) => sessions[0].type === "Lecture" && openToStudent(sessions[0].eligibleGroups, student))
+      .map((sessions) => sessions[0].groupNumber)
+  );
+
+  const heldIds = new Set((entry.slots || []).map((assigned) => String(assigned.slotId)));
+  const groups = [];
+  for (const sessions of groupsByKey.values()) {
+    const [first] = sessions;
+    const open = first.type === "Lecture"
+      ? openLectureGroups.has(first.groupNumber)
+      : !hasLectures || openLectureGroups.has(first.lectureGroup);
+    if (!open) continue;
+
+    const clashes = [];
+    for (const other of held) {
+      if (other.own && other.slot.type === first.type) continue;
+      if (!sessions.some((slot) => overlaps(slot, other.slot))) continue;
+      clashes.push({
+        courseId: other.courseId,
+        courseCode: other.courseCode,
+        type: other.slot.type,
+        groupNumber: other.slot.groupNumber,
+        day: other.slot.day,
+        startTime: other.slot.startTime,
+        endTime: other.slot.endTime,
+      });
+    }
+
+    const remainingCapacity = Math.min(...sessions.map((slot) => slot.remainingCapacity));
+    groups.push({
+      type: first.type,
+      groupNumber: first.groupNumber,
+      lectureGroup: first.type === "Lecture" ? undefined : first.lectureGroup,
+      sessions: sessions
+        .slice()
+        .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || String(a.startTime).localeCompare(String(b.startTime)))
+        .map(sessionView),
+      remainingCapacity, // the seats left for the whole group: the fullest of its sessions
+      isFull: !(remainingCapacity > 0),
+      isAssigned: sessions.some((slot) => heldIds.has(String(slot._id))),
+      clashes,
+    });
+  }
+  groups.sort((a, b) => SLOT_TYPE_ORDER.indexOf(a.type) - SLOT_TYPE_ORDER.indexOf(b.type) || a.groupNumber - b.groupNumber);
+
+  return {
+    student: { _id: student._id, fullName: student.fullName, studentId: student.studentId, major: student.major, currentSemester: student.currentSemester },
+    academicTerm: { _id: term._id, year: term.year, season: term.season },
+    course: offering.course,
+    offering: { _id: offering._id, publicationStatus: offering.publicationStatus },
+    isMandatory: entry.isMandatory === true,
+    assignedSlotIds: [...heldIds],
+    groups,
+  };
+}
+
 /** Add a course returned by req 70 to the editable draft (req 71). */
 async function addNonMandatoryCourse({ user, studentId, academicTermId, courseId }) {
   if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
@@ -492,6 +614,7 @@ module.exports = {
   mandatoryCandidates,
   selectMandatoryCourses,
   listEligibleCourses,
+  listCourseSlots,
   activeExtraHours,
   creditHoursSummary,
   addNonMandatoryCourse,
