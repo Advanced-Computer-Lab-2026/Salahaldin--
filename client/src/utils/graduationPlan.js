@@ -7,10 +7,15 @@
 
 import { termName } from './academicTerms.js';
 
-// The terms a plan can use: every term that has not started yet, earliest first.
-export function upcomingTerms(terms = [], now = new Date()) {
-  return terms
+// The terms a plan can use: the NEXT Winter, the next Spring and the next Summer, i.e. the first term of each
+// season that has not started yet, earliest first. Same rule as the server (GraduationPlanService, ExitExamService).
+export function nextTerms(terms = [], now = new Date()) {
+  const upcoming = terms
     .filter((t) => new Date(t.termStart) > now)
+    .sort((a, b) => new Date(a.termStart) - new Date(b.termStart));
+  return ['Winter', 'Spring', 'Summer']
+    .map((season) => upcoming.find((t) => t.season === season))
+    .filter(Boolean)
     .sort((a, b) => new Date(a.termStart) - new Date(b.termStart));
 }
 
@@ -37,8 +42,10 @@ export const termField = (id) => `gp-term-${id}`;
  * Every problem in the plan, keyed by the id of the control to fix (courseField / termField), in page order.
  * remaining: normalizeHistory(...).remaining  ·  assignments: { [courseId]: termId }
  * limit: allowed hours per term (null when unknown)  ·  exitExamCourseId: the course an approved exit exam replaces
+ * unfinishedIds: every course the student has not passed and is not taking now, electives included (they can be
+ * prerequisites). A prerequisite outside this set is already met, as on the server.
  */
-export function validatePlan({ remaining, assignments, terms, limit, exitExamCourseId }) {
+export function validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds }) {
   const errors = {};
   const order = new Map(terms.map((t, i) => [String(t._id), i]));
   const byId = new Map(terms.map((t) => [String(t._id), t]));
@@ -58,7 +65,12 @@ export function validatePlan({ remaining, assignments, terms, limit, exitExamCou
     }
     // Prerequisites still to be taken in this plan must come first.
     for (const pre of course.prerequisites || []) {
-      if (pre.status !== 'missing' || !remainingIds.has(pre.id) || pre.id === exitExamCourseId) continue;
+      if (pre.status !== 'missing' || !unfinishedIds?.has(pre.id) || pre.id === exitExamCourseId) continue;
+      if (!remainingIds.has(pre.id)) {
+        // An unfinished elective is never part of the plan, so a course that needs it cannot be planned yet.
+        errors[courseField(course.id)] = `${course.code} needs ${pre.code}, which the student has not passed and which is not part of this plan.`;
+        break;
+      }
       const preTerm = assignments[pre.id];
       if (!preTerm) {
         errors[courseField(course.id)] = `Assign its prerequisite ${pre.code} to an earlier term first.`;
