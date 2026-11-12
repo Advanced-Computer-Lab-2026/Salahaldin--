@@ -16,5 +16,11 @@ export const draftSchedulesApi = {
   eligible: (studentId, termId, options) => api.get(`/advisingSchedules/${studentId}/eligible-courses${termQuery(termId)}`, options),
   creditHours: (studentId, termId, options) => api.get(`/advisingSchedules/${studentId}/credit-hours${termQuery(termId)}`, options),
   validation: (studentId, termId, options) => api.get(`/advisingSchedules/${studentId}/validation-issues${termQuery(termId)}`, options),
-  markReady: (studentId, termId, options) => api.post(`/advisingSchedules/${studentId}/ready-for-review`, termBody(termId), options)
+  markReady: (studentId, termId, options) => api.post(`/advisingSchedules/${studentId}/ready-for-review`, termBody(termId), options),
+  // req 60: { included: true, season: 'Winter' | 'Spring' } adds the bachelor project, { included: false } takes it off.
+  // The server part is a teammate's and isn't on main yet. Expected: PATCH /api/advisingSchedules/:studentId/bachelor-project
+  // with { included, season?, academicTermId? } -> the draft in the same shape as GET /api/advisingSchedules/:studentId,
+  // with schedule.bachelorProject = { included, season }. 400/409 when a rule is broken (not eligible, too many courses).
+  setBachelorProject: (studentId, termId, body, options) =>
+    api.patch(`/advisingSchedules/${studentId}/bachelor-project`, { ...body, ...termBody(termId) }, options)
 };

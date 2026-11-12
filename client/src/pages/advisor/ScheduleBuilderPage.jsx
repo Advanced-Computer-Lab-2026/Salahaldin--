@@ -11,6 +11,7 @@ import BuilderHours from './BuilderHours.jsx';
 import BuilderMandatory from './BuilderMandatory.jsx';
 import BuilderEligible from './BuilderEligible.jsx';
 import BuilderValidation from './BuilderValidation.jsx';
+import BachelorProjectWindow from './BachelorProjectWindow.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
@@ -294,7 +295,13 @@ export default function ScheduleBuilderPage() {
       key: 'type',
       header: 'Type',
       width: '150px',
-      render: (course) => (course.mandatory ? <span className="chip red">Mandatory</span> : null)
+      render: (course) => (
+        <span className="row wrap" style={{ gap: 6 }}>
+          {course.mandatory && <span className="chip red">Mandatory</span>}
+          {/* req 60: humanities count separately with the bachelor project */}
+          {course.type === 'Huma' && <span className="chip violet">Humanities</span>}
+        </span>
+      )
     },
     {
       key: 'slots',
@@ -494,6 +501,18 @@ export default function ScheduleBuilderPage() {
                     emptyMessage="Choose the mandatory courses below first, then add other eligible courses."
                   />
                 </Window>
+              )}
+
+              {/* req 60: add the bachelor project and choose Winter or Spring */}
+              {hasDraft && isAdvising && (
+                <BachelorProjectWindow
+                  studentId={studentId}
+                  draft={data}
+                  editable={editable}
+                  canEdit={canEdit}
+                  name={name}
+                  onSaved={draftChanged}
+                />
               )}
 
               {editable && (
