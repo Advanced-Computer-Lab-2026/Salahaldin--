@@ -29,7 +29,7 @@ router.post("/", authorize("Advisor"), controller.createPlan); // req 103 — As
 router.get("/draft/:studentId", authorize("Advisor"), controller.getMyDraft); // req 104 — The Advisor's own draft for a student (or null), so the plan page can reopen it. Literal path, so it stays above /:id.
 router.patch("/:id", authorize("Advisor"), controller.updatePlan); // req 104 — Edit while still Draft; only its creator; a submitted plan is 409.
 router.delete("/:id", authorize("Advisor"), controller.deletePlan); // req 105 — Delete while still Draft; only its creator; a submitted plan is 409.
-router.post("/:id/submit", authorize("Advisor"), controller.submitPlan); // req 107 — Only when every course is assigned (or the one exception has an approved exit exam).
+router.post("/:id/submit", authorize("Advisor"), controller.submitPlan); // req 107 — Only when every course is assigned (or the one exception has an approved exit exam); only its creator; the plan is then read-only (update/delete 409) and the Coordinator is notified.
 router.get("/", authorize("Advisor", "Coordinator"), controller.listPlans); // req 110,111,112 — Advisor sees own; Coordinator sees all submitted; drafts stay private to their creator.
 router.post("/:id/decide", authorize("Coordinator"), controller.decidePlan); // req 113 — Accept, or reject — rejection resets status straight back to Draft, no persisted Rejected state.
 router.get("/mine", authorize("AdvisingStudent"), controller.getMyAcceptedPlan); // req 114 — Student's own accepted plan.
