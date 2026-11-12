@@ -136,6 +136,22 @@ async function listEligibleCourses(req, res) {
   res.status(200).json({ success: true, data, error: null });
 }
 
+// GET /api/advisingSchedules/:studentId/courses/:courseId/slots — req 75 — The lecture, tutorial and lab groups a draft course can be given, with remaining seats.
+// Optional query: ?academicTermId=<id> (otherwise the student's only editable draft).
+// 200 -> { student, academicTerm, course, offering, isMandatory, assignedSlotIds,
+//          groups: [{ type, groupNumber, lectureGroup, sessions: [{ slotId, day, startTime, endTime, room, maxCapacity, assignedCount, remainingCapacity }],
+//                     remainingCapacity, isFull, isAssigned, clashes: [{ courseId, courseCode, type, groupNumber, day, startTime, endTime }] }] }
+// Only groups open to the student's major and semester (and the tutorials/labs of those lecture groups); full ones are listed with isFull.
+// 400 -> invalid ids. 404 -> no draft, or the course is not in it.
+async function listCourseSlots(req, res) {
+  const data = await AdvisingScheduleService.listCourseSlots({
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+    courseId: req.params.courseId,
+  });
+  res.status(200).json({ success: true, data, error: null });
+}
+
 // GET /api/advisingSchedules/:studentId/credit-hours — req 73 — Credit-hour totals for the selected editable draft.
 async function getCreditHoursSummary(req, res) {
   const data = await AdvisingScheduleService.getCreditHoursSummary({
@@ -303,6 +319,7 @@ module.exports = {
   createDraft,
   listEligibleCourses,
   getCreditHoursSummary,
+  listCourseSlots,
   editDraftCourses,
   assignOrChangeSlots,
   saveDraft,
