@@ -33,6 +33,8 @@ export const extraHoursRequestsApi = {
 //                  updatedAt, response, student: { id, fullName, studentId, gucEmail }, advisor: { id, fullName, gucEmail } | null }],
 //     total }
 // Each request has the same fields as GET /api/slotChangeRequests/mine (req 41), plus student and advisor.
+// req 44: ?search= matches the student ID, the student's name or the course code (case-insensitive, part of it is
+// enough); total is the count without the search.
 export const slotChangeReviewApi = {
-  list: (options) => api.get('/slotChangeRequests', options)
+  list: (params, options) => api.get(`/slotChangeRequests${toQuery(params)}`, options)
 };
