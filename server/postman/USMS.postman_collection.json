@@ -1056,6 +1056,10 @@
     {
       "key": "rsRemaining",
       "value": ""
+    },
+    {
+      "key": "finAllRecords",
+      "value": ""
     }
   ],
   "item": [
@@ -29566,6 +29570,298 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Req 100 - financial records filters",
+          "description": "Req 100: GET /extraHoursRequests/financial-records with optional filters, combined with AND. dateFrom and dateTo are YYYY-MM-DD, inclusive Cairo calendar days, applied to the record's createdAt (the shared RequestReviewService.submittedRange). Invalid dates, repeated parameters and dateFrom after dateTo return 400. Runs on the seed: the first request saves every record so the filter checks compare against it.",
+          "item": [
+            {
+              "name": "Clear previous session",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Session cleared or absent',()=>pm.expect([200,401]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated access",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2026-09-24",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List all to know the expected results",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records",
+                "header": [],
+                "description": "Saves every record (id, createdAt) in finAllRecords for the filter checks."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "pm.test('Seeded records are listed', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.collectionVariables.set('finAllRecords', JSON.stringify(rows.map((r) => ({ id: r.id, createdAt: r.createdAt }))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "One Cairo day",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2026-09-24&dateTo=2026-09-24",
+                "header": [],
+                "description": "24 Sep 2026 in Cairo is 2026-09-23T21:00Z up to 2026-09-24T21:00Z. The seed has a failed card attempt and a wallet payment that day."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finAllRecords'));",
+                      "const from = new Date('2026-09-23T21:00:00Z'), to = new Date('2026-09-24T21:00:00Z');",
+                      "const inRange = (r) => (!from || new Date(r.createdAt) >= from) && (!to || new Date(r.createdAt) < to);",
+                      "pm.test('Exactly the records in the Cairo-day range', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(inRange).map((r) => r.id)));",
+                      "pm.test('Includes TXN-2026-001207', () => pm.expect(rows.some((r) => r.transactionReference === 'TXN-2026-001207' || r.deferredChargeReference === 'TXN-2026-001207')).to.eql(true));",
+                      "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "From a day onwards",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2026-09-24",
+                "header": [],
+                "description": "No dateTo: every record from 24 Sep (Cairo) on."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finAllRecords'));",
+                      "const from = new Date('2026-09-23T21:00:00Z'), to = null;",
+                      "const inRange = (r) => (!from || new Date(r.createdAt) >= from) && (!to || new Date(r.createdAt) < to);",
+                      "pm.test('Exactly the records in the Cairo-day range', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(inRange).map((r) => r.id)));",
+                      "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Up to a day",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateTo=2026-09-23",
+                "header": [],
+                "description": "No dateFrom: every record up to the end of 23 Sep (Cairo)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finAllRecords'));",
+                      "const from = null, to = new Date('2026-09-23T21:00:00Z');",
+                      "const inRange = (r) => (!from || new Date(r.createdAt) >= from) && (!to || new Date(r.createdAt) < to);",
+                      "pm.test('Exactly the records in the Cairo-day range', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(inRange).map((r) => r.id)));",
+                      "pm.test('Excludes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(false));",
+                      "pm.test('Excludes TXN-2026-001207', () => pm.expect(rows.some((r) => r.transactionReference === 'TXN-2026-001207' || r.deferredChargeReference === 'TXN-2026-001207')).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Range with no records",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2030-01-01&dateTo=2030-01-31",
+                "header": [],
+                "description": "A valid range with nothing in it is a successful empty list."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Wrong date format",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=24-09-2026",
+                "header": [],
+                "description": "Dates must be YYYY-MM-DD."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not a real date",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateTo=2026-02-30",
+                "header": [],
+                "description": "30 Feb does not exist."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "dateFrom after dateTo",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2026-09-25&dateTo=2026-09-24",
+                "header": [],
+                "description": "The range must not be reversed."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Repeated parameter",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2026-09-24&dateFrom=2026-09-25",
+                "header": [],
+                "description": "Each filter takes one value."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
                       "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
                     ]
                   }

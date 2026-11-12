@@ -11,6 +11,7 @@
 
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const User = require("../models/User");
+const { submittedRange } = require("./RequestReviewService");
 
 // The settlement option comes from this row's method, not the request's current choice (as in req 97).
 const SETTLEMENT_OPTIONS = { Wallet: "Pay Now", Gateway: "Pay Now", Deferred: "Next Installment" };
@@ -45,4 +46,13 @@ async function readRecords(filter = {}) {
   return settlements.map(toRecord);
 }
 
-module.exports = { readRecords };
+// Req 100: the optional filters, combined with AND. 400 for an invalid value.
+//   dateFrom, dateTo   YYYY-MM-DD, inclusive Cairo calendar days, on the record's date (createdAt)
+function recordFilters(query) {
+  const filter = {};
+  const dates = submittedRange(query, "dateFrom", "dateTo");
+  if (dates) filter.createdAt = dates;
+  return filter;
+}
+
+module.exports = { readRecords, recordFilters };
