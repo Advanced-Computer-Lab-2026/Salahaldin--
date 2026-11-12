@@ -134,6 +134,90 @@
       "value": ""
     },
     {
+      "key": "chAdvisorEmail",
+      "value": "nour.hassan.test@guc.edu.eg"
+    },
+    {
+      "key": "chOtherAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "chStudentId",
+      "value": ""
+    },
+    {
+      "key": "chProcessedStudentId",
+      "value": ""
+    },
+    {
+      "key": "chTermId",
+      "value": ""
+    },
+    {
+      "key": "chCourseId",
+      "value": ""
+    },
+    {
+      "key": "chFullCourseId",
+      "value": ""
+    },
+    {
+      "key": "chOfferingId",
+      "value": ""
+    },
+    {
+      "key": "chSeatsBefore",
+      "value": ""
+    },
+    {
+      "key": "chLecture",
+      "value": ""
+    },
+    {
+      "key": "chLectureSlots",
+      "value": ""
+    },
+    {
+      "key": "chOtherLecture",
+      "value": ""
+    },
+    {
+      "key": "chOtherLectureSlots",
+      "value": ""
+    },
+    {
+      "key": "chTutorial",
+      "value": ""
+    },
+    {
+      "key": "chTutorialSlots",
+      "value": ""
+    },
+    {
+      "key": "chNewTutorial",
+      "value": ""
+    },
+    {
+      "key": "chNewTutorialSlots",
+      "value": ""
+    },
+    {
+      "key": "chFullTutorial",
+      "value": ""
+    },
+    {
+      "key": "chSlotToRemove",
+      "value": ""
+    },
+    {
+      "key": "chRemoveQueue",
+      "value": ""
+    },
+    {
+      "key": "chRemoving",
+      "value": ""
+    },
+    {
       "key": "eeAdvisorEmail",
       "value": "karim.fawzy.test@guc.edu.eg"
     },
@@ -16315,7 +16399,7 @@
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                       "const left = JSON.parse(pm.collectionVariables.get('asRemoveQueue'));",
-                      "if (left.length) pm.execution.setNextRequest(pm.info.requestName);"
+                      "if (left.length) pm.execution.setNextRequest(pm.info.requestId);"
                     ]
                   }
                 }
@@ -16642,7 +16726,7 @@
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                       "const left = JSON.parse(pm.collectionVariables.get('asRemoveQueue'));",
-                      "if (left.length) pm.execution.setNextRequest(pm.info.requestName);"
+                      "if (left.length) pm.execution.setNextRequest(pm.info.requestId);"
                     ]
                   }
                 }
@@ -16777,6 +16861,1315 @@
                   "path": [
                     "advisingSchedules",
                     "{{asStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Every advisingSchedules route needs a session."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change a slot group (req 77)",
+          "description": "Advisor (only their own students) or Coordinator. PATCH /advisingSchedules/:studentId/slots with { action: \"change\", courseId, type: \"Lecture\" | \"Tutorial\" | \"Lab\", groupNumber, academicTermId? } replaces the course's assigned group of that type with another one. The new group follows the assign rules (req 76): listed by req 75, not full, no overlap with the student's other sessions (the group being replaced is left out). The old group's seats are given back and the new group's taken in one guarded batch, so if someone takes the last new seat first the student keeps the old group and its seat. Blocked: nothing assigned of that type yet (409, assign instead), the same group (409), no such group (404), a group not open to the student (400), a lecture group change while its tutorial or lab is assigned (409), a full or overlapping group (409), a pending slot-change request about the old slot (409). Returns the draft. Runs on the seed: Mariam Adel (53-10202, Draft, advisor Nour Hassan) and her CSEN 501, which has no slots: the folder assigns a lecture and tutorial first (req 76), changes them, removes everything at the end (req 78) and checks every seat is back, so it can run again.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Set coordinatorEmail and coordinatorPassword (seed: coordinator.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Mariam Adel (Draft)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '53-10202');",
+                      "pm.test('Found 53-10202', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('chStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=53-10202",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-10202"
+                    }
+                  ]
+                },
+                "description": "Sets chStudentId. Her assigned advisor is Nour Hassan."
+              }
+            },
+            {
+              "name": "Find Karim Nabil (Processed)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '49-10909');",
+                      "pm.test('Found 49-10909', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('chProcessedStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=49-10909",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "49-10909"
+                    }
+                  ]
+                },
+                "description": "Sets chProcessedStudentId: his Winter 2026 schedule is Processed."
+              }
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Winter' && x.year === 2026);",
+                      "pm.test('Winter 2026 exists', () => pm.expect(t).to.be.an('object'));",
+                      "pm.collectionVariables.set('chTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Sets chTermId."
+              }
+            },
+            {
+              "name": "Find CSEN 501 and CSEN 301",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.courses || [];",
+                      "const id = (code) => (list.find((x) => x.courseCode === code) || {})._id;",
+                      "pm.test('Both are in the catalogue', () => pm.expect(Boolean(id('CSEN 501') && id('CSEN 301'))).to.eql(true));",
+                      "pm.collectionVariables.set('chCourseId', id('CSEN 501'));",
+                      "pm.collectionVariables.set('chFullCourseId', id('CSEN 301'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": "Sets chCourseId (CSEN 501, nothing assigned in her draft) and chFullCourseId (CSEN 301, which has a full tutorial)."
+              }
+            },
+            {
+              "name": "Her draft has CSEN 501 with no slots",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const entry = pm.response.json().data.schedule.courses.find((x) => x.course === pm.collectionVariables.get('chCourseId'));",
+                      "pm.test('CSEN 501 is in her draft', () => pm.expect(entry).to.be.an('object'));",
+                      "pm.test('Nothing is assigned to it yet (reseed if a run stopped half-way)', () => pm.expect(entry.slots).to.be.empty);",
+                      "pm.collectionVariables.set('chOfferingId', entry.offering);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{chTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}"
+                  ]
+                },
+                "description": "req 62: returns her existing Draft unchanged. Saves CSEN 501's offering (chOfferingId)."
+              }
+            },
+            {
+              "name": "Seats before",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('chSeatsBefore', JSON.stringify(pm.response.json().data.slots.map((s) => [s._id, s.assignedCount, s.remainingCapacity])));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{chOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{chOfferingId}}"
+                  ]
+                },
+                "description": "Saves every CSEN 501 slot's seats, to check them after each change and after the cleanup."
+              }
+            },
+            {
+              "name": "Pick the groups (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const groups = pm.response.json().data.groups;",
+                      "const free = (g) => !g.isFull && !g.isAssigned && g.clashes.length === 0;",
+                      "const overlap = (a, b) => a.sessions.some((x) => b.sessions.some((y) => x.day === y.day && x.startTime < y.endTime && y.startTime < x.endTime));",
+                      "const tutorialsOf = (l) => groups.filter((g) => g.type === 'Tutorial' && g.lectureGroup === l.groupNumber && free(g) && !overlap(g, l));",
+                      "const lecture = groups.find((g) => g.type === 'Lecture' && free(g) && tutorialsOf(g).length >= 2);",
+                      "pm.test('A free lecture group with two free tutorials', () => pm.expect(lecture).to.be.an('object'));",
+                      "const [first, second] = tutorialsOf(lecture);",
+                      "const otherLecture = groups.find((g) => g.type === 'Lecture' && g.groupNumber !== lecture.groupNumber && free(g));",
+                      "pm.test('Another free lecture group to change to', () => pm.expect(otherLecture).to.be.an('object'));",
+                      "pm.collectionVariables.set('chLecture', lecture.groupNumber);",
+                      "pm.collectionVariables.set('chLectureSlots', JSON.stringify(lecture.sessions.map((s) => s.slotId)));",
+                      "pm.collectionVariables.set('chOtherLecture', otherLecture.groupNumber);",
+                      "pm.collectionVariables.set('chOtherLectureSlots', JSON.stringify(otherLecture.sessions.map((s) => s.slotId)));",
+                      "pm.collectionVariables.set('chTutorial', first.groupNumber);",
+                      "pm.collectionVariables.set('chTutorialSlots', JSON.stringify(first.sessions.map((s) => s.slotId)));",
+                      "pm.collectionVariables.set('chNewTutorial', second.groupNumber);",
+                      "pm.collectionVariables.set('chNewTutorialSlots', JSON.stringify(second.sessions.map((s) => s.slotId)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/courses/{{chCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "courses",
+                    "{{chCourseId}}",
+                    "slots"
+                  ]
+                },
+                "description": "From req 75's list: a free lecture group with two free tutorials (to change one into the other), and another free lecture group."
+              }
+            },
+            {
+              "name": "Log in as Advisor (Nour Hassan)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{chAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Mariam Adel's assigned advisor (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Nothing assigned yet -> 409 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: assign one instead', () => pm.expect(pm.response.json().error).to.include('assign one instead'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Lecture\",\n  \"groupNumber\": \"{{chLecture}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "CSEN 501 has no lecture group yet, so there is nothing to change."
+              }
+            },
+            {
+              "name": "Setup: assign the lecture group (req 76)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"assign\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Lecture\",\n  \"groupNumber\": \"{{chLecture}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Gives CSEN 501 a lecture group to change later."
+              }
+            },
+            {
+              "name": "Setup: assign a tutorial (req 76)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"assign\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Tutorial\",\n  \"groupNumber\": \"{{chTutorial}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Gives CSEN 501 a tutorial to change."
+              }
+            },
+            {
+              "name": "Same tutorial -> 409 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: nothing to change', () => pm.expect(pm.response.json().error).to.include('nothing to change'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Tutorial\",\n  \"groupNumber\": \"{{chTutorial}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Changing to the group already held changes nothing."
+              }
+            },
+            {
+              "name": "Change the tutorial (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const heldOf = (d) => ((d.courses.find((x) => (x.course._id || x.course) === pm.collectionVariables.get('chCourseId')) || {}).slots || []).map((s) => s.slotId);",
+                      "const held = heldOf(pm.response.json().data);",
+                      "pm.test('The new tutorial is assigned', () => JSON.parse(pm.collectionVariables.get('chNewTutorialSlots')).forEach((id) => pm.expect(held).to.include(id)));",
+                      "pm.test('The old tutorial is gone', () => JSON.parse(pm.collectionVariables.get('chTutorialSlots')).forEach((id) => pm.expect(held).to.not.include(id)));",
+                      "pm.test('The lecture group is kept', () => JSON.parse(pm.collectionVariables.get('chLectureSlots')).forEach((id) => pm.expect(held).to.include(id)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Tutorial\",\n  \"groupNumber\": \"{{chNewTutorial}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Replaces the tutorial; the lecture group stays."
+              }
+            },
+            {
+              "name": "Seats moved from the old tutorial to the new one",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const before = new Map(JSON.parse(pm.collectionVariables.get('chSeatsBefore')).map(([id, a, r]) => [id, [a, r]]));",
+                      "const delta = Object.fromEntries([...JSON.parse(pm.collectionVariables.get('chLectureSlots')), ...JSON.parse(pm.collectionVariables.get('chNewTutorialSlots'))].map((id) => [id, 1]));",
+                      "pm.test('Old tutorial back to its seats, new tutorial and lecture +1, nothing else', () => pm.response.json().data.slots.forEach((s) => { const [a, r] = before.get(s._id); const d = delta[s._id] || 0; pm.expect([s.assignedCount, s.remainingCapacity]).to.eql([a + d, r - d]); }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{chOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{chOfferingId}}"
+                  ]
+                },
+                "description": "The old tutorial's seat came back in the same batch as the new one was taken."
+              }
+            },
+            {
+              "name": "No such group -> 404 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Tutorial\",\n  \"groupNumber\": 99\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "CSEN 501 has no tutorial 99."
+              }
+            },
+            {
+              "name": "Bad type -> 400 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Seminar\",\n  \"groupNumber\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "type must be Lecture, Tutorial or Lab."
+              }
+            },
+            {
+              "name": "Lecture group with its tutorial assigned -> 409 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: before changing the lecture group', () => pm.expect(pm.response.json().error).to.include('before changing the lecture group'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Lecture\",\n  \"groupNumber\": \"{{chOtherLecture}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "The tutorial belongs to the current lecture group: remove or change it first."
+              }
+            },
+            {
+              "name": "Find her CSEN 301 full tutorial",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const full = pm.response.json().data.groups.find((x) => x.type === 'Tutorial' && x.isFull && !x.isAssigned);",
+                      "pm.test('A full CSEN 301 tutorial exists (seed)', () => pm.expect(full).to.be.an('object'));",
+                      "pm.collectionVariables.set('chFullTutorial', full.groupNumber);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/courses/{{chFullCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "courses",
+                    "{{chFullCourseId}}",
+                    "slots"
+                  ]
+                },
+                "description": "The seeded full tutorial of CSEN 301 (she holds another one)."
+              }
+            },
+            {
+              "name": "Change to a full tutorial -> 409 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: is full', () => pm.expect(pm.response.json().error).to.include('is full'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chFullCourseId}}\",\n  \"type\": \"Tutorial\",\n  \"groupNumber\": \"{{chFullTutorial}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Blocked, so she keeps her CSEN 301 tutorial and nothing changes."
+              }
+            },
+            {
+              "name": "Setup: remove the tutorial (req 78)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "let queue = pm.collectionVariables.get('chRemoveQueue');",
+                      "queue = queue && queue !== '[]' && pm.collectionVariables.get('chRemoving') === 'tutorial' ? JSON.parse(queue) : JSON.parse(pm.collectionVariables.get('chNewTutorialSlots'));",
+                      "pm.collectionVariables.set('chRemoving', 'tutorial');",
+                      "pm.collectionVariables.set('chSlotToRemove', queue.shift());",
+                      "pm.collectionVariables.set('chRemoveQueue', JSON.stringify(queue));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "if (JSON.parse(pm.collectionVariables.get('chRemoveQueue')).length) pm.execution.setNextRequest(pm.info.requestId);",
+                      "else pm.collectionVariables.set('chRemoving', '');"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"slotId\": \"{{chSlotToRemove}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Frees the lecture group so it can be changed."
+              }
+            },
+            {
+              "name": "Change the lecture group (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const heldOf = (d) => ((d.courses.find((x) => (x.course._id || x.course) === pm.collectionVariables.get('chCourseId')) || {}).slots || []).map((s) => s.slotId);",
+                      "const held = heldOf(pm.response.json().data);",
+                      "pm.test('Only the new lecture group is held', () => pm.expect(held.slice().sort()).to.eql(JSON.parse(pm.collectionVariables.get('chOtherLectureSlots')).slice().sort()));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Lecture\",\n  \"groupNumber\": \"{{chOtherLecture}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Replaces every session of the lecture group with the other group's."
+              }
+            },
+            {
+              "name": "Seats moved to the new lecture group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const before = new Map(JSON.parse(pm.collectionVariables.get('chSeatsBefore')).map(([id, a, r]) => [id, [a, r]]));",
+                      "const delta = Object.fromEntries(JSON.parse(pm.collectionVariables.get('chOtherLectureSlots')).map((id) => [id, 1]));",
+                      "pm.test('Only the new lecture group is +1; the old one and the tutorials are back', () => pm.response.json().data.slots.forEach((s) => { const [a, r] = before.get(s._id); const d = delta[s._id] || 0; pm.expect([s.assignedCount, s.remainingCapacity]).to.eql([a + d, r - d]); }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{chOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{chOfferingId}}"
+                  ]
+                },
+                "description": "Every other CSEN 501 slot has its starting seats."
+              }
+            },
+            {
+              "name": "Log in as another Advisor (Karim Fawzy)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{chOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Not Mariam Adel's advisor."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not her advisor -> 403 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Lecture\",\n  \"groupNumber\": \"{{chLecture}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Only her assigned advisor (or the Coordinator) changes her slots."
+              }
+            },
+            {
+              "name": "Log in as Coordinator again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "For the processed-schedule check and the cleanup."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Processed schedule -> 409 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Lecture\",\n  \"groupNumber\": 1,\n  \"academicTermId\": \"{{chTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chProcessedStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chProcessedStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Only a Draft or Reopened schedule can be edited."
+              }
+            },
+            {
+              "name": "Cleanup: remove what is left on CSEN 501 (req 78)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "let queue = pm.collectionVariables.get('chRemoveQueue');",
+                      "queue = queue && queue !== '[]' && pm.collectionVariables.get('chRemoving') === 'cleanup' ? JSON.parse(queue) : JSON.parse(pm.collectionVariables.get('chOtherLectureSlots'));",
+                      "pm.collectionVariables.set('chRemoving', 'cleanup');",
+                      "pm.collectionVariables.set('chSlotToRemove', queue.shift());",
+                      "pm.collectionVariables.set('chRemoveQueue', JSON.stringify(queue));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "if (JSON.parse(pm.collectionVariables.get('chRemoveQueue')).length) pm.execution.setNextRequest(pm.info.requestId);",
+                      "else pm.collectionVariables.set('chRemoving', '');"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"slotId\": \"{{chSlotToRemove}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Removes, one per call, what is left assigned to CSEN 501."
+              }
+            },
+            {
+              "name": "Every seat is back",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const before = new Map(JSON.parse(pm.collectionVariables.get('chSeatsBefore')).map(([id, a, r]) => [id, [a, r]]));",
+                      "const delta = {};",
+                      "pm.test('Every CSEN 501 slot has its starting seats again', () => pm.response.json().data.slots.forEach((s) => { const [a, r] = before.get(s._id); const d = delta[s._id] || 0; pm.expect([s.assignedCount, s.remainingCapacity]).to.eql([a + d, r - d]); }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{chOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{chOfferingId}}"
+                  ]
+                },
+                "description": "The folder leaves the seed as it found it."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 77)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"change\",\n  \"courseId\": \"{{chCourseId}}\",\n  \"type\": \"Lecture\",\n  \"groupNumber\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{chStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{chStudentId}}",
                     "slots"
                   ]
                 },

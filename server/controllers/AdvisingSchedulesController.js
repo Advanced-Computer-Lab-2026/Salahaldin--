@@ -198,17 +198,21 @@ async function editDraftCourses(req, res) {
 // Body: { action: "assign", courseId, type: "Lecture" | "Tutorial" | "Lab", groupNumber, academicTermId? } — req 76: gives
 //   the course every session of one group (one of the groups GET /courses/:courseId/slots lists, req 75) and takes
 //   their seats atomically. A tutorial or lab must belong to the assigned lecture group, so assign the lecture first.
+// Body: { action: "change", courseId, type, groupNumber, academicTermId? } — req 77: replaces the course's assigned
+//   group of that type with groupNumber (same rules as assign); the old seats are given back and the new ones taken
+//   in one batch. A lecture group can't change while a tutorial or lab of it is assigned.
 // Body: { action: "remove", courseId, slotId, academicTermId? } — req 78: removes one assigned slot from a draft
-//   course and gives its seat back; the course stays in the draft. (Changing, req 77, is still to do.)
+//   course and gives its seat back; the course stays in the draft.
 // 200 -> the draft (same shape as PATCH /courses). 400 -> bad action, ids, type or groupNumber, or a group not open
 // to the student. 403 -> not this student's advisor. 404 -> no draft, or the course, group or slot is not there.
-// 409 -> the draft is not editable, the course already has that type (assign) or a lecture group is needed first,
-// the group overlaps another assigned session or is full, a pending slot-change request is about that slot (remove),
-// or the draft changed meanwhile.
+// 409 -> the draft is not editable, the course already has that type (assign) or none yet / the same group (change),
+// a lecture group is needed first or still has tutorials/labs (change), the group overlaps another assigned session
+// or is full, a pending slot-change request is about the old slot (change, remove), or the draft changed meanwhile.
 async function assignOrChangeSlots(req, res) {
   let schedule;
-  if (req.body?.action === "assign") {
-    schedule = await AdvisingScheduleService.assignSlot({
+  if (req.body?.action === "assign" || req.body?.action === "change") {
+    const act = req.body.action === "assign" ? AdvisingScheduleService.assignSlot : AdvisingScheduleService.changeSlot;
+    schedule = await act({
       user: req.user,
       studentId: req.params.studentId,
       academicTermId: req.body.academicTermId,
@@ -225,7 +229,7 @@ async function assignOrChangeSlots(req, res) {
       slotId: req.body.slotId,
     });
   } else {
-    fail(400, "action must be assign or remove");
+    fail(400, "action must be assign, change or remove");
   }
 
   await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });

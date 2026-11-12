@@ -642,6 +642,101 @@ async function assignSlot({ user, studentId, academicTermId, courseId, type, gro
 }
 
 /**
+ * Change a draft course's lecture, tutorial or lab group to another one (req 77). The new group follows the
+ * assign rules (req 76): listed by req 75, not full, no overlap with the student's other sessions (the group being
+ * replaced is left out). A lecture group can't change while a tutorial or lab of the old one is assigned.
+ * The old group's seats are given back and the new group's taken in one guarded batch, so the student keeps the
+ * old group if someone takes the last new seat first; the draft is then updated only if the course's slots are
+ * still exactly what was read, and the seats are swapped back if they aren't.
+ */
+async function changeSlot({ user, studentId, academicTermId, courseId, type, groupNumber }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  if (!SLOT_TYPE_ORDER.includes(type)) fail(400, "type must be Lecture, Tutorial or Lab");
+  const number = Number(groupNumber);
+  if (!Number.isInteger(number) || number < 1) fail(400, "groupNumber must be a whole number from 1");
+  const name = type === "Lecture" ? `lecture group ${number}` : `${type.toLowerCase()} ${number}`;
+
+  const student = await readStudent(studentId);
+  assertCanEdit(user, student);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
+  if (!entry) fail(404, "The course is not in this draft schedule; add it first");
+  const oldRefs = (entry.slots || []).filter((assigned) => assigned.type === type);
+  if (oldRefs.length === 0) fail(409, `The course has no ${type.toLowerCase()} assigned yet; assign one instead (req 76)`);
+
+  const view = await listCourseSlots({ studentId, academicTermId: String(term._id), courseId });
+  const code = view.course.courseCode;
+  const current = view.groups.find((item) => item.type === type && item.isAssigned);
+  if (current && current.groupNumber === number) fail(409, `${code} already has ${name}; nothing to change`);
+  const group = view.groups.find((item) => item.type === type && item.groupNumber === number);
+  if (!group) {
+    const exists = await CourseOffering.exists({ _id: entry.offering, slots: { $elemMatch: { type, groupNumber: number } } });
+    if (!exists) fail(404, `${code} has no ${name} in this term`);
+    fail(400, `${code} ${name} is not open to this student's major and semester`);
+  }
+
+  // A pending slot-change request (req 40) is about the slot being replaced; it must be answered or withdrawn first.
+  const pending = await SlotChangeRequest.exists({
+    schedule: schedule._id,
+    status: "Pending",
+    "currentSlot.slotId": { $in: oldRefs.map((assigned) => assigned.slotId) },
+  });
+  if (pending) fail(409, `A pending slot-change request is about ${code}'s ${type.toLowerCase()}; answer or withdraw it before changing it`);
+
+  if (type === "Lecture") {
+    const attached = view.groups.filter((item) => item.type !== "Lecture" && item.isAssigned && item.lectureGroup !== number);
+    if (attached.length > 0) {
+      const names = attached.map((item) => `${item.type.toLowerCase()} ${item.groupNumber}`).join(" and ");
+      fail(409, `${code} ${names} belong${attached.length === 1 ? "s" : ""} to the current lecture group; remove or change ${attached.length === 1 ? "it" : "them"} before changing the lecture group`);
+    }
+  } else if (group.lectureGroup !== undefined && group.lectureGroup !== null) {
+    const lecture = view.groups.find((item) => item.type === "Lecture" && item.isAssigned);
+    if (!lecture || lecture.groupNumber !== group.lectureGroup) {
+      fail(409, `${code} ${name} belongs to lecture group ${group.lectureGroup}, but the student has ${lecture ? `lecture group ${lecture.groupNumber}` : "no lecture group"}`);
+    }
+  }
+  if (group.clashes.length > 0) {
+    const clash = group.clashes.map((c) => `${c.courseCode} ${c.type.toLowerCase()} ${c.groupNumber} (${c.day} ${c.startTime}–${c.endTime})`);
+    fail(409, `${code} ${name} overlaps the student's ${clash.join(", ")}`);
+  }
+  if (group.isFull) fail(409, `${code} ${name} is full`);
+
+  const changes = [
+    ...oldRefs.map((assigned) => ({ offeringId: entry.offering, slotId: assigned.slotId, delta: -1 })),
+    ...group.sessions.map((session) => ({ offeringId: entry.offering, slotId: session.slotId, delta: 1 })),
+  ];
+  const capacity = await CapacityService.applySeatChanges(changes);
+  if (!capacity.ok) {
+    const lost = capacity.failed.delta > 0;
+    fail(409, lost
+      ? `${code} ${name} has just been filled by someone else; the student keeps the current ${type.toLowerCase()}`
+      : "The current slot's seat count changed; reload the draft and try again");
+  }
+
+  // Swap only if the course's slots are still exactly the ones read above (same ids, same count).
+  const heldIds = entry.slots.map((assigned) => assigned.slotId);
+  const nextSlots = [
+    ...entry.slots.filter((assigned) => assigned.type !== type).map((assigned) => ({ slotId: assigned.slotId, type: assigned.type })),
+    ...group.sessions.map((session) => ({ slotId: session.slotId, type })),
+  ];
+  const swapped = await AdvisingStudentSchedule.updateOne(
+    {
+      _id: schedule._id,
+      status: { $in: ["Draft", "Reopened"] },
+      courses: { $elemMatch: { _id: entry._id, slots: { $size: heldIds.length }, "slots.slotId": { $all: heldIds } } },
+    },
+    { $set: { "courses.$.slots": nextSlots } }
+  );
+  if (swapped.modifiedCount !== 1) {
+    await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
+    fail(409, "The draft changed while the slot was being changed; reload it and try again");
+  }
+  return AdvisingStudentSchedule.findById(schedule._id);
+}
+
+/**
  * Remove one assigned lecture, tutorial or lab slot from a draft course and give its seat back (req 78).
  * The course stays in the draft; req 79 then reports the missing slot until another one is assigned.
  * The slot reference is pulled in one conditional write first, so two removals of the same slot can't both
@@ -739,6 +834,7 @@ module.exports = {
   addNonMandatoryCourse,
   removeNonMandatoryCourse,
   assignSlot,
+  changeSlot,
   removeSlot,
   getCreditHoursSummary,
   saveDraft,
