@@ -11,7 +11,7 @@
 
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const User = require("../models/User");
-const { submittedRange } = require("./RequestReviewService");
+const { submittedRange, readChoice } = require("./RequestReviewService");
 
 // The settlement option comes from this row's method, not the request's current choice (as in req 97).
 const SETTLEMENT_OPTIONS = { Wallet: "Pay Now", Gateway: "Pay Now", Deferred: "Next Installment" };
@@ -48,10 +48,21 @@ async function readRecords(filter = {}) {
 
 // Req 100: the optional filters, combined with AND. 400 for an invalid value.
 //   dateFrom, dateTo   YYYY-MM-DD, inclusive Cairo calendar days, on the record's date (createdAt)
+//   settlementOption   "Pay Now" (Wallet or Gateway) or "Next Installment" (Deferred)
+//   status             one of the settlement statuses (Pending, Paid, Deferred, Failed, Cancelled, Refunded)
 function recordFilters(query) {
   const filter = {};
   const dates = submittedRange(query, "dateFrom", "dateTo");
   if (dates) filter.createdAt = dates;
+
+  const option = readChoice(query, "settlementOption", [...new Set(Object.values(SETTLEMENT_OPTIONS))]);
+  if (option) {
+    const methods = Object.keys(SETTLEMENT_OPTIONS).filter((method) => SETTLEMENT_OPTIONS[method] === option);
+    filter.method = { $in: methods };
+  }
+
+  const status = readChoice(query, "status", ExtraHoursSettlement.schema.path("status").enumValues);
+  if (status) filter.status = status;
   return filter;
 }
 

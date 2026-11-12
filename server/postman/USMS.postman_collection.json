@@ -29580,7 +29580,7 @@
         },
         {
           "name": "Req 100 - financial records filters",
-          "description": "Req 100: GET /extraHoursRequests/financial-records with optional filters, combined with AND. dateFrom and dateTo are YYYY-MM-DD, inclusive Cairo calendar days, applied to the record's createdAt (the shared RequestReviewService.submittedRange). Invalid dates, repeated parameters and dateFrom after dateTo return 400. Runs on the seed: the first request saves every record so the filter checks compare against it.",
+          "description": "Req 100: GET /extraHoursRequests/financial-records with optional filters, combined with AND. dateFrom and dateTo are YYYY-MM-DD, inclusive Cairo calendar days, applied to the record's createdAt (the shared RequestReviewService.submittedRange). settlementOption is 'Pay Now' (Wallet or Gateway) or 'Next Installment' (Deferred); status is a settlement status (Pending, Paid, Deferred, Failed, Cancelled, Refunded). Invalid dates or values, repeated parameters and dateFrom after dateTo return 400. Runs on the seed: the first request saves every record so the filter checks compare against it.",
           "item": [
             {
               "name": "Clear previous session",
@@ -29661,7 +29661,7 @@
                 "method": "GET",
                 "url": "{{baseUrl}}/extraHoursRequests/financial-records",
                 "header": [],
-                "description": "Saves every record (id, createdAt) in finAllRecords for the filter checks."
+                "description": "Saves every record (id, createdAt, settlementOption, status) in finAllRecords for the filter checks."
               },
               "event": [
                 {
@@ -29673,7 +29673,7 @@
                       "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
                       "const rows = pm.response.json().data.records;",
                       "pm.test('Seeded records are listed', () => pm.expect(rows.length).to.be.above(0));",
-                      "pm.collectionVariables.set('finAllRecords', JSON.stringify(rows.map((r) => ({ id: r.id, createdAt: r.createdAt }))));"
+                      "pm.collectionVariables.set('finAllRecords', JSON.stringify(rows.map((r) => ({ id: r.id, createdAt: r.createdAt, settlementOption: r.settlementOption, status: r.status }))));"
                     ]
                   }
                 }
@@ -29779,6 +29779,160 @@
                       "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
                       "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
                       "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pay Now only",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?settlementOption=Pay%20Now",
+                "header": [],
+                "description": "Wallet and gateway payments."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finAllRecords'));",
+                      "const keep = (r) => r.settlementOption === 'Pay Now';",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
+                      "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));",
+                      "pm.test('Excludes DEF-2026-0042', () => pm.expect(rows.some((r) => r.transactionReference === 'DEF-2026-0042' || r.deferredChargeReference === 'DEF-2026-0042')).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Next Installment only",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?settlementOption=Next%20Installment",
+                "header": [],
+                "description": "Deferred charges."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finAllRecords'));",
+                      "const keep = (r) => r.settlementOption === 'Next Installment';",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
+                      "pm.test('Includes DEF-2026-0042', () => pm.expect(rows.some((r) => r.transactionReference === 'DEF-2026-0042' || r.deferredChargeReference === 'DEF-2026-0042')).to.eql(true));",
+                      "pm.test('Excludes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refunded only",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?status=Refunded",
+                "header": [],
+                "description": "Payments refunded to the wallet (req 102)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finAllRecords'));",
+                      "const keep = (r) => r.status === 'Refunded';",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
+                      "pm.test('Includes TXN-2026-000731', () => pm.expect(rows.some((r) => r.transactionReference === 'TXN-2026-000731' || r.deferredChargeReference === 'TXN-2026-000731')).to.eql(true));",
+                      "pm.test('Includes TXN-2026-000655', () => pm.expect(rows.some((r) => r.transactionReference === 'TXN-2026-000655' || r.deferredChargeReference === 'TXN-2026-000655')).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Date, option and status combine",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2026-09-24&settlementOption=Pay%20Now&status=Paid",
+                "header": [],
+                "description": "All filters at once are combined with AND: the failed attempt on the same day is left out."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finAllRecords'));",
+                      "const keep = (r) => new Date(r.createdAt) >= new Date('2026-09-23T21:00:00Z') && r.settlementOption === 'Pay Now' && r.status === 'Paid';",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
+                      "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));",
+                      "pm.test('Excludes TXN-2026-001207', () => pm.expect(rows.some((r) => r.transactionReference === 'TXN-2026-001207' || r.deferredChargeReference === 'TXN-2026-001207')).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown settlement option",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?settlementOption=Wallet",
+                "header": [],
+                "description": "Only \"Pay Now\" or \"Next Installment\"; a payment method is not an option."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown status",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?status=Approved",
+                "header": [],
+                "description": "Approved is a request decision, not a settlement status."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
                     ]
                   }
                 }

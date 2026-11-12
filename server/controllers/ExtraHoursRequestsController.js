@@ -38,7 +38,7 @@ async function listRequests(req, res) {
 // GET /api/extraHoursRequests/financial-records — req 98,99,100,101 — Coordinator/Administrator list/search/filter across ExtraHoursSettlement.
 // req 98: every payment attempt and deferred charge, newest first, with the student, request, amount,
 // settlement option, transaction or deferred-charge reference, dates and status. data: { records }.
-// req 100: optional filters, see FinancialRecordService.recordFilters (dateFrom, dateTo).
+// req 100: optional filters, see FinancialRecordService.recordFilters (dateFrom, dateTo, settlementOption, status).
 async function listFinancialRecords(req, res) {
   const { readRecords, recordFilters } = require("../services/FinancialRecordService");
   const records = await readRecords(recordFilters(req.query));
