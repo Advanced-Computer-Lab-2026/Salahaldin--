@@ -10,6 +10,42 @@
       "value": "http://localhost:5000/api"
     },
     {
+      "key": "slOtherAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "slStudentEmail",
+      "value": "ahmed.samir.test@student.guc.edu.eg"
+    },
+    {
+      "key": "slStudentId",
+      "value": ""
+    },
+    {
+      "key": "slProcessedStudentId",
+      "value": ""
+    },
+    {
+      "key": "slTermId",
+      "value": ""
+    },
+    {
+      "key": "slCourseId",
+      "value": ""
+    },
+    {
+      "key": "slOfferingId",
+      "value": ""
+    },
+    {
+      "key": "slAssigned",
+      "value": ""
+    },
+    {
+      "key": "slOfferingSlots",
+      "value": ""
+    },
+    {
       "key": "eeAdvisorEmail",
       "value": "karim.fawzy.test@guc.edu.eg"
     },
@@ -14635,6 +14671,667 @@
     {
       "name": "advisingSchedules",
       "item": [
+        {
+          "name": "View a course's slots (req 75)",
+          "description": "Advisor or Coordinator (reading is open to any advisor, like req 70 and 73). GET /advisingSchedules/:studentId/courses/:courseId/slots?academicTermId= lists the lecture, tutorial and lab groups a course in the student's Draft or Reopened schedule can be given, grouped the way they are assigned (every session of one group). Only lecture groups open to the student's major and semester are listed, with the tutorials and labs of those lecture groups. Each group has its sessions (day, time, room, maxCapacity, assignedCount, remainingCapacity), remainingCapacity for the whole group (its fullest session), isFull (full groups are listed too), isAssigned, and clashes: the student's assigned sessions it overlaps (other courses', and this course's sessions of the other types). 400 invalid ids, 403 not Advisor/Coordinator, 404 no draft or the course is not in it, 409 the schedule is not editable. Read-only, so the folder can run any number of times. Runs on the seed: Mariam Adel (53-10202, Draft) and her CSEN 301, which has a full tutorial.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Set coordinatorEmail and coordinatorPassword (seed: coordinator.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Mariam Adel (Draft)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '53-10202');",
+                      "pm.test('Found 53-10202', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('slStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=53-10202",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-10202"
+                    }
+                  ]
+                },
+                "description": "Sets slStudentId."
+              }
+            },
+            {
+              "name": "Find Karim Nabil (Processed)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().data.students.find((x) => x.studentId === '49-10909');",
+                      "pm.test('Found 49-10909', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('slProcessedStudentId', s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=49-10909",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "49-10909"
+                    }
+                  ]
+                },
+                "description": "Sets slProcessedStudentId: his Winter 2026 schedule is Processed."
+              }
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Winter' && x.year === 2026);",
+                      "pm.test('Winter 2026 exists', () => pm.expect(t).to.be.an('object'));",
+                      "pm.collectionVariables.set('slTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Sets slTermId."
+              }
+            },
+            {
+              "name": "Find CSEN 301",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.courses || [];",
+                      "const course = list.find((x) => x.courseCode === 'CSEN 301');",
+                      "pm.test('CSEN 301 is in the catalogue', () => pm.expect(course).to.be.an('object'));",
+                      "pm.collectionVariables.set('slCourseId', course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": "Sets slCourseId."
+              }
+            },
+            {
+              "name": "Her draft holds CSEN 301",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const entry = pm.response.json().data.schedule.courses.find((x) => x.course === pm.collectionVariables.get('slCourseId'));",
+                      "pm.test('CSEN 301 is in her draft', () => pm.expect(entry).to.be.an('object'));",
+                      "pm.collectionVariables.set('slOfferingId', entry.offering);",
+                      "pm.collectionVariables.set('slAssigned', JSON.stringify(entry.slots.map((s) => s.slotId)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{slTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slStudentId}}"
+                  ]
+                },
+                "description": "req 62: returns her existing Draft unchanged. Saves CSEN 301's offering (slOfferingId) and her assigned slots (slAssigned)."
+              }
+            },
+            {
+              "name": "The offering's seats",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('slOfferingSlots', JSON.stringify(pm.response.json().data.slots));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{slOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{slOfferingId}}"
+                  ]
+                },
+                "description": "Saves every CSEN 301 slot (slOfferingSlots) to compare the seat counts with."
+              }
+            },
+            {
+              "name": "CSEN 301's slots (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const offeringSlots = JSON.parse(pm.collectionVariables.get('slOfferingSlots'));",
+                      "const assigned = JSON.parse(pm.collectionVariables.get('slAssigned'));",
+                      "pm.test('It is CSEN 301 in Winter 2026', () => { pm.expect(d.course.courseCode).to.eql('CSEN 301'); pm.expect(d.academicTerm._id).to.eql(pm.collectionVariables.get('slTermId')); });",
+                      "pm.test('Groups are listed', () => pm.expect(d.groups).to.not.be.empty);",
+                      "const order = ['Lecture', 'Tutorial', 'Lab'];",
+                      "pm.test('Lectures, then tutorials, then labs', () => d.groups.forEach((g, i) => i && pm.expect(order.indexOf(g.type)).to.be.at.least(order.indexOf(d.groups[i - 1].type))));",
+                      "pm.test('Seat counts match the offering', () => d.groups.forEach((g) => g.sessions.forEach((s) => { const o = offeringSlots.find((x) => x._id === s.slotId); pm.expect(o).to.be.an('object'); pm.expect([s.maxCapacity, s.assignedCount, s.remainingCapacity]).to.eql([o.maxCapacity, o.assignedCount, o.remainingCapacity]); })));",
+                      "pm.test('A group has the seats of its fullest session', () => d.groups.forEach((g) => pm.expect(g.remainingCapacity).to.eql(Math.min(...g.sessions.map((s) => s.remainingCapacity)))));",
+                      "pm.test('isFull matches the seats', () => d.groups.forEach((g) => pm.expect(g.isFull).to.eql(g.remainingCapacity <= 0)));",
+                      "pm.test('Full groups are listed too (seed: a full tutorial)', () => pm.expect(d.groups.some((g) => g.isFull)).to.eql(true));",
+                      "pm.test('Her assigned slots are the draft\\'s', () => pm.expect(d.assignedSlotIds.slice().sort()).to.eql(assigned.slice().sort()));",
+                      "pm.test('isAssigned marks the groups she holds', () => d.groups.forEach((g) => pm.expect(g.isAssigned).to.eql(g.sessions.some((s) => assigned.includes(s.slotId)))));",
+                      "const lectureGroups = d.groups.filter((g) => g.type === 'Lecture').map((g) => g.groupNumber);",
+                      "pm.test('Tutorials and labs belong to a listed lecture group', () => d.groups.filter((g) => g.type !== 'Lecture').forEach((g) => pm.expect(lectureGroups).to.include(g.lectureGroup)));",
+                      "pm.test('Clashes is a list on every group', () => d.groups.forEach((g) => pm.expect(g.clashes).to.be.an('array')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slStudentId}}/courses/{{slCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slStudentId}}",
+                    "courses",
+                    "{{slCourseId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Every group CSEN 301 can be given, with remaining seats, which ones she holds and what they overlap."
+              }
+            },
+            {
+              "name": "Log in as an Advisor who isn't hers (Karim Fawzy)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{slOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Reading is open to every advisor (only editing is limited to the student's own advisor)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Any advisor can view the slots (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Groups are listed', () => pm.expect(pm.response.json().data.groups).to.not.be.empty);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slStudentId}}/courses/{{slCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slStudentId}}",
+                    "courses",
+                    "{{slCourseId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Same list for an advisor who is not her assigned advisor."
+              }
+            },
+            {
+              "name": "Course not in the draft -> 404 (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slStudentId}}/courses/000000000000000000000000/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slStudentId}}",
+                    "courses",
+                    "000000000000000000000000",
+                    "slots"
+                  ]
+                },
+                "description": "The course must be in her draft (add it first, req 63/71)."
+              }
+            },
+            {
+              "name": "Malformed course id -> 400 (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slStudentId}}/courses/nope/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slStudentId}}",
+                    "courses",
+                    "nope",
+                    "slots"
+                  ]
+                },
+                "description": "courseId must be a valid id."
+              }
+            },
+            {
+              "name": "Processed schedule -> 409 (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slProcessedStudentId}}/courses/{{slCourseId}}/slots?academicTermId={{slTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slProcessedStudentId}}",
+                    "courses",
+                    "{{slCourseId}}",
+                    "slots"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{slTermId}}"
+                    }
+                  ]
+                },
+                "description": "Only a Draft or Reopened schedule's slots are chosen."
+              }
+            },
+            {
+              "name": "No draft at all -> 404 (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slProcessedStudentId}}/courses/{{slCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slProcessedStudentId}}",
+                    "courses",
+                    "{{slCourseId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Without academicTermId the student's only editable draft is used, and he has none."
+              }
+            },
+            {
+              "name": "Log in as an Advising Student (Ahmed Samir)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{slStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "An active Advising Student account (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "As an Advising Student -> 403 (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slStudentId}}/courses/{{slCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slStudentId}}",
+                    "courses",
+                    "{{slCourseId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Only Advisors and the Coordinator choose slots."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 75)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{slStudentId}}/courses/{{slCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{slStudentId}}",
+                    "courses",
+                    "{{slCourseId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Every advisingSchedules route needs a session."
+              }
+            }
+          ]
+        },
         {
           "name": "View weekly schedule (req 31)",
           "description": "An Advising Student sees their own schedule only once it is Ready for Student Review or later (drafts and reopened schedules are hidden, 404). Advisors, Coordinators and Administrators can view any advising student's schedule, including drafts. Seed example: advisingEmail = ahmed.samir.test@student.guc.edu.eg (Ready for Student Review). Run in order: the profile request fills studentId.",
