@@ -179,9 +179,28 @@ async function editDraftCourses(req, res) {
 }
 
 // PATCH /api/advisingSchedules/:studentId/slots — req 75,76,77,78 — Assign/change/remove a lecture/tutorial/lab slot; atomic capacity update.
+// Body: { action: "remove", courseId, slotId, academicTermId? } — req 78: removes one assigned slot from a draft
+//   course and gives its seat back; the course stays in the draft. (Assigning and changing, req 75-77, are still to do.)
+// 200 -> the draft (same shape as PATCH /courses). 400 -> bad action or ids. 403 -> not this student's advisor.
+// 404 -> no draft, or the course or slot is not in it. 409 -> the draft is not editable, a pending slot-change
+// request is about that slot, or the draft changed meanwhile.
 async function assignOrChangeSlots(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  let schedule;
+  if (req.body?.action === "remove") {
+    schedule = await AdvisingScheduleService.removeSlot({
+      user: req.user,
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseId: req.body.courseId,
+      slotId: req.body.slotId,
+    });
+  } else {
+    fail(400, "action must be remove");
+  }
+
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: schedule, error: null });
 }
 
 // POST /api/advisingSchedules/:studentId/save-draft — req 74 — Persist an incomplete draft.
