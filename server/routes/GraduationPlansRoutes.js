@@ -25,10 +25,10 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.post("/", authorize("Advisor"), controller.createPlan); // req 103 — Assign every remaining course to a future term.
+router.post("/", authorize("Advisor"), controller.createPlan); // req 103 — Assign every remaining course to a future term. req 106 — body `unfinished: true` saves an incomplete plan as a private draft.
 router.get("/draft/:studentId", authorize("Advisor"), controller.getMyDraft); // req 104 — The Advisor's own draft for a student (or null), so the plan page can reopen it. Literal path, so it stays above /:id.
 router.patch("/:id", authorize("Advisor"), controller.updatePlan); // req 104 — Edit while still Draft; only its creator; a submitted plan is 409.
-router.delete("/:id", authorize("Advisor"), controller.deletePlan); // req 105 — Delete while still Draft.
+router.delete("/:id", authorize("Advisor"), controller.deletePlan); // req 105 — Delete while still Draft; only its creator; a submitted plan is 409.
 router.post("/:id/submit", authorize("Advisor"), controller.submitPlan); // req 107 — Only when every course is assigned (or the one exception has an approved exit exam).
 router.get("/", authorize("Advisor", "Coordinator"), controller.listPlans); // req 110,111,112 — Advisor sees own; Coordinator sees all submitted; drafts stay private to their creator.
 router.post("/:id/decide", authorize("Coordinator"), controller.decidePlan); // req 113 — Accept, or reject — rejection resets status straight back to Draft, no persisted Rejected state.

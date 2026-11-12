@@ -17,8 +17,13 @@
  *   - A prerequisite is met when it is passed or in progress, covered by the approved exit exam, or
  *     planned in a STRICTLY earlier plan term.
  *
+ * Unfinished plans (req 106): a draft may be saved before it is complete. checkPlan(..., { unfinished: true })
+ * still rejects anything wrong in what IS assigned, but allows courses without a term and prerequisites not
+ * placed yet. The strict check (the default) runs when the plan is submitted (req 107).
+ *
  * Deliverable: loadContext(student) gathers what a plan is checked against; checkPlan(ctx,
- * assignments, exitExamCourse) returns the list of problems (empty when the plan is valid).
+ * assignments, exitExamCourse, { unfinished }) returns the list of problems (empty when the plan is valid);
+ * isComplete(...) says whether it is finished; visibleTo(user) is the one privacy filter for listing plans.
  */
 
 const User = require("../models/User");
@@ -48,7 +53,9 @@ async function loadContext(student) {
   };
 }
 
-function checkPlan(ctx, assignments, exitExamCourse) {
+// `unfinished` (req 106) checks a plan that is still being worked on: what IS assigned must be valid, but a course may
+// be left without a term and a prerequisite may not be placed yet. Submitting (req 107) uses the strict check.
+function checkPlan(ctx, assignments, exitExamCourse, { unfinished = false } = {}) {
   const problems = [];
   const termIndex = new Map(ctx.terms.map((t, i) => [String(t._id), i]));
   const required = new Map(ctx.required.map((c) => [String(c._id), c]));
@@ -72,8 +79,10 @@ function checkPlan(ctx, assignments, exitExamCourse) {
   }
 
   // 3. Every remaining course is placed (or covered by the exit exam).
-  for (const [id, c] of required) {
-    if (!placed.has(id) && id !== exitExamCourse) problems.push(`${c.courseCode} is not assigned to a term.`);
+  if (!unfinished) {
+    for (const [id, c] of required) {
+      if (!placed.has(id) && id !== exitExamCourse) problems.push(`${c.courseCode} is not assigned to a term.`);
+    }
   }
 
   // 4. Season and prerequisite order, per placed course.
@@ -87,7 +96,8 @@ function checkPlan(ctx, assignments, exitExamCourse) {
       const preId = String(pre._id);
       if (!ctx.unfinishedIds.has(preId) || preId === exitExamCourse) continue; // passed, in progress, or exit exam
       const preTerm = placed.get(preId);
-      if (preTerm === undefined || termIndex.get(preTerm) >= termIndex.get(termId)) {
+      // A prerequisite not placed yet is fine in an unfinished plan; placed in the same or a later term is never fine.
+      if (preTerm === undefined ? !unfinished : termIndex.get(preTerm) >= termIndex.get(termId)) {
         problems.push(`${pre.courseCode} must be planned in an earlier term than ${c.courseCode}.`);
       }
     }
@@ -106,4 +116,22 @@ function checkPlan(ctx, assignments, exitExamCourse) {
   return problems;
 }
 
-module.exports = { loadContext, checkPlan };
+// Whether the plan is finished: it passes the strict check (every remaining course placed or covered by the approved
+// exit exam, prerequisites in order). Computed when read, never stored.
+function isComplete(ctx, assignments, exitExamCourse) {
+  return checkPlan(ctx, assignments, exitExamCourse).length === 0;
+}
+
+// The one rule for who may see which plans (req 106, 110-114), as a MongoDB filter. A private draft belongs to the
+// Advisor who made it and to nobody else until it is submitted.
+//   Advisor      -> only the plans they created, drafts included
+//   Coordinator  -> every submitted or accepted plan, never a draft
+//   Advising Student -> only their own ACCEPTED plan (req 114)
+function visibleTo(user) {
+  if (user.role === "Advisor") return { createdBy: user._id };
+  if (user.role === "Coordinator") return { status: { $in: ["Submitted", "Accepted"] } };
+  if (user.role === "AdvisingStudent") return { student: user._id, status: "Accepted" };
+  return { _id: null }; // any other role sees nothing
+}
+
+module.exports = { loadContext, checkPlan, isComplete, visibleTo };
