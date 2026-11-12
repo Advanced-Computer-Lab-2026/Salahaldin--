@@ -39,9 +39,10 @@ async function listRequests(req, res) {
 // req 98: every payment attempt and deferred charge, newest first, with the student, request, amount,
 // settlement option, transaction or deferred-charge reference, dates and status. data: { records }.
 // req 100: optional filters, see FinancialRecordService.recordFilters (dateFrom, dateTo, settlementOption, status).
+// req 99: optional search, see FinancialRecordService.recordSearch (studentId, requestId). Search and filters combine.
 async function listFinancialRecords(req, res) {
-  const { readRecords, recordFilters } = require("../services/FinancialRecordService");
-  const records = await readRecords(recordFilters(req.query));
+  const { readRecords, recordFilters, recordSearch } = require("../services/FinancialRecordService");
+  const records = await readRecords({ ...recordFilters(req.query), ...(await recordSearch(req.query)) });
   res.json({ success: true, data: { records }, error: null });
 }
 

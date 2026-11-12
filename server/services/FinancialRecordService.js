@@ -11,7 +11,8 @@
 
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const User = require("../models/User");
-const { submittedRange, readChoice } = require("./RequestReviewService");
+const { submittedRange, readChoice, readText, readObjectId } = require("./RequestReviewService");
+const { findStudentIds } = require("./ExtraHoursRequestListService");
 
 // The settlement option comes from this row's method, not the request's current choice (as in req 97).
 const SETTLEMENT_OPTIONS = { Wallet: "Pay Now", Gateway: "Pay Now", Deferred: "Next Installment" };
@@ -66,4 +67,16 @@ function recordFilters(query) {
   return filter;
 }
 
-module.exports = { readRecords, recordFilters };
+// Req 99: optional search, combined with the filters above.
+//   studentId   the exact university student ID (e.g. 52-10101), as in the request list's search (req 85)
+//   requestId   the extra-hours request's id: every payment attempt and deferred charge of that request
+async function recordSearch(query) {
+  const search = {};
+  const studentId = readText(query, "studentId");
+  if (studentId) search.student = { $in: await findStudentIds(studentId) };
+  const requestId = readObjectId(query, "requestId");
+  if (requestId) search.request = requestId;
+  return search;
+}
+
+module.exports = { readRecords, recordFilters, recordSearch };

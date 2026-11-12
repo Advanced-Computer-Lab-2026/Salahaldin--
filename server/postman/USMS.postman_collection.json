@@ -1060,6 +1060,18 @@
     {
       "key": "finAllRecords",
       "value": ""
+    },
+    {
+      "key": "finSearchAll",
+      "value": ""
+    },
+    {
+      "key": "finSearchStudentId",
+      "value": ""
+    },
+    {
+      "key": "finSearchRequestId",
+      "value": ""
     }
   ],
   "item": [
@@ -30008,6 +30020,335 @@
                 "url": "{{baseUrl}}/extraHoursRequests/financial-records?dateFrom=2026-09-24&dateFrom=2026-09-25",
                 "header": [],
                 "description": "Each filter takes one value."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Req 99 - financial records search",
+          "description": "Req 99: GET /extraHoursRequests/financial-records with optional search. studentId is the exact university student ID (trimmed; no partial or regular-expression match, like the request list's search in req 85). requestId is the extra-hours request's id and returns every payment attempt and deferred charge of that request. Search combines with the req 100 filters (AND). A malformed requestId or a repeated parameter returns 400; nothing found is an empty list. Runs on the seed: the first request picks the student and request of the seeded wallet payment WAL-2026-000318 (a request with a failed card attempt and a wallet payment).",
+          "item": [
+            {
+              "name": "Clear previous session",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Session cleared or absent',()=>pm.expect([200,401]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated access",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?studentId=52-10101",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List all to know the expected results",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records",
+                "header": [],
+                "description": "Saves every record in finSearchAll, and the student ID and request id of WAL-2026-000318 in finSearchStudentId and finSearchRequestId."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const target = rows.find((r) => r.transactionReference === 'WAL-2026-000318');",
+                      "pm.test('The seeded wallet payment is listed', () => pm.expect(target).to.be.an('object'));",
+                      "pm.collectionVariables.set('finSearchAll', JSON.stringify(rows.map((r) => ({ id: r.id, studentId: r.student && r.student.studentId, requestId: r.requestId, status: r.status }))));",
+                      "pm.collectionVariables.set('finSearchStudentId', target.student.studentId);",
+                      "pm.collectionVariables.set('finSearchRequestId', target.requestId);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Exact student ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?studentId={{finSearchStudentId}}",
+                "header": [],
+                "description": "Every record of that student, across all of their requests."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finSearchAll'));",
+                      "const studentId = pm.collectionVariables.get('finSearchStudentId'), requestId = pm.collectionVariables.get('finSearchRequestId');",
+                      "const keep = (r) => r.studentId === studentId;",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
+                      "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));",
+                      "pm.test('Excludes DEF-2026-0042', () => pm.expect(rows.some((r) => r.transactionReference === 'DEF-2026-0042' || r.deferredChargeReference === 'DEF-2026-0042')).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Whitespace is trimmed",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?studentId=%20{{finSearchStudentId}}%20",
+                "header": [],
+                "description": "Spaces around the ID are ignored."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finSearchAll'));",
+                      "const studentId = pm.collectionVariables.get('finSearchStudentId'), requestId = pm.collectionVariables.get('finSearchRequestId');",
+                      "const keep = (r) => r.studentId === studentId;",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Partial student ID finds nothing",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?studentId=5",
+                "header": [],
+                "description": "Student IDs match exactly, never as a prefix."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown student ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?studentId=99-99999",
+                "header": [],
+                "description": "A well-formed ID with no student is an empty list, not an error."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Request ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?requestId={{finSearchRequestId}}",
+                "header": [],
+                "description": "Every payment attempt of one request: the failed card attempt and the wallet payment."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finSearchAll'));",
+                      "const studentId = pm.collectionVariables.get('finSearchStudentId'), requestId = pm.collectionVariables.get('finSearchRequestId');",
+                      "const keep = (r) => r.requestId === requestId;",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
+                      "pm.test('Both attempts of the request', () => pm.expect(rows.length).to.eql(2));",
+                      "pm.test('Includes TXN-2026-001207', () => pm.expect(rows.some((r) => r.transactionReference === 'TXN-2026-001207' || r.deferredChargeReference === 'TXN-2026-001207')).to.eql(true));",
+                      "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown request ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?requestId=000000000000000000000000",
+                "header": [],
+                "description": "A valid id with no records is an empty list."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Malformed request ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?requestId=not-an-id",
+                "header": [],
+                "description": "Request IDs are MongoDB ids."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Search combines with filters",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?requestId={{finSearchRequestId}}&status=Paid",
+                "header": [],
+                "description": "Search and the req 100 filters are combined with AND: only the paid attempt is left."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const all = JSON.parse(pm.collectionVariables.get('finSearchAll'));",
+                      "const studentId = pm.collectionVariables.get('finSearchStudentId'), requestId = pm.collectionVariables.get('finSearchRequestId');",
+                      "const keep = (r) => r.requestId === requestId && r.status === 'Paid';",
+                      "pm.test('Some records match', () => pm.expect(rows.length).to.be.above(0));",
+                      "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
+                      "pm.test('Only the paid attempt', () => pm.expect(rows.length).to.eql(1));",
+                      "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Repeated parameter",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?studentId={{finSearchStudentId}}&studentId=99-99999",
+                "header": [],
+                "description": "Each search parameter takes one value."
               },
               "event": [
                 {
