@@ -23,6 +23,8 @@ import './GraduationPlanPage.css';
 // electives (none is forced), the per-term credit-hour allowance from the advising summary (req 59), the terms
 // from the academic calendar, and an approved exit exam (req 108-109) from the exit-exam eligibility data.
 // The server (GraduationPlanService) checks the same rules again when the plan is saved.
+// The first Save creates a private draft; opening the page again reopens it and Save then updates it (req 104),
+// until the plan is submitted.
 // /advisor/students/:studentId/graduation-plan
 
 const PREREQ_CHIP = { passed: 'green', taking: 'blue', missing: 'amber' };
@@ -46,22 +48,34 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
+const sameAssignments = (a, b) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
 export default function GraduationPlanPage() {
   const { studentId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const [openedDirectly] = useState(location.key === 'default');
-  const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], exitExams: [], error: '' });
+  const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], exitExams: [], dropped: 0, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   // { [courseId]: termId } — the plan being built.
   const [assignments, setAssignments] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState('');
-  const [saved, setSaved] = useState(null);
+  // The Advisor's saved draft for this student (req 104), or null before the first Save. Saving a plan that already
+  // exists updates it; the plan stays editable until it is submitted.
+  const [draft, setDraft] = useState(null);
+  // What the draft holds right now, to tell "saved" from "changed since the last Save".
+  const [savedAssignments, setSavedAssignments] = useState({});
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
-  const unsaved = useUnsavedChanges(saved ? {} : assignments, 'this graduation plan');
+  const isClean = sameAssignments(assignments, savedAssignments);
+  // While nothing has changed since the last Save the hook sees one fixed value, so "unsaved changes" only turns on
+  // when the plan really differs from what is saved.
+  const unsaved = useUnsavedChanges(isClean ? 'saved' : assignments, 'this graduation plan');
   const summaryRef = useRef(null);
   // Bumped after every failed Save; focusing in an effect waits until the summary has rendered.
   const [failedSaves, setFailedSaves] = useState(0);
@@ -77,18 +91,35 @@ export default function GraduationPlanPage() {
       academicHistoryApi.get(studentId, { signal }),
       studentsApi.advisingSummary(studentId, { signal }),
       academicTermsApi.list({ signal }),
-      exitExamsApi.eligibility(studentId, { signal })
+      exitExamsApi.eligibility(studentId, { signal }),
+      graduationPlansApi.draftFor(studentId, { signal })
     ])
-      .then(([history, summary, terms, exitExam]) =>
+      .then(([history, summary, terms, exitExam, savedDraft]) => {
+        const normalized = normalizeHistory(history);
+        const planTerms = Array.isArray(terms) ? terms : [];
+        // Reopen the saved draft: keep each assignment whose course still needs a term and whose term is still
+        // one of the next ones. The rest start unassigned again so the Advisor places them.
+        const termIds = new Set(nextTerms(planTerms).map((t) => String(t._id)));
+        const courseIds = new Set(normalized.remaining.filter((c) => c.type !== 'Elective').map((c) => c.id));
+        const kept = {};
+        let dropped = 0;
+        (savedDraft?.courseAssignments || []).forEach((a) => {
+          if (courseIds.has(String(a.course)) && termIds.has(String(a.academicTerm))) kept[String(a.course)] = String(a.academicTerm);
+          else dropped += 1;
+        });
+        setDraft(savedDraft || null);
+        setAssignments(kept);
+        setSavedAssignments(kept);
         setLoad({
           status: 'ready',
-          history: normalizeHistory(history),
+          history: normalized,
           summary,
-          terms: Array.isArray(terms) ? terms : [],
+          terms: planTerms,
           exitExams: Array.isArray(exitExam?.requests) ? exitExam.requests : [],
+          dropped,
           error: ''
-        })
-      )
+        });
+      })
       .catch((err) => {
         if (err.name === 'AbortError') return;
         // Both the academic history (404 "Advising student not found") and the advising summary (400 "...advising
@@ -163,15 +194,20 @@ export default function GraduationPlanPage() {
     }
     setSaving(true);
     try {
-      const plan = await graduationPlansApi.create({
-        student: studentId,
+      const plan = {
         courseAssignments: remaining
           .filter((c) => c.id !== exitExamCourseId)
           .map((c) => ({ course: c.id, academicTerm: assignments[c.id] })),
         ...(exitExamCourseId ? { exitExamCourse: exitExamCourseId } : {})
-      });
-      setSaved(plan || { status: 'Draft' });
-      setToast(`The graduation plan for ${student.fullName || 'this student'} was saved as a draft.`);
+      };
+      // The first Save creates the draft (req 103); every later one updates it (req 104).
+      const result = draft
+        ? await graduationPlansApi.update(draft._id, plan)
+        : await graduationPlansApi.create({ student: studentId, ...plan });
+      setDraft(result || { _id: draft?._id, status: 'Draft' });
+      setSavedAssignments({ ...assignments });
+      setLoad((prev) => ({ ...prev, dropped: 0 })); // the courses that no longer fit have been placed again
+      setToast(`The graduation plan for ${student.fullName || 'this student'} was ${draft ? 'updated' : 'saved as a draft'}.`);
     } catch (err) {
       // The server lists every rule the plan breaks as one run of sentences: show each on its own line.
       setServerError(err.message.split(/(?<=\.)\s+(?=[A-Z])/).map((sentence, i) => (i === 0 ? `The plan was not saved. ${sentence}` : sentence)));
@@ -246,7 +282,7 @@ export default function GraduationPlanPage() {
               aria-describedby={error ? `${courseField(c.id)}-err` : undefined}
               value={assignments[c.id] || ''}
               onChange={(event) => assign(c.id, event.target.value)}
-              disabled={options.length === 0 || Boolean(saved)}
+              disabled={options.length === 0}
             >
               <option value="">{options.length ? 'Choose a term' : 'No upcoming term offers it'}</option>
               {options.map((t) => (
@@ -280,7 +316,7 @@ export default function GraduationPlanPage() {
       ]}
     >
       <PageHead
-        title="New graduation plan"
+        title={draft ? 'Edit graduation plan' : 'New graduation plan'}
         subtitle={
           student.fullName
             ? [student.fullName, student.studentId, student.major].filter(Boolean).join(' · ')
@@ -314,12 +350,26 @@ export default function GraduationPlanPage() {
         <div className="col gp-plan" {...unsaved.formProps}>
           <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError].flat()} />
 
-          {saved && (
+          {draft && (
             <div className="alert ok" role="status">
               <i className="ic ic-check lg" aria-hidden="true" />
               <div className="row wrap" style={{ gap: 12 }}>
-                <span className="stamp green">Draft saved</span>
-                <span>The plan is saved as a draft. You can still edit or delete it until it is submitted.</span>
+                <span className="stamp green">Draft</span>
+                <span>
+                  {isClean
+                    ? 'This draft is saved and only you can see it. You can change it until it is submitted.'
+                    : 'You have changes that are not saved yet. Save to keep them in the draft.'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {load.dropped > 0 && (
+            <div className="alert warn" role="status">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div>
+                {load.dropped === 1 ? 'One course' : `${load.dropped} courses`} in the saved draft no longer fit: the course is no longer
+                remaining or its term is no longer one of the next terms. Choose a term for {load.dropped === 1 ? 'it' : 'them'} again.
               </div>
             </div>
           )}
@@ -447,10 +497,9 @@ export default function GraduationPlanPage() {
               </Link>
               <span className="sp" />
               {blockedReason && <span className="help">{blockedReason}</span>}
-              {saved && <span className="help">Saved as a draft.</span>}
-              <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(saved)}>
+              <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
                 <i className="ic ic-disk" aria-hidden="true" />
-                {saving ? 'Saving…' : saved ? 'Saved' : 'Save draft'}
+                {saving ? 'Saving…' : draft ? (isClean ? 'Saved' : 'Save changes') : 'Save draft'}
               </button>
             </div>
           </div>

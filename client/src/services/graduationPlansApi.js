@@ -7,9 +7,15 @@ import { api } from './api.js';
  *   body: { student, courseAssignments: [{ course: <courseId>, academicTerm: <termId> }], exitExamCourse?: <courseId> }
  *   -> 201 with the created Draft plan (GraduationPlan model: student, createdBy, courseAssignments, exitExamCourse, status).
  *
- * NOTE: GraduationPlansController.createPlan still answers 501 Not Implemented. The body above follows the
- * GraduationPlan model; confirm it with the backend owner once the handler exists, and adjust it here only.
+ * GET /api/graduationPlans/draft/:studentId               (req 104, Advisor)
+ *   -> the signed-in Advisor's own Draft plan for the student, or null when there is none.
+ *
+ * PATCH /api/graduationPlans/:id                          (req 104, Advisor who created it)
+ *   body: { courseAssignments, exitExamCourse? } - the whole plan again; an omitted exitExamCourse clears it.
+ *   -> 200 with the updated plan. 409 once the plan is no longer a draft.
  */
 export const graduationPlansApi = {
-  create: (body, options) => api.post('/graduationPlans', body, options)
+  create: (body, options) => api.post('/graduationPlans', body, options),
+  draftFor: (studentId, options) => api.get(`/graduationPlans/draft/${studentId}`, options),
+  update: (id, body, options) => api.patch(`/graduationPlans/${id}`, body, options)
 };
