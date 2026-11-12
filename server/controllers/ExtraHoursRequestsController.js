@@ -36,9 +36,14 @@ async function listRequests(req, res) {
 }
 
 // GET /api/extraHoursRequests/financial-records — req 98,99,100,101 — Coordinator/Administrator list/search/filter across ExtraHoursSettlement.
+// req 98: every payment attempt and deferred charge, newest first, with the student, request, amount,
+// settlement option, transaction or deferred-charge reference, dates and status. data: { records }.
+// req 100: optional filters, see FinancialRecordService.recordFilters (dateFrom, dateTo, settlementOption, status).
+// req 99: optional search, see FinancialRecordService.recordSearch (studentId, requestId, reference). Search and filters combine.
 async function listFinancialRecords(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { readRecords, recordFilters, recordSearch } = require("../services/FinancialRecordService");
+  const records = await readRecords({ ...recordFilters(req.query), ...(await recordSearch(req.query)) });
+  res.json({ success: true, data: { records }, error: null });
 }
 
 // POST /api/extraHoursRequests/financial-records/:id/reverse — req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
