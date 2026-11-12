@@ -1,0 +1,46 @@
+.prq-tabs .tab {
+  cursor: default;
+}
+
+.prq-body {
+  padding-top: 14px;
+}
+
+.prq-state {
+  min-height: 260px;
+  justify-content: center;
+  align-items: center;
+}
+
+.prq-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.prq-table .th > :nth-child(3),
+.prq-table .tr > :nth-child(3) {
+  text-align: center;
+}
+
+.tbl.prq-table .tr .chip {
+  white-space: nowrap;
+}
+
+.prq-tags {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prq-set {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.prq-actions {
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
