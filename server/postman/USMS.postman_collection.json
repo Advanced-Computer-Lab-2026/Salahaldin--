@@ -800,6 +800,54 @@
     {
       "key": "scWdAdvisorEmail",
       "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "rsAdvisorEmail",
+      "value": "salma.ibrahim.test@guc.edu.eg"
+    },
+    {
+      "key": "rsOtherAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "rsStudentId",
+      "value": ""
+    },
+    {
+      "key": "rsProcessedStudentId",
+      "value": ""
+    },
+    {
+      "key": "rsTermId",
+      "value": ""
+    },
+    {
+      "key": "rsCourseId",
+      "value": ""
+    },
+    {
+      "key": "rsOfferingId",
+      "value": ""
+    },
+    {
+      "key": "rsSlotId",
+      "value": ""
+    },
+    {
+      "key": "rsCourse2Id",
+      "value": ""
+    },
+    {
+      "key": "rsSlot2Id",
+      "value": ""
+    },
+    {
+      "key": "rsAssigned",
+      "value": ""
+    },
+    {
+      "key": "rsRemaining",
+      "value": ""
     }
   ],
   "item": [
@@ -14825,6 +14873,847 @@
                   ]
                 },
                 "description": "404 Student not found."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove an assigned slot (req 78)",
+          "description": "Advisor (only their own students) or Coordinator. PATCH /advisingSchedules/:studentId/slots with { action: \"remove\", courseId, slotId, academicTermId? } removes one assigned lecture, tutorial or lab slot from a Draft or Reopened schedule and gives its seat back (assignedCount - 1, remainingCapacity + 1, in one atomic write). The course stays in the draft; req 79 then reports the missing slot. Returns the draft (same shape as PATCH /courses). 400 bad action or ids, 403 not the student's advisor, 404 no draft / course or slot not in it, 409 schedule not editable, a pending slot-change request about that slot, or the draft changed meanwhile. Runs on the seed: Layla Mahmoud (53-11010, Reopened, advisor Salma Ibrahim), whose draft no other folder uses. Each run removes two of her slots (she has 15), so reseed after about seven runs.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Set coordinatorEmail and coordinatorPassword (seed: coordinator.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find Layla Mahmoud (Reopened)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '53-11010');",
+                      "pm.test('Found 53-11010', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('rsStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=53-11010",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-11010"
+                    }
+                  ]
+                },
+                "description": "Sets rsStudentId. Her Winter 2026 schedule is Reopened and her assigned advisor is Salma Ibrahim."
+              }
+            },
+            {
+              "name": "Find Karim Nabil (Processed)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '49-10909');",
+                      "pm.test('Found 49-10909', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('rsProcessedStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=49-10909",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "49-10909"
+                    }
+                  ]
+                },
+                "description": "Sets rsProcessedStudentId: his Winter 2026 schedule is Processed, so it can't be edited."
+              }
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Winter' && x.year === 2026);",
+                      "pm.test('Winter 2026 exists', () => pm.expect(t).to.be.an('object'));",
+                      "pm.collectionVariables.set('rsTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Sets rsTermId (the term of the seeded advising schedules)."
+              }
+            },
+            {
+              "name": "Open her draft and pick an assigned slot",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const schedule = pm.response.json().data.schedule;",
+                      "const withSlots = schedule.courses.filter((c) => (c.slots || []).length > 0);",
+                      "pm.test('The draft has at least two assigned slots (reseed if not)', () => pm.expect(withSlots.reduce((n, c) => n + c.slots.length, 0)).to.be.at.least(2));",
+                      "const entry = withSlots[0];",
+                      "pm.collectionVariables.set('rsCourseId', entry.course);",
+                      "pm.collectionVariables.set('rsOfferingId', entry.offering);",
+                      "pm.collectionVariables.set('rsSlotId', entry.slots[0].slotId);",
+                      "const second = withSlots.flatMap((c) => c.slots.map((s) => ({ course: c.course, slotId: s.slotId }))).find((s) => s.slotId !== entry.slots[0].slotId);",
+                      "pm.collectionVariables.set('rsCourse2Id', second.course);",
+                      "pm.collectionVariables.set('rsSlot2Id', second.slotId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{rsTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}"
+                  ]
+                },
+                "description": "req 62: returns her existing Reopened draft unchanged (200). Saves the first assigned slot (rsCourseId, rsOfferingId, rsSlotId) and another one (rsCourse2Id, rsSlot2Id)."
+              }
+            },
+            {
+              "name": "Seats before",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const slot = pm.response.json().data.slots.find((s) => s._id === pm.collectionVariables.get('rsSlotId'));",
+                      "pm.test('The slot has her seat', () => pm.expect(slot.assignedCount).to.be.above(0));",
+                      "pm.collectionVariables.set('rsAssigned', slot.assignedCount);",
+                      "pm.collectionVariables.set('rsRemaining', slot.remainingCapacity);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{rsOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{rsOfferingId}}"
+                  ]
+                },
+                "description": "Saves the slot's assignedCount and remainingCapacity."
+              }
+            },
+            {
+              "name": "Log in as Advisor (Salma Ibrahim)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{rsAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Layla Mahmoud's assigned advisor (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Remove the slot (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const entry = d.courses.find((c) => (c.course._id || c.course) === pm.collectionVariables.get('rsCourseId'));",
+                      "pm.test('The course stays in the draft', () => pm.expect(entry).to.be.an('object'));",
+                      "pm.test('The slot is gone from it', () => pm.expect(entry.slots.some((s) => s.slotId === pm.collectionVariables.get('rsSlotId'))).to.eql(false));",
+                      "pm.test('Still Reopened', () => pm.expect(d.status).to.eql('Reopened'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{rsCourseId}}\",\n  \"slotId\": \"{{rsSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Removes the saved slot. The course itself stays."
+              }
+            },
+            {
+              "name": "Seat given back",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const slot = pm.response.json().data.slots.find((s) => s._id === pm.collectionVariables.get('rsSlotId'));",
+                      "pm.test('assignedCount went down by 1', () => pm.expect(slot.assignedCount).to.eql(Number(pm.collectionVariables.get('rsAssigned')) - 1));",
+                      "pm.test('remainingCapacity went up by 1', () => pm.expect(slot.remainingCapacity).to.eql(Number(pm.collectionVariables.get('rsRemaining')) + 1));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{rsOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{rsOfferingId}}"
+                  ]
+                },
+                "description": "The released seat is available again (Advisors can read offerings, req 75-77)."
+              }
+            },
+            {
+              "name": "Remove it again -> 404 (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{rsCourseId}}\",\n  \"slotId\": \"{{rsSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "The slot is no longer assigned, so no second seat is released."
+              }
+            },
+            {
+              "name": "Wrong action -> 400 (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"delete\",\n  \"courseId\": \"{{rsCourseId}}\",\n  \"slotId\": \"{{rsSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "action must be remove."
+              }
+            },
+            {
+              "name": "Malformed slot id -> 400 (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{rsCourseId}}\",\n  \"slotId\": \"nope\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "slotId must be a valid id."
+              }
+            },
+            {
+              "name": "Course not in the draft -> 404 (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"000000000000000000000000\",\n  \"slotId\": \"{{rsSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "The course must be in her draft."
+              }
+            },
+            {
+              "name": "Log in as another Advisor (Karim Fawzy)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{rsOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Not Layla Mahmoud's advisor."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not her advisor -> 403 (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{rsCourse2Id}}\",\n  \"slotId\": \"{{rsSlot2Id}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Only the student's assigned advisor (or the Coordinator) edits her draft."
+              }
+            },
+            {
+              "name": "Log in as Coordinator again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "The Coordinator may edit any student's draft."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Coordinator removes another slot (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const entry = pm.response.json().data.courses.find((c) => (c.course._id || c.course) === pm.collectionVariables.get('rsCourse2Id'));",
+                      "pm.test('That slot is gone', () => pm.expect(entry.slots.some((s) => s.slotId === pm.collectionVariables.get('rsSlot2Id'))).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{rsCourse2Id}}\",\n  \"slotId\": \"{{rsSlot2Id}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Removes the second saved slot."
+              }
+            },
+            {
+              "name": "Processed schedule -> 409 (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{rsCourseId}}\",\n  \"slotId\": \"{{rsSlotId}}\",\n  \"academicTermId\": \"{{rsTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsProcessedStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsProcessedStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Only a Draft or Reopened schedule can be edited."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 78)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"remove\",\n  \"courseId\": \"{{rsCourseId}}\",\n  \"slotId\": \"{{rsSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rsStudentId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rsStudentId}}",
+                    "slots"
+                  ]
+                },
+                "description": "Every advisingSchedules route needs a session."
               }
             }
           ]
