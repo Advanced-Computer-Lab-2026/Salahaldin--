@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
 import Field from '../ui/Field.jsx';
-import { advisorCell, dateCell, statusCell, studentCell } from './requestCells.jsx';
+import { dateCell, statusCell, studentCell } from './requestCells.jsx';
 import { slotChangeReviewApi } from '../../services/requestsApi.js';
 import { SLOT_STYLE } from '../../utils/offerings.js';
 import { statusChipClass } from '../../utils/statusChips.js';
@@ -25,6 +25,13 @@ import './ReviewList.css';
 const STATUSES = ['Pending', 'Approved', 'Rejected', 'Withdrawn'];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const SEARCH_DELAY = 300;
+
+// Newest first on the page, whatever order the server sends; requests without a date go last.
+const time = (r) => {
+  const t = Date.parse(r?.submittedAt);
+  return Number.isNaN(t) ? -Infinity : t;
+};
+const newestFirst = (rows) => [...rows].sort((a, b) => time(b) - time(a));
 
 // 501 (stub) or 404 (no route): the server part of this list is not on this server yet.
 const notBuiltYet = (err) => err?.status === 501 || err?.status === 404;
@@ -72,7 +79,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
     slotChangeReviewApi
       .list(search ? { search } : {}, { signal: controller.signal })
       .then((data) => {
-        const rows = Array.isArray(data?.requests) ? data.requests : [];
+        const rows = newestFirst(Array.isArray(data?.requests) ? data.requests : []);
         setView({ status: 'ready', rows, total: Number.isFinite(data?.total) ? data.total : rows.length, error: '', loadedAt: new Date() });
         onLoaded?.(rows);
       })
@@ -129,7 +136,16 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
     { key: 'student', header: 'Student', width: 'minmax(0, 1fr)', render: (r) => studentCell(r.student) },
     { key: 'course', header: 'Course and slot', width: 'minmax(0, 1.4fr)', render: courseSlotCell },
     { key: 'note', header: 'Student note', width: 'minmax(0, 1.3fr)', render: (r) => noteCell(r.preferenceNote) },
-    ...(showAdvisor ? [{ key: 'advisor', header: 'Advisor', width: 'minmax(0, 1.1fr)', render: (r) => advisorCell(r.advisor) }] : []),
+    ...(showAdvisor
+      ? [
+          {
+            key: 'advisor',
+            header: 'Advisor',
+            width: 'minmax(0, 1.1fr)',
+            render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span>
+          }
+        ]
+      : []),
     { key: 'term', header: 'Term', width: '130px', render: (r) => r.academicTerm?.label || '—' },
     { key: 'submitted', header: 'Submitted', width: '150px', render: (r) => dateCell(r.submittedAt) },
     { key: 'status', header: 'Status', width: '130px', render: (r) => statusCell(r.status) }
