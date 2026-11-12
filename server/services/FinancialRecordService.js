@@ -11,7 +11,7 @@
 
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 const User = require("../models/User");
-const { submittedRange, readChoice, readText, readObjectId } = require("./RequestReviewService");
+const { submittedRange, readChoice, readText, readObjectId, escapeRegex } = require("./RequestReviewService");
 const { findStudentIds } = require("./ExtraHoursRequestListService");
 
 // The settlement option comes from this row's method, not the request's current choice (as in req 97).
@@ -70,12 +70,19 @@ function recordFilters(query) {
 // Req 99: optional search, combined with the filters above.
 //   studentId   the exact university student ID (e.g. 52-10101), as in the request list's search (req 85)
 //   requestId   the extra-hours request's id: every payment attempt and deferred charge of that request
+//   reference   a whole transaction or deferred-charge reference (e.g. TXN-2026-000731 or DEF-2026-0042),
+//               ignoring case, so the Coordinator need not know which kind it is
 async function recordSearch(query) {
   const search = {};
   const studentId = readText(query, "studentId");
   if (studentId) search.student = { $in: await findStudentIds(studentId) };
   const requestId = readObjectId(query, "requestId");
   if (requestId) search.request = requestId;
+  const reference = readText(query, "reference");
+  if (reference) {
+    const exact = new RegExp(`^${escapeRegex(reference)}$`, "i");
+    search.$or = [{ transactionReference: exact }, { deferredChargeReference: exact }];
+  }
   return search;
 }
 

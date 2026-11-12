@@ -30038,7 +30038,7 @@
         },
         {
           "name": "Req 99 - financial records search",
-          "description": "Req 99: GET /extraHoursRequests/financial-records with optional search. studentId is the exact university student ID (trimmed; no partial or regular-expression match, like the request list's search in req 85). requestId is the extra-hours request's id and returns every payment attempt and deferred charge of that request. Search combines with the req 100 filters (AND). A malformed requestId or a repeated parameter returns 400; nothing found is an empty list. Runs on the seed: the first request picks the student and request of the seeded wallet payment WAL-2026-000318 (a request with a failed card attempt and a wallet payment).",
+          "description": "Req 99: GET /extraHoursRequests/financial-records with optional search. studentId is the exact university student ID (trimmed; no partial or regular-expression match, like the request list's search in req 85). requestId is the extra-hours request's id and returns every payment attempt and deferred charge of that request. reference is a whole transaction or deferred-charge reference, ignoring case and surrounding spaces (no partial or regular-expression match). Search parameters combine with each other and with the req 100 filters (AND). A malformed requestId or a repeated parameter returns 400; nothing found is an empty list. Runs on the seed: the first request picks the student and request of the seeded wallet payment WAL-2026-000318 (a request with a failed card attempt and a wallet payment).",
           "item": [
             {
               "name": "Clear previous session",
@@ -30337,6 +30337,168 @@
                       "pm.test('Exactly the matching records', () => pm.expect(rows.map((r) => r.id)).to.eql(all.filter(keep).map((r) => r.id)));",
                       "pm.test('Only the paid attempt', () => pm.expect(rows.length).to.eql(1));",
                       "pm.test('Includes WAL-2026-000318', () => pm.expect(rows.some((r) => r.transactionReference === 'WAL-2026-000318' || r.deferredChargeReference === 'WAL-2026-000318')).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transaction reference",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?reference=WAL-2026-000318",
+                "header": [],
+                "description": "A wallet or card payment by its transaction reference."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "pm.test('Exactly one record', () => pm.expect(rows.length).to.eql(1));",
+                      "pm.test('It is WAL-2026-000318', () => pm.expect(rows[0].transactionReference).to.eql('WAL-2026-000318'));",
+                      "pm.test('Paid now', () => pm.expect(rows[0].settlementOption).to.eql('Pay Now'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Deferred-charge reference",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?reference=DEF-2026-0042",
+                "header": [],
+                "description": "The same parameter finds a deferred charge by its own reference."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "pm.test('Exactly one record', () => pm.expect(rows.length).to.eql(1));",
+                      "pm.test('It is DEF-2026-0042', () => pm.expect(rows[0].deferredChargeReference).to.eql('DEF-2026-0042'));",
+                      "pm.test('Deferred to the next installment', () => pm.expect(rows[0].settlementOption).to.eql('Next Installment'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reference ignores case and spaces",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?reference=%20wal-2026-000318%20",
+                "header": [],
+                "description": "Lower case and surrounding spaces still find the record."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "pm.test('Exactly one record', () => pm.expect(rows.length).to.eql(1));",
+                      "pm.test('It is WAL-2026-000318', () => pm.expect(rows[0].transactionReference).to.eql('WAL-2026-000318'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Partial reference finds nothing",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?reference=WAL-2026",
+                "header": [],
+                "description": "A reference matches only as a whole."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Regex is literal",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?reference=WAL.*",
+                "header": [],
+                "description": "Regular-expression characters are matched as text."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown reference",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?reference=TXN-0000-000000",
+                "header": [],
+                "description": "A reference with no record is an empty list."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reference combines with student ID",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records?reference=DEF-2026-0042&studentId={{finSearchStudentId}}",
+                "header": [],
+                "description": "Search parameters are combined with AND: this deferred charge belongs to another student."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Empty list', () => pm.expect(pm.response.json().data.records).to.eql([]));"
                     ]
                   }
                 }
