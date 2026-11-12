@@ -1,17 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import { LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
+import DecisionPanel from '../../components/requests/DecisionPanel.jsx';
+import WithdrawExtraHoursModal from '../../components/requests/WithdrawExtraHoursModal.jsx';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { getRoleKey } from '../../config/navigation.js';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
-import { formatMoney, normalizeExtraHoursList } from '../../utils/extraHours.js';
+import { WITHDRAWABLE, formatMoney, normalizeExtraHoursDetail, withEstimate } from '../../utils/extraHours.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime } from '../../utils/formatDate.js';
 import './ExtraHoursRequestPage.css';
 
-const BACK = '/coordinator/inbox/extra-hours';
+const VIEWERS = {
+  coordinator: { path: ['COORDINATOR', 'REQUESTS_INBOX', 'EXTRA_HOURS', 'REQUEST'], back: '/coordinator/inbox/extra-hours', backLabel: 'Extra-hours requests', role: 'Coordinator' },
+  advisor: { path: ['ADVISOR', 'PLANS_AND_REQUESTS', 'EXTRA_HOURS', 'REQUEST'], back: '/advisor/plans', backLabel: 'Plans & requests', role: 'Advisor' }
+};
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 const SETTLEMENT_HELP = {
@@ -49,23 +57,26 @@ const COST_COLUMNS = [
 ];
 
 export default function ExtraHoursRequestPage() {
+  const { user } = useAuth();
+  const viewer = VIEWERS[getRoleKey(user)] || VIEWERS.coordinator;
+  const isCoordinator = viewer === VIEWERS.coordinator;
   const { requestId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const [cameFromApp] = useState(location.key !== 'default');
   const [view, setView] = useState({ status: 'loading', data: null, error: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  const [notice, setNotice] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    setView({ status: 'loading', data: null, error: null });
+    setView((current) => (current.status === 'ready' ? current : { status: 'loading', data: null, error: null }));
     extraHoursRequestsApi
-      .list({ signal: controller.signal })
-      .then((data) => {
-        const found = normalizeExtraHoursList(data).find((item) => item.id === requestId);
-        if (found) setView({ status: 'ready', data: found, error: null });
-        else setView({ status: 'error', data: null, error: { status: 404, message: 'Not found' } });
-      })
+      .get(requestId, { signal: controller.signal })
+      .then((data) => setView({ status: 'ready', data: withEstimate(normalizeExtraHoursDetail(data)), error: null }))
       .catch((err) => {
         if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: err });
       });
@@ -75,15 +86,40 @@ export default function ExtraHoursRequestPage() {
   const request = view.data;
   const student = request?.student;
   const failed = request ? request.checks.filter((check) => !check.passed).length : 0;
+  const first = student?.fullName?.split(' ')[0] || 'The student';
+  const pending = request?.decision === 'Pending';
+
+  const decide = async (decision, responseNote) => {
+    setNotice('');
+    try {
+      await extraHoursRequestsApi.decide(requestId, { decision, responseNote });
+    } catch (err) {
+      if (err.status === 409 || err.status === 404) {
+        setNotice(err.message);
+        setReloadKey((key) => key + 1);
+      }
+      throw err;
+    }
+    setReloadKey((key) => key + 1);
+    setToast(
+      decision === 'Approved'
+        ? `Approved. ${first} was notified and can now pay or add ${formatMoney(request.total)} to the next installment.`
+        : `Rejected. ${first} and ${request.advisor?.fullName || 'the advisor'} were notified.`
+    );
+  };
 
   return (
     <Shell
-      path={['COORDINATOR', 'REQUESTS_INBOX', 'EXTRA_HOURS', 'REQUEST']}
-      backTo={BACK}
+      path={viewer.path}
+      backTo={viewer.back}
       onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
-      tip="Everything the advisor sent, the checks saved with it and, once approved, the cost and how the student settles it."
+      tip={
+        isCoordinator
+          ? 'Read the checks and the cost, then approve or reject with a note. Approval alone does not activate the hours.'
+          : 'Your request as the coordinator sees it. Withdraw it while it is still pending.'
+      }
       keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
+        { label: 'ROLE', value: viewer.role },
         { label: 'STUDENT', value: student ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
         { label: 'DECISION', value: request ? request.decision : '–' }
       ]}
@@ -100,7 +136,7 @@ export default function ExtraHoursRequestPage() {
       />
 
       {view.status === 'loading' && <LoadingWindow title="EXTRA_HOURS_REQUEST.DB" text="Loading the request" />}
-      {view.status === 'error' && <LoadError error={view.error} onRetry={() => setReloadKey((key) => key + 1)} backTo={BACK} backLabel="Extra-hours requests" />}
+      {view.status === 'error' && <LoadError error={view.error} onRetry={() => setReloadKey((key) => key + 1)} backTo={viewer.back} backLabel={viewer.backLabel} />}
 
       {view.status === 'ready' && (
         <>
@@ -199,11 +235,17 @@ export default function ExtraHoursRequestPage() {
                   emptyMessage="This request has no courses."
                 />
                 <div className="ehr-total">
-                  <span className="lbl">Total</span>
+                  <span className="lbl">{request.estimated ? 'Estimated total' : 'Total'}</span>
                   <b>{formatMoney(request.total)}</b>
                 </div>
               </div>
-              {!request.priced && <span className="help">The price per hour and the total are set when a coordinator approves the request.</span>}
+              {request.estimated && (
+                <span className="help">
+                  {request.decision === 'Pending'
+                    ? 'Estimated from the rules: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each. Approving confirms the itemized cost.'
+                    : 'Estimated from the rules; no cost was confirmed because the request was not approved.'}
+                </span>
+              )}
             </div>
           </Window>
 
@@ -216,8 +258,88 @@ export default function ExtraHoursRequestPage() {
             </dl>
             <p className="help ehr-help">{settlementHelp(request)}</p>
           </Window>
+
+          {notice && (
+            <div className="alert info" role="status">
+              <i className="ic ic-clock lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">The request changed while you were reading</b>
+                <span>{notice}</span>
+                <span>Nothing was saved. The page now shows its latest status.</span>
+              </div>
+            </div>
+          )}
+
+          {isCoordinator && pending && (
+            <DecisionPanel
+              idPrefix="ehr-decision"
+              intro={`Approving confirms the eligibility checks and the itemized cost above. It doesn't activate the hours: ${first} settles first.`}
+              noteHelp={`Required. ${request.advisor?.fullName || 'The advisor'} and ${first} can read it.`}
+              blocked={
+                failed > 0
+                  ? {
+                      Approved: `${plural(failed, 'eligibility check', 'eligibility checks')} failed, so the request breaks the extra-hours rules. Reject it, or ask ${
+                        request.advisor?.fullName || 'the advisor'
+                      } to withdraw it and send one that fits.`
+                    }
+                  : {}
+              }
+              options={[
+                {
+                  value: 'Rejected',
+                  label: 'Reject',
+                  tone: 'dan',
+                  icon: 'x',
+                  consequence: `${first} doesn't get the extra hours, and ${first}'s schedule goes back to the status it had before the request. This cannot be undone.`
+                },
+                {
+                  value: 'Approved',
+                  label: 'Approve',
+                  tone: 'ok',
+                  icon: 'check',
+                  consequence: `${first} can then choose to pay ${formatMoney(request.total)} now or add it to the next installment. The ${plural(
+                    request.hours,
+                    'hour',
+                    'hours'
+                  )} and the courses become usable only after ${first} settles. This cannot be undone.`
+                }
+              ]}
+              onDecide={decide}
+            />
+          )}
+
+          {!isCoordinator && WITHDRAWABLE(request) && (
+            <Window title="Your request" icon="clock" bodyClassName="win-b col" footer={
+              <>
+                <span className="mut">Only possible while the coordinator hasn't decided.</span>
+                <span className="sp" />
+                <button type="button" className="btn dan" onClick={() => setWithdrawing(true)}>
+                  <i className="ic ic-x" aria-hidden="true" />
+                  Withdraw request
+                </button>
+              </>
+            }>
+              <span>
+                The coordinator hasn't decided yet. {first}'s schedule is Pending Approval and can't be edited until then.
+              </span>
+            </Window>
+          )}
         </>
       )}
+
+      {withdrawing && request && (
+        <WithdrawExtraHoursModal
+          request={request}
+          onClose={() => setWithdrawing(false)}
+          onRefused={() => setReloadKey((key) => key + 1)}
+          onDone={(scheduleStatus) => {
+            setWithdrawing(false);
+            setToast(scheduleStatus ? `Withdrawn. ${first}'s schedule is back to ${scheduleStatus}.` : 'Withdrawn. The coordinator won\'t see it any more.');
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      )}
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

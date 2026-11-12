@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
@@ -7,7 +8,7 @@ import { keepTerm, normalizeDraft, normalizeEligible } from '../../utils/draftSc
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
-export default function BuilderEligible({ studentId, draft, termLabel, name, canChange, mandatoryReady, remaining, refreshKey, onChanged }) {
+export default function BuilderEligible({ studentId, draft, termLabel, name, canChange, mandatoryReady, remaining, refreshKey, onChanged, requestTo }) {
   const [view, setView] = useState({ status: 'loading', courses: [], error: '' });
   const [retryKey, setRetryKey] = useState(0);
   const [query, setQuery] = useState('');
@@ -88,6 +89,11 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
             <span className="col sb-extra">
               <span className="chip amber">Needs extra hours</span>
               <span className="sub mut">{plural(short, 'more hour', 'more hours')} than remaining</span>
+              {requestTo && (
+                <Link className="btn sm" to={requestTo}>
+                  Request extra hours
+                </Link>
+              )}
             </span>
           );
         }

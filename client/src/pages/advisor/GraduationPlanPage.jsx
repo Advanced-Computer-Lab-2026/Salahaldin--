@@ -10,16 +10,21 @@ import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
+import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { normalizeHistory } from '../../utils/academicHistory.js';
 import { termName } from '../../utils/academicTerms.js';
-import { courseField, hoursByTerm, termField, termsFor, upcomingTerms, validatePlan } from '../../utils/graduationPlan.js';
+import { courseField, hoursByTerm, nextTerms, termField, termsFor, validatePlan } from '../../utils/graduationPlan.js';
 import './GraduationPlanPage.css';
 
-// req 103 (Advisor): create a graduation plan for one advising student, assigning every remaining course to an
-// upcoming Winter, Spring or Summer term. Remaining courses come from the academic history (req 54), the
-// per-term credit-hour allowance from the advising summary (req 59), and the terms from the academic calendar.
+// req 103 (Advisor): create a graduation plan for one advising student, assigning every remaining course to the
+// next Winter, Spring or Summer term. Remaining courses come from the academic history (req 54) without the
+// electives (none is forced), the per-term credit-hour allowance from the advising summary (req 59), the terms
+// from the academic calendar, and an approved exit exam (req 108-109) from the exit-exam eligibility data.
+// The server (GraduationPlanService) checks the same rules again when the plan is saved.
+// The first Save creates a private draft; opening the page again reopens it and Save then updates it (req 104),
+// until the plan is submitted.
 // /advisor/students/:studentId/graduation-plan
 
 const PREREQ_CHIP = { passed: 'green', taking: 'blue', missing: 'amber' };
@@ -43,32 +48,40 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
+const sameAssignments = (a, b) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
 export default function GraduationPlanPage() {
   const { studentId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const [openedDirectly] = useState(location.key === 'default');
-  const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], error: '' });
+  const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], exitExams: [], dropped: 0, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   // { [courseId]: termId } — the plan being built.
   const [assignments, setAssignments] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState('');
-  const [saved, setSaved] = useState(null);
+  // The Advisor's saved draft for this student (req 104), or null before the first Save. Saving a plan that already
+  // exists updates it; the plan stays editable until it is submitted.
+  const [draft, setDraft] = useState(null);
+  // What the draft holds right now, to tell "saved" from "changed since the last Save".
+  const [savedAssignments, setSavedAssignments] = useState({});
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
-  const unsaved = useUnsavedChanges(saved ? {} : assignments, 'this graduation plan');
+  const isClean = sameAssignments(assignments, savedAssignments);
+  // While nothing has changed since the last Save the hook sees one fixed value, so "unsaved changes" only turns on
+  // when the plan really differs from what is saved.
+  const unsaved = useUnsavedChanges(isClean ? 'saved' : assignments, 'this graduation plan');
   const summaryRef = useRef(null);
   // Bumped after every failed Save; focusing in an effect waits until the summary has rendered.
   const [failedSaves, setFailedSaves] = useState(0);
   useEffect(() => {
     if (failedSaves) summaryRef.current?.focus();
   }, [failedSaves]);
-  // An approved exit exam may replace the single failed course it covers (req 103). Exit-exam requests
-  // (req 108-109, 115) are not built yet, so there is never an approved one to use; fill this in once they are.
-  const approvedExitExam = null;
-  const exitExamCourseId = approvedExitExam?.courseId || null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -77,11 +90,36 @@ export default function GraduationPlanPage() {
     Promise.all([
       academicHistoryApi.get(studentId, { signal }),
       studentsApi.advisingSummary(studentId, { signal }),
-      academicTermsApi.list({ signal })
+      academicTermsApi.list({ signal }),
+      exitExamsApi.eligibility(studentId, { signal }),
+      graduationPlansApi.draftFor(studentId, { signal })
     ])
-      .then(([history, summary, terms]) =>
-        setLoad({ status: 'ready', history: normalizeHistory(history), summary, terms: Array.isArray(terms) ? terms : [], error: '' })
-      )
+      .then(([history, summary, terms, exitExam, savedDraft]) => {
+        const normalized = normalizeHistory(history);
+        const planTerms = Array.isArray(terms) ? terms : [];
+        // Reopen the saved draft: keep each assignment whose course still needs a term and whose term is still
+        // one of the next ones. The rest start unassigned again so the Advisor places them.
+        const termIds = new Set(nextTerms(planTerms).map((t) => String(t._id)));
+        const courseIds = new Set(normalized.remaining.filter((c) => c.type !== 'Elective').map((c) => c.id));
+        const kept = {};
+        let dropped = 0;
+        (savedDraft?.courseAssignments || []).forEach((a) => {
+          if (courseIds.has(String(a.course)) && termIds.has(String(a.academicTerm))) kept[String(a.course)] = String(a.academicTerm);
+          else dropped += 1;
+        });
+        setDraft(savedDraft || null);
+        setAssignments(kept);
+        setSavedAssignments(kept);
+        setLoad({
+          status: 'ready',
+          history: normalized,
+          summary,
+          terms: planTerms,
+          exitExams: Array.isArray(exitExam?.requests) ? exitExam.requests : [],
+          dropped,
+          error: ''
+        });
+      })
       .catch((err) => {
         if (err.name === 'AbortError') return;
         // Both the academic history (404 "Advising student not found") and the advising summary (400 "...advising
@@ -94,6 +132,7 @@ export default function GraduationPlanPage() {
           history: null,
           summary: null,
           terms: [],
+          exitExams: [],
           error: notAdvising ? 'Graduation plans are for advising students. This student is a normal student, so there is nothing to plan.' : err.message
         });
       });
@@ -101,17 +140,29 @@ export default function GraduationPlanPage() {
   }, [studentId, reloadKey]);
 
   // Kept stable between renders, so validatePlan only runs again when the plan or the data changes.
-  const remaining = useMemo(() => load.history?.remaining || [], [load.history]);
-  const terms = useMemo(() => upcomingTerms(load.terms), [load.terms]);
+  // Everything not passed and not being taken, electives included: an elective can be a prerequisite.
+  const unfinishedIds = useMemo(() => new Set((load.history?.remaining || []).map((c) => c.id)), [load.history]);
+  // Only the non-electives must be planned: the catalogue cannot say which electives count towards graduation.
+  const remaining = useMemo(() => (load.history?.remaining || []).filter((c) => c.type !== 'Elective'), [load.history]);
+  const terms = useMemo(() => nextTerms(load.terms), [load.terms]);
+  // An approved exit exam replaces the single failed course it covers, so that course needs no term (req 103).
+  // Only counts while the course is still one of the remaining ones.
+  const approvedExitExam = useMemo(
+    () => load.exitExams.find((r) => r.status === 'Approved' && remaining.some((c) => c.id === r.course?.id)) || null,
+    [load.exitExams, remaining]
+  );
+  const exitExamCourseId = approvedExitExam?.course?.id || null;
   const limit = load.summary?.allowance?.allowedHours ?? null;
   const student = load.summary?.student || load.history?.student || {};
   const totals = hoursByTerm(remaining, assignments);
+  // The course an approved exit exam covers needs no term, so it is not counted as one still to place.
+  const toPlaceCount = remaining.filter((c) => c.id !== exitExamCourseId).length;
   const assignedCount = remaining.filter((c) => assignments[c.id]).length;
   const remainingHours = remaining.reduce((sum, c) => sum + (c.hours || 0), 0);
 
   const allErrors = useMemo(
-    () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId }),
-    [remaining, assignments, terms, limit, exitExamCourseId]
+    () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds }),
+    [remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds]
   );
   // Mistakes in what is already assigned (season, prerequisite order, over the allowance) show at once;
   // "not assigned yet" waits for the first Save, so the page does not open covered in red.
@@ -143,21 +194,23 @@ export default function GraduationPlanPage() {
     }
     setSaving(true);
     try {
-      const plan = await graduationPlansApi.create({
-        student: studentId,
+      const plan = {
         courseAssignments: remaining
           .filter((c) => c.id !== exitExamCourseId)
           .map((c) => ({ course: c.id, academicTerm: assignments[c.id] })),
         ...(exitExamCourseId ? { exitExamCourse: exitExamCourseId } : {})
-      });
-      setSaved(plan || { status: 'Draft' });
-      setToast(`The graduation plan for ${student.fullName || 'this student'} was saved as a draft.`);
+      };
+      // The first Save creates the draft (req 103); every later one updates it (req 104).
+      const result = draft
+        ? await graduationPlansApi.update(draft._id, plan)
+        : await graduationPlansApi.create({ student: studentId, ...plan });
+      setDraft(result || { _id: draft?._id, status: 'Draft' });
+      setSavedAssignments({ ...assignments });
+      setLoad((prev) => ({ ...prev, dropped: 0 })); // the courses that no longer fit have been placed again
+      setToast(`The graduation plan for ${student.fullName || 'this student'} was ${draft ? 'updated' : 'saved as a draft'}.`);
     } catch (err) {
-      setServerError(
-        err.status === 501
-          ? 'Saving is not available yet: the server cannot create graduation plans yet. Your plan is still here.'
-          : `The plan was not saved. ${err.message}`
-      );
+      // The server lists every rule the plan breaks as one run of sentences: show each on its own line.
+      setServerError(err.message.split(/(?<=\.)\s+(?=[A-Z])/).map((sentence, i) => (i === 0 ? `The plan was not saved. ${sentence}` : sentence)));
       setFailedSaves((n) => n + 1);
     } finally {
       setSaving(false);
@@ -229,7 +282,7 @@ export default function GraduationPlanPage() {
               aria-describedby={error ? `${courseField(c.id)}-err` : undefined}
               value={assignments[c.id] || ''}
               onChange={(event) => assign(c.id, event.target.value)}
-              disabled={options.length === 0 || Boolean(saved)}
+              disabled={options.length === 0}
             >
               <option value="">{options.length ? 'Choose a term' : 'No upcoming term offers it'}</option>
               {options.map((t) => (
@@ -258,12 +311,12 @@ export default function GraduationPlanPage() {
       tip="Pick a term for every remaining course. Each term only lists the seasons the course is offered in."
       keybar={[
         { label: 'STUDENT', value: student.studentId || '–' },
-        { label: 'ASSIGNED', value: load.status === 'ready' ? `${assignedCount} of ${remaining.length}` : '–' },
+        { label: 'ASSIGNED', value: load.status === 'ready' ? `${assignedCount} of ${toPlaceCount}` : '–' },
         { label: 'ALLOWANCE', value: Number.isFinite(limit) ? `${limit} hrs a term` : '–' }
       ]}
     >
       <PageHead
-        title="New graduation plan"
+        title={draft ? 'Edit graduation plan' : 'New graduation plan'}
         subtitle={
           student.fullName
             ? [student.fullName, student.studentId, student.major].filter(Boolean).join(' · ')
@@ -295,14 +348,28 @@ export default function GraduationPlanPage() {
 
       {load.status === 'ready' && (
         <div className="col gp-plan" {...unsaved.formProps}>
-          <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
+          <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError].flat()} />
 
-          {saved && (
+          {draft && (
             <div className="alert ok" role="status">
               <i className="ic ic-check lg" aria-hidden="true" />
               <div className="row wrap" style={{ gap: 12 }}>
-                <span className="stamp green">Draft saved</span>
-                <span>The plan is saved as a draft. You can still edit or delete it until it is submitted.</span>
+                <span className="stamp green">Draft</span>
+                <span>
+                  {isClean
+                    ? 'This draft is saved and only you can see it. You can change it until it is submitted.'
+                    : 'You have changes that are not saved yet. Save to keep them in the draft.'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {load.dropped > 0 && (
+            <div className="alert warn" role="status">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div>
+                {load.dropped === 1 ? 'One course' : `${load.dropped} courses`} in the saved draft no longer fit: the course is no longer
+                remaining or its term is no longer one of the next terms. Choose a term for {load.dropped === 1 ? 'it' : 'them'} again.
               </div>
             </div>
           )}
@@ -316,9 +383,9 @@ export default function GraduationPlanPage() {
             <div className="kpi">
               <span>Assigned</span>
               <b>
-                {assignedCount}/{remaining.length}
+                {assignedCount}/{toPlaceCount}
               </b>
-              <small>{assignedCount === remaining.length ? 'Every course has a term' : 'Courses still to place'}</small>
+              <small>{assignedCount === toPlaceCount ?'Every course has a term' : 'Courses still to place'}</small>
             </div>
             <div className="kpi">
               <span>Allowance</span>
@@ -326,7 +393,7 @@ export default function GraduationPlanPage() {
               <small>{load.summary?.allowance?.rule || 'Credit hours per term'}</small>
             </div>
             <div className="kpi">
-              <span>Upcoming terms</span>
+              <span>Plan terms</span>
               <b>{terms.length}</b>
               <small>{terms.length ? terms.map(termName).join(', ') : 'None created yet'}</small>
             </div>
@@ -335,7 +402,7 @@ export default function GraduationPlanPage() {
           {terms.length === 0 && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div>There are no upcoming terms yet. The Administrator creates them under Academic terms (req 16).</div>
+              <div>There is no upcoming Winter, Spring or Summer term yet. The Administrator creates them under Academic terms (req 16).</div>
             </div>
           )}
 
@@ -392,7 +459,7 @@ export default function GraduationPlanPage() {
             title="Remaining courses"
             icon="book"
             bodyClassName="win-b col"
-            footer={<span className="mut">{`${assignedCount} of ${remaining.length} courses assigned`}</span>}
+            footer={<span className="mut">{`${assignedCount} of ${toPlaceCount} courses assigned`}</span>}
           >
             <DataTable
               label="Remaining courses"
@@ -430,10 +497,9 @@ export default function GraduationPlanPage() {
               </Link>
               <span className="sp" />
               {blockedReason && <span className="help">{blockedReason}</span>}
-              {saved && <span className="help">Saved as a draft.</span>}
-              <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(saved)}>
+              <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
                 <i className="ic ic-disk" aria-hidden="true" />
-                {saving ? 'Saving…' : saved ? 'Saved' : 'Save draft'}
+                {saving ? 'Saving…' : draft ? (isClean ? 'Saved' : 'Save changes') : 'Save draft'}
               </button>
             </div>
           </div>

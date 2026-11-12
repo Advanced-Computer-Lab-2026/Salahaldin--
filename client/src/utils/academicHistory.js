@@ -34,6 +34,7 @@ function toCourse(raw) {
     name: source.courseName || '',
     hours: Number.isFinite(source.creditHours) ? source.creditHours : null,
     semester: Number.isFinite(source.recommendedSemester) ? source.recommendedSemester : null,
+    type: source.courseType || '', // 'Core', 'Elective' or 'Huma'; a graduation plan only forces the non-electives (req 103)
     seasons: Array.isArray(source.offeringSeason) ? source.offeringSeason : [],
     prerequisites: Array.isArray(source.prerequisites) ? source.prerequisites : []
   };

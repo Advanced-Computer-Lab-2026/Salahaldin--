@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -411,10 +411,19 @@ export default function ScheduleBuilderPage() {
             <div className="alert warn" role="status">
               <i className="ic ic-lock lg" aria-hidden="true" />
               <div className="col" style={{ gap: 6 }}>
-                <b className="px">This schedule can't be edited now</b>
+                <b className="px">{data.status === 'Pending Approval' ? 'Waiting for the coordinator' : "This schedule can't be edited now"}</b>
                 <span>
-                  It is {data.status}. Courses can only change while the schedule is a Draft or Reopened.
+                  {data.status === 'Pending Approval'
+                    ? `An extra-hours request for ${name} is waiting for the coordinator's decision, so the schedule is locked until then.`
+                    : `It is ${data.status}. Courses can only change while the schedule is a Draft or Reopened.`}
                 </span>
+                {data.status === 'Pending Approval' && (
+                  <span>
+                    <Link className="btn sm" to={roleKey === 'coordinator' ? '/coordinator/inbox/extra-hours' : '/advisor/plans'}>
+                      {roleKey === 'coordinator' ? 'Open extra-hours requests' : 'Open Plans & requests'}
+                    </Link>
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -511,6 +520,7 @@ export default function ScheduleBuilderPage() {
                   remaining={remaining}
                   refreshKey={changeKey}
                   onChanged={draftChanged}
+                  requestTo={roleKey === 'advisor' && isMine ? `/advisor/students/${studentId}/extra-hours/new` : null}
                 />
               )}
 

@@ -1,0 +1,149 @@
+.ehf-form {
+  gap: 22px;
+}
+
+.ehf-grid {
+  align-items: start;
+}
+
+.ehf-block {
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ehf-waiting {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  gap: 8px;
+}
+
+.ehf-waiting-row {
+  gap: 10px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+}
+
+.ehf-tags {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ehf-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 12px;
+}
+
+.ehf-check {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: start;
+}
+
+.ehf-rule {
+  gap: 2px;
+  min-width: 0;
+}
+
+.ehf-meter {
+  gap: 10px;
+}
+
+.ehf-meter-head {
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.ehf-meter-head b {
+  font-size: 18px;
+}
+
+.ehf-bar {
+  position: relative;
+  height: 24px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+}
+
+.ehf-bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--green);
+}
+
+.ehf-bar i.warn {
+  background: var(--amber);
+}
+
+.ehf-bar i.over {
+  background: var(--tomato);
+}
+
+.ehf-bar b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  background: var(--ink);
+}
+
+.ehf-keys {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 19px;
+}
+
+.ehf-courses {
+  gap: 12px;
+}
+
+.ehf-err .ehf-table {
+  border-color: var(--tomato);
+}
+
+.ehf-table .tr {
+  align-items: start;
+}
+
+.ehf-table .th > :nth-child(3),
+.ehf-table .tr > :nth-child(3) {
+  text-align: center;
+}
+
+.ehf-total {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 3px solid var(--ink);
+  border-top: 0;
+  background: var(--paper-3);
+  font-size: 22px;
+}
+
+.ehf-total b {
+  font-weight: 400;
+}
+
+.ehf-actions {
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .ehf-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
