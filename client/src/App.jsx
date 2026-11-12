@@ -43,6 +43,8 @@ import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
+import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
+import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
@@ -570,6 +572,30 @@ export default function App() {
         path="/coordinator/inbox/extra-hours/:requestId"
         element={
           <RequireRole roles={['coordinator']}>
+            <ExtraHoursRequestPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/extra-hours/new"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ExtraHoursRequestFormPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/plans"
+        element={
+          <RequireRole roles={['advisor']}>
+            <PlansRequestsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/plans/extra-hours/:requestId"
+        element={
+          <RequireRole roles={['advisor']}>
             <ExtraHoursRequestPage />
           </RequireRole>
         }
