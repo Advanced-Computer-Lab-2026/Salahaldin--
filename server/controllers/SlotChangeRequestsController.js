@@ -196,7 +196,7 @@ async function getMyRequests(req, res) {
 }
 
 // The requests as the API returns them (requestView), with everything their rows show (term, course, slot
-// details, responder) loaded once for all of them. Used by req 41's list and req 42's withdrawal.
+// details, responder) loaded once for all of them. Used by req 41's list, req 42's withdrawal and req 43's list.
 async function requestRows(requests) {
   const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
   const [schedules, courses, responders, offerings] = await Promise.all([
@@ -259,9 +259,40 @@ async function withdrawRequest(req, res) {
 }
 
 // GET /api/slotChangeRequests — req 43,44,45,46 — Advisor (own students) / Coordinator (all) list, search, filter.
+// req 43: the advising students' slot-change requests, newest first, in every status (Pending, Approved, Rejected,
+// Withdrawn). An Advisor gets only the requests of the students currently assigned to them; a Coordinator gets
+// every request. Each row has the same fields as GET /mine (req 41), plus the student and their assigned advisor.
+// (Search and filters, req 44-46, are still to do.)
+// 200 -> { requests: [{ ...req 41 row, student: { id, fullName, studentId, gucEmail } | null,
+//                       advisor: { id, fullName, gucEmail } | null }], total }
 async function listRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const filter = {};
+  if (req.user.role === "Advisor") {
+    // "Their students" means the students assigned to them now, so a reassigned student's requests move with them.
+    const students = await User.find({ assignedAdvisor: req.user._id }).select("_id").lean();
+    filter.student = { $in: students.map((s) => s._id) };
+  }
+  const requests = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
+
+  const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
+  const [rows, students] = await Promise.all([
+    requestRows(requests),
+    User.find({ _id: { $in: ids(requests.map((r) => r.student)) } }).select("fullName studentId gucEmail assignedAdvisor").lean(),
+  ]);
+  const advisors = await User.find({ _id: { $in: ids(students.map((s) => s.assignedAdvisor)) } }).select("fullName gucEmail").lean();
+  const studentById = new Map(students.map((s) => [String(s._id), s]));
+  const advisorById = new Map(advisors.map((a) => [String(a._id), a]));
+
+  const list = rows.map((row, i) => {
+    const student = studentById.get(String(requests[i].student)) || null;
+    const advisor = student ? advisorById.get(String(student.assignedAdvisor)) || null : null;
+    return {
+      ...row,
+      student: student ? { id: student._id, fullName: student.fullName, studentId: student.studentId ?? null, gucEmail: student.gucEmail } : null,
+      advisor: advisor ? { id: advisor._id, fullName: advisor.fullName, gucEmail: advisor.gucEmail } : null,
+    };
+  });
+  res.json({ success: true, data: { requests: list, total: list.length }, error: null });
 }
 
 // GET /api/slotChangeRequests/:id/alternatives — req 47 — Compare current slot vs. alternatives, remaining seats, clashes.
