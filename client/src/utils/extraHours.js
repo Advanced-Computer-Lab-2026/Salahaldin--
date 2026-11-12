@@ -68,6 +68,30 @@ export function normalizeExtraHoursRequest(raw) {
   };
 }
 
+export const RATES = { Repeated: 1000, New: 800 };
+export const MAX_TOTAL_HOURS = 34;
+export const ABOVE_ALLOWANCE = 3;
+export const WITHDRAWABLE = (request) => request?.decision === 'Pending' && !request.option && !request.status;
+
+export function withEstimate(request) {
+  if (!request || request.priced) return { ...request, estimated: false };
+  const courses = request.courses.map((course) => {
+    const rate = RATES[course.costType] ?? null;
+    return { ...course, rate, subtotal: rate !== null && course.hours !== null ? rate * course.hours : null };
+  });
+  const known = courses.every((course) => course.subtotal !== null);
+  return {
+    ...request,
+    courses,
+    total: known ? courses.reduce((sum, course) => sum + course.subtotal, 0) : null,
+    estimated: true
+  };
+}
+
+export function normalizeExtraHoursDetail(data) {
+  return normalizeExtraHoursRequest(data?.request ?? data);
+}
+
 export function normalizeExtraHoursList(data) {
   const list = Array.isArray(data?.requests) ? data.requests : Array.isArray(data) ? data : [];
   return list.map(normalizeExtraHoursRequest);

@@ -18,5 +18,9 @@ export const removalRequestsApi = {
 };
 
 export const extraHoursRequestsApi = {
-  list: (options) => api.get('/extraHoursRequests', options)
+  list: (options) => api.get('/extraHoursRequests', options),
+  get: (id, options) => api.get(`/extraHoursRequests/${id}`, options),
+  create: (body, options) => api.post('/extraHoursRequests', body, options),
+  decide: (id, body, options) => api.post(`/extraHoursRequests/${id}/decide`, body, options),
+  withdraw: (id, options) => api.post(`/extraHoursRequests/${id}/withdraw`, {}, options)
 };
