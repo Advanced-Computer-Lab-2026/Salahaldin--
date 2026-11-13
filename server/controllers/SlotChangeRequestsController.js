@@ -25,7 +25,7 @@ const WorkflowStatusService = require("../services/WorkflowStatusService");
 const NotificationService = require("../services/NotificationService");
 const { checkDeadline } = require("../services/SchedulingPreferenceService");
 const { SLOT_TYPES, slotLabel } = require("../services/OfferingSlotsService");
-const { readText, escapeRegex } = require("../services/RequestReviewService");
+const { readText, readChoice, readObjectId, submittedRange, escapeRegex } = require("../services/RequestReviewService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -274,15 +274,37 @@ async function withdrawRequest(req, res) {
 // req 44: optional ?search= finds requests by the student's ID, the student's name or the course code. Part of the
 // text is enough, and case and spaces are ignored (the same rules as the list page's search), so "52-103" finds
 // 52-10303, "ahmed sam" finds Ahmed Samir and "csen301" finds CSEN 301. A blank search lists everything. The search
-// only narrows the list: an Advisor still sees only their own students' requests. (Filters, req 45-46, are still to do.)
+// only narrows the list: an Advisor still sees only their own students' requests.
+// req 45: optional filters, the same names and rules as the removal-request list (req 67):
+//   status                       Pending | Approved | Rejected | Withdrawn
+//   advisor                      an Advisor's user id: the requests of the students assigned to that Advisor (the
+//                                row's advisor column). For an Advisor, another Advisor's id gives an empty list.
+//   course                       a course id
+//   submittedFrom, submittedTo   YYYY-MM-DD, Cairo calendar days, both included; either one alone is fine
+// Search and filters all combine (AND); a blank one is ignored. total is the number of requests returned.
+// (Opening one request, req 46, is separate.)
 // 200 -> { requests: [{ ...req 41 row, student: { id, fullName, studentId, gucEmail } | null,
 //                       advisor: { id, fullName, gucEmail } | null }], total }
-// 400 -> search sent more than once, or longer than 100 characters.
+// 400 -> a parameter sent more than once, search over 100 characters, an unknown status, an advisor or course that
+// is not an id, a date not written as YYYY-MM-DD or not a real date, or submittedFrom after submittedTo.
 async function listRequests(req, res) {
+  // Every parameter is checked before anything is read, so a bad one is always a 400.
   const search = readText(req.query, "search"); // trimmed; 400 if repeated
   if (search.length > SEARCH_MAX) throw httpError(400, `search must be at most ${SEARCH_MAX} characters`);
+  const status = readChoice(req.query, "status", REQUEST_STATUSES);
+  const advisor = readObjectId(req.query, "advisor");
+  const course = readObjectId(req.query, "course");
+  const submitted = submittedRange(req.query); // { $gte, $lt } or null
 
   const conditions = [];
+  if (status) conditions.push({ status });
+  if (course) conditions.push({ course });
+  if (submitted) conditions.push({ createdAt: submitted });
+  if (advisor) {
+    // The same "whose student" as the advisor column: the students assigned to that Advisor now.
+    const students = await User.find({ assignedAdvisor: advisor }).select("_id").lean();
+    conditions.push({ student: { $in: students.map((s) => s._id) } });
+  }
   if (req.user.role === "Advisor") {
     // "Their students" means the students assigned to them now, so a reassigned student's requests move with them.
     const students = await User.find({ assignedAdvisor: req.user._id }).select("_id").lean();
