@@ -38,10 +38,10 @@ const TYPES = {
   SlotChangeDecision: { label: 'Slot-change decision', category: 'slot', to: mySchedule },
 
   // Extra hours and their money.
-  ExtraHoursDecision: { label: 'Extra-hours decision', category: 'money', to: () => '/advising/wallet' },
-  PaymentReceived: { label: 'Payment received', category: 'money', to: () => '/advising/wallet' },
-  PaymentFailed: { label: 'Payment failed', category: 'money', to: () => '/advising/wallet' },
-  DeferredCharge: { label: 'Deferred charge', category: 'money', to: () => '/advising/wallet' },
+  ExtraHoursDecision: { label: 'Extra-hours decision', category: 'money', to: () => '/advising/extra-hours' },
+  PaymentReceived: { label: 'Payment received', category: 'money', to: () => '/advising/extra-hours' },
+  PaymentFailed: { label: 'Payment failed', category: 'money', to: () => '/advising/extra-hours' },
+  DeferredCharge: { label: 'Deferred charge', category: 'money', to: () => '/advising/extra-hours' },
   Refund: { label: 'Refund', category: 'money', to: () => '/advising/wallet' },
 
   // No student page for these yet (req 114, req 115).
