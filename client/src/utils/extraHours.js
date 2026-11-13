@@ -122,3 +122,52 @@ export function advisorsOf(rows) {
 export function formatMoney(amount) {
   return Number.isFinite(amount) ? `EGP ${amount.toLocaleString('en-US')}` : '—';
 }
+
+const SETTLEMENT_METHODS = ['Wallet', 'Gateway', 'Deferred'];
+
+export function normalizeSettlements(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  return list
+    .map((item, index) => ({
+      id: idOf(item) || `attempt-${index}`,
+      method: SETTLEMENT_METHODS.includes(item?.method) ? item.method : 'Gateway',
+      status: item?.status || 'Pending',
+      amount: number(item?.amount),
+      transactionReference: item?.transactionReference || '',
+      deferredChargeReference: item?.deferredChargeReference || '',
+      installmentLabel: item?.installmentLabel || '',
+      dueDate: item?.dueDate || item?.installmentDueDate || null,
+      balanceAfter: number(item?.balanceAfter),
+      createdAt: item?.createdAt || null,
+      reversedAt: item?.reversedAt || null
+    }))
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+}
+
+const isGateway = (attempt) => attempt?.method === 'Gateway';
+
+export function paymentStage(request, settlements) {
+  const latest = settlements[0];
+  switch (request?.status) {
+    case 'Paid':
+      return 'paid';
+    case 'Deferred to Next Installment':
+      return 'deferred';
+    case 'Refunded':
+      return 'refunded';
+    case 'Cancelled':
+      return isGateway(latest) && !latest.reversedAt ? 'retry' : 'cancelled';
+    case 'Failed':
+      return 'retry';
+    default:
+      if (isGateway(latest) && latest.status === 'Pending') return 'waiting';
+      if (isGateway(latest) && (latest.status === 'Failed' || latest.status === 'Cancelled')) return 'retry';
+      return 'choose';
+  }
+}
+
+export const NEEDS_STUDENT = ['choose', 'retry'];
+
+export function settlementOf(settlements, method) {
+  return settlements.find((attempt) => (method === 'Deferred' ? attempt.method === 'Deferred' : attempt.method !== 'Deferred' && attempt.status === 'Paid')) || null;
+}

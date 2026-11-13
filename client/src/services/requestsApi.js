@@ -22,7 +22,13 @@ export const extraHoursRequestsApi = {
   get: (id, options) => api.get(`/extraHoursRequests/${id}`, options),
   create: (body, options) => api.post('/extraHoursRequests', body, options),
   decide: (id, body, options) => api.post(`/extraHoursRequests/${id}/decide`, body, options),
-  withdraw: (id, options) => api.post(`/extraHoursRequests/${id}/withdraw`, {}, options)
+  withdraw: (id, options) => api.post(`/extraHoursRequests/${id}/withdraw`, {}, options),
+  mine: (options) => api.get('/extraHoursRequests/mine', options),
+  choosePayment: (id, option, options) => api.post(`/extraHoursRequests/${id}/payment-choice`, { option }, options),
+  pay: (id, method, options) => api.post(`/extraHoursRequests/${id}/pay`, { method }, options),
+  defer: (id, options) => api.post(`/extraHoursRequests/${id}/defer`, {}, options),
+  retry: (id, options) => api.post(`/extraHoursRequests/${id}/retry`, {}, options),
+  receipt: (id, options) => api.download(`/extraHoursRequests/${id}/receipt`, options)
 };
 
 // req 43: advising-student slot-change requests for the Advisor (their assigned students) and the Coordinator
