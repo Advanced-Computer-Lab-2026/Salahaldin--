@@ -40,6 +40,7 @@ import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
 import ExtraHoursListPage from './pages/advising/ExtraHoursListPage.jsx';
+import ExtraHoursPaymentPage from './pages/advising/ExtraHoursPaymentPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
@@ -550,6 +551,14 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <ExtraHoursListPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/extra-hours/:requestId"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <ExtraHoursPaymentPage />
           </RequireRole>
         }
       />
