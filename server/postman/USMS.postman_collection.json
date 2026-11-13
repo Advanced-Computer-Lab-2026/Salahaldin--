@@ -1096,6 +1096,14 @@
     {
       "key": "scListStudentRows",
       "value": ""
+    },
+    {
+      "key": "scSearchAll",
+      "value": ""
+    },
+    {
+      "key": "scSearchAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
     }
   ],
   "item": [
@@ -23539,6 +23547,765 @@
                   ],
                   "path": [
                     "slotChangeRequests"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search slot-change requests (req 44)",
+          "description": "Advisor and Coordinator. GET /api/slotChangeRequests?search=<text> finds requests by the student's ID, the student's name or the course code: part of the text is enough, case and spaces are ignored (the list page's own rule), and the text is never a pattern. A blank search lists everything; the reply has the req 43 shape. An Advisor only ever gets their own students' requests. search sent twice or over 100 characters -> 400. Read-only, runs on the seed: each search must return exactly what the page's rule finds in the full list.",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Every request, to know what each search must find",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.requests;",
+                      "pm.test('The seed requests are listed', () => ['54-10404', '52-10303', '53-11010'].forEach((sid) => pm.expect(rows.some((r) => r.student && r.student.studentId === sid), sid).to.eql(true)));",
+                      "pm.collectionVariables.set('scSearchAll', JSON.stringify(rows.map((r) => ({ id: r.id, studentId: r.student && r.student.studentId, fullName: r.student && r.student.fullName, courseCode: r.course && r.course.courseCode, advisorEmail: r.advisor && r.advisor.gucEmail }))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "No search (req 43). Saves every request with its student ID, name, course code and advisor (scSearchAll); each search below must return exactly the ones the list page's own rule finds in it."
+              }
+            },
+            {
+              "name": "Whole student ID (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"54-10404\");",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "pm.test('Only Nada Khaled', () => pm.expect(sids).to.eql(['54-10404']));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=54-10404",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "54-10404"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Part of a student ID (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"52-103\");",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "pm.test('Only Ahmed Samir', () => pm.expect(sids).to.eql(['52-10303']));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=52-103",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-103"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Part of a name, any case (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"ahmed SAM\");",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "pm.test('Ahmed Samir', () => pm.expect(sids).to.include('52-10303'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=ahmed%20SAM",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "ahmed%20SAM"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Name without its space (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"ahmedsamir\");",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "pm.test('Still Ahmed Samir', () => pm.expect(sids).to.include('52-10303'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=ahmedsamir",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "ahmedsamir"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Last name (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"Khaled\");",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "pm.test('Nada Khaled', () => pm.expect(sids).to.include('54-10404'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=Khaled",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "Khaled"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Course code without its space (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"csen301\");",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('Only CSEN 301', () => rows.forEach((r) => pm.expect(r.course.courseCode).to.eql('CSEN 301')));",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "pm.test(\"Both students' CSEN 301 requests\", () => { pm.expect(sids).to.include('54-10404'); pm.expect(sids).to.include('53-11010'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=csen301",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "csen301"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Part of a course code, extra spaces (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"CSEN  70\");",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('CSEN 703 and CSEN 704', () => { const codes = rows.map((r) => r.course.courseCode); pm.expect(codes).to.include('CSEN 703'); pm.expect(codes).to.include('CSEN 704'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=CSEN%20%2070",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "CSEN%20%2070"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Nothing matches -> empty list (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const { requests, total } = pm.response.json().data;",
+                      "pm.test('Empty', () => { pm.expect(requests).to.eql([]); pm.expect(total).to.eql(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=zz-no-such-student",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "zz-no-such-student"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Pattern characters are plain text (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Nothing matches \".*\" literally', () => pm.expect(pm.response.json().data.requests).to.eql([]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=.*",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": ".*"
+                    }
+                  ]
+                },
+                "description": "\".*\" would match everything as a pattern; typed in the search box it is just text."
+              }
+            },
+            {
+              "name": "Blank search lists everything (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('The whole list', () => pm.expect(pm.response.json().data.requests.map((r) => r.id)).to.eql(JSON.parse(pm.collectionVariables.get('scSearchAll')).map((r) => r.id)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=%20%20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "%20%20"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Search sent twice -> 400 (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=CSEN&search=MATH",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "CSEN"
+                    },
+                    {
+                      "key": "search",
+                      "value": "MATH"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Search over 100 characters -> 400 (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as an advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{scSearchAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed): advisor of Nada Khaled and Ahmed Samir, not of Layla Mahmoud."
+              }
+            },
+            {
+              "name": "Advisor: search stays inside my students (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const compact = (t) => String(t || '').replace(/\\s+/g, '').toLowerCase();",
+                      "const expected = (text, advisorEmail) => JSON.parse(pm.collectionVariables.get('scSearchAll'))",
+                      "  .filter((r) => (!advisorEmail || r.advisorEmail === advisorEmail) && [r.studentId, r.fullName, r.courseCode].some((v) => compact(v).includes(compact(text))))",
+                      "  .map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const want = expected(\"csen301\", pm.collectionVariables.get('scSearchAdvisorEmail'));",
+                      "pm.test('Exactly the requests the list page finds, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number found', () => pm.expect(total).to.eql(rows.length));",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "pm.test(\"Nada Khaled's CSEN 301, not Layla Mahmoud's\", () => { pm.expect(sids).to.include('54-10404'); pm.expect(sids).to.not.include('53-11010'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=csen301",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "csen301"
+                    }
+                  ]
+                },
+                "description": "The same search as the Coordinator's, narrowed to his students."
+              }
+            },
+            {
+              "name": "Advisor: another advisor's student -> empty (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test(\"Layla Mahmoud is not his student\", () => pm.expect(pm.response.json().data.requests).to.eql([]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=53-11010",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-11010"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 44)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?search=CSEN",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "CSEN"
+                    }
                   ]
                 },
                 "description": ""
