@@ -25,6 +25,7 @@ const WorkflowStatusService = require("../services/WorkflowStatusService");
 const NotificationService = require("../services/NotificationService");
 const { checkDeadline } = require("../services/SchedulingPreferenceService");
 const { SLOT_TYPES, slotLabel } = require("../services/OfferingSlotsService");
+const { readText, escapeRegex } = require("../services/RequestReviewService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -41,6 +42,14 @@ const REVIEW_STATUSES = ["Ready for Student Review", "Change Request Pending"];
 const termLabel = (term) => `${term.season} ${term.year}`;
 
 const REQUEST_STATUSES = ["Pending", "Approved", "Rejected", "Withdrawn"];
+
+const SEARCH_MAX = 100;
+// req 44: a pattern that finds the text anywhere, ignoring case and spaces on both sides: "csen301", "csen 301"
+// and "CSEN  301" all find "CSEN 301", and "ahmedsamir" finds "Ahmed Samir". The text is escaped, so a "." or "*"
+// typed in the search box is an ordinary character, never a pattern.
+function ignoringSpaces(text) {
+  return new RegExp(text.replace(/\s+/g, "").split("").map(escapeRegex).join("\\s*"), "i");
+}
 
 // A slot reference ({ offering, slotId, type }) with the slot's group, day, time and room from its
 // offering. `slot` is null when the offering no longer has that slot; the reference is still returned.
@@ -262,16 +271,32 @@ async function withdrawRequest(req, res) {
 // req 43: the advising students' slot-change requests, newest first, in every status (Pending, Approved, Rejected,
 // Withdrawn). An Advisor gets only the requests of the students currently assigned to them; a Coordinator gets
 // every request. Each row has the same fields as GET /mine (req 41), plus the student and their assigned advisor.
-// (Search and filters, req 44-46, are still to do.)
+// req 44: optional ?search= finds requests by the student's ID, the student's name or the course code. Part of the
+// text is enough, and case and spaces are ignored (the same rules as the list page's search), so "52-103" finds
+// 52-10303, "ahmed sam" finds Ahmed Samir and "csen301" finds CSEN 301. A blank search lists everything. The search
+// only narrows the list: an Advisor still sees only their own students' requests. (Filters, req 45-46, are still to do.)
 // 200 -> { requests: [{ ...req 41 row, student: { id, fullName, studentId, gucEmail } | null,
 //                       advisor: { id, fullName, gucEmail } | null }], total }
+// 400 -> search sent more than once, or longer than 100 characters.
 async function listRequests(req, res) {
-  const filter = {};
+  const search = readText(req.query, "search"); // trimmed; 400 if repeated
+  if (search.length > SEARCH_MAX) throw httpError(400, `search must be at most ${SEARCH_MAX} characters`);
+
+  const conditions = [];
   if (req.user.role === "Advisor") {
     // "Their students" means the students assigned to them now, so a reassigned student's requests move with them.
     const students = await User.find({ assignedAdvisor: req.user._id }).select("_id").lean();
-    filter.student = { $in: students.map((s) => s._id) };
+    conditions.push({ student: { $in: students.map((s) => s._id) } });
   }
+  if (search) {
+    const pattern = ignoringSpaces(search);
+    const [students, courses] = await Promise.all([
+      User.find({ $or: [{ studentId: pattern }, { fullName: pattern }] }).select("_id").lean(),
+      Course.find({ courseCode: pattern }).select("_id").lean(),
+    ]);
+    conditions.push({ $or: [{ student: { $in: students.map((s) => s._id) } }, { course: { $in: courses.map((c) => c._id) } }] });
+  }
+  const filter = conditions.length ? { $and: conditions } : {};
   const requests = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
 
   const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
