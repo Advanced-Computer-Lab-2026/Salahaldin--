@@ -1104,6 +1104,30 @@
     {
       "key": "scSearchAdvisorEmail",
       "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "scFilterAll",
+      "value": ""
+    },
+    {
+      "key": "scFilterAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "scFilterOtherAdvisorEmail",
+      "value": "salma.ibrahim.test@guc.edu.eg"
+    },
+    {
+      "key": "scFilterAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "scFilterOtherAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "scFilterCourseId",
+      "value": ""
     }
   ],
   "item": [
@@ -24305,6 +24329,1059 @@
                     {
                       "key": "search",
                       "value": "CSEN"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter slot-change requests (req 45)",
+          "description": "Advisor and Coordinator. GET /api/slotChangeRequests with optional filters, the same names as the removal-request list (req 67): status (Pending|Approved|Rejected|Withdrawn), advisor (an Advisor's user id: their assigned students' requests), course (a course id), submittedFrom / submittedTo (YYYY-MM-DD, Cairo days, both included). They combine with each other and with search (req 44); blank ones are ignored; the reply has the req 43 shape. An Advisor only ever gets their own students' requests. Bad values -> 400. Read-only, runs on the seed: each filter must return exactly what it selects from the full list.",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Every request, to know what each filter must find",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.requests;",
+                      "const one = (sid, st) => rows.find((r) => r.student && r.student.studentId === sid && r.status === st);",
+                      "pm.test('The seed requests are listed', () => { pm.expect(one('54-10404', 'Pending')).to.be.an('object'); pm.expect(one('52-10303', 'Approved')).to.be.an('object'); pm.expect(one('52-10303', 'Rejected')).to.be.an('object'); pm.expect(one('53-11010', 'Withdrawn')).to.be.an('object'); });",
+                      "pm.collectionVariables.set('scFilterAll', JSON.stringify(rows.map((r) => ({ id: r.id, status: r.status, studentId: r.student && r.student.studentId, advisorId: r.advisor && r.advisor.id, courseId: r.course && r.course.id, submittedAt: r.submittedAt }))));",
+                      "const advisorOf = (email) => rows.find((r) => r.advisor && r.advisor.gucEmail === email).advisor.id;",
+                      "pm.collectionVariables.set('scFilterAdvisorId', advisorOf(pm.collectionVariables.get('scFilterAdvisorEmail')));",
+                      "pm.collectionVariables.set('scFilterOtherAdvisorId', advisorOf(pm.collectionVariables.get('scFilterOtherAdvisorEmail')));",
+                      "pm.collectionVariables.set('scFilterCourseId', one('54-10404', 'Pending').course.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "No filter (req 43). Saves every request with its status, student, advisor, course and submission time (scFilterAll), the ids of Karim Fawzy and Salma Ibrahim, and CSEN 301's id (Nada Khaled's pending request)."
+              }
+            },
+            {
+              "name": "Status: Pending (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ status: 'Pending' });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('Only Pending, Nada Khaled among them', () => { rows.forEach((r) => pm.expect(r.status).to.eql('Pending')); pm.expect(sids).to.include('54-10404'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Pending",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Status: Withdrawn (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ status: 'Withdrawn' });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('Layla Mahmoud', () => pm.expect(sids).to.include('53-11010'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Withdrawn",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Withdrawn"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ advisor: v('scFilterAdvisorId') });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test(\"Karim Fawzy's students only\", () => { rows.forEach((r) => pm.expect(r.advisor.id).to.eql(v('scFilterAdvisorId'))); pm.expect(sids).to.include('54-10404'); pm.expect(sids).to.include('52-10303'); pm.expect(sids).to.not.include('53-11010'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?advisor={{scFilterAdvisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "{{scFilterAdvisorId}}"
+                    }
+                  ]
+                },
+                "description": "The requests of the students assigned to Karim Fawzy: the same as the row's advisor column."
+              }
+            },
+            {
+              "name": "Course (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ course: v('scFilterCourseId') });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('CSEN 301 only, from both students', () => { rows.forEach((r) => pm.expect(r.course.courseCode).to.eql('CSEN 301')); pm.expect(sids).to.include('54-10404'); pm.expect(sids).to.include('53-11010'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?course={{scFilterCourseId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "course",
+                      "value": "{{scFilterCourseId}}"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "One submission day (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ from: '2026-09-27', to: '2026-09-27' });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('27 Sep in Cairo: Nada\\'s pending and Ahmed Samir\\'s rejected, not his approved one (26 Sep)', () => { const st = rows.map((r) => r.student.studentId + ' ' + r.status); pm.expect(st).to.include('54-10404 Pending'); pm.expect(st).to.include('52-10303 Rejected'); pm.expect(st).to.not.include('52-10303 Approved'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?submittedFrom=2026-09-27&submittedTo=2026-09-27",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedFrom",
+                      "value": "2026-09-27"
+                    },
+                    {
+                      "key": "submittedTo",
+                      "value": "2026-09-27"
+                    }
+                  ]
+                },
+                "description": "Both days included, as Cairo calendar days."
+              }
+            },
+            {
+              "name": "From a day on (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ from: '2026-09-27' });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('Nothing before 27 Sep', () => pm.expect(sids).to.not.include('53-11010'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?submittedFrom=2026-09-27",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedFrom",
+                      "value": "2026-09-27"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Up to a day (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ to: '2026-09-26' });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('Ahmed Samir\\'s approved (26 Sep) and Layla\\'s (17 Sep), nothing from 27 Sep', () => { const st = rows.map((r) => r.student.studentId + ' ' + r.status); pm.expect(st).to.include('52-10303 Approved'); pm.expect(st).to.include('53-11010 Withdrawn'); pm.expect(st).to.not.include('54-10404 Pending'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?submittedTo=2026-09-26",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedTo",
+                      "value": "2026-09-26"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Filters and search combine (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ status: 'Rejected', advisor: v('scFilterAdvisorId'), from: '2026-09-27', studentId: '52-10303' });",
+                      "pm.test('Some requests match', () => pm.expect(want.length).to.be.above(0));",
+                      "pm.test('Exactly the matching requests, newest first', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('total is the number returned', () => pm.expect(total).to.eql(rows.length));",
+                      "pm.test('Only Ahmed Samir\\'s rejected request', () => { pm.expect(rows.length).to.eql(1); pm.expect(rows[0].course.courseCode).to.eql('CSEN 704'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Rejected&advisor={{scFilterAdvisorId}}&submittedFrom=2026-09-27&search=52-103",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Rejected"
+                    },
+                    {
+                      "key": "advisor",
+                      "value": "{{scFilterAdvisorId}}"
+                    },
+                    {
+                      "key": "submittedFrom",
+                      "value": "2026-09-27"
+                    },
+                    {
+                      "key": "search",
+                      "value": "52-103"
+                    }
+                  ]
+                },
+                "description": "Every filter and the search (req 44) narrow the list together."
+              }
+            },
+            {
+              "name": "Nothing matches every filter -> empty (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const { requests, total } = pm.response.json().data;",
+                      "pm.test('Empty list', () => { pm.expect(requests).to.eql([]); pm.expect(total).to.eql(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Approved&course={{scFilterCourseId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Approved"
+                    },
+                    {
+                      "key": "course",
+                      "value": "{{scFilterCourseId}}"
+                    }
+                  ]
+                },
+                "description": "No CSEN 301 request is Approved in the seed."
+              }
+            },
+            {
+              "name": "Unknown advisor -> empty (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const { requests, total } = pm.response.json().data;",
+                      "pm.test('Empty list', () => { pm.expect(requests).to.eql([]); pm.expect(total).to.eql(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?advisor=0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "0123456789abcdef01234567"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Blank filters are ignored (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('The whole list', () => pm.expect(pm.response.json().data.requests.map((r) => r.id)).to.eql(JSON.parse(pm.collectionVariables.get('scFilterAll')).map((r) => r.id)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=&advisor=&course=&submittedFrom=&submittedTo=",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": ""
+                    },
+                    {
+                      "key": "advisor",
+                      "value": ""
+                    },
+                    {
+                      "key": "course",
+                      "value": ""
+                    },
+                    {
+                      "key": "submittedFrom",
+                      "value": ""
+                    },
+                    {
+                      "key": "submittedTo",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Unknown status -> 400 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"status\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Done",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Done"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor not an id -> 400 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"advisor\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?advisor=karim",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "karim"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Course not an id -> 400 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"course\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?course=CSEN301",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "course",
+                      "value": "CSEN301"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Date not YYYY-MM-DD -> 400 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"YYYY-MM-DD\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?submittedFrom=27-09-2026",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedFrom",
+                      "value": "27-09-2026"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not a real date -> 400 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"real calendar date\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?submittedTo=2026-02-30",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedTo",
+                      "value": "2026-02-30"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "From after to -> 400 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"on or before\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?submittedFrom=2026-09-28&submittedTo=2026-09-27",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "submittedFrom",
+                      "value": "2026-09-28"
+                    },
+                    {
+                      "key": "submittedTo",
+                      "value": "2026-09-27"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Filter sent twice -> 400 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"single value\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Pending&status=Approved",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    },
+                    {
+                      "key": "status",
+                      "value": "Approved"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as an advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{scFilterAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed)."
+              }
+            },
+            {
+              "name": "Advisor: filters stay inside my students (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const v = (k) => pm.collectionVariables.get(k);",
+                      "const cairoDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });",
+                      "const expected = (w) => JSON.parse(v('scFilterAll')).filter((r) =>",
+                      "  (!w.status || r.status === w.status) && (!w.advisor || r.advisorId === w.advisor) && (!w.course || r.courseId === w.course) &&",
+                      "  (!w.from || cairoDay(r.submittedAt) >= w.from) && (!w.to || cairoDay(r.submittedAt) <= w.to) &&",
+                      "  (!w.studentId || r.studentId === w.studentId)).map((r) => r.id);",
+                      "const { requests: rows, total } = pm.response.json().data;",
+                      "const ids = rows.map((r) => r.id);",
+                      "const sids = [...new Set(rows.map((r) => r.student.studentId))];",
+                      "const want = expected({ status: 'Pending', advisor: v('scFilterAdvisorId') });",
+                      "pm.test('His students\\' Pending requests only', () => pm.expect(ids).to.eql(want));",
+                      "pm.test('Nada Khaled', () => pm.expect(sids).to.include('54-10404'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Pending",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor: another advisor's id -> empty (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const { requests, total } = pm.response.json().data;",
+                      "pm.test('Empty list', () => { pm.expect(requests).to.eql([]); pm.expect(total).to.eql(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?advisor={{scFilterOtherAdvisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "{{scFilterOtherAdvisorId}}"
+                    }
+                  ]
+                },
+                "description": "Asking for Salma Ibrahim's students never shows them to Karim Fawzy."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 45)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests?status=Pending",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Pending"
                     }
                   ]
                 },
