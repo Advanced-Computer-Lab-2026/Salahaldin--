@@ -217,6 +217,13 @@ export default function GraduationPlanPage() {
       setConfirmSubmit(false);
       setToast(`The graduation plan for ${student.fullName || 'this student'} was submitted to the Coordinator.`);
     } catch (err) {
+      // 409: the plan is no longer a draft (submitted from another tab) or the student already has a submitted or
+      // accepted plan. Either way nothing here can change any more, so lock the page the same way Save does on its 409.
+      if (err.status === 409) {
+        setConfirmSubmit(false);
+        setLockedByExisting(err.message);
+        return;
+      }
       // Shown in the confirmation, so the Advisor sees why it was refused (e.g. a rule broken since the last Save).
       setSubmitError(err.message);
     } finally {
