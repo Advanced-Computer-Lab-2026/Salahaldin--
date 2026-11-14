@@ -27,6 +27,6 @@ router.use(authenticate);
 
 router.get("/", authorize("Coordinator", "Administrator"), controller.listAllHistory); // req 123,124,125 — Global history — filter by action/date, search by student or staff.
 router.get("/export", authorize("Coordinator", "Administrator"), controller.exportHistory); // req 126 — Export the currently filtered view.
-router.get("/:studentId", authorize("Coordinator", "Administrator"), controller.listHistoryForStudent); // req 123 — One student's history.
+router.get("/:studentId", authorize("Coordinator", "Administrator"), controller.listHistoryForStudent); // req 123 — One advising student's history, newest first (an empty list when none; 404 when the id is not an advising student).
 
 module.exports = router;
