@@ -13,7 +13,8 @@ const TABS = {
   transcript: { label: 'Transcript', icon: 'file', path: '/transcript' },
   preferences: { label: 'Preferences', icon: 'list', path: '/preferences' },
   plan: { label: 'Graduation plan', icon: 'clock', path: '/graduation-plan' },
-  exam: { label: 'Exit exam', icon: 'file', path: '/exit-exam' }
+  exam: { label: 'Exit exam', icon: 'file', path: '/exit-exam' },
+  activity: { label: 'Schedule history', icon: 'clock', path: '/activity' }
 };
 
 const ADVISING_PAGES = ['history', 'transcript', 'preferences'];
@@ -29,12 +30,13 @@ function tabsFor(roleKey, id, isAdvising) {
   }
   if (roleKey === 'coordinator') {
     const base = `/coordinator/people/${id}`;
-    const keys = isAdvising ? ['details', 'advising', 'builder', 'schedule', ...ADVISING_PAGES] : ['details', 'schedule'];
+    // req 123: the schedule processing and reopening history of an advising student.
+    const keys = isAdvising ? ['details', 'advising', 'builder', 'schedule', ...ADVISING_PAGES, 'activity'] : ['details', 'schedule'];
     return keys.map((key) => ({ key, to: `${base}${TABS[key].path}` }));
   }
   if (roleKey === 'administrator') {
     const base = `/admin/people/${id}`;
-    const keys = isAdvising ? ['details', 'advising', 'schedule'] : ['details', 'schedule'];
+    const keys = isAdvising ? ['details', 'advising', 'schedule', 'activity'] : ['details', 'schedule'];
     return keys.map((key) => ({ key, to: `${base}${TABS[key].path}` }));
   }
   return [];

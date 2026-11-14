@@ -16,6 +16,11 @@ function slotLabels(entry) {
     .map((slot) => [SLOT_SHORT[slot.type] || slot.type, slot.group].filter((part) => part != null && part !== '').join(' '));
 }
 
+// req 60: the humanities the sheet names (German courses, Seminar, Introduction to Management, Project Management).
+// Used while the draft's courses come without courseType.
+const HUMANITIES = /^(German\b|Seminar$|Introduction to Management$|Project Management$)/i;
+const isHumanities = (course) => HUMANITIES.test((course.courseName || '').trim());
+
 function toCourse(entry) {
   const course = entry.course && typeof entry.course === 'object' ? entry.course : {};
   return {
@@ -23,6 +28,7 @@ function toCourse(entry) {
     code: course.courseCode || 'Unknown course',
     name: course.courseName || '',
     hours: Number.isFinite(course.creditHours) ? course.creditHours : null,
+    type: course.courseType || (isHumanities(course) ? 'Huma' : null), // "Huma" = humanities (req 60)
     mandatory: entry.isMandatory === true,
     slots: slotLabels(entry)
   };
@@ -40,7 +46,11 @@ export function normalizeDraft(data) {
     term: term && typeof term === 'object' && term.season ? { season: term.season, year: term.year } : null,
     updatedAt: schedule.updatedAt || null,
     courses,
-    hours: courses.reduce((sum, course) => sum + (course.hours || 0), 0)
+    hours: courses.reduce((sum, course) => sum + (course.hours || 0), 0),
+    // req 60: { included, season } of the bachelor project on this draft
+    bachelorProject: schedule.bachelorProject?.included
+      ? { included: true, season: schedule.bachelorProject.season || null }
+      : { included: false, season: null }
   };
 }
 

@@ -34,6 +34,7 @@ router.get("/:studentId", authorize("AdvisingStudent", "Advisor", "Coordinator",
 router.post("/:studentId", authorize("Advisor", "Coordinator"), controller.createDraft); // req 62 — Open a new draft, showing any submitted SchedulingPreference.
 router.get("/:studentId/eligible-courses", authorize("Advisor", "Coordinator"), controller.listEligibleCourses); // req 70 — Published courses available to this student in the draft term.
 router.get("/:studentId/credit-hours", authorize("Advisor", "Coordinator"), controller.getCreditHoursSummary); // req 73 — Selected, allowed, activated extra and remaining credit hours.
+router.get("/:studentId/courses/:courseId/slots", authorize("Advisor", "Coordinator"), controller.listCourseSlots); // req 75 — A draft course's available lecture/tutorial/lab groups with remaining capacity.
 router.patch("/:studentId/courses", authorize("Advisor", "Coordinator"), controller.editDraftCourses); // req 63,71,72 — Add/remove mandatory or non-mandatory courses.
 router.patch("/:studentId/slots", authorize("Advisor", "Coordinator"), controller.assignOrChangeSlots); // req 75,76,77,78 — Assign/change/remove a lecture/tutorial/lab slot; atomic capacity update.
 router.post("/:studentId/save-draft", authorize("Advisor", "Coordinator"), controller.saveDraft); // req 74 — Persist an incomplete draft.

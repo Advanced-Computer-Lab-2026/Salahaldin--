@@ -25,6 +25,7 @@ const WorkflowStatusService = require("../services/WorkflowStatusService");
 const NotificationService = require("../services/NotificationService");
 const { checkDeadline } = require("../services/SchedulingPreferenceService");
 const { SLOT_TYPES, slotLabel } = require("../services/OfferingSlotsService");
+const { readText, readChoice, readObjectId, submittedRange, escapeRegex } = require("../services/RequestReviewService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -41,6 +42,14 @@ const REVIEW_STATUSES = ["Ready for Student Review", "Change Request Pending"];
 const termLabel = (term) => `${term.season} ${term.year}`;
 
 const REQUEST_STATUSES = ["Pending", "Approved", "Rejected", "Withdrawn"];
+
+const SEARCH_MAX = 100;
+// req 44: a pattern that finds the text anywhere, ignoring case and spaces on both sides: "csen301", "csen 301"
+// and "CSEN  301" all find "CSEN 301", and "ahmedsamir" finds "Ahmed Samir". The text is escaped, so a "." or "*"
+// typed in the search box is an ordinary character, never a pattern.
+function ignoringSpaces(text) {
+  return new RegExp(text.replace(/\s+/g, "").split("").map(escapeRegex).join("\\s*"), "i");
+}
 
 // A slot reference ({ offering, slotId, type }) with the slot's group, day, time and room from its
 // offering. `slot` is null when the offering no longer has that slot; the reference is still returned.
@@ -196,7 +205,7 @@ async function getMyRequests(req, res) {
 }
 
 // The requests as the API returns them (requestView), with everything their rows show (term, course, slot
-// details, responder) loaded once for all of them. Used by req 41's list and req 42's withdrawal.
+// details, responder) loaded once for all of them. Used by req 41's list, req 42's withdrawal and req 43's list.
 async function requestRows(requests) {
   const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
   const [schedules, courses, responders, offerings] = await Promise.all([
@@ -259,9 +268,78 @@ async function withdrawRequest(req, res) {
 }
 
 // GET /api/slotChangeRequests — req 43,44,45,46 — Advisor (own students) / Coordinator (all) list, search, filter.
+// req 43: the advising students' slot-change requests, newest first, in every status (Pending, Approved, Rejected,
+// Withdrawn). An Advisor gets only the requests of the students currently assigned to them; a Coordinator gets
+// every request. Each row has the same fields as GET /mine (req 41), plus the student and their assigned advisor.
+// req 44: optional ?search= finds requests by the student's ID, the student's name or the course code. Part of the
+// text is enough, and case and spaces are ignored (the same rules as the list page's search), so "52-103" finds
+// 52-10303, "ahmed sam" finds Ahmed Samir and "csen301" finds CSEN 301. A blank search lists everything. The search
+// only narrows the list: an Advisor still sees only their own students' requests.
+// req 45: optional filters, the same names and rules as the removal-request list (req 67):
+//   status                       Pending | Approved | Rejected | Withdrawn
+//   advisor                      an Advisor's user id: the requests of the students assigned to that Advisor (the
+//                                row's advisor column). For an Advisor, another Advisor's id gives an empty list.
+//   course                       a course id
+//   submittedFrom, submittedTo   YYYY-MM-DD, Cairo calendar days, both included; either one alone is fine
+// Search and filters all combine (AND); a blank one is ignored. total is the number of requests returned.
+// (Opening one request, req 46, is separate.)
+// 200 -> { requests: [{ ...req 41 row, student: { id, fullName, studentId, gucEmail } | null,
+//                       advisor: { id, fullName, gucEmail } | null }], total }
+// 400 -> a parameter sent more than once, search over 100 characters, an unknown status, an advisor or course that
+// is not an id, a date not written as YYYY-MM-DD or not a real date, or submittedFrom after submittedTo.
 async function listRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  // Every parameter is checked before anything is read, so a bad one is always a 400.
+  const search = readText(req.query, "search"); // trimmed; 400 if repeated
+  if (search.length > SEARCH_MAX) throw httpError(400, `search must be at most ${SEARCH_MAX} characters`);
+  const status = readChoice(req.query, "status", REQUEST_STATUSES);
+  const advisor = readObjectId(req.query, "advisor");
+  const course = readObjectId(req.query, "course");
+  const submitted = submittedRange(req.query); // { $gte, $lt } or null
+
+  const conditions = [];
+  if (status) conditions.push({ status });
+  if (course) conditions.push({ course });
+  if (submitted) conditions.push({ createdAt: submitted });
+  if (advisor) {
+    // The same "whose student" as the advisor column: the students assigned to that Advisor now.
+    const students = await User.find({ assignedAdvisor: advisor }).select("_id").lean();
+    conditions.push({ student: { $in: students.map((s) => s._id) } });
+  }
+  if (req.user.role === "Advisor") {
+    // "Their students" means the students assigned to them now, so a reassigned student's requests move with them.
+    const students = await User.find({ assignedAdvisor: req.user._id }).select("_id").lean();
+    conditions.push({ student: { $in: students.map((s) => s._id) } });
+  }
+  if (search) {
+    const pattern = ignoringSpaces(search);
+    const [students, courses] = await Promise.all([
+      User.find({ $or: [{ studentId: pattern }, { fullName: pattern }] }).select("_id").lean(),
+      Course.find({ courseCode: pattern }).select("_id").lean(),
+    ]);
+    conditions.push({ $or: [{ student: { $in: students.map((s) => s._id) } }, { course: { $in: courses.map((c) => c._id) } }] });
+  }
+  const filter = conditions.length ? { $and: conditions } : {};
+  const requests = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
+
+  const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
+  const [rows, students] = await Promise.all([
+    requestRows(requests),
+    User.find({ _id: { $in: ids(requests.map((r) => r.student)) } }).select("fullName studentId gucEmail assignedAdvisor").lean(),
+  ]);
+  const advisors = await User.find({ _id: { $in: ids(students.map((s) => s.assignedAdvisor)) } }).select("fullName gucEmail").lean();
+  const studentById = new Map(students.map((s) => [String(s._id), s]));
+  const advisorById = new Map(advisors.map((a) => [String(a._id), a]));
+
+  const list = rows.map((row, i) => {
+    const student = studentById.get(String(requests[i].student)) || null;
+    const advisor = student ? advisorById.get(String(student.assignedAdvisor)) || null : null;
+    return {
+      ...row,
+      student: student ? { id: student._id, fullName: student.fullName, studentId: student.studentId ?? null, gucEmail: student.gucEmail } : null,
+      advisor: advisor ? { id: advisor._id, fullName: advisor.fullName, gucEmail: advisor.gucEmail } : null,
+    };
+  });
+  res.json({ success: true, data: { requests: list, total: list.length }, error: null });
 }
 
 // GET /api/slotChangeRequests/:id/alternatives — req 47 — Compare current slot vs. alternatives, remaining seats, clashes.

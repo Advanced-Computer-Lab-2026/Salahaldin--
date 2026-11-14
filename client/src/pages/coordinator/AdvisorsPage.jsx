@@ -32,7 +32,7 @@ function lookUp(rawEmail, advisors, listStatus) {
   }
   if (!STAFF_EMAIL.test(email)) return { kind: 'invalid', message: "Use the advisor's GUC email ending in @guc.edu.eg." };
   const advisor = advisors.find((item) => (item.gucEmail || '').toLowerCase() === email);
-  if (!advisor) return { kind: 'missing' };
+  if (!advisor) return { kind: 'missing', email };
   if (advisor.inAdvisingSystem) return { kind: 'inSystem', advisor };
   if (!advisor.isActive) return { kind: 'deactivated', advisor };
   return { kind: 'found', advisor };
@@ -107,6 +107,17 @@ function LookupResult({ result }) {
       </div>
     );
   }
+  if (result.kind === 'notAdvisor') {
+    return (
+      <div className="alert" role="alert">
+        <i className="ic ic-warn lg" aria-hidden="true" />
+        <div className="col" style={{ gap: 6 }}>
+          <b className="px">Not an advisor account</b>
+          <span>This email belongs to another kind of GUC account, for example a coordinator or an administrator. Only advisor accounts can be added.</span>
+        </div>
+      </div>
+    );
+  }
   if (result.kind === 'missing') {
     return (
       <div className="alert info">
@@ -173,10 +184,11 @@ export default function AdvisorsPage() {
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState('');
   const [toast, setToast] = useState('');
+  const [notAdvisor, setNotAdvisor] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
-    setList((prev) => ({ ...prev, status: 'loading', error: '' }));
+    setList((prev) => (prev.status === 'ready' ? prev : { ...prev, status: 'loading', error: '' }));
     advisorsApi
       .list({ signal: controller.signal })
       .then((data) => setList({ status: 'ready', data: Array.isArray(data) ? data : [], error: '' }))
@@ -188,7 +200,25 @@ export default function AdvisorsPage() {
   }, [reloadKey]);
 
   const advisors = list.data;
-  const result = useMemo(() => lookUp(email, advisors, list.status), [email, advisors, list.status]);
+  const looked = useMemo(() => lookUp(email, advisors, list.status), [email, advisors, list.status]);
+  const result = looked.kind === 'missing' && notAdvisor === looked.email ? { kind: 'notAdvisor' } : looked;
+
+  useEffect(() => {
+    if (looked.kind !== 'missing') return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      advisorsApi
+        .lookup(looked.email, { signal: controller.signal })
+        .then(() => setReloadKey((key) => key + 1))
+        .catch((err) => {
+          if (err.status === 400) setNotAdvisor(looked.email);
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [looked.kind, looked.email]);
   const inSystemCount = advisors.filter((advisor) => advisor.inAdvisingSystem).length;
 
   const shown = useMemo(() => {
@@ -249,6 +279,7 @@ export default function AdvisorsPage() {
       focusEmail();
     } catch (err) {
       setAddError(err.message);
+      if (err.status === 409 || err.status === 404) setReloadKey((key) => key + 1);
     } finally {
       setAdding(false);
     }
@@ -280,6 +311,7 @@ export default function AdvisorsPage() {
       focusEmail();
     } catch (err) {
       setRemoveError(err.message);
+      if (err.status === 409 || err.status === 404) setReloadKey((key) => key + 1);
     } finally {
       setRemoving(false);
     }

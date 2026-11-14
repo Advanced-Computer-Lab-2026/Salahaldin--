@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -11,6 +11,7 @@ import BuilderHours from './BuilderHours.jsx';
 import BuilderMandatory from './BuilderMandatory.jsx';
 import BuilderEligible from './BuilderEligible.jsx';
 import BuilderValidation from './BuilderValidation.jsx';
+import BachelorProjectWindow from './BachelorProjectWindow.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
@@ -294,7 +295,13 @@ export default function ScheduleBuilderPage() {
       key: 'type',
       header: 'Type',
       width: '150px',
-      render: (course) => (course.mandatory ? <span className="chip red">Mandatory</span> : null)
+      render: (course) => (
+        <span className="row wrap" style={{ gap: 6 }}>
+          {course.mandatory && <span className="chip red">Mandatory</span>}
+          {/* req 60: humanities count separately with the bachelor project */}
+          {course.type === 'Huma' && <span className="chip violet">Humanities</span>}
+        </span>
+      )
     },
     {
       key: 'slots',
@@ -411,10 +418,19 @@ export default function ScheduleBuilderPage() {
             <div className="alert warn" role="status">
               <i className="ic ic-lock lg" aria-hidden="true" />
               <div className="col" style={{ gap: 6 }}>
-                <b className="px">This schedule can't be edited now</b>
+                <b className="px">{data.status === 'Pending Approval' ? 'Waiting for the coordinator' : "This schedule can't be edited now"}</b>
                 <span>
-                  It is {data.status}. Courses can only change while the schedule is a Draft or Reopened.
+                  {data.status === 'Pending Approval'
+                    ? `An extra-hours request for ${name} is waiting for the coordinator's decision, so the schedule is locked until then.`
+                    : `It is ${data.status}. Courses can only change while the schedule is a Draft or Reopened.`}
                 </span>
+                {data.status === 'Pending Approval' && (
+                  <span>
+                    <Link className="btn sm" to={roleKey === 'coordinator' ? '/coordinator/inbox/extra-hours' : '/advisor/plans'}>
+                      {roleKey === 'coordinator' ? 'Open extra-hours requests' : 'Open Plans & requests'}
+                    </Link>
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -487,6 +503,18 @@ export default function ScheduleBuilderPage() {
                 </Window>
               )}
 
+              {/* req 60: add the bachelor project and choose Winter or Spring */}
+              {hasDraft && isAdvising && (
+                <BachelorProjectWindow
+                  studentId={studentId}
+                  draft={data}
+                  editable={editable}
+                  canEdit={canEdit}
+                  name={name}
+                  onSaved={draftChanged}
+                />
+              )}
+
               {editable && (
                 <BuilderMandatory
                   studentId={studentId}
@@ -511,6 +539,7 @@ export default function ScheduleBuilderPage() {
                   remaining={remaining}
                   refreshKey={changeKey}
                   onChanged={draftChanged}
+                  requestTo={roleKey === 'advisor' && isMine ? `/advisor/students/${studentId}/extra-hours/new` : null}
                 />
               )}
 

@@ -174,7 +174,7 @@ export default function ExtraHoursInboxPage() {
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX', 'EXTRA_HOURS']}
       showBack={false}
-      navCounts={{ '/coordinator/inbox': counts.removals + counts.extraHours }}
+      navCounts={{ '/coordinator/inbox': counts.removals + counts.extraHours + counts.slotChanges }}
       tip="Search by student ID. Filter by the advisor who asked, the decision, and how and whether it was paid. Open a row to see the whole request."
       keybar={[
         { label: 'ROLE', value: 'Coordinator' },

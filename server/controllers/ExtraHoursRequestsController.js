@@ -36,9 +36,35 @@ async function listRequests(req, res) {
 }
 
 // GET /api/extraHoursRequests/financial-records — req 98,99,100,101 — Coordinator/Administrator list/search/filter across ExtraHoursSettlement.
+// req 98: every payment attempt and deferred charge, newest first, with the student, request, amount,
+// settlement option, transaction or deferred-charge reference, dates and status. data: { records }.
+// req 100: optional filters, see FinancialRecordService.recordFilters (dateFrom, dateTo, settlementOption, status).
+// req 99: optional search, see FinancialRecordService.recordSearch (studentId, requestId, reference). Search and filters combine.
 async function listFinancialRecords(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { readRecords, recordFilters, recordSearch } = require("../services/FinancialRecordService");
+  const records = await readRecords({ ...recordFilters(req.query), ...(await recordSearch(req.query)) });
+  res.json({ success: true, data: { records }, error: null });
+}
+
+// GET /api/extraHoursRequests/financial-records/export — req 127 — Coordinator/Administrator export of the filtered records.
+// The displayed records as a PDF download: the same filters and search as the list (req 98-100: dateFrom, dateTo,
+// settlementOption, status, studentId, requestId, reference), run through the same FinancialRecordService functions, so the
+// file holds exactly the records the screen shows, newest first. The heading says which filters were used and gives the
+// count and amount per status (no single grand total). Bad parameters answer 400 as JSON. An empty result is still a PDF.
+// Times are written in Cairo time.
+async function exportFinancialRecords(req, res) {
+  const { readRecords, recordFilters, recordSearch, statusTotals } = require("../services/FinancialRecordService");
+  const { buildFinancialRecordsPdf } = require("../services/PdfService");
+  const { readText } = require("../services/RequestReviewService");
+  const records = await readRecords({ ...recordFilters(req.query), ...(await recordSearch(req.query)) });
+  const filters = Object.fromEntries(
+    ["dateFrom", "dateTo", "settlementOption", "status", "studentId", "requestId", "reference"].map((name) => [name, readText(req.query, name)])
+  );
+  const pdf = await buildFinancialRecordsPdf({ filters, records, totals: statusTotals(records) });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date()); // 2026-11-14
+  res.type("application/pdf");
+  res.attachment(`extra-hours-financial-records-${today}.pdf`);
+  res.send(pdf);
 }
 
 // POST /api/extraHoursRequests/financial-records/:id/reverse — req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
@@ -206,6 +232,7 @@ module.exports = {
   createRequest,
   listRequests,
   listFinancialRecords,
+  exportFinancialRecords,
   reverseRecord,
   getMyPaymentHistory,
   getRequest,

@@ -25,6 +25,7 @@ import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
+import ActivityHistoryPage from './pages/history/ActivityHistoryPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
 import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
@@ -39,10 +40,16 @@ import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
+import ExtraHoursListPage from './pages/advising/ExtraHoursListPage.jsx';
+import ExtraHoursPaymentPage from './pages/advising/ExtraHoursPaymentPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
 import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
+import SlotChangeInboxPage from './pages/coordinator/SlotChangeInboxPage.jsx';
+import AdvisorSlotChangesPage from './pages/advisor/AdvisorSlotChangesPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
+import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
+import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
@@ -305,6 +312,40 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 123: schedule processing and reopening history, for all advising students ("History & finance")
+          and for one student from their advising details tabs. */}
+      <Route
+        path="/coordinator/history"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/history"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/activity"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/people/:studentId/activity"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
       <Route
         path="/advisor/students/:studentId/history"
         element={
@@ -540,6 +581,22 @@ export default function App() {
           </RequireRole>
         }
       />
+      <Route
+        path="/advising/extra-hours"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <ExtraHoursListPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/extra-hours/:requestId"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <ExtraHoursPaymentPage />
+          </RequireRole>
+        }
+      />
       {/* req 65-67: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
       <Route
         path="/coordinator/inbox"
@@ -570,6 +627,48 @@ export default function App() {
         path="/coordinator/inbox/extra-hours/:requestId"
         element={
           <RequireRole roles={['coordinator']}>
+            <ExtraHoursRequestPage />
+          </RequireRole>
+        }
+      />
+      {/* req 43: every advising student's slot-change requests (Requests inbox, Slot changes tab) */}
+      <Route
+        path="/coordinator/inbox/slot-changes"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <SlotChangeInboxPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/students/:studentId/extra-hours/new"
+        element={
+          <RequireRole roles={['advisor']}>
+            <ExtraHoursRequestFormPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/plans"
+        element={
+          <RequireRole roles={['advisor']}>
+            <PlansRequestsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 43: slot-change requests from the Advisor's assigned advising students (Plans & requests, Slot changes tab) */}
+      <Route
+        path="/advisor/plans/slot-changes"
+        element={
+          <RequireRole roles={['advisor']}>
+            <AdvisorSlotChangesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/plans/extra-hours/:requestId"
+        element={
+          <RequireRole roles={['advisor']}>
             <ExtraHoursRequestPage />
           </RequireRole>
         }

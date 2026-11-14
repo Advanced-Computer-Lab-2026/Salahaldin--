@@ -445,17 +445,11 @@ function buildSchedulePdf(data) {
   });
 }
 
-// --- Schedule activity history (req 126) ---
-
-const ACTION_STYLE = {
-  Processed: { text: "Processed", fill: C.lab, mark: C.green, shape: "square" },
-  Reopened: { text: "Reopened", fill: C.lec, mark: C.ink, shape: "diamond" },
-};
-const MAX_REASON_CHARS = 300;
+// --- Helpers shared by the history (req 126) and financial-records (req 127) exports ---
 
 // The pixel and the terminal font (and the Helvetica fallback) only draw Latin text, so anything else would silently
 // disappear from the PDF. Show a "?" instead, so a missing character is visible, and fold line breaks into spaces so a
-// free-text reason cannot stretch a table row. Quotes, dashes and the ellipsis are in the Latin set of both fonts.
+// free-text value cannot stretch a table row. Quotes, dashes and the ellipsis are in the Latin set of both fonts.
 const DRAWABLE = /[^ -~ -ÿ–—‘’“”…]/g;
 const printable = (text) => String(text ?? "").replace(/\s+/g, " ").trim().replace(DRAWABLE, "?");
 
@@ -467,6 +461,14 @@ function cairoStamp(date) {
   const get = (type) => parts.find((part) => part.type === type).value;
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
+
+// --- Schedule activity history (req 126) ---
+
+const ACTION_STYLE = {
+  Processed: { text: "Processed", fill: C.lab, mark: C.green, shape: "square" },
+  Reopened: { text: "Reopened", fill: C.lec, mark: C.ink, shape: "diamond" },
+};
+const MAX_REASON_CHARS = 300;
 
 /**
  * The schedule activity history as a PDF (req 126), landscape, in the same style as the other documents.
@@ -524,5 +526,81 @@ function buildActivityHistoryPdf(data) {
   });
 }
 
+// --- Extra-hours financial records (req 127) ---
+
+// "EGP 1,200" (two decimals only when the amount has them); "—" when the record has no amount.
+const money = (amount) => (Number.isFinite(amount)
+  ? `EGP ${new Intl.NumberFormat("en-US", { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 }).format(amount)}`
+  : "—");
+
+// One chip per settlement status (ExtraHoursSettlement.status).
+const SETTLEMENT_STATUS_STYLE = {
+  Paid: { text: "Paid", fill: C.lab, mark: C.green, shape: "square" },
+  Deferred: { text: "Deferred", fill: C.tut, mark: C.ink, shape: "triangle" },
+  Pending: { text: "Pending", fill: C.white, mark: C.muted, shape: "triangle" },
+  Refunded: { text: "Refunded", fill: C.lec, mark: C.ink, shape: "diamond" },
+  Failed: { text: "Failed", fill: C.red, mark: C.tomato, shape: "diamond" },
+  Cancelled: { text: "Cancelled", fill: C.paper2, mark: C.muted, shape: "square" },
+};
+
+/**
+ * The extra-hours financial records as a PDF (req 127), landscape, in the same style as the other documents.
+ * data: {
+ *   filters: { dateFrom, dateTo, settlementOption, status, studentId, requestId, reference }   what was applied, as text
+ *            (each may be empty); written under the title, so the file says which records it holds
+ *   records: [{ student: { studentId, fullName } | null, requestId, amount, settlementOption, method, status,
+ *               transactionReference, deferredChargeReference, installmentLabel, createdAt, reversedAt }]   in the order to print
+ *   totals:  [{ status, count, amount }]    per status, from FinancialRecordService.statusTotals (no grand total)
+ * }
+ */
+function buildFinancialRecordsPdf(data) {
+  const filters = data.filters || {};
+  const records = data.records || [];
+  const totals = data.totals || [];
+
+  const rows = records.map((record) => ({
+    when: record.createdAt
+      ? [cairoStamp(record.createdAt), record.reversedAt ? `Reversed\n${cairoStamp(record.reversedAt)}` : null].filter(Boolean).join("\n")
+      : null,
+    student: record.student ? `${printable(record.student.studentId)}\n${printable(record.student.fullName)}` : "Unknown student",
+    request: record.requestId ? String(record.requestId) : null,
+    amount: money(record.amount),
+    option: record.settlementOption ? [printable(record.settlementOption), printable(record.method)].filter(Boolean).join("\n") : null,
+    reference: [printable(record.transactionReference || record.deferredChargeReference), printable(record.installmentLabel)].filter(Boolean).join("\n") || null,
+    style: SETTLEMENT_STATUS_STYLE[record.status] || { text: printable(record.status) || "Unknown", fill: C.paper2, mark: C.ink, shape: "square" },
+  }));
+
+  const applied = [
+    filters.dateFrom && `From ${printable(filters.dateFrom)}`,
+    filters.dateTo && `To ${printable(filters.dateTo)}`,
+    filters.settlementOption && `Option ${printable(filters.settlementOption)}`,
+    filters.status && `Status ${printable(filters.status)}`,
+    filters.studentId && `Student ${printable(filters.studentId)}`,
+    filters.requestId && `Request ${printable(filters.requestId)}`,
+    filters.reference && `Reference ${printable(filters.reference)}`,
+  ];
+  const subtitle = [
+    factsLine([...applied, `${records.length} ${records.length === 1 ? "record" : "records"}`, "times in Cairo"]),
+    totals.length ? totals.map((entry) => `${entry.status} ${money(entry.amount)} (${entry.count})`).join("  ·  ") : null,
+  ].filter(Boolean).join("\n");
+
+  return renderDocument("Extra-hours financial records", {
+    layout: "landscape",
+    term: "Financial records",
+    keys: [["RECORDS", String(records.length)]],
+  }, (doc) => {
+    const y = pageHead(doc, doc.page.margins.top, "Extra-hours financial records", subtitle);
+    table(doc, y, [
+      { key: "when", header: "Date (Cairo)", width: 130 },
+      { key: "student", header: "Student" },
+      { key: "request", header: "Request", width: 150 },
+      { key: "amount", header: "Amount", width: 88, align: "right" },
+      { key: "option", header: "Settlement", width: 112 },
+      { key: "reference", header: "Reference", width: 104 },
+      { key: "style", header: "Status", width: 84, chip: true },
+    ], rows, { title: "Payment attempts and deferred charges" });
+  });
+}
+
 // TODO: awaiting task 94 — its owner implements receipt/deferred-confirmation builders.
-module.exports = { buildTranscriptPdf, buildSchedulePdf, buildActivityHistoryPdf };
+module.exports = { buildTranscriptPdf, buildSchedulePdf, buildActivityHistoryPdf, buildFinancialRecordsPdf };
