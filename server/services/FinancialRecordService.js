@@ -7,6 +7,10 @@
  *
  * Settlement rows are written by req 91-93 and reversed by req 102. Until those
  * are built, the records come from the seed.
+ *
+ * Req 127 (export): the controller runs the same readRecords / recordFilters /
+ * recordSearch as the list, so the exported file holds exactly the displayed
+ * records; statusTotals(records) adds the per-status counts and amounts.
  */
 
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
@@ -86,4 +90,19 @@ async function recordSearch(query) {
   return search;
 }
 
-module.exports = { readRecords, recordFilters, recordSearch };
+// Req 127: the count and the amount of the given records, per status, in the order the statuses are declared. Only the
+// statuses that occur are listed. There is no single grand total on purpose: it would add paid, failed and cancelled
+// attempts into a number that means nothing.
+function statusTotals(records) {
+  const order = ExtraHoursSettlement.schema.path("status").enumValues;
+  const totals = new Map();
+  for (const record of records) {
+    const entry = totals.get(record.status) || { status: record.status, count: 0, amount: 0 };
+    entry.count += 1;
+    entry.amount += Number.isFinite(record.amount) ? record.amount : 0;
+    totals.set(record.status, entry);
+  }
+  return [...totals.values()].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+}
+
+module.exports = { readRecords, recordFilters, recordSearch, statusTotals };

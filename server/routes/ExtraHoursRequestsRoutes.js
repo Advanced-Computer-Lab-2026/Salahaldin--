@@ -28,6 +28,7 @@ router.use(authenticate);
 router.post("/", authorize("Advisor"), controller.createRequest); // req 83 — Advisor requests extra hours; server enforces probation/34-hour/graduating-within-year rules.
 router.get("/", authorize("Coordinator", "Advisor"), controller.listRequests); // req 84,85,86 — Coordinator list/search/filter; an Advisor sees only their own requests (needed for req 96).
 router.get("/financial-records", authorize("Coordinator", "Administrator"), controller.listFinancialRecords); // req 98,99,100,101 — Coordinator/Administrator list/search/filter across ExtraHoursSettlement.
+router.get("/financial-records/export", authorize("Coordinator", "Administrator"), controller.exportFinancialRecords); // req 127 — Export the filtered records as a PDF: same dateFrom/dateTo/settlementOption/status/studentId/requestId/reference as the list; times in Cairo.
 router.post("/financial-records/:id/reverse", authorize("Coordinator", "Administrator"), controller.reverseRecord); // req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
 router.get("/mine/history", authorize("AdvisingStudent"), controller.getMyPaymentHistory); // req 97 — Student's own payment/deferred-charge history.
 router.get("/:id", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getRequest); // req 88 — Full itemized breakdown once approved. (Advisor/Coordinator read access added for req 87, 96.)
