@@ -17,6 +17,7 @@
 const mongoose = require("mongoose");
 const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
 const User = require("../models/User");
+const { cairoMidnight, matchingUserIds } = require("../services/RequestReviewService");
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -54,29 +55,38 @@ function singleValue(query, name) {
   return value.trim() === "" ? undefined : value.trim();
 }
 
-// A `from` / `to` bound as a Date. A plain date (2026-09-27) means that whole UTC day: the start of it for `from`, the last
-// millisecond of it for `to`, so both ends are inclusive. A full time (2026-09-27T10:00:00Z, or with an offset like
-// +02:00) is exact, for a client that wants its own local-day bounds. A time without Z or an offset is refused: the
-// server's own time zone would silently decide what it means.
+// A `from` / `to` bound as a Date. A plain date (2026-09-27) means that whole CAIRO day, the same as the other date
+// filters in the repo (RequestReviewService.submittedRange): the start of it for `from`, the last millisecond of it for
+// `to`, so both ends are inclusive. A full time (2026-09-27T10:00:00Z, or with an offset like +02:00) is exact, for a
+// client that wants its own bounds. A time without Z or an offset is refused: the server's own time zone would
+// silently decide what it means.
 function readBound(text, name, isEnd) {
   const day = DATE_ONLY.exec(text);
   if (day) {
     const [y, m, d] = [Number(day[1]), Number(day[2]), Number(day[3])];
-    const start = new Date(Date.UTC(y, m - 1, d));
-    if (start.getUTCFullYear() !== y || start.getUTCMonth() !== m - 1 || start.getUTCDate() !== d) {
+    const check = new Date(Date.UTC(y, m - 1, d));
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
       fail(400, `${name} is not a real date`);
     }
-    return isEnd ? new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1) : start;
+    return isEnd ? new Date(cairoMidnight(y, m, d + 1).getTime() - 1) : cairoMidnight(y, m, d);
   }
   const exact = ISO_DATE_TIME.test(text) ? new Date(text) : null;
   if (!exact || Number.isNaN(exact.getTime())) fail(400, `${name} must be a date like 2026-09-27 or a time like 2026-09-27T10:00:00Z`);
   return exact;
 }
 
-// The MongoDB filter for the history's query parameters (req 124): ?action=Processed|Reopened&from=...&to=...
-// Every part is optional and they combine (all must match). Unknown parameters are ignored, so the search of req 125 can
-// be added next to these, and the export (req 126) can reuse this for "the displayed history". 400 for anything malformed.
-function buildHistoryFilter(query) {
+const STAFF_ROLES = ["Advisor", "Coordinator", "Administrator"];
+const MAX_SEARCH_LENGTH = 100;
+
+// The MongoDB filter for the history's query parameters: ?action=Processed|Reopened&from=...&to=...&search=...
+// Every part is optional and they combine (all must match). Unknown parameters are ignored, and the export (req 126) can
+// reuse this for "the displayed history". 400 for anything malformed. It is async because the search looks users up.
+//   req 124: action, from, to.
+//   req 125: search = text that appears in the STUDENT ID of the entry's student, or in the full name or GUC email of the
+//   staff member who did it, ignoring case, like the other searches in the repo. Staff are matched among Advisors,
+//   Coordinators and Administrators only, so "guc.edu.eg" does not match every student's email. A removed advisor is
+//   still a user, so her old entries are still found. Nobody matching gives an empty list, not an error.
+async function buildHistoryFilter(query) {
   const filter = {};
   const action = singleValue(query, "action");
   if (action !== undefined) {
@@ -89,15 +99,26 @@ function buildHistoryFilter(query) {
   const end = to === undefined ? undefined : readBound(to, "to", true);
   if (start && end && start > end) fail(400, "from must not be later than to");
   if (start || end) filter.date = { ...(start && { $gte: start }), ...(end && { $lte: end }) };
+
+  const search = singleValue(query, "search");
+  if (search !== undefined) {
+    if (search.length > MAX_SEARCH_LENGTH) fail(400, `search must be at most ${MAX_SEARCH_LENGTH} characters`);
+    const [students, staff] = await Promise.all([
+      matchingUserIds(search, ["AdvisingStudent"], ["studentId"]),
+      matchingUserIds(search, STAFF_ROLES, ["fullName", "gucEmail"]),
+    ]);
+    filter.$or = [{ student: { $in: students } }, { performedBy: { $in: staff } }];
+  }
   return filter;
 }
 
 // GET /api/activityHistory — req 123,124,125 — Global history — filter by action/date, search by student or staff.
 // req 123: every recorded entry, for all advising students, newest first.
-// req 124: ?action=Processed|Reopened&from=<date>&to=<date> narrows it (see buildHistoryFilter). The search (req 125)
-// is a separate requirement and is not applied here yet. A filter that matches nothing is an empty list, not an error.
+// req 124: ?action=Processed|Reopened&from=<date>&to=<date> narrows it, and req 125: &search=<text> keeps the entries
+// whose student ID, or whose staff member's name or GUC email, contains the text (see buildHistoryFilter). A filter or a
+// search that matches nothing is an empty list, not an error.
 async function listAllHistory(req, res) {
-  const entries = await readEntries(buildHistoryFilter(req.query));
+  const entries = await readEntries(await buildHistoryFilter(req.query));
   res.json({ success: true, data: entries, error: null });
 }
 
@@ -110,11 +131,12 @@ async function exportHistory(req, res) {
 // GET /api/activityHistory/:studentId — req 123 — One student's history.
 // One advising student's entries, newest first; an empty list when nothing was recorded yet. 400 for a malformed id,
 // 404 when the id is not an advising student (only advising students have an advising schedule to process or reopen).
-// req 124: the same action / from / to filters as the global list apply to this student's entries.
+// req 124, 125: the same action / from / to / search as the global list apply to this student's entries (on this page the
+// search is mostly for finding what one staff member did).
 async function listHistoryForStudent(req, res) {
   const { studentId } = req.params;
   if (!mongoose.isObjectIdOrHexString(studentId)) fail(400, "A valid student id is required");
-  const filter = buildHistoryFilter(req.query);
+  const filter = await buildHistoryFilter(req.query);
   const student = await User.findById(studentId).select("role").lean();
   if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
   const entries = await readEntries({ ...filter, student: student._id });
