@@ -15,24 +15,8 @@ const PAGES = {
       { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
       { label: 'People', to: '/coordinator/people', icon: 'user' }
     ]
-  },
-  '/coordinator/history': {
-    title: 'History & finance',
-    what: 'History & finance will show activity history and payments.',
-    links: [
-      { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
-      { label: 'People', to: '/coordinator/people', icon: 'user' }
-    ]
-  },
-  '/admin/history': {
-    title: 'History & finance',
-    what: 'History & finance will show activity history and payments.',
-    links: [
-      { label: 'Academic terms', to: '/admin/terms', icon: 'clock' },
-      { label: 'Offerings', to: '/admin/offerings', icon: 'cal' },
-      { label: 'People', to: '/admin/people', icon: 'user' }
-    ]
   }
+  // /coordinator/history and /admin/history are real pages now (ActivityHistoryPage, req 123).
 };
 
 export const COMING_SOON_PATHS = Object.keys(PAGES);
