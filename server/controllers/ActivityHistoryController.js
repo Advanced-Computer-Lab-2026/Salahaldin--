@@ -18,6 +18,7 @@ const mongoose = require("mongoose");
 const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
 const User = require("../models/User");
 const { cairoMidnight, matchingUserIds } = require("../services/RequestReviewService");
+const PdfService = require("../services/PdfService");
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -122,10 +123,36 @@ async function listAllHistory(req, res) {
   res.json({ success: true, data: entries, error: null });
 }
 
+// The advising student with this id, for the per-student list and the export: 400 for a malformed id, 404 when it is not
+// an advising student (only advising students have an advising schedule to process or reopen).
+async function findAdvisingStudent(studentId) {
+  if (typeof studentId !== "string" || !mongoose.isObjectIdOrHexString(studentId)) fail(400, "A valid student id is required");
+  const student = await User.findById(studentId).select("role fullName studentId").lean();
+  if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
+  return student;
+}
+
 // GET /api/activityHistory/export — req 126 — Export the currently filtered view.
+// The displayed history as a PDF download: the same action / from / to / search as the list (req 124, 125), the same
+// entries in the same order, newest first. `?studentId=<id>` exports one advising student's history, as shown on their
+// page; without it, the global history. Bad parameters answer 400 as JSON, a student who is not an advising student 404.
+// An empty result is still a PDF (its table says "Nothing recorded"). Times are written in Cairo time.
 async function exportHistory(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const filter = await buildHistoryFilter(req.query);
+  const studentId = singleValue(req.query, "studentId");
+  const student = studentId === undefined ? null : await findAdvisingStudent(studentId);
+  if (student) filter.student = student._id;
+  const entries = await readEntries(filter);
+
+  const pdf = await PdfService.buildActivityHistoryPdf({
+    student,
+    filters: { action: singleValue(req.query, "action"), from: singleValue(req.query, "from"), to: singleValue(req.query, "to"), search: singleValue(req.query, "search") },
+    entries,
+  });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date()); // 2026-11-14
+  res.type("application/pdf");
+  res.attachment(`schedule-activity-history${student ? `-${student.studentId}` : ""}-${today}.pdf`);
+  res.send(pdf);
 }
 
 // GET /api/activityHistory/:studentId — req 123 — One student's history.
@@ -137,8 +164,7 @@ async function listHistoryForStudent(req, res) {
   const { studentId } = req.params;
   if (!mongoose.isObjectIdOrHexString(studentId)) fail(400, "A valid student id is required");
   const filter = await buildHistoryFilter(req.query);
-  const student = await User.findById(studentId).select("role").lean();
-  if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
+  const student = await findAdvisingStudent(studentId);
   const entries = await readEntries({ ...filter, student: student._id });
   res.json({ success: true, data: entries, error: null });
 }

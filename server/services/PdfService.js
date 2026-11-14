@@ -445,5 +445,84 @@ function buildSchedulePdf(data) {
   });
 }
 
+// --- Schedule activity history (req 126) ---
+
+const ACTION_STYLE = {
+  Processed: { text: "Processed", fill: C.lab, mark: C.green, shape: "square" },
+  Reopened: { text: "Reopened", fill: C.lec, mark: C.ink, shape: "diamond" },
+};
+const MAX_REASON_CHARS = 300;
+
+// The pixel and the terminal font (and the Helvetica fallback) only draw Latin text, so anything else would silently
+// disappear from the PDF. Show a "?" instead, so a missing character is visible, and fold line breaks into spaces so a
+// free-text reason cannot stretch a table row. Quotes, dashes and the ellipsis are in the Latin set of both fonts.
+const DRAWABLE = /[^ -~ -ÿ–—‘’“”…]/g;
+const printable = (text) => String(text ?? "").replace(/\s+/g, " ").trim().replace(DRAWABLE, "?");
+
+// "2026-09-27 13:00:00" in Cairo time, the same zone the Cairo-day filters use.
+function cairoStamp(date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(date));
+  const get = (type) => parts.find((part) => part.type === type).value;
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
+}
+
+/**
+ * The schedule activity history as a PDF (req 126), landscape, in the same style as the other documents.
+ * data: {
+ *   student: { studentId, fullName } | null     the one student the export is for (their column is left out), or null for all
+ *   filters: { action, from, to, search }       what was applied, as text (each may be undefined); written under the title
+ *   entries: [{ student: { studentId, fullName } | null, action, scheduleVersion,
+ *               performedBy: { fullName, gucEmail, role } | null, reopeningReason, date }]   in the order to print
+ * }
+ */
+function buildActivityHistoryPdf(data) {
+  const one = data.student || null;
+  const filters = data.filters || {};
+  const entries = data.entries || [];
+  const processed = entries.filter((entry) => entry.action === "Processed").length;
+  const reopened = entries.filter((entry) => entry.action === "Reopened").length;
+
+  const rows = entries.map((entry) => ({
+    student: entry.student ? `${printable(entry.student.studentId)}\n${printable(entry.student.fullName)}` : "Unknown student",
+    style: ACTION_STYLE[entry.action] || { text: printable(entry.action) || "Unknown", fill: C.paper2, mark: C.ink, shape: "square" },
+    version: Number.isFinite(entry.scheduleVersion) ? entry.scheduleVersion : null,
+    staff: entry.performedBy
+      ? [printable(entry.performedBy.fullName), printable(entry.performedBy.gucEmail), printable(entry.performedBy.role)].filter(Boolean).join("\n")
+      : "Unknown staff member",
+    when: entry.date ? cairoStamp(entry.date) : null,
+    reason: entry.action === "Reopened"
+      ? (printable(entry.reopeningReason).slice(0, MAX_REASON_CHARS) + (printable(entry.reopeningReason).length > MAX_REASON_CHARS ? "…" : "")) || "No reason recorded"
+      : null,
+  }));
+
+  const facts = factsLine([
+    one && `${printable(one.fullName)} (${printable(one.studentId)})`,
+    filters.action && `Action ${printable(filters.action)}`,
+    filters.from && `From ${printable(filters.from)}`,
+    filters.to && `To ${printable(filters.to)}`,
+    filters.search && `Search "${printable(filters.search)}"`,
+    `${entries.length} ${entries.length === 1 ? "entry" : "entries"} · ${processed} processed · ${reopened} reopened`,
+    "times in Cairo",
+  ]);
+
+  return renderDocument("Schedule activity history", {
+    layout: "landscape",
+    term: "Schedule history",
+    keys: [["ENTRIES", String(entries.length)], ["PROCESSED", String(processed)], ["REOPENED", String(reopened)]],
+  }, (doc) => {
+    const y = pageHead(doc, doc.page.margins.top, "Schedule activity history", facts);
+    table(doc, y, [
+      ...(one ? [] : [{ key: "student", header: "Student", width: 130 }]),
+      { key: "style", header: "Action", width: 96, chip: true },
+      { key: "version", header: "Version", width: 64, align: "center" },
+      { key: "staff", header: "Done by", width: 190 },
+      { key: "when", header: "Date (Cairo)", width: 130 },
+      { key: "reason", header: "Reopening reason" },
+    ], rows, { title: one ? "History of this student" : "Processing and reopening" });
+  });
+}
+
 // TODO: awaiting task 94 — its owner implements receipt/deferred-confirmation builders.
-module.exports = { buildTranscriptPdf, buildSchedulePdf };
+module.exports = { buildTranscriptPdf, buildSchedulePdf, buildActivityHistoryPdf };

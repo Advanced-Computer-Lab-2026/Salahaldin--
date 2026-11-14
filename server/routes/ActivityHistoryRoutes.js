@@ -26,7 +26,7 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get("/", authorize("Coordinator", "Administrator"), controller.listAllHistory); // req 123,124,125 — Global history — req 124 filter: ?action=Processed|Reopened&from=<date>&to=<date> (inclusive; a plain date is a whole Cairo day); req 125 &search=<text> keeps entries whose student ID, or whose staff member name or GUC email, contains it.
-router.get("/export", authorize("Coordinator", "Administrator"), controller.exportHistory); // req 126 — Export the currently filtered view.
+router.get("/export", authorize("Coordinator", "Administrator"), controller.exportHistory); // req 126 — Export the currently filtered view as a PDF: same action/from/to/search as the list, plus optional ?studentId=<id> for one student; times in Cairo.
 router.get("/:studentId", authorize("Coordinator", "Administrator"), controller.listHistoryForStudent); // req 123 — One advising student's history, newest first (an empty list when none; 404 when the id is not an advising student). Takes the same req 124 filters and req 125 search.
 
 module.exports = router;
