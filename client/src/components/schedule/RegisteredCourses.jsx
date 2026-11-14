@@ -82,6 +82,15 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath }) 
         emptyTitle="No courses"
         emptyMessage="This schedule has no courses this term."
       />
+      {/* req 60: the bachelor project added by the advisor, with the season it is taken in */}
+      {isAdvising && schedule?.bachelorProject?.included && (
+        <div className="alert info" role="note">
+          <i className="ic ic-grad lg" aria-hidden="true" />
+          <span>
+            <b>Bachelor project</b> · taken in {schedule.bachelorProject.season}. Courses taken with it count as extra hours.
+          </span>
+        </div>
+      )}
       {courses.length > 0 && <p className="mut">Select a course to open its lecture, tutorial and lab.</p>}
     </Window>
   );

@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import WalletTabs, { useWaitingExtraHours } from '../../components/wallet/WalletTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { walletApi } from '../../services/walletApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
@@ -122,6 +123,7 @@ export default function WalletPage() {
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState({ sortBy: 'date', sortDir: 'desc' });
+  const waiting = useWaitingExtraHours(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -183,6 +185,7 @@ export default function WalletPage() {
       ]}
     >
       <PageHead title="My wallet" subtitle="Your balance and every refund and payment that changed it." />
+      <WalletTabs current="wallet" waiting={waiting} />
 
       {wallet.status === 'error' && (
         <div className="alert" role="alert">

@@ -1,4 +1,4 @@
-/** Shared draft-schedule operations for requirements 63, 70, 71 and 72. */
+/** Shared draft-schedule operations for requirements 63, 70, 71, 72 and 78. */
 
 const mongoose = require("mongoose");
 const User = require("../models/User");
@@ -8,10 +8,12 @@ const CourseOffering = require("../models/CourseOffering");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
 const AcademicRecordsService = require("./AcademicRecordsService");
 const CapacityService = require("./CapacityService");
 const CreditHoursService = require("./CreditHoursService");
 const WorkflowStatusService = require("./WorkflowStatusService");
+const { DAYS } = require("./OfferingSlotsService");
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -358,6 +360,127 @@ async function listEligibleCourses({ studentId, academicTermId }) {
   };
 }
 
+const SLOT_TYPE_ORDER = ["Lecture", "Tutorial", "Lab"];
+const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;
+const sessionView = (slot) => ({
+  slotId: slot._id,
+  day: slot.day,
+  startTime: slot.startTime,
+  endTime: slot.endTime,
+  room: slot.room,
+  maxCapacity: slot.maxCapacity,
+  assignedCount: slot.assignedCount,
+  remainingCapacity: slot.remainingCapacity,
+});
+
+/**
+ * The lecture, tutorial and lab groups a draft course can be given, with their remaining seats (req 75).
+ * Groups are listed the way they are assigned (req 79 expects every session of one group): lecture groups
+ * open to the student's major and semester, then the tutorials and labs of those lecture groups. Full groups
+ * are listed too (isFull) so the advisor can see why one can't be picked. Each group says whether the student
+ * already holds it and which assigned sessions it overlaps: other courses', and this course's sessions of the
+ * other types (a warning, not a block).
+ */
+async function listCourseSlots({ studentId, academicTermId, courseId }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  const student = await readStudent(studentId);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
+  if (!entry) fail(404, "The course is not in this draft schedule; add it first");
+  if (!entry.offering) fail(409, "The scheduled course has no offering reference");
+
+  const offering = await CourseOffering.findById(entry.offering)
+    .select("course publicationStatus slots")
+    .populate({ path: "course", model: Course, select: "courseCode courseName creditHours" })
+    .lean();
+  if (!offering || !offering.course) fail(409, "The scheduled course references a missing offering");
+
+  // The sessions the student already holds, for the clash warnings: every other course's, and this course's own
+  // sessions of the other types (a new tutorial replaces the held tutorial, but must still fit around the held lab).
+  const holding = schedule.courses.filter((item) => item.offering && (item.slots || []).length > 0);
+  const heldOfferings = await CourseOffering.find({ _id: { $in: holding.map((item) => item.offering) } })
+    .select("course slots")
+    .populate({ path: "course", model: Course, select: "courseCode" })
+    .lean();
+  const offeringById = new Map(heldOfferings.map((item) => [String(item._id), item]));
+  const held = [];
+  for (const item of holding) {
+    const heldOffering = offeringById.get(String(item.offering));
+    for (const assigned of item.slots) {
+      const slot = (heldOffering?.slots || []).find((s) => String(s._id) === String(assigned.slotId));
+      if (slot) held.push({ courseId: item.course, courseCode: heldOffering.course?.courseCode, own: item === entry, slot });
+    }
+  }
+
+  const slots = offering.slots || [];
+  const hasLectures = slots.some((slot) => slot.type === "Lecture");
+  const groupsByKey = new Map();
+  for (const slot of slots) {
+    const key = `${slot.type}-${slot.groupNumber}`;
+    if (!groupsByKey.has(key)) groupsByKey.set(key, []);
+    groupsByKey.get(key).push(slot);
+  }
+  // A lecture group's sessions share their eligible groups (req 22), so its first session decides.
+  const openLectureGroups = new Set(
+    [...groupsByKey.values()]
+      .filter((sessions) => sessions[0].type === "Lecture" && openToStudent(sessions[0].eligibleGroups, student))
+      .map((sessions) => sessions[0].groupNumber)
+  );
+
+  const heldIds = new Set((entry.slots || []).map((assigned) => String(assigned.slotId)));
+  const groups = [];
+  for (const sessions of groupsByKey.values()) {
+    const [first] = sessions;
+    const open = first.type === "Lecture"
+      ? openLectureGroups.has(first.groupNumber)
+      : !hasLectures || openLectureGroups.has(first.lectureGroup);
+    if (!open) continue;
+
+    const clashes = [];
+    for (const other of held) {
+      if (other.own && other.slot.type === first.type) continue;
+      if (!sessions.some((slot) => overlaps(slot, other.slot))) continue;
+      clashes.push({
+        courseId: other.courseId,
+        courseCode: other.courseCode,
+        type: other.slot.type,
+        groupNumber: other.slot.groupNumber,
+        day: other.slot.day,
+        startTime: other.slot.startTime,
+        endTime: other.slot.endTime,
+      });
+    }
+
+    const remainingCapacity = Math.min(...sessions.map((slot) => slot.remainingCapacity));
+    groups.push({
+      type: first.type,
+      groupNumber: first.groupNumber,
+      lectureGroup: first.type === "Lecture" ? undefined : first.lectureGroup,
+      sessions: sessions
+        .slice()
+        .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || String(a.startTime).localeCompare(String(b.startTime)))
+        .map(sessionView),
+      remainingCapacity, // the seats left for the whole group: the fullest of its sessions
+      isFull: !(remainingCapacity > 0),
+      isAssigned: sessions.some((slot) => heldIds.has(String(slot._id))),
+      clashes,
+    });
+  }
+  groups.sort((a, b) => SLOT_TYPE_ORDER.indexOf(a.type) - SLOT_TYPE_ORDER.indexOf(b.type) || a.groupNumber - b.groupNumber);
+
+  return {
+    student: { _id: student._id, fullName: student.fullName, studentId: student.studentId, major: student.major, currentSemester: student.currentSemester },
+    academicTerm: { _id: term._id, year: term.year, season: term.season },
+    course: offering.course,
+    offering: { _id: offering._id, publicationStatus: offering.publicationStatus },
+    isMandatory: entry.isMandatory === true,
+    assignedSlotIds: [...heldIds],
+    groups,
+  };
+}
+
 /** Add a course returned by req 70 to the editable draft (req 71). */
 async function addNonMandatoryCourse({ user, studentId, academicTermId, courseId }) {
   if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
@@ -450,6 +573,219 @@ async function removeNonMandatoryCourse({ user, studentId, academicTermId, cours
   return schedule;
 }
 
+/**
+ * Assign one lecture, tutorial or lab group (every session of it) to a draft course (req 76).
+ * Only a group req 75 lists can be assigned: open to the student's major and semester, not full, and not
+ * overlapping a session the student already holds. A tutorial or lab must belong to the course's assigned
+ * lecture group. The seats are taken first in one guarded batch (CapacityService), so two users can never take
+ * the same last seat; the draft is then updated only if the course still has no group of that type, and the
+ * seats are given back if it doesn't.
+ */
+async function assignSlot({ user, studentId, academicTermId, courseId, type, groupNumber }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  if (!SLOT_TYPE_ORDER.includes(type)) fail(400, "type must be Lecture, Tutorial or Lab");
+  const number = Number(groupNumber);
+  if (!Number.isInteger(number) || number < 1) fail(400, "groupNumber must be a whole number from 1");
+  const name = type === "Lecture" ? `lecture group ${number}` : `${type.toLowerCase()} ${number}`;
+
+  const student = await readStudent(studentId);
+  assertCanEdit(user, student);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
+  if (!entry) fail(404, "The course is not in this draft schedule; add it first");
+  if ((entry.slots || []).some((assigned) => assigned.type === type)) {
+    fail(409, `The course already has a ${type.toLowerCase()} assigned; change it instead (req 77)`);
+  }
+
+  // The same groups, seats and clashes the advisor sees in req 75.
+  const view = await listCourseSlots({ studentId, academicTermId: String(term._id), courseId });
+  const code = view.course.courseCode;
+  const group = view.groups.find((item) => item.type === type && item.groupNumber === number);
+  if (!group) {
+    const exists = await CourseOffering.exists({ _id: entry.offering, slots: { $elemMatch: { type, groupNumber: number } } });
+    if (!exists) fail(404, `${code} has no ${name} in this term`);
+    fail(400, `${code} ${name} is not open to this student's major and semester`);
+  }
+
+  if (group.lectureGroup !== undefined && group.lectureGroup !== null) {
+    const lecture = view.groups.find((item) => item.type === "Lecture" && item.isAssigned);
+    if (!lecture) fail(409, `Assign ${code}'s lecture group first; ${name} belongs to lecture group ${group.lectureGroup}`);
+    if (lecture.groupNumber !== group.lectureGroup) {
+      fail(409, `${code} ${name} belongs to lecture group ${group.lectureGroup}, but the student has lecture group ${lecture.groupNumber}`);
+    }
+  }
+  if (group.clashes.length > 0) {
+    const clash = group.clashes.map((c) => `${c.courseCode} ${c.type.toLowerCase()} ${c.groupNumber} (${c.day} ${c.startTime}–${c.endTime})`);
+    fail(409, `${code} ${name} overlaps the student's ${clash.join(", ")}`);
+  }
+  if (group.isFull) fail(409, `${code} ${name} is full`);
+
+  const changes = group.sessions.map((session) => ({ offeringId: entry.offering, slotId: session.slotId, delta: 1 }));
+  const capacity = await CapacityService.applySeatChanges(changes);
+  if (!capacity.ok) fail(409, `${code} ${name} has just been filled by someone else; reload the slots and pick another group`);
+
+  const added = await AdvisingStudentSchedule.updateOne(
+    {
+      _id: schedule._id,
+      status: { $in: ["Draft", "Reopened"] },
+      courses: { $elemMatch: { _id: entry._id, "slots.type": { $ne: type } } },
+    },
+    { $push: { "courses.$.slots": { $each: group.sessions.map((session) => ({ slotId: session.slotId, type })) } } }
+  );
+  if (added.modifiedCount !== 1) {
+    await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
+    fail(409, "The draft changed while the slot was being assigned; reload it and try again");
+  }
+  return AdvisingStudentSchedule.findById(schedule._id);
+}
+
+/**
+ * Change a draft course's lecture, tutorial or lab group to another one (req 77). The new group follows the
+ * assign rules (req 76): listed by req 75, not full, no overlap with the student's other sessions (the group being
+ * replaced is left out). A lecture group can't change while a tutorial or lab of the old one is assigned.
+ * The old group's seats are given back and the new group's taken in one guarded batch, so the student keeps the
+ * old group if someone takes the last new seat first; the draft is then updated only if the course's slots are
+ * still exactly what was read, and the seats are swapped back if they aren't.
+ */
+async function changeSlot({ user, studentId, academicTermId, courseId, type, groupNumber }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  if (!SLOT_TYPE_ORDER.includes(type)) fail(400, "type must be Lecture, Tutorial or Lab");
+  const number = Number(groupNumber);
+  if (!Number.isInteger(number) || number < 1) fail(400, "groupNumber must be a whole number from 1");
+  const name = type === "Lecture" ? `lecture group ${number}` : `${type.toLowerCase()} ${number}`;
+
+  const student = await readStudent(studentId);
+  assertCanEdit(user, student);
+  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
+  if (!entry) fail(404, "The course is not in this draft schedule; add it first");
+  const oldRefs = (entry.slots || []).filter((assigned) => assigned.type === type);
+  if (oldRefs.length === 0) fail(409, `The course has no ${type.toLowerCase()} assigned yet; assign one instead (req 76)`);
+
+  const view = await listCourseSlots({ studentId, academicTermId: String(term._id), courseId });
+  const code = view.course.courseCode;
+  const current = view.groups.find((item) => item.type === type && item.isAssigned);
+  if (current && current.groupNumber === number) fail(409, `${code} already has ${name}; nothing to change`);
+  const group = view.groups.find((item) => item.type === type && item.groupNumber === number);
+  if (!group) {
+    const exists = await CourseOffering.exists({ _id: entry.offering, slots: { $elemMatch: { type, groupNumber: number } } });
+    if (!exists) fail(404, `${code} has no ${name} in this term`);
+    fail(400, `${code} ${name} is not open to this student's major and semester`);
+  }
+
+  // A pending slot-change request (req 40) is about the slot being replaced; it must be answered or withdrawn first.
+  const pending = await SlotChangeRequest.exists({
+    schedule: schedule._id,
+    status: "Pending",
+    "currentSlot.slotId": { $in: oldRefs.map((assigned) => assigned.slotId) },
+  });
+  if (pending) fail(409, `A pending slot-change request is about ${code}'s ${type.toLowerCase()}; answer or withdraw it before changing it`);
+
+  if (type === "Lecture") {
+    const attached = view.groups.filter((item) => item.type !== "Lecture" && item.isAssigned && item.lectureGroup !== number);
+    if (attached.length > 0) {
+      const names = attached.map((item) => `${item.type.toLowerCase()} ${item.groupNumber}`).join(" and ");
+      fail(409, `${code} ${names} belong${attached.length === 1 ? "s" : ""} to the current lecture group; remove or change ${attached.length === 1 ? "it" : "them"} before changing the lecture group`);
+    }
+  } else if (group.lectureGroup !== undefined && group.lectureGroup !== null) {
+    const lecture = view.groups.find((item) => item.type === "Lecture" && item.isAssigned);
+    if (!lecture || lecture.groupNumber !== group.lectureGroup) {
+      fail(409, `${code} ${name} belongs to lecture group ${group.lectureGroup}, but the student has ${lecture ? `lecture group ${lecture.groupNumber}` : "no lecture group"}`);
+    }
+  }
+  if (group.clashes.length > 0) {
+    const clash = group.clashes.map((c) => `${c.courseCode} ${c.type.toLowerCase()} ${c.groupNumber} (${c.day} ${c.startTime}–${c.endTime})`);
+    fail(409, `${code} ${name} overlaps the student's ${clash.join(", ")}`);
+  }
+  if (group.isFull) fail(409, `${code} ${name} is full`);
+
+  const changes = [
+    ...oldRefs.map((assigned) => ({ offeringId: entry.offering, slotId: assigned.slotId, delta: -1 })),
+    ...group.sessions.map((session) => ({ offeringId: entry.offering, slotId: session.slotId, delta: 1 })),
+  ];
+  const capacity = await CapacityService.applySeatChanges(changes);
+  if (!capacity.ok) {
+    const lost = capacity.failed.delta > 0;
+    fail(409, lost
+      ? `${code} ${name} has just been filled by someone else; the student keeps the current ${type.toLowerCase()}`
+      : "The current slot's seat count changed; reload the draft and try again");
+  }
+
+  // Swap only if the course's slots are still exactly the ones read above (same ids, same count).
+  const heldIds = entry.slots.map((assigned) => assigned.slotId);
+  const nextSlots = [
+    ...entry.slots.filter((assigned) => assigned.type !== type).map((assigned) => ({ slotId: assigned.slotId, type: assigned.type })),
+    ...group.sessions.map((session) => ({ slotId: session.slotId, type })),
+  ];
+  const swapped = await AdvisingStudentSchedule.updateOne(
+    {
+      _id: schedule._id,
+      status: { $in: ["Draft", "Reopened"] },
+      courses: { $elemMatch: { _id: entry._id, slots: { $size: heldIds.length }, "slots.slotId": { $all: heldIds } } },
+    },
+    { $set: { "courses.$.slots": nextSlots } }
+  );
+  if (swapped.modifiedCount !== 1) {
+    await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
+    fail(409, "The draft changed while the slot was being changed; reload it and try again");
+  }
+  return AdvisingStudentSchedule.findById(schedule._id);
+}
+
+/**
+ * Remove one assigned lecture, tutorial or lab slot from a draft course and give its seat back (req 78).
+ * The course stays in the draft; req 79 then reports the missing slot until another one is assigned.
+ * The slot reference is pulled in one conditional write first, so two removals of the same slot can't both
+ * release a seat; if the seat can't be released afterwards, the reference is put back.
+ */
+async function removeSlot({ user, studentId, academicTermId, courseId, slotId }) {
+  if (typeof courseId !== "string" || !mongoose.isObjectIdOrHexString(courseId)) {
+    fail(400, "A valid courseId is required");
+  }
+  if (typeof slotId !== "string" || !mongoose.isObjectIdOrHexString(slotId)) {
+    fail(400, "A valid slotId is required");
+  }
+  const student = await readStudent(studentId);
+  assertCanEdit(user, student);
+  const { schedule } = await readSelectedDraft(student, academicTermId);
+
+  const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
+  if (!entry) fail(404, "The course is not in this draft schedule");
+  const assigned = (entry.slots || []).find((item) => String(item.slotId) === slotId.toLowerCase());
+  if (!assigned) fail(404, "The slot is not assigned to this course in the draft");
+  if (!entry.offering) fail(409, "The scheduled course has assigned slots but no offering reference");
+
+  // A pending slot-change request (req 40) is about this exact slot; it must be answered or withdrawn first.
+  const pending = await SlotChangeRequest.exists({ schedule: schedule._id, status: "Pending", "currentSlot.slotId": assigned.slotId });
+  if (pending) fail(409, "A pending slot-change request is about this slot; answer or withdraw it before removing the slot");
+
+  const removed = await AdvisingStudentSchedule.updateOne(
+    {
+      _id: schedule._id,
+      status: { $in: ["Draft", "Reopened"] },
+      courses: { $elemMatch: { _id: entry._id, "slots.slotId": assigned.slotId } },
+    },
+    { $pull: { "courses.$.slots": { slotId: assigned.slotId } } }
+  );
+  if (removed.modifiedCount !== 1) fail(409, "The draft changed while the slot was being removed; reload it and try again");
+
+  try {
+    // false only when the slot shows no taken seat, so there is nothing left to give back.
+    await CapacityService.releaseSeats(entry.offering, assigned.slotId);
+  } catch (error) {
+    await AdvisingStudentSchedule.updateOne(
+      { _id: schedule._id, "courses._id": entry._id },
+      { $push: { "courses.$.slots": { slotId: assigned.slotId, type: assigned.type } } }
+    );
+    throw error;
+  }
+  return AdvisingStudentSchedule.findById(schedule._id);
+}
+
 /** Return the credit-hour totals for the currently selected draft term (req 73). */
 async function getCreditHoursSummary({ studentId, academicTermId }) {
   const student = await readStudent(studentId);
@@ -492,10 +828,14 @@ module.exports = {
   mandatoryCandidates,
   selectMandatoryCourses,
   listEligibleCourses,
+  listCourseSlots,
   activeExtraHours,
   creditHoursSummary,
   addNonMandatoryCourse,
   removeNonMandatoryCourse,
+  assignSlot,
+  changeSlot,
+  removeSlot,
   getCreditHoursSummary,
   saveDraft,
 };

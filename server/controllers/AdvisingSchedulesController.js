@@ -136,6 +136,22 @@ async function listEligibleCourses(req, res) {
   res.status(200).json({ success: true, data, error: null });
 }
 
+// GET /api/advisingSchedules/:studentId/courses/:courseId/slots — req 75 — The lecture, tutorial and lab groups a draft course can be given, with remaining seats.
+// Optional query: ?academicTermId=<id> (otherwise the student's only editable draft).
+// 200 -> { student, academicTerm, course, offering, isMandatory, assignedSlotIds,
+//          groups: [{ type, groupNumber, lectureGroup, sessions: [{ slotId, day, startTime, endTime, room, maxCapacity, assignedCount, remainingCapacity }],
+//                     remainingCapacity, isFull, isAssigned, clashes: [{ courseId, courseCode, type, groupNumber, day, startTime, endTime }] }] }
+// Only groups open to the student's major and semester (and the tutorials/labs of those lecture groups); full ones are listed with isFull.
+// 400 -> invalid ids. 404 -> no draft, or the course is not in it.
+async function listCourseSlots(req, res) {
+  const data = await AdvisingScheduleService.listCourseSlots({
+    studentId: req.params.studentId,
+    academicTermId: req.query.academicTermId,
+    courseId: req.params.courseId,
+  });
+  res.status(200).json({ success: true, data, error: null });
+}
+
 // GET /api/advisingSchedules/:studentId/credit-hours — req 73 — Credit-hour totals for the selected editable draft.
 async function getCreditHoursSummary(req, res) {
   const data = await AdvisingScheduleService.getCreditHoursSummary({
@@ -179,9 +195,46 @@ async function editDraftCourses(req, res) {
 }
 
 // PATCH /api/advisingSchedules/:studentId/slots — req 75,76,77,78 — Assign/change/remove a lecture/tutorial/lab slot; atomic capacity update.
+// Body: { action: "assign", courseId, type: "Lecture" | "Tutorial" | "Lab", groupNumber, academicTermId? } — req 76: gives
+//   the course every session of one group (one of the groups GET /courses/:courseId/slots lists, req 75) and takes
+//   their seats atomically. A tutorial or lab must belong to the assigned lecture group, so assign the lecture first.
+// Body: { action: "change", courseId, type, groupNumber, academicTermId? } — req 77: replaces the course's assigned
+//   group of that type with groupNumber (same rules as assign); the old seats are given back and the new ones taken
+//   in one batch. A lecture group can't change while a tutorial or lab of it is assigned.
+// Body: { action: "remove", courseId, slotId, academicTermId? } — req 78: removes one assigned slot from a draft
+//   course and gives its seat back; the course stays in the draft.
+// 200 -> the draft (same shape as PATCH /courses). 400 -> bad action, ids, type or groupNumber, or a group not open
+// to the student. 403 -> not this student's advisor. 404 -> no draft, or the course, group or slot is not there.
+// 409 -> the draft is not editable, the course already has that type (assign) or none yet / the same group (change),
+// a lecture group is needed first or still has tutorials/labs (change), the group overlaps another assigned session
+// or is full, a pending slot-change request is about the old slot (change, remove), or the draft changed meanwhile.
 async function assignOrChangeSlots(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  let schedule;
+  if (req.body?.action === "assign" || req.body?.action === "change") {
+    const act = req.body.action === "assign" ? AdvisingScheduleService.assignSlot : AdvisingScheduleService.changeSlot;
+    schedule = await act({
+      user: req.user,
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseId: req.body.courseId,
+      type: req.body.type,
+      groupNumber: req.body.groupNumber,
+    });
+  } else if (req.body?.action === "remove") {
+    schedule = await AdvisingScheduleService.removeSlot({
+      user: req.user,
+      studentId: req.params.studentId,
+      academicTermId: req.body.academicTermId,
+      courseId: req.body.courseId,
+      slotId: req.body.slotId,
+    });
+  } else {
+    fail(400, "action must be assign, change or remove");
+  }
+
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: schedule, error: null });
 }
 
 // POST /api/advisingSchedules/:studentId/save-draft — req 74 — Persist an incomplete draft.
@@ -284,6 +337,7 @@ module.exports = {
   createDraft,
   listEligibleCourses,
   getCreditHoursSummary,
+  listCourseSlots,
   editDraftCourses,
   assignOrChangeSlots,
   saveDraft,

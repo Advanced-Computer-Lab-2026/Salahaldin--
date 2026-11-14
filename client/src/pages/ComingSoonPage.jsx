@@ -24,11 +24,6 @@ const PAGES = {
       { label: 'People', to: '/coordinator/people', icon: 'user' }
     ]
   },
-  '/advisor/plans': {
-    title: 'Plans & requests',
-    what: 'Plans & requests will list your students’ plans and requests.',
-    links: [{ label: 'Advising students', to: '/advisor/students', icon: 'user' }]
-  },
   '/admin/history': {
     title: 'History & finance',
     what: 'History & finance will show activity history and payments.',
