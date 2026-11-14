@@ -15,6 +15,9 @@ import './ActivityHistoryPage.css';
 //   /coordinator/history, /admin/history                       every advising student ("History & finance")
 //   /coordinator/people/:studentId/activity, /admin/...        one student, from their advising details tabs
 
+// Newest first by date, as the page promises. Entries without a date go last.
+const newestFirst = (entries) => [...entries].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+
 const VIEWERS = {
   coordinator: { segment: 'COORDINATOR', peopleTo: (id) => `/coordinator/people/${id}/advising` },
   administrator: { segment: 'ADMINISTRATOR', peopleTo: (id) => `/admin/people/${id}/advising` }
@@ -35,7 +38,8 @@ export default function ActivityHistoryPage() {
     const signal = controller.signal;
     setHistory((prev) => ({ ...prev, status: 'loading', error: '' }));
     (isStudentView ? activityHistoryApi.forStudent(studentId, { signal }) : activityHistoryApi.all({ signal }))
-      .then((data) => setHistory({ status: 'ready', data: Array.isArray(data) ? data : [], error: '' }))
+      // activityHistoryApi already read the agreed shape (or threw); newest first is decided here, not by the server.
+      .then((entries) => setHistory({ status: 'ready', data: newestFirst(entries), error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
         // 501 = the endpoint is not built yet: explain it instead of offering a retry that cannot help.

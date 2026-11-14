@@ -1,5 +1,6 @@
 import DataTable from './ui/DataTable.jsx';
 import { ROLE_CHIPS, ROLE_LABELS, getRoleKey } from '../config/navigation.js';
+import { statusChipClass } from '../utils/statusChips.js';
 import { formatDateTime } from '../utils/formatDate.js';
 
 // req 123: the processing and reopening history of advising schedules. Used by the global history page
@@ -7,9 +8,6 @@ import { formatDateTime } from '../utils/formatDate.js';
 //
 // <ActivityHistoryTable entries={entries} showStudent loading={...} emptyMessage="..." />
 // entries: GET /api/activityHistory or /api/activityHistory/:studentId (see services/activityHistoryApi.js)
-
-// THEME 8: Processed is a done state (green), Reopened an in-progress one (blue).
-const ACTION_CHIP = { Processed: 'green', Reopened: 'blue' };
 
 const STUDENT_COLUMN = {
   key: 'student',
@@ -28,7 +26,8 @@ const COLUMNS = [
     key: 'action',
     header: 'Action',
     width: '140px',
-    render: (e) => <span className={`chip ${ACTION_CHIP[e.action] || ''}`.trim()}>{e.action}</span>
+    // The shared THEME 8 colours: Processed green, Reopened blue.
+    render: (e) => <span className={statusChipClass(e.action)}>{e.action}</span>
   },
   { key: 'version', header: 'Version', width: '90px', render: (e) => (e.scheduleVersion ?? '—') },
   {
