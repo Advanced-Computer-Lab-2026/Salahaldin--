@@ -25,6 +25,7 @@ import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
+import ActivityHistoryPage from './pages/history/ActivityHistoryPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
 import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
@@ -308,6 +309,40 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 123: schedule processing and reopening history, for all advising students ("History & finance")
+          and for one student from their advising details tabs. */}
+      <Route
+        path="/coordinator/history"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/history"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/activity"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/people/:studentId/activity"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ActivityHistoryPage />
           </RequireRole>
         }
       />
