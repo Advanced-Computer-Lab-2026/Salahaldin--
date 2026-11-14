@@ -5,7 +5,9 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import { formatDateTime } from '../../utils/formatDate.js';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
@@ -25,6 +27,8 @@ import './GraduationPlanPage.css';
 // The server (GraduationPlanService) checks the same rules again when the plan is saved.
 // The first Save creates a private draft; opening the page again reopens it and Save then updates it (req 104),
 // until the plan is submitted.
+// req 107: the saved, complete draft is submitted to the Coordinator (after a confirmation). From then on the plan is
+// read-only while it waits for the Coordinator's decision: every term choice and button is locked.
 // /advisor/students/:studentId/graduation-plan
 
 const PREREQ_CHIP = { passed: 'green', taking: 'blue', missing: 'amber' };
@@ -62,8 +66,16 @@ export default function GraduationPlanPage() {
   const [reloadKey, setReloadKey] = useState(0);
   // { [courseId]: termId } — the plan being built.
   const [assignments, setAssignments] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  // Whether the Advisor has tried to save yet: "not assigned yet" errors only show from then on.
+  const [triedSave, setTriedSave] = useState(false);
   const [saving, setSaving] = useState(false);
+  // req 107: the plan once it is submitted (read-only from then on), the confirmation, and the case where the student
+  // already has a submitted plan this page could not load (draftFor only returns drafts).
+  const [submittedPlan, setSubmittedPlan] = useState(null);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [lockedByExisting, setLockedByExisting] = useState('');
   const [serverError, setServerError] = useState('');
   // The Advisor's saved draft for this student (req 104), or null before the first Save. Saving a plan that already
   // exists updates it; the plan stays editable until it is submitted.
@@ -166,7 +178,7 @@ export default function GraduationPlanPage() {
   );
   // Mistakes in what is already assigned (season, prerequisite order, over the allowance) show at once;
   // "not assigned yet" waits for the first Save, so the page does not open covered in red.
-  const errors = submitted
+  const errors = triedSave
     ? allErrors
     : Object.fromEntries(Object.entries(allErrors).filter(([id]) => !id.startsWith('gp-course-') || assignments[id.slice('gp-course-'.length)]));
   // Summary links follow the page order: the term cards come first, then the courses table.
@@ -184,9 +196,37 @@ export default function GraduationPlanPage() {
         ? 'There are no upcoming terms to plan into yet.'
         : '';
 
+  // req 107: read-only once submitted, or when the student turns out to have a submitted plan already.
+  const readOnly = Boolean(submittedPlan) || Boolean(lockedByExisting);
+  // Submitting sends the SAVED draft, so it has to be saved, unchanged since, and complete (every course assigned,
+  // or the one failed course covered by an approved exit exam). The server checks the same rules again.
+  const submitBlockedReason = !draft
+    ? 'Save the plan as a draft first.'
+    : !isClean
+      ? 'Save your changes first: only the saved plan is submitted.'
+      : Object.keys(allErrors).length > 0
+        ? 'Every remaining course needs a term (and the problems above fixed) before the plan can be submitted.'
+        : '';
+
+  const submitPlan = async () => {
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      const result = await graduationPlansApi.submit(draft._id);
+      setSubmittedPlan(result || { ...draft, status: 'Submitted', submittedAt: new Date().toISOString() });
+      setConfirmSubmit(false);
+      setToast(`The graduation plan for ${student.fullName || 'this student'} was submitted to the Coordinator.`);
+    } catch (err) {
+      // Shown in the confirmation, so the Advisor sees why it was refused (e.g. a rule broken since the last Save).
+      setSubmitError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const save = async () => {
-    if (saving || blockedReason) return;
-    setSubmitted(true);
+    if (saving || blockedReason || readOnly) return;
+    setTriedSave(true);
     setServerError('');
     if (Object.keys(allErrors).length > 0) {
       setFailedSaves((n) => n + 1);
@@ -209,6 +249,12 @@ export default function GraduationPlanPage() {
       setLoad((prev) => ({ ...prev, dropped: 0 })); // the courses that no longer fit have been placed again
       setToast(`The graduation plan for ${student.fullName || 'this student'} was ${draft ? 'updated' : 'saved as a draft'}.`);
     } catch (err) {
+      // req 107: the student already has a submitted (or accepted) plan, which this page could not load. It stays
+      // read-only until the Coordinator decides, so lock the page and say so instead of showing a Save error.
+      if (err.status === 409 && /already has a (submitted|accepted) graduation plan/i.test(err.message)) {
+        setLockedByExisting(err.message);
+        return;
+      }
       // The server lists every rule the plan breaks as one run of sentences: show each on its own line.
       setServerError(err.message.split(/(?<=\.)\s+(?=[A-Z])/).map((sentence, i) => (i === 0 ? `The plan was not saved. ${sentence}` : sentence)));
       setFailedSaves((n) => n + 1);
@@ -282,7 +328,7 @@ export default function GraduationPlanPage() {
               aria-describedby={error ? `${courseField(c.id)}-err` : undefined}
               value={assignments[c.id] || ''}
               onChange={(event) => assign(c.id, event.target.value)}
-              disabled={options.length === 0}
+              disabled={options.length === 0 || readOnly}
             >
               <option value="">{options.length ? 'Choose a term' : 'No upcoming term offers it'}</option>
               {options.map((t) => (
@@ -308,7 +354,11 @@ export default function GraduationPlanPage() {
       path={['ADVISOR', 'ADVISING_STUDENTS', 'GRADUATION_PLAN']}
       backTo={openedDirectly ? `/advisor/students/${studentId}` : undefined}
       onBack={unsaved.guard}
-      tip="Pick a term for every remaining course. Each term only lists the seasons the course is offered in."
+      tip={
+        readOnly
+          ? 'This plan is submitted. It stays read-only while it waits for the Coordinator’s decision.'
+          : 'Pick a term for every remaining course, save, then submit the plan to the Coordinator.'
+      }
       keybar={[
         { label: 'STUDENT', value: student.studentId || '–' },
         { label: 'ASSIGNED', value: load.status === 'ready' ? `${assignedCount} of ${toPlaceCount}` : '–' },
@@ -316,7 +366,7 @@ export default function GraduationPlanPage() {
       ]}
     >
       <PageHead
-        title={draft ? 'Edit graduation plan' : 'New graduation plan'}
+        title={readOnly ? 'Submitted graduation plan' : draft ? 'Edit graduation plan' : 'New graduation plan'}
         subtitle={
           student.fullName
             ? [student.fullName, student.studentId, student.major].filter(Boolean).join(' · ')
@@ -350,7 +400,33 @@ export default function GraduationPlanPage() {
         <div className="col gp-plan" {...unsaved.formProps}>
           <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError].flat()} />
 
-          {draft && (
+          {submittedPlan && (
+            <div className="alert info" role="status">
+              <i className="ic ic-clock lg" aria-hidden="true" />
+              <div className="row wrap" style={{ gap: 12 }}>
+                <span className="stamp blue">Submitted</span>
+                <span>
+                  Submitted to the Coordinator{submittedPlan.submittedAt ? ` on ${formatDateTime(submittedPlan.submittedAt)}` : ''}. The plan is
+                  read-only while it waits for their decision.
+                </span>
+              </div>
+            </div>
+          )}
+
+          {lockedByExisting && (
+            <div className="alert info" role="status">
+              <i className="ic ic-clock lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">Already submitted</b>
+                <span>
+                  {lockedByExisting.replace(/\.$/, '')}. A submitted plan is read-only while it waits for the Coordinator’s decision, so
+                  nothing here can be saved.
+                </span>
+              </div>
+            </div>
+          )}
+
+          {draft && !readOnly && (
             <div className="alert ok" role="status">
               <i className="ic ic-check lg" aria-hidden="true" />
               <div className="row wrap" style={{ gap: 12 }}>
@@ -496,17 +572,76 @@ export default function GraduationPlanPage() {
                 Cancel
               </Link>
               <span className="sp" />
-              {blockedReason && <span className="help">{blockedReason}</span>}
-              <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
-                <i className="ic ic-disk" aria-hidden="true" />
-                {saving ? 'Saving…' : draft ? (isClean ? 'Saved' : 'Save changes') : 'Save draft'}
-              </button>
+              {readOnly ? (
+                <span className="help">Submitted plans are read-only until the Coordinator decides.</span>
+              ) : (
+                <>
+                  {blockedReason && <span className="help">{blockedReason}</span>}
+                  <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
+                    <i className="ic ic-disk" aria-hidden="true" />
+                    {saving ? 'Saving…' : draft ? (isClean ? 'Saved' : 'Save changes') : 'Save draft'}
+                  </button>
+                </>
+              )}
             </div>
+            {/* req 107: submit the saved, complete draft. Disabled with the reason until it can be submitted. */}
+            {!readOnly && !blockedReason && (
+              <div className="win-f gp-submit">
+                <span className="help">{submitBlockedReason || 'The plan is saved and complete. Submitting sends it to the Coordinator.'}</span>
+                <span className="sp" />
+                <button
+                  type="button"
+                  className="btn ok"
+                  onClick={() => {
+                    setSubmitError('');
+                    setConfirmSubmit(true);
+                  }}
+                  disabled={Boolean(submitBlockedReason) || saving}
+                >
+                  <i className="ic ic-up" aria-hidden="true" />
+                  Submit to Coordinator
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {unsaved.dialog}
+
+      {/* req 107: submitting cannot be undone from here, so it is confirmed first (THEME 9). */}
+      {confirmSubmit && (
+        <Modal title="Submit graduation plan" icon="up" onClose={() => !submitting && setConfirmSubmit(false)} busy={submitting}>
+          <p style={{ margin: 0 }}>
+            Submit the graduation plan for <b>{student.fullName || 'this student'}</b> to the Coordinator?
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 22 }}>
+            <li>The Coordinator is notified and decides whether to accept it.</li>
+            <li>The plan becomes read-only: you cannot change or delete it while it waits for that decision.</li>
+          </ul>
+          {submitError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div>
+                <b className="px">Not submitted</b>
+                <br />
+                {submitError}
+              </div>
+            </div>
+          )}
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setConfirmSubmit(false)} disabled={submitting} data-autofocus>
+              Cancel
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn ok" onClick={submitPlan} disabled={submitting}>
+              <i className="ic ic-up" aria-hidden="true" />
+              {submitting ? 'Submitting…' : 'Submit'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
       <Toast message={toast} onClose={closeToast} />
     </Shell>
   );

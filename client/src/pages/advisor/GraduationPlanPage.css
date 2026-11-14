@@ -43,6 +43,11 @@
   align-items: center;
 }
 
+/* req 107: the Submit row under Save, with its reason when it cannot be used yet. */
+.gp-submit {
+  flex-wrap: wrap;
+}
+
 @media (max-width: 1100px) {
   .gp-table {
     overflow-x: auto;

@@ -13,9 +13,18 @@ import { api } from './api.js';
  * PATCH /api/graduationPlans/:id                          (req 104, Advisor who created it)
  *   body: { courseAssignments, exitExamCourse? } - the whole plan again; an omitted exitExamCourse clears it.
  *   -> 200 with the updated plan. 409 once the plan is no longer a draft.
+ *
+ * POST /api/graduationPlans/:id/submit                    (req 107, Advisor who created it)
+ *   -> 200 with the plan, now { status: "Submitted", submittedAt }. Only when every remaining course is assigned to
+ *   the next Winter, Spring or Summer term, or the only unassigned failed course has an approved exit exam (400
+ *   otherwise, naming the rules it breaks). The plan is then read-only (update/delete answer 409) and the
+ *   Coordinator is notified. 409 when it is not a draft any more or the student already has a submitted plan.
+ *   NOTE: draftFor only returns a Draft, so a submitted plan cannot be reopened yet (listing plans, req 110-112,
+ *   is not built).
  */
 export const graduationPlansApi = {
   create: (body, options) => api.post('/graduationPlans', body, options),
   draftFor: (studentId, options) => api.get(`/graduationPlans/draft/${studentId}`, options),
-  update: (id, body, options) => api.patch(`/graduationPlans/${id}`, body, options)
+  update: (id, body, options) => api.patch(`/graduationPlans/${id}`, body, options),
+  submit: (id, options) => api.post(`/graduationPlans/${id}/submit`, undefined, options)
 };
