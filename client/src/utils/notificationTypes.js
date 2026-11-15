@@ -1,5 +1,5 @@
-// What each notification type means on the Alerts page (req 5, the student events of req 117, the Coordinator
-// events of req 120 and the advising deadline reminders of req 121): a readable
+// What each notification type means on the Alerts page (req 5, the student events of req 117, the Advisor events
+// of req 119, the Coordinator events of req 120 and the advising deadline reminders of req 121): a readable
 // label, the category it is filtered under, and the page it opens. `type` is the trigger event the server stores
 // (Notification.type, e.g. "ScheduleReadyForReview"). Unknown types still show, under "Other", with no link.
 //
@@ -16,6 +16,7 @@ export const CATEGORIES = {
   money: 'Extra hours & payments',
   plan: 'Graduation plan',
   exam: 'Exit exam',
+  students: 'Advising students',
   reminders: 'Deadline reminders',
   requests: 'Requests',
   other: 'Other'
@@ -50,10 +51,11 @@ const TYPES = {
   GraduationPlanDecision: { label: 'Graduation-plan decision', category: 'plan' },
   ExitExamDecision: { label: 'Exit-exam decision', category: 'exam' },
 
-  // Advisors (req 119): their students' slot-change requests.
-  SlotChangeSubmitted: { label: 'Slot-change request', category: 'requests', to: () => '/advisor/students' },
-  SlotChangeWithdrawn: { label: 'Slot-change request withdrawn', category: 'requests', to: () => '/advisor/students' },
-  AdvisorAssigned: { label: 'New advising student', category: 'other', to: () => '/advisor/students' },
+  // Advisors (req 119): a new advising student, and their students' slot-change requests, which open the Advisor's
+  // slot-change list (Plans & requests) where the request is.
+  AdvisorAssigned: { label: 'New advising student', category: 'students', to: () => '/advisor/students?advisor=me' },
+  SlotChangeSubmitted: { label: 'Slot-change request', category: 'slot', to: () => '/advisor/plans/slot-changes' },
+  SlotChangeWithdrawn: { label: 'Slot-change request withdrawn', category: 'slot', to: () => '/advisor/plans/slot-changes' },
 
   // Coordinators (req 120): work waiting for their decision. The Requests inbox lists the removal requests and has
   // its own Extra hours tab. There is no Coordinator page yet for submitted graduation plans (req 111), exit-exam
