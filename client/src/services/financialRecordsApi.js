@@ -11,8 +11,23 @@ import { api } from './api.js';
  *     ("Pay Now" | "Next Installment"), method ("Wallet" | "Gateway" | "Deferred"), status ("Pending" | "Paid" |
  *     "Deferred" | "Failed" | "Cancelled" | "Refunded"), transactionReference, deferredChargeReference,
  *     installmentLabel, createdAt, updatedAt, reversedAt }
- *   Search (req 99), filters (req 100) and export (req 127) are separate requirements.
+ *   req 99, search (whole values only, not part of one):
+ *     studentId=52-10101          the exact university student ID
+ *     requestId=<24-character id> every payment attempt and deferred charge of that extra-hours request (400 if malformed)
+ *     reference=TXN-2026-000731   a whole transaction or deferred-charge reference, ignoring case
+ *   Filters (req 100) and export (req 127) are separate requirements.
  */
+
+// The search keys the list understands (req 99). Empty values are left out, so "no search" sends nothing.
+export const SEARCH_KEYS = ['studentId', 'requestId', 'reference'];
+function withSearch(path, search = {}) {
+  const query = new URLSearchParams();
+  SEARCH_KEYS.forEach((key) => {
+    if (search[key]) query.set(key, search[key]);
+  });
+  const text = query.toString();
+  return text ? `${path}?${text}` : path;
+}
 
 // Reads the records out of the agreed shape. Anything else is an error the page shows, never a silent empty list.
 function readRecords(data) {
@@ -21,5 +36,5 @@ function readRecords(data) {
 }
 
 export const financialRecordsApi = {
-  list: (options) => api.get('/extraHoursRequests/financial-records', options).then(readRecords)
+  list: (search, options) => api.get(withSearch('/extraHoursRequests/financial-records', search), options).then(readRecords)
 };
