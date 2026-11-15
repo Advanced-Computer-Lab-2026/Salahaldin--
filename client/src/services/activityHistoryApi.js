@@ -15,11 +15,14 @@ import { api } from './api.js';
  * req 124: both take the same optional filters as query parameters, combined (all must match):
  *   action=Processed|Reopened   from=YYYY-MM-DD   to=YYYY-MM-DD
  *   A plain date is a whole Cairo day, and both ends are included. 400 when from is after to (the page checks first).
- *   Search (req 125) and export (req 126) are separate requirements.
+ * req 125: search=<text> (at most 100 characters) keeps the entries whose student ID, or whose staff member's full
+ *   name or GUC email, contains the text, ignoring case. It combines with the filters. No match is an empty list.
+ *   Export is req 126.
  */
 
-// The filters the history understands (req 124). Empty values are left out, so "no filter" sends nothing.
-const FILTER_KEYS = ['action', 'from', 'to'];
+// The filters and search the history understands (req 124, 125). Empty values are left out, so "none" sends nothing.
+const FILTER_KEYS = ['action', 'from', 'to', 'search'];
+export const SEARCH_MAX = 100;
 function withFilters(path, filters = {}) {
   const query = new URLSearchParams();
   FILTER_KEYS.forEach((key) => {

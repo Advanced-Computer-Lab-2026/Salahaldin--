@@ -8,25 +8,31 @@ import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
-import { activityHistoryApi } from '../../services/activityHistoryApi.js';
+import { SEARCH_MAX, activityHistoryApi } from '../../services/activityHistoryApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import './ActivityHistoryPage.css';
 
 // req 123 (Coordinator, Administrator): the automatically recorded history of schedule processing and reopening,
-// filtered by action and date range (req 124).
+// filtered by action and date range (req 124) and searched by student ID or staff name or GUC email (req 125).
 //   /coordinator/history, /admin/history                       every advising student ("History & finance")
 //   /coordinator/people/:studentId/activity, /admin/...        one student, from their advising details tabs
 
-// req 124: filter by action and by a date range. The filters live in the address (?action=&from=&to=), so Back, a
-// reload or a shared link keeps them, and the server does the filtering. A value the page does not offer (typed into
-// the address) is ignored rather than sent.
+// req 124: filter by action and by a date range; req 125: search by student ID or staff name or GUC email. They live
+// in the address (?search=&action=&from=&to=), so Back, a reload or a shared link keeps them, and the server does the
+// filtering. A value the page does not offer (typed into the address) is ignored rather than sent.
 const ACTIONS = ['Processed', 'Reopened'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SEARCH_DELAY = 300; // search a moment after the last key press, not on every letter
 const readFilters = (params) => {
   const action = params.get('action') || '';
   const from = params.get('from') || '';
   const to = params.get('to') || '';
-  return { action: ACTIONS.includes(action) ? action : '', from: DAY.test(from) ? from : '', to: DAY.test(to) ? to : '' };
+  return {
+    search: (params.get('search') || '').trim().slice(0, SEARCH_MAX),
+    action: ACTIONS.includes(action) ? action : '',
+    from: DAY.test(from) ? from : '',
+    to: DAY.test(to) ? to : ''
+  };
 };
 
 // Newest first by date, as the page promises. Entries without a date go last.
@@ -48,8 +54,9 @@ export default function ActivityHistoryPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const { action, from, to } = readFilters(searchParams);
-  const filtered = Boolean(action || from || to);
+  const { search, action, from, to } = readFilters(searchParams);
+  const filtered = Boolean(search || action || from || to);
+  const [searchText, setSearchText] = useState(search);
   const dateError = from && to && from > to ? 'The "from" date must be on or before the "to" date.' : '';
 
   // One address update for any number of filters, so two quick changes never overwrite each other.
@@ -66,7 +73,34 @@ export default function ActivityHistoryPage() {
     },
     [setSearchParams]
   );
-  const clearFilters = () => setFilters({ action: '', from: '', to: '' });
+  const clearFilters = () => {
+    setSearchText('');
+    setFilters({ search: '', action: '', from: '', to: '' });
+  };
+
+  // req 125: the typed text becomes ?search= after a short pause; Enter searches at once and Esc clears it.
+  useEffect(() => {
+    const typed = searchText.trim();
+    if (typed === search) return undefined;
+    const timer = setTimeout(() => setFilters({ search: typed }), SEARCH_DELAY);
+    return () => clearTimeout(timer);
+  }, [searchText, search, setFilters]);
+
+  // Keep the box in step when the address changes from outside (Back, Clear filters).
+  useEffect(() => {
+    setSearchText((typed) => (typed.trim() === search ? typed : search));
+  }, [search]);
+
+  const searchNow = (event) => {
+    event.preventDefault();
+    setFilters({ search: searchText.trim() });
+  };
+  const onSearchKey = (event) => {
+    if (event.key !== 'Escape' || (!searchText && !search)) return;
+    event.preventDefault();
+    setSearchText('');
+    setFilters({ search: '' });
+  };
 
   // The student's name and type, for the heading and their record tabs. Not reloaded when the filters change.
   useEffect(() => {
@@ -84,7 +118,7 @@ export default function ActivityHistoryPage() {
     if (dateError) return undefined;
     const controller = new AbortController();
     const signal = controller.signal;
-    const filters = { action, from, to };
+    const filters = { search, action, from, to };
     setHistory((prev) => ({ ...prev, status: 'loading', error: '' }));
     (isStudentView ? activityHistoryApi.forStudent(studentId, filters, { signal }) : activityHistoryApi.all(filters, { signal }))
       // activityHistoryApi already read the agreed shape (or threw); newest first is decided here, not by the server.
@@ -95,7 +129,7 @@ export default function ActivityHistoryPage() {
         setHistory({ status: err.status === 501 ? 'unavailable' : 'error', data: [], error: err.message });
       });
     return () => controller.abort();
-  }, [isStudentView, studentId, reloadKey, action, from, to, dateError]);
+  }, [isStudentView, studentId, reloadKey, search, action, from, to, dateError]);
 
   // Nothing is shown for a reversed range: the old list would look like the answer to it.
   const entries = dateError ? [] : history.data;
@@ -152,38 +186,52 @@ export default function ActivityHistoryPage() {
       )}
 
       {history.status !== 'unavailable' && (
-        <Window title="Filters" icon="search">
-          <form className="activity-filters" aria-label="Filter the schedule history" onSubmit={(event) => event.preventDefault()}>
-            <Field id="history-action" label="Action" as="select" value={action} onChange={(event) => setFilters({ action: event.target.value })}>
-              <option value="">All actions</option>
-              {ACTIONS.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </Field>
+        <Window title="Search and filters" icon="search">
+          <form className="col" role="search" aria-label="Search and filter the schedule history" onSubmit={searchNow}>
             <Field
-              id="history-from"
-              label="From"
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(event) => setFilters({ from: event.target.value })}
-              error={dateError}
+              id="history-search"
+              label="Search"
+              type="search"
+              value={searchText}
+              maxLength={SEARCH_MAX}
+              onChange={(event) => setSearchText(event.target.value)}
+              onKeyDown={onSearchKey}
+              placeholder={isStudentView ? 'Staff name or GUC email' : 'Student ID, or staff name or GUC email'}
+              help="Part of it is enough. Results update as you type. Enter searches now, Esc clears."
+              autoComplete="off"
             />
-            <Field
-              id="history-to"
-              label="To"
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(event) => setFilters({ to: event.target.value })}
-              help="Both days are included."
-            />
-            <button type="button" className="btn" onClick={clearFilters} disabled={!filtered}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
+            <div className="activity-filters">
+              <Field id="history-action" label="Action" as="select" value={action} onChange={(event) => setFilters({ action: event.target.value })}>
+                <option value="">All actions</option>
+                {ACTIONS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </Field>
+              <Field
+                id="history-from"
+                label="From"
+                type="date"
+                value={from}
+                max={to || undefined}
+                onChange={(event) => setFilters({ from: event.target.value })}
+                error={dateError}
+              />
+              <Field
+                id="history-to"
+                label="To"
+                type="date"
+                value={to}
+                min={from || undefined}
+                onChange={(event) => setFilters({ to: event.target.value })}
+                help="Both days are included."
+              />
+              <button type="button" className="btn" onClick={clearFilters} disabled={!filtered}>
+                <i className="ic ic-x" aria-hidden="true" />
+                Clear filters
+              </button>
+            </div>
           </form>
         </Window>
       )}
@@ -200,7 +248,7 @@ export default function ActivityHistoryPage() {
                 : history.status === 'loading'
                   ? 'Loading…'
                   : history.status === 'ready'
-                    ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${filtered ? ' match the filters' : ''} · ${processed} processed · ${reopened} reopened`
+                    ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${filtered ? (entries.length === 1 ? ' matches' : ' match') : ''} · ${processed} processed · ${reopened} reopened`
                     : 'Not available yet'}
             </span>
           }
