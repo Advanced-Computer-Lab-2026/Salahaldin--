@@ -12,10 +12,22 @@ import { api } from './api.js';
  *       performedBy: { _id, fullName, gucEmail, role }, reopeningReason, date }
  *   The page sorts entries newest first itself, so the server's order does not matter.
  *
- * NOTE: both handlers in ActivityHistoryController.js still answer 501 Not Implemented. This shape is the one to
- * agree with the backend owner (BE1). The `entries` wrapper leaves room for paging, filters and search (req 124,
- * 125) without changing the shape again. Export is req 126.
+ * req 124: both take the same optional filters as query parameters, combined (all must match):
+ *   action=Processed|Reopened   from=YYYY-MM-DD   to=YYYY-MM-DD
+ *   A plain date is a whole Cairo day, and both ends are included. 400 when from is after to (the page checks first).
+ *   Search (req 125) and export (req 126) are separate requirements.
  */
+
+// The filters the history understands (req 124). Empty values are left out, so "no filter" sends nothing.
+const FILTER_KEYS = ['action', 'from', 'to'];
+function withFilters(path, filters = {}) {
+  const query = new URLSearchParams();
+  FILTER_KEYS.forEach((key) => {
+    if (filters[key]) query.set(key, filters[key]);
+  });
+  const text = query.toString();
+  return text ? `${path}?${text}` : path;
+}
 
 // Reads the entries out of the agreed shape. Anything else is an error the page shows, never a silent empty list.
 function readEntries(data) {
@@ -25,6 +37,6 @@ function readEntries(data) {
 }
 
 export const activityHistoryApi = {
-  all: (options) => api.get('/activityHistory', options).then(readEntries),
-  forStudent: (studentId, options) => api.get(`/activityHistory/${studentId}`, options).then(readEntries)
+  all: (filters, options) => api.get(withFilters('/activityHistory', filters), options).then(readEntries),
+  forStudent: (studentId, filters, options) => api.get(withFilters(`/activityHistory/${studentId}`, filters), options).then(readEntries)
 };

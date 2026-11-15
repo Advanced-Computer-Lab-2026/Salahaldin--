@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
+import Field from '../../components/ui/Field.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -11,9 +12,22 @@ import { activityHistoryApi } from '../../services/activityHistoryApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import './ActivityHistoryPage.css';
 
-// req 123 (Coordinator, Administrator): the automatically recorded history of schedule processing and reopening.
+// req 123 (Coordinator, Administrator): the automatically recorded history of schedule processing and reopening,
+// filtered by action and date range (req 124).
 //   /coordinator/history, /admin/history                       every advising student ("History & finance")
 //   /coordinator/people/:studentId/activity, /admin/...        one student, from their advising details tabs
+
+// req 124: filter by action and by a date range. The filters live in the address (?action=&from=&to=), so Back, a
+// reload or a shared link keeps them, and the server does the filtering. A value the page does not offer (typed into
+// the address) is ignored rather than sent.
+const ACTIONS = ['Processed', 'Reopened'];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const readFilters = (params) => {
+  const action = params.get('action') || '';
+  const from = params.get('from') || '';
+  const to = params.get('to') || '';
+  return { action: ACTIONS.includes(action) ? action : '', from: DAY.test(from) ? from : '', to: DAY.test(to) ? to : '' };
+};
 
 // Newest first by date, as the page promises. Entries without a date go last.
 const newestFirst = (entries) => [...entries].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
@@ -33,11 +47,46 @@ export default function ActivityHistoryPage() {
   const [student, setStudent] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { action, from, to } = readFilters(searchParams);
+  const filtered = Boolean(action || from || to);
+  const dateError = from && to && from > to ? 'The "from" date must be on or before the "to" date.' : '';
+
+  // One address update for any number of filters, so two quick changes never overwrite each other.
+  const setFilters = useCallback(
+    (changes) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+  const clearFilters = () => setFilters({ action: '', from: '', to: '' });
+
+  // The student's name and type, for the heading and their record tabs. Not reloaded when the filters change.
   useEffect(() => {
+    if (!isStudentView) return undefined;
+    const controller = new AbortController();
+    studentsApi
+      .detail(studentId, { signal: controller.signal })
+      .then(setStudent)
+      .catch(() => setStudent(null));
+    return () => controller.abort();
+  }, [isStudentView, studentId]);
+
+  useEffect(() => {
+    // A reversed range cannot match anything: say so at the dates instead of asking the server.
+    if (dateError) return undefined;
     const controller = new AbortController();
     const signal = controller.signal;
+    const filters = { action, from, to };
     setHistory((prev) => ({ ...prev, status: 'loading', error: '' }));
-    (isStudentView ? activityHistoryApi.forStudent(studentId, { signal }) : activityHistoryApi.all({ signal }))
+    (isStudentView ? activityHistoryApi.forStudent(studentId, filters, { signal }) : activityHistoryApi.all(filters, { signal }))
       // activityHistoryApi already read the agreed shape (or threw); newest first is decided here, not by the server.
       .then((entries) => setHistory({ status: 'ready', data: newestFirst(entries), error: '' }))
       .catch((err) => {
@@ -45,17 +94,12 @@ export default function ActivityHistoryPage() {
         // 501 = the endpoint is not built yet: explain it instead of offering a retry that cannot help.
         setHistory({ status: err.status === 501 ? 'unavailable' : 'error', data: [], error: err.message });
       });
-    // The student's name and type, for the heading and their record tabs.
-    if (isStudentView) {
-      studentsApi
-        .detail(studentId, { signal })
-        .then(setStudent)
-        .catch(() => setStudent(null));
-    }
     return () => controller.abort();
-  }, [isStudentView, studentId, reloadKey]);
+  }, [isStudentView, studentId, reloadKey, action, from, to, dateError]);
 
-  const entries = history.data;
+  // Nothing is shown for a reversed range: the old list would look like the answer to it.
+  const entries = dateError ? [] : history.data;
+  const ready = history.status === 'ready' && !dateError;
   const processed = entries.filter((e) => e.action === 'Processed').length;
   const reopened = entries.filter((e) => e.action === 'Reopened').length;
 
@@ -69,9 +113,9 @@ export default function ActivityHistoryPage() {
           : 'Every processing and reopening of an advising schedule, recorded automatically, newest first.'
       }
       keybar={[
-        { label: 'ENTRIES', value: history.status === 'ready' ? `${entries.length}` : '–' },
-        { label: 'PROCESSED', value: history.status === 'ready' ? `${processed}` : '–' },
-        { label: 'REOPENED', value: history.status === 'ready' ? `${reopened}` : '–' }
+        { label: filtered ? 'MATCHING' : 'ENTRIES', value: ready ? `${entries.length}` : '–' },
+        { label: 'PROCESSED', value: ready ? `${processed}` : '–' },
+        { label: 'REOPENED', value: ready ? `${reopened}` : '–' }
       ]}
     >
       <PageHead
@@ -107,6 +151,43 @@ export default function ActivityHistoryPage() {
         </div>
       )}
 
+      {history.status !== 'unavailable' && (
+        <Window title="Filters" icon="search">
+          <form className="activity-filters" aria-label="Filter the schedule history" onSubmit={(event) => event.preventDefault()}>
+            <Field id="history-action" label="Action" as="select" value={action} onChange={(event) => setFilters({ action: event.target.value })}>
+              <option value="">All actions</option>
+              {ACTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </Field>
+            <Field
+              id="history-from"
+              label="From"
+              type="date"
+              value={from}
+              max={to || undefined}
+              onChange={(event) => setFilters({ from: event.target.value })}
+              error={dateError}
+            />
+            <Field
+              id="history-to"
+              label="To"
+              type="date"
+              value={to}
+              min={from || undefined}
+              onChange={(event) => setFilters({ to: event.target.value })}
+              help="Both days are included."
+            />
+            <button type="button" className="btn" onClick={clearFilters} disabled={!filtered}>
+              <i className="ic ic-x" aria-hidden="true" />
+              Clear filters
+            </button>
+          </form>
+        </Window>
+      )}
+
       {history.status !== 'error' && (
         <Window
           title={isStudentView ? 'SCHEDULE_HISTORY.DB' : 'ALL_SCHEDULE_HISTORY.DB'}
@@ -114,24 +195,31 @@ export default function ActivityHistoryPage() {
           bodyClassName="win-b col"
           footer={
             <span className="mut" aria-live="polite">
-              {history.status === 'loading'
-                ? 'Loading…'
-                : history.status === 'ready'
-                  ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} · ${processed} processed · ${reopened} reopened`
-                  : 'Not available yet'}
+              {dateError
+                ? 'No results until the dates are fixed'
+                : history.status === 'loading'
+                  ? 'Loading…'
+                  : history.status === 'ready'
+                    ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${filtered ? ' match the filters' : ''} · ${processed} processed · ${reopened} reopened`
+                    : 'Not available yet'}
             </span>
           }
         >
           <ActivityHistoryTable
             entries={entries}
             showStudent={!isStudentView}
-            loading={history.status === 'loading'}
+            loading={history.status === 'loading' && !dateError}
+            emptyTitle={dateError ? 'Check the dates' : filtered ? 'No matches' : 'No history yet'}
             emptyMessage={
               history.status === 'unavailable'
                 ? 'Nothing to show until the server can list the history.'
-                : isStudentView
-                  ? 'This student’s schedule has not been processed or reopened yet.'
-                  : 'No advising schedule has been processed or reopened yet.'
+                : dateError
+                  ? 'Fix the dates above to see the matching entries.'
+                  : filtered
+                    ? 'No entries match these filters. Change them, or choose Clear filters to see the whole history.'
+                    : isStudentView
+                      ? 'This student’s schedule has not been processed or reopened yet.'
+                      : 'No advising schedule has been processed or reopened yet.'
             }
           />
         </Window>
