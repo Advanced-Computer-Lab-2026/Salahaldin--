@@ -1,11 +1,13 @@
-// What each notification type means on the Alerts page (req 5, the student events of req 117 and the advising
-// deadline reminders of req 121): a readable
+// What each notification type means on the Alerts page (req 5, the student events of req 117, the Coordinator
+// events of req 120 and the advising deadline reminders of req 121): a readable
 // label, the category it is filtered under, and the page it opens. `type` is the trigger event the server stores
 // (Notification.type, e.g. "ScheduleReadyForReview"). Unknown types still show, under "Other", with no link.
 //
 // Student categories follow the requirement: group swaps, advising schedule review and slot-change decisions,
 // schedule processing or reopening, extra hours, payments, deferred charges and refunds, graduation-plan decisions
-// and exit-exam decisions. Links only point at pages that exist; add one here when its page is built.
+// and exit-exam decisions. The Coordinator's (req 120) reuse them, so the filter separates a submitted graduation
+// plan, an exit-exam request, extra-hours and financial-reversal work, and mandatory-course removals (Requests).
+// Links only point at pages that exist; add one here when its page is built.
 
 export const CATEGORIES = {
   swap: 'Swaps',
@@ -48,13 +50,20 @@ const TYPES = {
   GraduationPlanDecision: { label: 'Graduation-plan decision', category: 'plan' },
   ExitExamDecision: { label: 'Exit-exam decision', category: 'exam' },
 
-  // Staff: work waiting for them.
+  // Advisors (req 119): their students' slot-change requests.
   SlotChangeSubmitted: { label: 'Slot-change request', category: 'requests', to: () => '/advisor/students' },
-  ExtraHoursActionRequired: { label: 'Extra-hours request', category: 'requests', to: () => '/coordinator/inbox/extra-hours' },
-  MandatoryRemovalActionRequired: { label: 'Mandatory-course removal request', category: 'requests', to: () => '/coordinator/inbox' },
-  ExitExamActionRequired: { label: 'Exit-exam request', category: 'requests', to: () => '/coordinator/inbox' },
-  GraduationPlanSubmitted: { label: 'Graduation plan submitted', category: 'requests' },
+  SlotChangeWithdrawn: { label: 'Slot-change request withdrawn', category: 'requests', to: () => '/advisor/students' },
   AdvisorAssigned: { label: 'New advising student', category: 'other', to: () => '/advisor/students' },
+
+  // Coordinators (req 120): work waiting for their decision. The Requests inbox lists the removal requests and has
+  // its own Extra hours tab. There is no Coordinator page yet for submitted graduation plans (req 111), exit-exam
+  // requests or financial reversals, so those have no link.
+  GraduationPlanSubmitted: { label: 'Graduation plan submitted', category: 'plan' },
+  ExitExamActionRequired: { label: 'Exit-exam request', category: 'exam' },
+  MandatoryRemovalActionRequired: { label: 'Mandatory-course removal request', category: 'requests', to: () => '/coordinator/inbox' },
+  ExtraHoursActionRequired: { label: 'Extra-hours request', category: 'money', to: () => '/coordinator/inbox/extra-hours' },
+  FinancialReversalActionRequired: { label: 'Financial reversal', category: 'money' },
+
   // req 121: DeadlineReminderService reminds Advisors (their own open schedules) and Coordinators (how many are
   // open) once a day in the last week before the advising deadline. An Advisor lands on their own students;
   // the Coordinator on the people list.
