@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
+import CalendarSync from '../../components/schedule/CalendarSync.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -15,7 +16,8 @@ import { DAYS, termLabel } from '../../utils/offerings.js';
 import { saveFile } from '../../utils/saveFile.js';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
 
-// "My schedule": one page for req 31-33 (and req 49's Download / Print for the student's own processed schedule).
+// "My schedule": one page for req 31-33 (and req 49's Download / Print for the student's own processed schedule,
+// and req 116's Google Calendar connection and sync, CalendarSync).
 //   req 31: the weekly schedule with course code, course name, and lecture, tutorial and lab times and rooms.
 //   req 32 + 33 (RegisteredCourses): the registered courses with the credit-hour total; a course opens its
 //   lecture, tutorial and lab details on its own page (RegisteredCoursePage, <this page>/courses/:courseId).
@@ -295,6 +297,9 @@ export default function WeeklySchedulePage() {
             isAdvising={isAdvising}
             coursePath={(courseId) => `${location.pathname}/courses/${courseId}`}
           />
+
+          {/* req 116: only on the student's own schedule; syncing needs it processed (isFinal). */}
+          {isSelf && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}
         </>
       )}
 
