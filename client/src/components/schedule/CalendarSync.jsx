@@ -45,17 +45,17 @@ export default function CalendarSync({ isFinal, onSynced }) {
     const controller = new AbortController();
     calendarIntegrationApi
       .status({ signal: controller.signal })
-      .then((data) =>
-        setState((s) => ({
-          status: 'ready',
-          connected: Boolean(data?.connected) || s.connected,
-          connectedAt: data?.connectedAt || null,
-          lastSyncedAt: data?.lastSyncedAt || null
-        }))
-      )
+      .then((data) => {
+        // The server decides. ?calendar=connected only fills the gap until this answer: anyone can open a link with
+        // it, so it never overrides { connected: false }, and its "connected" message goes too.
+        const connected = Boolean(data?.connected);
+        setState({ status: 'ready', connected, connectedAt: data?.connectedAt || null, lastSyncedAt: data?.lastSyncedAt || null });
+        if (!connected) setReturned((r) => (r === RETURNS.connected ? RETURNS.error : r));
+      })
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        // Without a status endpoint the page still offers Connect and Sync (see the contract).
+        // Without a status endpoint the page still offers Connect and Sync (see the contract), and ?calendar=connected
+        // is the only hint there is; Sync still answers 409 when the account is not really connected.
         setState((s) => ({ ...s, status: 'unknown' }));
       });
     return () => controller.abort();
