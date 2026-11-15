@@ -6,7 +6,7 @@ import { formatDateTime } from '../utils/formatDate.js';
 // req 123: the processing and reopening history of advising schedules. Used by the global history page
 // (every advising student) and a student's "Schedule history" tab (that student only, without the student column).
 //
-// <ActivityHistoryTable entries={entries} showStudent loading={...} emptyMessage="..." />
+// <ActivityHistoryTable entries={entries} showStudent loading={...} emptyTitle="..." emptyMessage="..." />
 // entries: GET /api/activityHistory or /api/activityHistory/:studentId (see services/activityHistoryApi.js)
 
 const STUDENT_COLUMN = {
@@ -59,7 +59,7 @@ const COLUMNS = [
   }
 ];
 
-export default function ActivityHistoryTable({ entries, showStudent = false, loading = false, emptyMessage }) {
+export default function ActivityHistoryTable({ entries, showStudent = false, loading = false, emptyTitle = 'No history yet', emptyMessage }) {
   return (
     <DataTable
       label="Schedule processing and reopening history"
@@ -68,7 +68,7 @@ export default function ActivityHistoryTable({ entries, showStudent = false, loa
       rows={entries}
       getRowKey={(e) => e._id}
       loading={loading}
-      emptyTitle="No history yet"
+      emptyTitle={emptyTitle}
       emptyMessage={emptyMessage || 'Entries appear here automatically when a schedule is processed or reopened.'}
     />
   );
