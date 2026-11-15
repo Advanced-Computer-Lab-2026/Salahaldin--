@@ -4,16 +4,19 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { SEARCH_MAX, activityHistoryApi } from '../../services/activityHistoryApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
+import { saveFile } from '../../utils/saveFile.js';
 import './ActivityHistoryPage.css';
 
 // req 123 (Coordinator, Administrator): the automatically recorded history of schedule processing and reopening,
-// filtered by action and date range (req 124) and searched by student ID or staff name or GUC email (req 125).
+// filtered by action and date range (req 124), searched by student ID or staff name or GUC email (req 125) and
+// exported as a PDF of what is shown (req 126).
 //   /coordinator/history, /admin/history                       every advising student ("History & finance")
 //   /coordinator/people/:studentId/activity, /admin/...        one student, from their advising details tabs
 
@@ -137,6 +140,40 @@ export default function ActivityHistoryPage() {
   const processed = entries.filter((e) => e.action === 'Processed').length;
   const reopened = entries.filter((e) => e.action === 'Reopened').length;
 
+  // req 126: export what the page shows, as a PDF: the same filters and search, for this student when on their tab.
+  // Only once the list is loaded and matches the box: while a typed search has not been applied yet, the PDF would
+  // differ from the list on screen.
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  useEffect(() => setExportError(''), [search, action, from, to]); // an old failure is not about the new list
+  const searchPending = searchText.trim() !== search;
+  const exportBlocked = !ready
+    ? ''
+    : entries.length === 0
+      ? 'Nothing to export: no entries are shown.'
+      : searchPending
+        ? 'Wait for the search to finish.'
+        : '';
+  const canExport = ready && !exportBlocked && !exporting;
+
+  const exportPdf = async () => {
+    setExporting(true);
+    setExportError('');
+    try {
+      const blob = await activityHistoryApi.exportPdf({ search, action, from, to }, isStudentView ? studentId : undefined);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()); // 2026-11-15
+      const who = isStudentView && student?.studentId ? `-${student.studentId}` : '';
+      saveFile(blob, `schedule-activity-history${who}-${today}.pdf`);
+      setToast(`The ${filtered ? 'filtered ' : ''}history was exported as a PDF (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}).`);
+    } catch (err) {
+      setExportError(err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <Shell
       path={isStudentView ? [viewer.segment, 'PEOPLE', 'SCHEDULE_HISTORY'] : [viewer.segment, 'HISTORY']}
@@ -159,8 +196,30 @@ export default function ActivityHistoryPage() {
             ? [student?.fullName, student?.studentId, 'processing and reopening of this schedule'].filter(Boolean).join(' · ')
             : 'The automatically recorded processing and reopening of every advising student’s schedule.'
         }
+        actions={
+          history.status !== 'unavailable' && (
+            <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}>
+              <button type="button" className="btn pri" onClick={exportPdf} disabled={!canExport}>
+                <i className="ic ic-down" aria-hidden="true" />
+                {exporting ? 'Preparing PDF…' : filtered ? 'Export shown entries' : 'Export PDF'}
+              </button>
+              {exportBlocked && <span className="help">{exportBlocked}</span>}
+            </div>
+          )
+        }
       />
       {isStudentView && <StudentRecordTabs studentId={studentId} current="activity" isAdvising />}
+
+      {exportError && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col" style={{ gap: 8 }}>
+            <b className="px">Could not export the history</b>
+            <span>{exportError}</span>
+            <span>The list below is still correct.</span>
+          </div>
+        </div>
+      )}
 
       {history.status === 'error' && (
         <div className="alert" role="alert">
@@ -272,6 +331,8 @@ export default function ActivityHistoryPage() {
           />
         </Window>
       )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

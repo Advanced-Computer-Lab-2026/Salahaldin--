@@ -17,15 +17,18 @@ import { api } from './api.js';
  *   A plain date is a whole Cairo day, and both ends are included. 400 when from is after to (the page checks first).
  * req 125: search=<text> (at most 100 characters) keeps the entries whose student ID, or whose staff member's full
  *   name or GUC email, contains the text, ignoring case. It combines with the filters. No match is an empty list.
- *   Export is req 126.
+ *
+ * GET /api/activityHistory/export                     (req 126)
+ *   The same action, from, to and search, plus studentId=<id> for one student's history -> a PDF of exactly those
+ *   entries (times in Cairo), sent as a download.
  */
 
 // The filters and search the history understands (req 124, 125). Empty values are left out, so "none" sends nothing.
 const FILTER_KEYS = ['action', 'from', 'to', 'search'];
 export const SEARCH_MAX = 100;
-function withFilters(path, filters = {}) {
+function withFilters(path, filters = {}, keys = FILTER_KEYS) {
   const query = new URLSearchParams();
-  FILTER_KEYS.forEach((key) => {
+  keys.forEach((key) => {
     if (filters[key]) query.set(key, filters[key]);
   });
   const text = query.toString();
@@ -41,5 +44,8 @@ function readEntries(data) {
 
 export const activityHistoryApi = {
   all: (filters, options) => api.get(withFilters('/activityHistory', filters), options).then(readEntries),
-  forStudent: (studentId, filters, options) => api.get(withFilters(`/activityHistory/${studentId}`, filters), options).then(readEntries)
+  forStudent: (studentId, filters, options) => api.get(withFilters(`/activityHistory/${studentId}`, filters), options).then(readEntries),
+  // req 126: the PDF of what the page shows. studentId is only set on a student's own history tab.
+  exportPdf: (filters, studentId, options) =>
+    api.download(withFilters('/activityHistory/export', { ...filters, studentId }, [...FILTER_KEYS, 'studentId']), options)
 };
