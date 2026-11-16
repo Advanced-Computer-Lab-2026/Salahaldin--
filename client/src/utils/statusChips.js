@@ -22,7 +22,11 @@ const STATUS_CHIP = {
   Rejected: 'red',
   Paid: 'green',
   Failed: 'red',
-  Refunded: 'blue'
+  Refunded: 'blue',
+  // Extra-hours financial records (req 98): a deferred charge waits like "Deferred to Next Installment"; a cancelled
+  // charge is closed, like a withdrawn swap.
+  Deferred: 'blue',
+  Cancelled: ''
 };
 
 export function statusChipClass(status) {

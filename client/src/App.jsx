@@ -26,6 +26,7 @@ import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import ActivityHistoryPage from './pages/history/ActivityHistoryPage.jsx';
+import FinancialRecordsPage from './pages/history/FinancialRecordsPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
 import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
@@ -327,6 +328,23 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <ActivityHistoryPage />
+          </RequireRole>
+        }
+      />
+      {/* req 98: the extra-hours financial records, the "Financial records" tab of History & finance */}
+      <Route
+        path="/coordinator/history/finance"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <FinancialRecordsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/history/finance"
+        element={
+          <RequireRole roles={['administrator']}>
+            <FinancialRecordsPage />
           </RequireRole>
         }
       />

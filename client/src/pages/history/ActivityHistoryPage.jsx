@@ -7,6 +7,7 @@ import Field from '../../components/ui/Field.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
+import HistoryTabs from '../../components/HistoryTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { SEARCH_MAX, activityHistoryApi } from '../../services/activityHistoryApi.js';
@@ -42,8 +43,8 @@ const readFilters = (params) => {
 const newestFirst = (entries) => [...entries].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
 
 const VIEWERS = {
-  coordinator: { segment: 'COORDINATOR', peopleTo: (id) => `/coordinator/people/${id}/advising` },
-  administrator: { segment: 'ADMINISTRATOR', peopleTo: (id) => `/admin/people/${id}/advising` }
+  coordinator: { segment: 'COORDINATOR', base: '/coordinator/history', peopleTo: (id) => `/coordinator/people/${id}/advising` },
+  administrator: { segment: 'ADMINISTRATOR', base: '/admin/history', peopleTo: (id) => `/admin/people/${id}/advising` }
 };
 
 export default function ActivityHistoryPage() {
@@ -208,7 +209,7 @@ export default function ActivityHistoryPage() {
           )
         }
       />
-      {isStudentView && <StudentRecordTabs studentId={studentId} current="activity" isAdvising />}
+      {isStudentView ? <StudentRecordTabs studentId={studentId} current="activity" isAdvising /> : <HistoryTabs base={viewer.base} current="schedule" />}
 
       {exportError && (
         <div className="alert" role="alert">
