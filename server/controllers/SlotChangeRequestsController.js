@@ -320,7 +320,13 @@ async function listRequests(req, res) {
   }
   const filter = conditions.length ? { $and: conditions } : {};
   const requests = await SlotChangeRequest.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
+  const list = await staffRows(requests);
+  res.json({ success: true, data: { requests: list, total: list.length }, error: null });
+}
 
+// The rows the Advisor and Coordinator see (req 43, 46): the student's row (requestRows, req 41) plus who the student
+// is and their currently assigned Advisor.
+async function staffRows(requests) {
   const ids = (list) => [...new Set(list.filter(Boolean).map(String))];
   const [rows, students] = await Promise.all([
     requestRows(requests),
@@ -330,7 +336,7 @@ async function listRequests(req, res) {
   const studentById = new Map(students.map((s) => [String(s._id), s]));
   const advisorById = new Map(advisors.map((a) => [String(a._id), a]));
 
-  const list = rows.map((row, i) => {
+  return rows.map((row, i) => {
     const student = studentById.get(String(requests[i].student)) || null;
     const advisor = student ? advisorById.get(String(student.assignedAdvisor)) || null : null;
     return {
@@ -339,7 +345,72 @@ async function listRequests(req, res) {
       advisor: advisor ? { id: advisor._id, fullName: advisor.fullName, gucEmail: advisor.gucEmail } : null,
     };
   });
-  res.json({ success: true, data: { requests: list, total: list.length }, error: null });
+}
+
+// GET /api/slotChangeRequests/:id — req 46 — Open one request picked from the list, search or filter results (req 43-45).
+// The same row as the list, plus what the Advisor or Coordinator needs to judge it:
+//   studentAdvising   the student's major, semester, academic standing and why they are an advising student
+//   schedule          the schedule the request is about: its term, its stored status and the workflow status
+//                     everyone else sees (e.g. "Change Request Pending" while a request waits)
+//   courseSlots       the student's sessions of this course on that schedule now (lecture, tutorial, lab), with day,
+//                     time and room; isRequested marks the one the request asks to change (none if it has moved since)
+// An Advisor opens only the requests of the students assigned to them; another student's request reads as "not
+// found", as in the list. A Coordinator opens any request. Read-only: deciding is req 48.
+// 200 -> the request. 400 -> bad id. 404 -> no such request, or not one of this Advisor's students.
+async function getRequest(req, res) {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid slot-change request id");
+  const request = await SlotChangeRequest.findById(id).lean();
+  const student = request
+    ? await User.findById(request.student).select("role fullName major currentSemester academicStanding advisingReason assignedAdvisor updatedAt").lean()
+    : null;
+  if (!request || (req.user.role === "Advisor" && String(student?.assignedAdvisor || "") !== String(req.user._id))) {
+    throw httpError(404, "Slot-change request not found");
+  }
+
+  const schedule = await AdvisingStudentSchedule.findById(request.schedule).select("academicTerm status courses").lean();
+  const [[row], term, offering] = await Promise.all([
+    staffRows([request]),
+    schedule ? AcademicTerm.findById(schedule.academicTerm).select("year season").lean() : null,
+    CourseOffering.findById(request.currentSlot?.offering).select("slots").lean(),
+  ]);
+  // Only for a term that still exists: computeForStudents answers a missing term with a 404 of its own.
+  const workflow = student && term ? await WorkflowStatusService.computeForStudents([student], { academicTermId: term._id }) : null;
+
+  // The student's sessions of this course now. A session in another offering than the request's (rare) has no details.
+  const entry = (schedule?.courses || []).find((c) => String(c.course) === String(request.course));
+  const slotById = new Map((offering?.slots || []).map((s) => [String(s._id), s]));
+  const courseSlots = (entry?.slots || [])
+    .map((s) => ({
+      ...slotView({ offering: entry.offering, slotId: s.slotId, type: s.type }, slotById.get(String(s.slotId)) || null),
+      isRequested: String(s.slotId) === String(request.currentSlot?.slotId),
+    }))
+    .sort((a, b) => SLOT_TYPES.indexOf(a.type) - SLOT_TYPES.indexOf(b.type));
+
+  res.json({
+    success: true,
+    data: {
+      ...row,
+      studentAdvising: student
+        ? {
+            major: student.major ?? null,
+            currentSemester: student.currentSemester ?? null,
+            academicStanding: student.academicStanding ?? null,
+            advisingReason: student.advisingReason ?? null,
+          }
+        : null,
+      schedule: schedule
+        ? {
+            id: schedule._id,
+            academicTerm: term ? { id: term._id, label: termLabel(term) } : null,
+            status: schedule.status,
+            workflowStatus: workflow?.get(String(student._id))?.status ?? null,
+          }
+        : null,
+      courseSlots,
+    },
+    error: null,
+  });
 }
 
 // GET /api/slotChangeRequests/:id/alternatives — req 47 — Compare current slot vs. alternatives, remaining seats, clashes.
@@ -359,6 +430,7 @@ module.exports = {
   getMyRequests,
   withdrawRequest,
   listRequests,
+  getRequest,
   getAlternatives,
   decideRequest,
 };

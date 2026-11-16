@@ -1128,6 +1128,30 @@
     {
       "key": "scFilterCourseId",
       "value": ""
+    },
+    {
+      "key": "scDetRows",
+      "value": ""
+    },
+    {
+      "key": "scDetPendingId",
+      "value": ""
+    },
+    {
+      "key": "scDetApprovedId",
+      "value": ""
+    },
+    {
+      "key": "scDetWithdrawnId",
+      "value": ""
+    },
+    {
+      "key": "scDetAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "scDetOtherAdvisorEmail",
+      "value": "salma.ibrahim.test@guc.edu.eg"
     }
   ],
   "item": [
@@ -25383,6 +25407,617 @@
                       "key": "status",
                       "value": "Pending"
                     }
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open a slot-change request (req 46)",
+          "description": "Advisor and Coordinator. GET /api/slotChangeRequests/:id opens one request picked from the list, search or filter results (req 43-45): the same row as the list plus studentAdvising { major, currentSemester, academicStanding, advisingReason }, schedule { id, academicTerm, status, workflowStatus } and courseSlots (the student's sessions of that course now, isRequested on the one the request is about). An Advisor opens only their own students' requests (another's reads as 404); bad id -> 400. Read-only, runs on the seed.",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Pick requests from the list (req 43)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.requests;",
+                      "const one = (sid, st) => rows.find((r) => r.student && r.student.studentId === sid && r.status === st);",
+                      "const picks = { scDetPendingId: one('54-10404', 'Pending'), scDetApprovedId: one('52-10303', 'Approved'), scDetWithdrawnId: one('53-11010', 'Withdrawn') };",
+                      "pm.test('The seed requests are listed', () => Object.values(picks).forEach((r) => pm.expect(r).to.be.an('object')));",
+                      "const byId = {};",
+                      "for (const [key, r] of Object.entries(picks)) { pm.collectionVariables.set(key, r.id); byId[r.id] = r; }",
+                      "pm.collectionVariables.set('scDetRows', JSON.stringify(byId));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "Saves three requests to open, as an Advisor or Coordinator would pick them from the list: Nada Khaled's Pending one, Ahmed Samir's Approved one and Layla Mahmoud's Withdrawn one (with their list rows, scDetRows)."
+              }
+            },
+            {
+              "name": "Open a pending request (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('The same row as in the list (req 43)', () => { const { studentAdvising, schedule, courseSlots, ...row } = d; pm.expect(row).to.eql(JSON.parse(pm.collectionVariables.get('scDetRows'))[pm.collectionVariables.get('scDetPendingId')]); });",
+                      "pm.test(\"The student's advising details\", () => pm.expect(d.studentAdvising).to.eql({ major: 'DMET', currentSemester: 3, academicStanding: 'Probation', advisingReason: 'Probation' }));",
+                      "pm.test('The schedule it is about, waiting on the request', () => { pm.expect(d.schedule.academicTerm.label).to.eql(d.academicTerm.label); pm.expect(d.schedule.workflowStatus).to.eql('Change Request Pending'); });",
+                      "pm.test(\"The student's sessions of the course\", () => { pm.expect(d.courseSlots.length).to.be.above(0); d.courseSlots.forEach((s) => { pm.expect(s.type).to.be.oneOf(['Lecture', 'Tutorial', 'Lab']); pm.expect(s.label).to.be.a('string'); }); });",
+                      "pm.test('Lectures first, then tutorials, then labs', () => { const order = ['Lecture', 'Tutorial', 'Lab']; d.courseSlots.forEach((s, i) => i && pm.expect(order.indexOf(s.type)).to.be.at.least(order.indexOf(d.courseSlots[i - 1].type))); });",
+                      "pm.test('Exactly one is the slot she asked to change', () => { const asked = d.courseSlots.filter((s) => s.isRequested); pm.expect(asked.length).to.eql(1); pm.expect(asked[0].slotId).to.eql(d.currentSlot.slotId); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetPendingId}}"
+                  ]
+                },
+                "description": "GET /api/slotChangeRequests/:id. The list row plus studentAdvising, schedule (term, stored status, workflow status) and courseSlots (the student's sessions of this course now; isRequested marks the one the request is about)."
+              }
+            },
+            {
+              "name": "Open an approved request (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('The same row as in the list (req 43)', () => { const { studentAdvising, schedule, courseSlots, ...row } = d; pm.expect(row).to.eql(JSON.parse(pm.collectionVariables.get('scDetRows'))[pm.collectionVariables.get('scDetApprovedId')]); });",
+                      "pm.test('The answer and the replacement slot', () => { pm.expect(d.response.decision).to.eql('Approved'); pm.expect(d.response.replacementSlot.slotId).to.be.a('string'); });",
+                      "pm.test('The old slot is gone from the schedule: nothing is marked requested', () => pm.expect(d.courseSlots.filter((s) => s.isRequested)).to.eql([]));",
+                      "pm.test('The replacement slot is on the schedule now', () => pm.expect(d.courseSlots.map((s) => s.slotId)).to.include(d.response.replacementSlot.slotId));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetApprovedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetApprovedId}}"
+                  ]
+                },
+                "description": "Ahmed Samir's CSEN 703 request (seed): his schedule already holds the replacement tutorial."
+              }
+            },
+            {
+              "name": "Open a withdrawn request (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('The same row as in the list (req 43)', () => { const { studentAdvising, schedule, courseSlots, ...row } = d; pm.expect(row).to.eql(JSON.parse(pm.collectionVariables.get('scDetRows'))[pm.collectionVariables.get('scDetWithdrawnId')]); });",
+                      "pm.test('Withdrawn, nobody answered', () => { pm.expect(d.status).to.eql('Withdrawn'); pm.expect(d.response).to.eql(null); });",
+                      "pm.test('Her schedule is Reopened (seed)', () => { pm.expect(d.schedule.status).to.eql('Reopened'); pm.expect(d.schedule.workflowStatus).to.eql('Reopened'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetWithdrawnId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetWithdrawnId}}"
+                  ]
+                },
+                "description": "Layla Mahmoud's request (seed), Salma Ibrahim's student."
+              }
+            },
+            {
+              "name": "Unknown request -> 404 (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "0123456789abcdef01234567"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Invalid id -> 400 (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "not-an-id"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "\"mine\" is not an id -> 403 (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "mine"
+                  ]
+                },
+                "description": "GET /mine is the student's own list (req 41); it is matched before /:id, so the Coordinator gets 403, not a request called \"mine\"."
+              }
+            },
+            {
+              "name": "Login as an advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{scDetAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed): advisor of Nada Khaled and Ahmed Samir."
+              }
+            },
+            {
+              "name": "Advisor opens his student's request (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('The same row as in the list (req 43)', () => { const { studentAdvising, schedule, courseSlots, ...row } = d; pm.expect(row).to.eql(JSON.parse(pm.collectionVariables.get('scDetRows'))[pm.collectionVariables.get('scDetPendingId')]); });",
+                      "pm.test('Nada Khaled', () => pm.expect(d.student.studentId).to.eql('54-10404'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetPendingId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor: another advisor's student -> 404 (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetWithdrawnId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetWithdrawnId}}"
+                  ]
+                },
+                "description": "Layla Mahmoud is Salma Ibrahim's student: as in the list, her request reads as not found."
+              }
+            },
+            {
+              "name": "Login as another advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{scDetOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Salma Ibrahim (seed): advisor of Layla Mahmoud."
+              }
+            },
+            {
+              "name": "Her advisor opens it (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Layla Mahmoud', () => pm.expect(d.student.studentId).to.eql('53-11010'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetWithdrawnId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetWithdrawnId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not her student -> 404 (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetPendingId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as an advising student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{scPendingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Nada Khaled (seed)."
+              }
+            },
+            {
+              "name": "Advising student -> 403 (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetPendingId}}"
+                  ]
+                },
+                "description": "Even her own request: a student reads her requests with GET /mine (req 41)."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 46)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{scDetPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{scDetPendingId}}"
                   ]
                 },
                 "description": ""
