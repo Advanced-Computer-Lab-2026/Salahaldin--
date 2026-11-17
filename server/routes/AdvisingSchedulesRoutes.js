@@ -44,4 +44,6 @@ router.post("/:studentId/process", authorize("Advisor", "Coordinator"), controll
 router.post("/:studentId/reopen", authorize("Advisor", "Coordinator"), controller.reopenSchedule); // req 82 — Requires a reason; bumps `version`; writes a ScheduleActivityHistory entry.
 router.get("/:studentId/download", authorize("AdvisingStudent"), controller.downloadSchedule); // req 49 — PDF export of the processed schedule.
 
+router.patch("/:studentId/bachelor-project", authorize("Advisor", "Coordinator"), controller.setBachelorProject); // req 60
+
 module.exports = router;
