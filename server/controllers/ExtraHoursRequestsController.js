@@ -111,8 +111,8 @@ async function getRequest(req, res) {
 
 // POST /api/extraHoursRequests/:id/decide — req 87 — Approve confirms eligibility + itemized cost; does NOT activate hours yet.
 async function decideRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const request = await require("../services/ExtraHoursDecisionService").decide(req.user, req.params.id, req.body);
+  res.json({ success: true, data: { request }, error: null });
 }
 
 // The advising schedule stage that waits for the Coordinator's extra-hours decision.

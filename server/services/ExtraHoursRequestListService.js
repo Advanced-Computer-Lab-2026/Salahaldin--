@@ -5,7 +5,7 @@ const Course = require("../models/Course");
 const { readObjectId, readChoice } = require("./RequestReviewService");
 
 async function readRequests(filter) {
-  // TODO: awaiting tasks 83/87 — persist eligibility checks and the approved itemized cost.
+  // Tasks 83/87 persist eligibility checks and the approved itemized cost in the workflow service.
   // Do not recalculate or invent missing approval data while listing requests.
   const requests = await ExtraHoursRequest.find(filter)
     .select("student requestedBy courses eligibilityChecks itemizedCost totalCost coordinatorDecision settlementOption settlementStatus responseNote respondedBy respondedAt createdAt updatedAt")

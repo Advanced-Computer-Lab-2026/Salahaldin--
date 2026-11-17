@@ -32,7 +32,7 @@ async function readRequest(id, viewer) {
   if (viewer.role === "AdvisingStudent" && request.coordinatorDecision !== "Approved") {
     fail(409, "This extra-hours request has not been approved");
   }
-  // TODO: awaiting tasks 83/87 — persist request details and the confirmed itemized cost snapshot.
+  // Tasks 83/87 persist request details and confirmed approval prices in the workflow service.
   // Display approved prices as recorded; do not recompute rates from today's course catalogue.
   if (request.coordinatorDecision === "Approved") validateCost(request);
   return request;
