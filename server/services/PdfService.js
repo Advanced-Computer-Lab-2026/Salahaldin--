@@ -602,5 +602,19 @@ function buildFinancialRecordsPdf(data) {
   });
 }
 
-// TODO: awaiting task 94 — its owner implements receipt/deferred-confirmation builders.
-module.exports = { buildTranscriptPdf, buildSchedulePdf, buildActivityHistoryPdf, buildFinancialRecordsPdf };
+// Req 94: these headings are deliberately distinct; deferral never claims payment occurred.
+function buildExtraHoursReceiptPdf({ kind, requestId, student, settlement }) {
+  const deferred = settlement.method === "Deferred";
+  return renderDocument(kind, { term: "Extra hours", keys: [["STATUS", deferred ? "DEFERRED" : "PAID"]] }, doc => {
+    const subtitle = [student.fullName, student.studentId, "Request " + requestId].filter(Boolean).join(" / ");
+    const y = pageHead(doc, doc.page.margins.top, kind, subtitle);
+    const rows = [
+      { label: deferred ? "Amount due (EGP)" : "Amount paid (EGP)", value: String(settlement.amount) },
+      { label: deferred ? "Installment" : "Payment method", value: deferred ? settlement.installmentLabel : settlement.method },
+      { label: deferred ? "Deferred charge reference" : "Transaction reference", value: deferred ? settlement.deferredChargeReference : settlement.transactionReference },
+      { label: deferred ? "Confirmation date" : "Payment date", value: cairoStamp(settlement.createdAt) },
+    ];
+    table(doc, y, [{ key: "label", header: "Detail", width: 175 }, { key: "value", header: "Recorded value" }], rows, { title: deferred ? "Outstanding charge - no payment received" : "Successful payment" });
+  });
+}
+module.exports = { buildExtraHoursReceiptPdf, buildTranscriptPdf, buildSchedulePdf, buildActivityHistoryPdf, buildFinancialRecordsPdf };

@@ -106,6 +106,10 @@ async function getMyPaymentHistory(req, res) {
 async function getRequest(req, res) {
   const { readRequest } = require("../services/ExtraHoursRequestDetailsService");
   const request = await readRequest(req.params.id, req.user);
+  if (!request.student?._id) throw require("../services/RequestReviewService").httpError(409, "Request references a missing student");
+  request.settlements = await ExtraHoursSettlement.find({ request: request._id, student: request.student._id })
+    .select("method status amount transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt")
+    .sort({ createdAt: -1, _id: -1 }).lean();
   res.json({ success: true, data: { request }, error: null });
 }
 
@@ -218,8 +222,11 @@ async function retryPayment(req, res) {
 
 // GET /api/extraHoursRequests/:id/receipt — req 94 — Paid receipt or deferred-payment confirmation (never mislabel one as the other).
 async function getReceipt(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursReceiptService").receipt(req.user, req.params.id);
+  const pdf = await require("../services/PdfService").buildExtraHoursReceiptPdf(data);
+  res.type("application/pdf");
+  res.attachment("extra-hours-" + (data.settlement.method === "Deferred" ? "confirmation" : "receipt") + "-" + data.requestId + ".pdf");
+  res.send(pdf);
 }
 
 // GET /api/extraHoursRequests/:id/status — req 95 — Decision + settlement status history.
