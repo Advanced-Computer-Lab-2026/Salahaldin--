@@ -159,7 +159,7 @@ async function withdrawRequest(req, res) {
   const { id } = req.params;
   requireObjectId(id, "extra-hours request ID");
   const owner = { _id: id, requestedBy: req.user._id };
-  // TODO: awaiting task 87 — approval/rejection must also update only a still-Pending request.
+  // Approval and withdrawal must share the Pending condition; competing transactions cannot both succeed.
   // One conditional write: never withdraw a decided request or one that has entered settlement.
   let request = null;
   let scheduleStatus = null;
@@ -169,7 +169,8 @@ async function withdrawRequest(req, res) {
       scheduleStatus = null;
       request = await ExtraHoursRequest.findOneAndUpdate(
         { ...owner, coordinatorDecision: "Pending", settlementOption: null, settlementStatus: null },
-        { $set: { coordinatorDecision: "Withdrawn", respondedBy: req.user._id, respondedAt: new Date() } },
+        { $set: { coordinatorDecision: "Withdrawn", respondedBy: req.user._id, respondedAt: new Date() },
+          $push: { events: { action: "Withdrawn", actor: req.user._id, at: new Date(), coordinatorDecision: "Withdrawn" } } },
         { returnDocument: "after", runValidators: true, session }
       ).lean();
       if (request) scheduleStatus = await restoreScheduleStatus(request, session);
@@ -224,8 +225,8 @@ async function getReceipt(req, res) {
 
 // GET /api/extraHoursRequests/:id/status — req 95 — Decision + settlement status history.
 async function getStatusHistory(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursStatusHistoryService").history(req.user, req.params.id);
+  res.json({ success: true, data, error: null });
 }
 
 module.exports = {
