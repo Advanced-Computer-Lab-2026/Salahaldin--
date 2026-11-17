@@ -41,10 +41,17 @@ async function validationIssues(student, term, schedule) {
   if (!(await eligibilityFor(student)).eligible) errors.push("The student is not eligible for the bachelor project");
   errors.push(...await courseProblems(schedule, term));
   if (thisTerm(schedule, term)) {
-    const active = await require("./AdvisingScheduleService").activeExtraHours(student._id);
+    // Only explicit same-term coverage counts for req 60. Shared legacy helpers are unchanged by request.
+    const requests = await require("../models/ExtraHoursRequest").find({ student: student._id, academicTerm: term._id,
+      coordinatorDecision: "Approved", settlementStatus: { $in: ["Paid", "Deferred to Next Installment"] } }).select("courses").lean();
+    const coverage = new Map();
+    for (const request of requests) for (const entry of request.courses) {
+      if (!entry.course || !Number.isFinite(entry.hours) || entry.hours <= 0) throw httpError(409, "Activated project-course coverage is invalid");
+      const key = String(entry.course); coverage.set(key, (coverage.get(key) || 0) + entry.hours);
+    }
     const courses = await Course.find({ _id: { $in: schedule.courses.map(e => e.course) } }).lean();
     for (const course of courses) {
-      if (!Number.isFinite(course.creditHours) || (active.byCourse.get(String(course._id)) || 0) < course.creditHours) {
+      if (!Number.isFinite(course.creditHours) || (coverage.get(String(course._id)) || 0) < course.creditHours) {
         errors.push(`${course.courseCode} must have paid or deferred extra-hours coverage with the bachelor project`);
       }
     }
