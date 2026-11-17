@@ -1,0 +1,85 @@
+{
+  "info": {
+    "_postman_id": "28f038cb-9a42-40d8-a94e-fce775af6da2",
+    "name": "USMS backend requirement 93",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Mutating tests for a designated disposable database only. Set fixture variables and a request in the required starting state: failed gateway settlement. No credentials or fixture writes are embedded."
+  },
+  "item": [
+    {
+      "name": "Login gatewayStudent",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{gatewayStudentEmail}}\",\n  \"password\": \"{{fixturePassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gateway retry explicitly unavailable",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extraHoursRequests/{{requestId}}/retry",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 503',()=>pm.response.to.have.status(503));",
+              "pm.test('Clear dependency error',()=>pm.expect(pm.response.json().error).to.include('not configured'));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000/api"
+    },
+    {
+      "key": "gatewayStudentEmail",
+      "value": ""
+    },
+    {
+      "key": "fixturePassword",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    }
+  ]
+}
