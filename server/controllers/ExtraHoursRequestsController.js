@@ -18,8 +18,8 @@ const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 
 // POST /api/extraHoursRequests — req 83 — Advisor requests extra hours; server enforces probation/34-hour/graduating-within-year rules.
 async function createRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const request = await require("../services/ExtraHoursSubmissionService").submit(req.user, req.body);
+  res.status(201).json({ success: true, data: { request }, error: null });
 }
 
 // GET /api/extraHoursRequests — req 84,85,86 — Coordinator list/search/filter.

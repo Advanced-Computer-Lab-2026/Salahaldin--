@@ -1,0 +1,34 @@
+/** Requirement 83: scoped feature operations. */
+const { Request, Schedule, Term, Course, Offering, User, Settlement, Ledger, Eligibility, Dependencies, Notifications, crypto, httpError, requireObjectId, readDecision, event, transaction, owned, scope, price, approved, unsettled } = require("./ExtraHoursWorkflowCommonService");
+
+async function submit(user, body) {
+  if (user.role !== "Advisor") throw httpError(403, "Only Advisors may submit extra-hours requests");
+  requireObjectId(body?.student, "student ID");
+  if (!Array.isArray(body.courses) || !body.courses.length) throw httpError(400, "courses must be a nonempty array");
+  for (const item of body.courses) {
+    requireObjectId(item?.course, "course ID");
+    if (!Number.isFinite(item.hours) || item.hours <= 0) throw httpError(400, "Requested hours must be positive numbers");
+  }
+  const Advising = require("./AdvisingScheduleService");
+  const student = await Advising.readStudent(body.student);
+  Advising.assertCanEdit(user, student);
+  const selected = await Advising.readSelectedDraft(student, body.academicTermId);
+  const result = await transaction(async session => {
+    const schedule = await Schedule.findOne({ _id: selected.schedule._id, status: { $in: ["Draft", "Reopened"] } }).session(session);
+    if (!schedule) throw httpError(409, "Draft changed; reload before submitting");
+    const currentStudent = await User.findById(student._id).session(session).lean();
+    Advising.assertCanEdit(user, currentStudent);
+    const calculated = await Eligibility.evaluate({ studentId: student._id, schedule, term: selected.term, courses: body.courses, session });
+    const request = new Request({ student: student._id, requestedBy: user._id, academicTerm: selected.term._id,
+      schedule: schedule._id, scheduleStatusBefore: schedule.status, courses: calculated.courses,
+      itemizedCost: calculated.itemizedCost, totalCost: calculated.totalCost, eligibilityChecks: calculated.eligibilityChecks });
+    request.events.push(event("Submitted", user, request));
+    await request.save({ session });
+    schedule.status = "Pending Approval"; await schedule.save({ session });
+    return request;
+  });
+  await Notifications.notifyExtraHoursActionRequired(student.fullName);
+  return result;
+}
+
+module.exports = { submit };

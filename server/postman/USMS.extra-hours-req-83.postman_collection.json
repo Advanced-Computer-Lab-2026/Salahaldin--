@@ -1,0 +1,121 @@
+{
+  "info": {
+    "_postman_id": "517c87f1-bd75-4371-b483-78a906556f44",
+    "name": "USMS backend requirement 83",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Mutating tests for a designated disposable database only. Set fixture variables and a request in the required starting state: editable draft. No credentials or fixture writes are embedded."
+  },
+  "item": [
+    {
+      "name": "Login advisor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{fixturePassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit new course",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extraHoursRequests",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"student\": \"{{walletStudentId}}\",\n  \"academicTermId\": \"{{termId}}\",\n  \"courses\": [\n    {\n      \"course\": \"{{extraCourseId}}\",\n      \"hours\": 2\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+              "pm.test('Request pending and priced',()=>{const r=pm.response.json().data.request;pm.expect(r.coordinatorDecision).to.eql('Pending');pm.expect(r.totalCost).to.eql(1600);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate live request",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extraHoursRequests",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"student\": \"{{walletStudentId}}\",\n  \"academicTermId\": \"{{termId}}\",\n  \"courses\": [\n    {\n      \"course\": \"{{extraCourseId}}\",\n      \"hours\": 2\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409',()=>pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000/api"
+    },
+    {
+      "key": "advisorEmail",
+      "value": ""
+    },
+    {
+      "key": "fixturePassword",
+      "value": ""
+    },
+    {
+      "key": "walletStudentId",
+      "value": ""
+    },
+    {
+      "key": "termId",
+      "value": ""
+    },
+    {
+      "key": "extraCourseId",
+      "value": ""
+    }
+  ]
+}
