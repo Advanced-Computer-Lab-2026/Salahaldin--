@@ -76,7 +76,7 @@ async function reverseRecord(req, res) {
 // GET /api/extraHoursRequests/mine/history — req 97 — Student's own payment/deferred-charge history.
 async function getMyPaymentHistory(req, res) {
   // The authenticated student is the only selector; query parameters cannot select another owner.
-  // TODO: awaiting tasks 91/92/93 — persist each payment attempt or deferred charge separately.
+  // Tasks 91/92 persist wallet/deferred records; gateway attempt creation remains disabled pending configuration.
   // TODO: awaiting task 102 — retain reversed settlements and their reversal timestamp.
   const settlements = await ExtraHoursSettlement.find({ student: req.user._id })
     .select("request method amount status transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt")
@@ -200,14 +200,15 @@ async function choosePaymentPath(req, res) {
 
 // POST /api/extraHoursRequests/:id/pay — req 91 — Wallet or gateway (sandbox) — activate hours only after success.
 async function payNow(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  if (!["Wallet", "Gateway"].includes(req.body?.method)) throw require("../services/RequestReviewService").httpError(400, "method must be Wallet or Gateway");
+  const data = await require("../services/ExtraHoursSettlementService").settle(req.user, req.params.id, req.body.method);
+  res.json({ success: true, data, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/defer — req 92 — Create a deferred charge; activates hours immediately.
 async function deferToInstallment(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursSettlementService").settle(req.user, req.params.id, "Deferred");
+  res.json({ success: true, data, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/retry — req 93 — Retry a failed/cancelled gateway attempt — creates a new ExtraHoursSettlement row.
