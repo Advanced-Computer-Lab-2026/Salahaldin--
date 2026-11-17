@@ -19,6 +19,13 @@ const extraHoursRequestSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: "User", required: true },
     requestedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    // Req 83/91/92: explicit scope prevents activating hours on another term's schedule.
+    academicTerm: { type: Schema.Types.ObjectId, ref: "AcademicTerm" },
+    schedule: { type: Schema.Types.ObjectId, ref: "AdvisingStudentSchedule" },
+    // Req 95: append-only transitions; old documents have no invented history.
+    events: [{ _id: false, action: String, actor: { type: Schema.Types.ObjectId, ref: "User" },
+      at: { type: Date, default: Date.now }, coordinatorDecision: String, settlementStatus: String,
+      settlementOption: String, note: String }],
     courses: [
       {
         course: { type: Schema.Types.ObjectId, ref: "Course" },
