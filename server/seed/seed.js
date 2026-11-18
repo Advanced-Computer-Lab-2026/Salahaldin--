@@ -14,12 +14,13 @@
  *   - Staff: 1 Administrator, 1 Coordinator, 8 Advisors (5 active in the
  *     advising system, 2 never added for req 11, 1 removed for req 12 whose
  *     past actions stay in the activity history).
- *   - 15 Advising Students (the Evaluation DB tab), one in EACH advising
+ *   - 17 Advising Students (the Evaluation DB tab), one in EACH advising
  *     workflow status (req 6), with transcripts, failed/unattended courses,
  *     probation cases, one deactivated account and one with no advisor yet,
  *     plus Tamer Hossam (S11), eligible for an exit exam (req 108), and Malek Hosny (S12, semester 9) and
  *     Rania Sobhy (S13, semester 7), both eligible for the bachelor project with an editable draft (req 60),
- *     and Ola Fahmy (S14) and Sherif Nagy (S15), semester 9 with a 24-hour draft, for extra hours (req 83).
+ *     Ola Fahmy (S14) and Sherif Nagy (S15), semester 9 with a 24-hour draft, for extra hours (req 83), and
+ *     Hazem Lotfy (S16) and Mai Ezzat (S17), whose extra-hours requests wait for the Coordinator (req 87).
  *   - 18 Normal Students: 17 placed in standard schedule groups (one of them
  *     deactivated) and one with no group yet.
  *   - Two accounts with REAL inboxes, for the emails of req 2 (password-reset OTP) and req 11/13
@@ -319,6 +320,13 @@ const ADVISING = [
   //    allowed up to 34 h, but CSEN 914 + DMET 911 + DMET 912 (36 h) is refused.
   { key: "S14", studentId: "50-11414", fullName: "Ola Fahmy", major: "CS", sem: 9, gpa: 2.8, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Draft" },
   { key: "S15", studentId: "50-11515", fullName: "Sherif Nagy", major: "CS", sem: 9, gpa: 2.5, standing: "Good Academic Standing", reason: "Transfer", advisor: "A5", active: true, fails: {}, status: "Draft" },
+  // req 87: the Coordinator's decision. Each already has a Pending extra-hours request for PHYSP 301 (2 h, unattended
+  // before, EGP 2,000) that passed req 83's checks: semester 9, a 24-hour draft (allowance 24, so 26 h is within +3).
+  // Their schedules wait at Pending Approval. Salma Ibrahim's students.
+  //  - Hazem Lotfy: still eligible, so the request can be approved (it then waits for him to pay or defer).
+  //  - Mai Ezzat: went on probation after the request (GPA 3.75), so approving it is refused; it can be rejected.
+  { key: "S16", studentId: "50-11616", fullName: "Hazem Lotfy", major: "CS", sem: 9, gpa: 2.9, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Pending Approval" },
+  { key: "S17", studentId: "50-11717", fullName: "Mai Ezzat", major: "CS", sem: 9, gpa: 3.75, standing: "Probation", reason: "Probation", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Pending Approval" },
 ];
 
 const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
@@ -688,6 +696,9 @@ const ADVISING_SCHEDULES = {
   // req 83: 24 h each, exactly the semester-9 allowance.
   S14: { status: "Draft", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
   S15: { status: "Draft", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  // req 87: the same 24 h, waiting for the Coordinator's decision on their extra-hours request.
+  S16: { status: "Pending Approval", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  S17: { status: "Pending Approval", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
 };
 
 const advisingSchedules = {};
@@ -809,6 +820,12 @@ const wallet = (student, type, amount, relatedSettlement, date) => {
   student.walletBalance += type === "Credit" ? amount : -amount;
   walletTx.push({ _id: oid(), student: student._id, type, amount, relatedSettlement, balanceAfter: student.walletBalance, date, createdAt: date, updatedAt: date });
 };
+
+// S16, S17 — req 87: Pending, made through req 83 from their Draft (so Rejected puts it back to Draft).
+const pendingPhysp = [["PHYSP 301", "Repeated"]];
+for (const key of ["S16", "S17"]) {
+  extra({ student: S[key]._id, requestedBy: A.A5._id, courses: asked(pendingPhysp), eligibilityChecks: checks(24, 26, false), itemizedCost: itemize(pendingPhysp), totalCost: total(pendingPhysp), coordinatorDecision: "Pending", scheduleStatusBefore: "Draft", createdAt: at("2026-09-27T12:00:00Z") });
+}
 
 // S5 — Pending Coordinator decision (schedule "Pending Approval").
 // scheduleStatusBefore: his schedule was Ready for Student Review when Mona asked; withdrawing the request (req 96) puts it back.
