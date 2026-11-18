@@ -1,5 +1,6 @@
-/** Requirement 83: scoped feature operations. */
-const { Request, Schedule, Term, Course, Offering, User, Settlement, Ledger, Eligibility, Dependencies, Notifications, crypto, httpError, requireObjectId, readDecision, event, transaction, owned, scope, price, approved, unsettled } = require("./ExtraHoursWorkflowCommonService");
+/** Requirement 83: an Advisor requests extra credit hours for an advising student. */
+const { Request, Schedule, User, Eligibility, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
+const { allowanceFor } = require("./CreditHoursService");
 
 async function submit(user, body) {
   if (user.role !== "Advisor") throw httpError(403, "Only Advisors may submit extra-hours requests");
@@ -12,6 +13,8 @@ async function submit(user, body) {
   const Advising = require("./AdvisingScheduleService");
   const student = await Advising.readStudent(body.student);
   Advising.assertCanEdit(user, student);
+  // Probation first: it rules the student out whatever their draft holds (evaluate checks it again in the transaction).
+  if (allowanceFor(student).onProbation) throw httpError(409, "Probation students cannot receive extra hours");
   const selected = await Advising.readSelectedDraft(student, body.academicTermId);
   const result = await transaction(async session => {
     const schedule = await Schedule.findOne({ _id: selected.schedule._id, status: { $in: ["Draft", "Reopened"] } }).session(session);
@@ -22,7 +25,6 @@ async function submit(user, body) {
     const request = new Request({ student: student._id, requestedBy: user._id, academicTerm: selected.term._id,
       schedule: schedule._id, scheduleStatusBefore: schedule.status, courses: calculated.courses,
       itemizedCost: calculated.itemizedCost, totalCost: calculated.totalCost, eligibilityChecks: calculated.eligibilityChecks });
-    request.events.push(event("Submitted", user, request));
     await request.save({ session });
     schedule.status = "Pending Approval"; await schedule.save({ session });
     return request;

@@ -1180,6 +1180,70 @@
     {
       "key": "bpElectiveId",
       "value": ""
+    },
+    {
+      "key": "eh83AdvisorEmail",
+      "value": "salma.ibrahim.test@guc.edu.eg"
+    },
+    {
+      "key": "eh83OtherAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "eh83ActiveAdvisorEmail",
+      "value": "tarek.adel.test@guc.edu.eg"
+    },
+    {
+      "key": "eh83OlaId",
+      "value": ""
+    },
+    {
+      "key": "eh83SherifId",
+      "value": ""
+    },
+    {
+      "key": "eh83MalekId",
+      "value": ""
+    },
+    {
+      "key": "eh83NadaId",
+      "value": ""
+    },
+    {
+      "key": "eh83Physp301",
+      "value": ""
+    },
+    {
+      "key": "eh83Csen914",
+      "value": ""
+    },
+    {
+      "key": "eh83Dmet911",
+      "value": ""
+    },
+    {
+      "key": "eh83Dmet912",
+      "value": ""
+    },
+    {
+      "key": "eh83Csen102",
+      "value": ""
+    },
+    {
+      "key": "eh83Csen901",
+      "value": ""
+    },
+    {
+      "key": "eh83OlaRequestId",
+      "value": ""
+    },
+    {
+      "key": "eh83SherifRequestId",
+      "value": ""
+    },
+    {
+      "key": "eh83MalekRequestId",
+      "value": ""
     }
   ],
   "item": [
@@ -30061,6 +30125,1261 @@
     {
       "name": "extraHoursRequests",
       "item": [
+        {
+          "name": "Req 83 - request extra hours",
+          "description": "Advisor only (their own students). POST /api/extraHoursRequests { student, academicTermId?, courses: [{ course, hours }] }. Probation students get none (409). Each course is taken whole (hours = its credit hours), not passed before, offered this term to the student, prerequisites passed, not already in the draft. Total hours never above 34; a student not graduating within a year may go at most 3 h above the allowance, one graduating within a year (Accepted plan) up to 34. Cost: EGP 1,000 per hour of a course attempted before, EGP 800 per hour of a new one. The request keeps its term, draft, cost and checks; the draft becomes Pending Approval and the Coordinator is notified. Runs on the seed (Ola Fahmy, Sherif Nagy, Malek Hosny, Nada Khaled) and withdraws its requests at the end (req 96), so it can run again.",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Only to look up the students and courses."
+              }
+            },
+            {
+              "name": "Find Ola Fahmy (not graduating)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '50-11414');",
+                      "pm.test('Found 50-11414', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('eh83OlaId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=50-11414",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-11414"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find Sherif Nagy (graduating within a year)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '50-11515');",
+                      "pm.test('Found 50-11515', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('eh83SherifId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=50-11515",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-11515"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find Malek Hosny (has deferred extra hours)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '50-11212');",
+                      "pm.test('Found 50-11212', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('eh83MalekId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=50-11212",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-11212"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find Nada Khaled (probation)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '54-10404');",
+                      "pm.test('Found 54-10404', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('eh83NadaId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=54-10404",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "54-10404"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find the courses",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const all = pm.response.json().data;",
+                      "const keys = { eh83Physp301: 'PHYSP 301', eh83Csen914: 'CSEN 914', eh83Dmet911: 'DMET 911', eh83Dmet912: 'DMET 912', eh83Csen102: 'CSEN 102', eh83Csen901: 'CSEN 901' };",
+                      "for (const [key, codeName] of Object.entries(keys)) { const found = all.find((x) => x.courseCode === codeName); pm.test(`${codeName} is in the catalogue`, () => pm.expect(found).to.be.an('object')); pm.collectionVariables.set(key, found._id); }"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Coordinator cannot request -> 403 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Physp301}}\", \"hours\": 2 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "Only an Advisor requests extra hours."
+              }
+            },
+            {
+              "name": "Login as Nada Khaled's advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eh83OtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed)."
+              }
+            },
+            {
+              "name": "Probation student -> 409 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"Probation students cannot receive extra hours\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83NadaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen914}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "Nada Khaled is on probation: refused before anything else, even without a draft."
+              }
+            },
+            {
+              "name": "Not his student -> 403 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Physp301}}\", \"hours\": 2 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "Ola Fahmy is Salma Ibrahim's student."
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eh83AdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Salma Ibrahim (seed): advisor of Ola Fahmy and Sherif Nagy, both semester 9 (allowance 24 h, so +3 is 27 h) with a 24-hour Draft."
+              }
+            },
+            {
+              "name": "No student -> 400 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": null,\n  \"courses\": [\n    { \"course\": \"{{eh83Physp301}}\", \"hours\": 2 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "No courses -> 400 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"nonempty\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Hours not the course's credit hours -> 400 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"credit hours\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen914}}\", \"hours\": 3 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "CSEN 914 is 4 credit hours: a course is taken whole."
+              }
+            },
+            {
+              "name": "A passed course -> 409 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"passed course\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen102}}\", \"hours\": 6 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "A course already in the draft -> 409 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already in the draft\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen901}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not graduating: more than 3 h above the allowance -> 409 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"More than three extra hours\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen914}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "24 h + 4 h = 28 h, one over 24 + 3, and Ola Fahmy is not graduating within a year."
+              }
+            },
+            {
+              "name": "Not graduating: within 3 h above the allowance (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const r = pm.response.json().data.request;",
+                      "pm.test('Pending, sent by her advisor', () => pm.expect(r.coordinatorDecision).to.eql('Pending'));",
+                      "pm.test('Repeated course: EGP 1,000 per hour', () => { pm.expect(r.courses[0].costType).to.eql('Repeated'); pm.expect(r.itemizedCost[0]).to.include({ hours: 2, ratePerHour: 1000, subtotal: 2000 }); pm.expect(r.totalCost).to.eql(2000); });",
+                      "pm.test('For this term and draft', () => { pm.expect(r.academicTerm).to.be.a('string'); pm.expect(r.schedule).to.be.a('string'); });",
+                      "pm.test('Eligibility checks saved', () => pm.expect(r.eligibilityChecks.map((x) => x.rule)).to.include('Not on probation'));",
+                      "pm.collectionVariables.set('eh83OlaRequestId', r._id || r.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Physp301}}\", \"hours\": 2 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "24 h + 2 h = 26 h, within 24 + 3. PHYSP 301 was unattended before, so it is a repeated course. Her schedule becomes Pending Approval."
+              }
+            },
+            {
+              "name": "Her draft now waits for the Coordinator -> 404 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"No draft schedule\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen914}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "While the request is Pending Approval her draft cannot be changed or get another request."
+              }
+            },
+            {
+              "name": "Graduating: over 34 h -> 409 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"cannot exceed 34\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83SherifId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen914}}\", \"hours\": 4 },\n    { \"course\": \"{{eh83Dmet911}}\", \"hours\": 4 },\n    { \"course\": \"{{eh83Dmet912}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "24 h + 12 h = 36 h: even a student graduating within a year stops at 34."
+              }
+            },
+            {
+              "name": "Graduating: above +3, up to 34 h (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const r = pm.response.json().data.request;",
+                      "pm.test('New course: EGP 800 per hour', () => { pm.expect(r.courses[0].costType).to.eql('New'); pm.expect(r.itemizedCost[0]).to.include({ hours: 4, ratePerHour: 800, subtotal: 3200 }); pm.expect(r.totalCost).to.eql(3200); });",
+                      "pm.test('Allowed because he graduates within a year', () => pm.expect(r.eligibilityChecks.find((x) => x.rule === 'Extra-hours allowance').detail).to.include('graduation plan'));",
+                      "pm.collectionVariables.set('eh83SherifRequestId', r._id || r.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83SherifId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen914}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "24 h + 4 h = 28 h, above 24 + 3 but within 34: Sherif Nagy's Accepted graduation plan finishes in Spring 2027."
+              }
+            },
+            {
+              "name": "Login as coordinator again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "The Coordinator was notified (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const fresh = pm.response.json().data.filter((n) => n.type === 'ExtraHoursActionRequired' && Date.now() - Date.parse(n.createdAt) < 10 * 60 * 1000).map((n) => n.message).join(' | ');",
+                      "pm.test('About Ola Fahmy and Sherif Nagy', () => { pm.expect(fresh).to.include('Ola Fahmy'); pm.expect(fresh).to.include('Sherif Nagy'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as Malek Hosny's advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eh83ActiveAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Tarek Adel (seed). Malek Hosny already has deferred extra hours for CSEN 901 (seed)."
+              }
+            },
+            {
+              "name": "A student with extra hours already active can ask for more (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const r = pm.response.json().data.request;",
+                      "pm.test('Pending', () => pm.expect(r.coordinatorDecision).to.eql('Pending'));",
+                      "pm.collectionVariables.set('eh83MalekRequestId', r._id || r.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83MalekId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen914}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "His earlier request has its term, so it is not mistaken for an unscoped legacy one. 8 h + 4 h = 12 h."
+              }
+            },
+            {
+              "name": "Clean-up: withdraw Malek Hosny's request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Withdrawn, the draft is back to Draft', () => { const d = pm.response.json().data; pm.expect(d.request.coordinatorDecision).to.eql('Withdrawn'); pm.expect(d.scheduleStatus).to.eql('Draft'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh83MalekRequestId}}/withdraw",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh83MalekRequestId}}",
+                    "withdraw"
+                  ]
+                },
+                "description": "Clean-up with req 96, so the folder can run again."
+              }
+            },
+            {
+              "name": "Login as advisor again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eh83AdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Clean-up: withdraw Ola Fahmy's request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Withdrawn, the draft is back to Draft', () => { const d = pm.response.json().data; pm.expect(d.request.coordinatorDecision).to.eql('Withdrawn'); pm.expect(d.scheduleStatus).to.eql('Draft'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh83OlaRequestId}}/withdraw",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh83OlaRequestId}}",
+                    "withdraw"
+                  ]
+                },
+                "description": "Clean-up with req 96, so the folder can run again."
+              }
+            },
+            {
+              "name": "Clean-up: withdraw Sherif Nagy's request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Withdrawn, the draft is back to Draft', () => { const d = pm.response.json().data; pm.expect(d.request.coordinatorDecision).to.eql('Withdrawn'); pm.expect(d.scheduleStatus).to.eql('Draft'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh83SherifRequestId}}/withdraw",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh83SherifRequestId}}",
+                    "withdraw"
+                  ]
+                },
+                "description": "Clean-up with req 96, so the folder can run again."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83OlaId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Physp301}}\", \"hours\": 2 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
         {
           "name": "Req 84 - extra-hours list",
           "description": "Req 84: GET /extraHoursRequests returns {requests:[...]} with student/advisor/course details, stored eligibility/cost snapshots, decisions, settlement fields and timestamps. Coordinator sees all; an Advisor sees only the requests they sent. Newest createdAt then descending _id. Missing optional approval/settlement values are null. Read-only. Runs on the seed: the Coordinator step saves the requests of ehAdvisorEmail for the Advisor step, so nothing has to be filled in by hand.",
