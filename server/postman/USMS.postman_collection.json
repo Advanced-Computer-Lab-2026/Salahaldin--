@@ -1242,6 +1242,10 @@
       "value": ""
     },
     {
+      "key": "eh83Csen903",
+      "value": ""
+    },
+    {
       "key": "eh83MalekRequestId",
       "value": ""
     }
@@ -30127,7 +30131,7 @@
       "item": [
         {
           "name": "Req 83 - request extra hours",
-          "description": "Advisor only (their own students). POST /api/extraHoursRequests { student, academicTermId?, courses: [{ course, hours }] }. Probation students get none (409). Each course is taken whole (hours = its credit hours), not passed before, offered this term to the student, prerequisites passed, not already in the draft. Total hours never above 34; a student not graduating within a year may go at most 3 h above the allowance, one graduating within a year (Accepted plan) up to 34. Cost: EGP 1,000 per hour of a course attempted before, EGP 800 per hour of a new one. The request keeps its term, draft, cost and checks; the draft becomes Pending Approval and the Coordinator is notified. Runs on the seed (Ola Fahmy, Sherif Nagy, Malek Hosny, Nada Khaled) and withdraws its requests at the end (req 96), so it can run again.",
+          "description": "Advisor only (their own students). POST /api/extraHoursRequests { student, academicTermId?, courses: [{ course, hours }] }. Probation students get none (409). Each course is taken whole (hours = its credit hours), not passed before, offered this term to the student, prerequisites passed, not already in the draft. Extra hours are hours above the allowance: a course that still fits in what is left of it is refused (409, add it to the draft directly) unless the bachelor project is taken this term. Total hours never above 34; a student not graduating within a year may go at most 3 h above the allowance, one graduating within a year (Accepted plan) up to 34. Cost: EGP 1,000 per hour of a course attempted before, EGP 800 per hour of a new one. The request keeps its term, draft, cost and checks; the draft becomes Pending Approval and the Coordinator is notified. Runs on the seed (Ola Fahmy, Sherif Nagy, Malek Hosny, Nada Khaled) and withdraws its requests at the end (req 96), so it can run again.",
           "item": [
             {
               "name": "Login as coordinator",
@@ -30338,7 +30342,7 @@
                     "exec": [
                       "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                       "const all = pm.response.json().data;",
-                      "const keys = { eh83Physp301: 'PHYSP 301', eh83Csen914: 'CSEN 914', eh83Dmet911: 'DMET 911', eh83Dmet912: 'DMET 912', eh83Csen102: 'CSEN 102', eh83Csen901: 'CSEN 901' };",
+                      "const keys = { eh83Physp301: 'PHYSP 301', eh83Csen914: 'CSEN 914', eh83Dmet911: 'DMET 911', eh83Dmet912: 'DMET 912', eh83Csen102: 'CSEN 102', eh83Csen901: 'CSEN 901', eh83Csen903: 'CSEN 903' };",
                       "for (const [key, codeName] of Object.entries(keys)) { const found = all.find((x) => x.courseCode === codeName); pm.test(`${codeName} is in the catalogue`, () => pm.expect(found).to.be.an('object')); pm.collectionVariables.set(key, found._id); }"
                     ]
                   }
@@ -31123,21 +31127,20 @@
                     "login"
                   ]
                 },
-                "description": "Tarek Adel (seed). Malek Hosny already has deferred extra hours for CSEN 901 (seed)."
+                "description": "Tarek Adel (seed). Malek Hosny already has deferred extra hours for CSEN 901 (seed), made in Winter 2026."
               }
             },
             {
-              "name": "A student with extra hours already active can ask for more (req 83)",
+              "name": "A course that fits in the allowance is not extra hours -> 409 (req 83)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                      "const r = pm.response.json().data.request;",
-                      "pm.test('Pending', () => pm.expect(r.coordinatorDecision).to.eql('Pending'));",
-                      "pm.collectionVariables.set('eh83MalekRequestId', r._id || r.id);"
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test(\"Says it fits within the remaining allowance (16 of 24 hours left)\", () => pm.expect(pm.response.json().error).to.include(\"CSEN 914 fits within the student's remaining allowance (16 of 24 hours left)\"));",
+                      "pm.test('Not refused as an unscoped legacy request', () => pm.expect(pm.response.json().error).to.not.include('legacy'));"
                     ]
                   }
                 }
@@ -31168,7 +31171,97 @@
                     "extraHoursRequests"
                   ]
                 },
-                "description": "His earlier request has its term, so it is not mistaken for an unscoped legacy one. 8 h + 4 h = 12 h."
+                "description": "Malek Hosny: 8 h in his draft, allowance 24, so CSEN 914 (4 h) fits and is added to the draft for free. Refused for that reason, not as an 'active legacy request': his seeded deferred extra hours have their term."
+              }
+            },
+            {
+              "name": "Setup: add the bachelor project to Malek's Winter draft (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Project in Winter', () => pm.expect(pm.response.json().data.bachelorProject).to.include({ included: true, season: 'Winter' }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": true,\n  \"season\": \"Winter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{eh83MalekId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{eh83MalekId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "With the project this term, a course in the draft is extra hours (req 83)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const r = pm.response.json().data.request;",
+                      "pm.test('CSEN 903: new course, EGP 800 per hour', () => { pm.expect(r.courses[0].costType).to.eql('New'); pm.expect(r.totalCost).to.eql(3200); });",
+                      "pm.collectionVariables.set('eh83MalekRequestId', r._id || r.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"{{eh83MalekId}}\",\n  \"courses\": [\n    { \"course\": \"{{eh83Csen903}}\", \"hours\": 4 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "Courses taken with the bachelor project count as extra hours (req 60), so CSEN 903, already in his draft and within his allowance, is still requested and paid for."
               }
             },
             {
@@ -31199,7 +31292,52 @@
                     "withdraw"
                   ]
                 },
-                "description": "Clean-up with req 96, so the folder can run again."
+                "description": "Clean-up with req 96. His seeded deferred request is settled, so it no longer holds the draft."
+              }
+            },
+            {
+              "name": "Clean-up: remove the bachelor project",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Project removed', () => pm.expect(pm.response.json().data.bachelorProject.included).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{eh83MalekId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{eh83MalekId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
               }
             },
             {

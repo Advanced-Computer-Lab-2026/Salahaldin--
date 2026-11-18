@@ -74,6 +74,17 @@ async function evaluate({ studentId, schedule, term, courses, session, excluding
     ...(excludingRequestId ? { _id: { $ne: excludingRequestId } } : {}),
   }).session(session);
   if (pending) throw httpError(409, "Another live extra-hours request must be settled or withdrawn first");
+  // Extra hours are the hours above the allowance: a course that still fits in what is left of it is added to the
+  // draft directly, free (the request form only offers courses that don't fit). With the bachelor project taken in
+  // this term every course taken with it is extra hours (req 60), so this does not apply then.
+  if (!project) {
+    const remaining = Math.max(allowance.allowedHours - selectedHours, 0);
+    const fits = normalized.filter(c => c.hours <= remaining).map(c => byId.get(String(c.course)).courseCode);
+    if (fits.length) {
+      const one = fits.length === 1;
+      throw httpError(409, `${fits.join(", ")} ${one ? "fits" : "fit"} within the student's remaining allowance (${remaining} of ${allowance.allowedHours} hours left): add ${one ? "it" : "them"} to the draft directly. Extra hours are only for hours above the allowance.`);
+    }
+  }
   const added = normalized.filter(c => !schedule.courses.some(e => String(e.course) === String(c.course))).reduce((n,c) => n+c.hours,0);
   const totalHours = selectedHours + added;
   if (totalHours > 34) throw httpError(409, "Total credit hours cannot exceed 34");
