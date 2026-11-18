@@ -14,10 +14,12 @@
  *   - Staff: 1 Administrator, 1 Coordinator, 8 Advisors (5 active in the
  *     advising system, 2 never added for req 11, 1 removed for req 12 whose
  *     past actions stay in the activity history).
- *   - 11 Advising Students (the Evaluation DB tab), one in EACH advising
+ *   - 15 Advising Students (the Evaluation DB tab), one in EACH advising
  *     workflow status (req 6), with transcripts, failed/unattended courses,
  *     probation cases, one deactivated account and one with no advisor yet,
- *     plus Tamer Hossam (S11), eligible for an exit exam (req 108).
+ *     plus Tamer Hossam (S11), eligible for an exit exam (req 108), and Malek Hosny (S12, semester 9) and
+ *     Rania Sobhy (S13, semester 7), both eligible for the bachelor project with an editable draft (req 60),
+ *     and Ola Fahmy (S14) and Sherif Nagy (S15), semester 9 with a 24-hour draft, for extra hours (req 83).
  *   - 18 Normal Students: 17 placed in standard schedule groups (one of them
  *     deactivated) and one with no group yet.
  *   - Two accounts with REAL inboxes, for the emails of req 2 (password-reset OTP) and req 11/13
@@ -301,6 +303,22 @@ const ADVISING = [
   // failed course: CSEN 603 (Spring only, no prerequisites, so failing it blocks nothing else). No exit-exam request
   // and no schedule yet, so Karim can request one from the student's Exit exam tab.
   { key: "S11", studentId: "50-11111", fullName: "Tamer Hossam", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Transfer", advisor: "A2", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
+  // req 60: the bachelor project. Both are eligible (req 59: every course of semesters 1-6 and every English course
+  // passed) and have an editable Winter 2026 Draft of two core courses, so the project fits the limits (at most four
+  // courses with it: two core, two humanities). Tarek Adel's students (Nour Hassan must keep no extra-hours requests, req 84).
+  //  - Malek Hosny, semester 9: the project can be added in Winter (semester 9). His CSEN 901 is covered by deferred
+  //    extra hours and CSEN 903 is not, so with the project the validation asks for extra hours for CSEN 903 only.
+  //  - Rania Sobhy, semester 7: Winter would be semester 7, so the project is refused there; Spring (semester 8) is fine.
+  { key: "S12", studentId: "50-11212", fullName: "Malek Hosny", major: "CS", sem: 9, gpa: 3.0, standing: "Good Academic Standing", reason: "Transfer", advisor: "A4", active: true, fails: {}, status: "Draft" },
+  { key: "S13", studentId: "52-11313", fullName: "Rania Sobhy", major: "CS", sem: 7, gpa: 3.3, standing: "Good Academic Standing", reason: "Transfer", advisor: "A4", active: true, fails: {}, status: "Draft" },
+  // req 83: extra hours. Both are in semester 9 (allowance 24 h, so "+3" is 27 h) with an editable Winter 2026 Draft
+  // of exactly 24 h and no extra hours yet. Salma Ibrahim's students.
+  //  - Ola Fahmy is NOT graduating within a year: PHYSP 301 (2 h, unattended before, so EGP 1,000/h) fits within +3;
+  //    CSEN 914 (4 h, new, EGP 800/h) would go 1 h past +3 and is refused.
+  //  - Sherif Nagy IS graduating within a year (an Accepted graduation plan finishing in Spring 2027): CSEN 914 is
+  //    allowed up to 34 h, but CSEN 914 + DMET 911 + DMET 912 (36 h) is refused.
+  { key: "S14", studentId: "50-11414", fullName: "Ola Fahmy", major: "CS", sem: 9, gpa: 2.8, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Draft" },
+  { key: "S15", studentId: "50-11515", fullName: "Sherif Nagy", major: "CS", sem: 9, gpa: 2.5, standing: "Good Academic Standing", reason: "Transfer", advisor: "A5", active: true, fails: {}, status: "Draft" },
 ];
 
 const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
@@ -664,6 +682,12 @@ const ADVISING_SCHEDULES = {
   S8: { status: "Ready to Process", readyForReviewAt: "2026-09-20T10:00:00Z", courses: [["CSEN 701", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 914", false], ["DMET 911", false]] },
   S9: { status: "Processed", readyForReviewAt: "2026-09-20T10:00:00Z", processedAt: "2026-09-24T13:00:00Z", courses: [["DMET 901", false], ["DMET 904", false], ["DMET 902", false], ["DMET 912", false], ["DMET 913", false], ["CSEN 913", false]] },
   S10: { status: "Reopened", version: 1, readyForReviewAt: "2026-09-16T10:00:00Z", processedAt: "2026-09-20T12:00:00Z", courses: [["MATH 301", false], ["PHYST 301", false], ["PHYSP 301", false], ["ELCT 301", false], ["CSEN 301", false], ["DE 202", true], ["RPW 401", false]] },
+  // req 60: two core courses each, so the bachelor project fits; no project yet (the Advisor adds it).
+  S12: { status: "Draft", courses: [["CSEN 901", false], ["CSEN 903", false]] },
+  S13: { status: "Draft", courses: [["CSEN 701", false], ["CSEN 703", false]] },
+  // req 83: 24 h each, exactly the semester-9 allowance.
+  S14: { status: "Draft", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  S15: { status: "Draft", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
 };
 
 const advisingSchedules = {};
@@ -766,8 +790,13 @@ const checks = (allowance, totalHours, graduating) => [
 const extraRequests = [];
 const settlements = [];
 const walletTx = [];
+// req 83: a request belongs to the term it was made in (the latest term that had started by then) and, in
+// Winter 2026, to the student's draft schedule of that term, as requests made through POST /api/extraHoursRequests.
+const termOn = (date) => Object.values(TERMS).filter((t) => t.termStart <= date).sort((a, b) => b.termStart - a.termStart)[0];
 const extra = (fields) => {
-  const r = { _id: oid(), updatedAt: fields.respondedAt || fields.createdAt, ...fields };
+  const academicTerm = termOn(fields.createdAt);
+  const schedule = Object.values(advisingSchedules).find((sc) => sc.student.equals(fields.student) && sc.academicTerm.equals(academicTerm._id));
+  const r = { _id: oid(), updatedAt: fields.respondedAt || fields.createdAt, academicTerm: academicTerm._id, ...(schedule ? { schedule: schedule._id } : {}), ...fields };
   extraRequests.push(r);
   return r;
 };
@@ -799,6 +828,11 @@ const s7Items = [["CSEN 913", "New"]];
 const s7 = extra({ student: S.S7._id, requestedBy: A.A4._id, courses: asked(s7Items), eligibilityChecks: checks(24, 28, true), itemizedCost: itemize(s7Items), totalCost: total(s7Items), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Deferred to Next Installment", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-24T09:00:00Z"), createdAt: at("2026-09-22T11:00:00Z") });
 settle({ request: s7._id, student: S.S7._id, method: "Deferred", amount: total(s7Items), deferredChargeReference: "DEF-2026-0042", installmentLabel: "Spring 2027 installment", status: "Deferred", createdAt: at("2026-09-25T10:00:00Z") });
 
+// S12 — req 60: CSEN 901 approved and deferred (active), so with the bachelor project only CSEN 903 still needs extra hours.
+const s12Items = [["CSEN 901", "New"]];
+const s12 = extra({ student: S.S12._id, requestedBy: A.A4._id, courses: asked(s12Items), eligibilityChecks: checks(34, 8, true), itemizedCost: itemize(s12Items), totalCost: total(s12Items), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Deferred to Next Installment", responseNote: "Approved with the bachelor project.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-26T09:00:00Z"), createdAt: at("2026-09-24T11:00:00Z") });
+settle({ request: s12._id, student: S.S12._id, method: "Deferred", amount: total(s12Items), deferredChargeReference: "DEF-2026-0058", installmentLabel: "Spring 2027 installment", status: "Deferred", createdAt: at("2026-09-26T10:00:00Z") });
+
 // S8 — Approved; gateway payment failed, then paid from the wallet (req 91, 93). Wallet money came from last term's refund.
 const s8OldItems = [["CSEN 911", "New"], ["CSEN 701", "Repeated"]];
 const s8Old = extra({ student: S.S8._id, requestedBy: A.A4._id, courses: asked(s8OldItems), eligibilityChecks: checks(24, 33, true), itemizedCost: itemize(s8OldItems), totalCost: total(s8OldItems), coordinatorDecision: "Approved", settlementOption: "Pay Now", settlementStatus: "Refunded", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-17T10:00:00Z"), createdAt: at("2026-02-14T10:00:00Z") });
@@ -829,6 +863,8 @@ const assign = (codes, termKey) => codes.map((code) => ({ course: course(code)._
 const graduationPlans = [
   { student: S.S9._id, createdBy: A.A5._id, courseAssignments: assign(["DMET 1001", "DMET 1002", "DMET 1003", "HUMA 1001", "SEM 1001"], "S27"), status: "Accepted", submittedAt: at("2026-09-21T10:00:00Z"), responseNote: "Accepted — the student can graduate after Spring 2027.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-23T10:00:00Z"), createdAt: at("2026-09-19T10:00:00Z") },
   { student: S.S8._id, createdBy: A.A4._id, courseAssignments: [...assign(["CSEN 1001", "CSEN 1002", "CSEN 1003"], "S27"), ...assign(["HUMA 1001", "SEM 1001"], "U27")], exitExamCourse: course("CSEN 604")._id, status: "Submitted", submittedAt: at("2026-09-28T10:00:00Z"), createdAt: at("2026-09-23T10:00:00Z") },
+  // req 83: Sherif Nagy graduates within a year (every remaining course in Spring 2027), so he may go up to 34 h.
+  { student: S.S15._id, createdBy: A.A5._id, courseAssignments: assign(["CSEN 1001", "CSEN 1002", "CSEN 1003", "HUMA 1001", "SEM 1001"], "S27"), status: "Accepted", submittedAt: at("2026-09-22T10:00:00Z"), responseNote: "Accepted — the student graduates after Spring 2027.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-23T10:00:00Z") },
   // Private draft: only Tarek Adel (A4) may see it (req 106).
   { student: S.S7._id, createdBy: A.A4._id, courseAssignments: assign(["CSEN 1001", "CSEN 1002"], "S27"), status: "Draft", createdAt: at("2026-09-29T15:00:00Z") },
 ].map((p) => ({ _id: oid(), updatedAt: p.respondedAt || p.submittedAt || p.createdAt, ...p }));

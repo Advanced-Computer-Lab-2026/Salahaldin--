@@ -18,8 +18,8 @@ const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
 
 // POST /api/extraHoursRequests — req 83 — Advisor requests extra hours; server enforces probation/34-hour/graduating-within-year rules.
 async function createRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const request = await require("../services/ExtraHoursSubmissionService").submit(req.user, req.body);
+  res.status(201).json({ success: true, data: { request }, error: null });
 }
 
 // GET /api/extraHoursRequests — req 84,85,86 — Coordinator list/search/filter.
@@ -118,16 +118,19 @@ async function decideRequest(req, res) {
 // The advising schedule stage that waits for the Coordinator's extra-hours decision.
 const WAITING_FOR_EXTRA_HOURS = "Pending Approval";
 
-// req 96: once the student has no live extra-hours request left, the schedules that were waiting for it go back
+// req 96: once the student has no live (still waiting) extra-hours request left, the schedules that were waiting for it go back
 // to the status they had before the request (scheduleStatusBefore; without it Ready for Student Review if the
 // schedule had been marked ready, else Draft). Returns the status the schedule now has, or null if none changed.
 async function restoreScheduleStatus(request, session) {
   const ExtraHoursRequest = require("../models/ExtraHoursRequest");
   const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
+  // Live = still waiting: undecided, or approved without a settlement yet (the same rule req 83 uses to refuse a
+  // second request). A request already paid, deferred, cancelled or refunded no longer holds the schedule.
   const live = await ExtraHoursRequest.exists({
     student: request.student,
     _id: { $ne: request._id },
-    coordinatorDecision: { $nin: ["Rejected", "Withdrawn"] },
+    coordinatorDecision: { $in: ["Pending", "Approved"] },
+    settlementStatus: { $nin: ["Paid", "Deferred to Next Installment", "Cancelled", "Refunded"] },
   }).session(session);
   if (live) return null;
   const schedules = await AdvisingStudentSchedule.find({ student: request.student, status: WAITING_FOR_EXTRA_HOURS })
