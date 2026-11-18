@@ -1152,6 +1152,34 @@
     {
       "key": "scDetOtherAdvisorEmail",
       "value": "salma.ibrahim.test@guc.edu.eg"
+    },
+    {
+      "key": "bpAdvisorEmail",
+      "value": "tarek.adel.test@guc.edu.eg"
+    },
+    {
+      "key": "bpOtherAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "bpStudentEmail",
+      "value": "malek.hosny.test@student.guc.edu.eg"
+    },
+    {
+      "key": "bpStudentId",
+      "value": ""
+    },
+    {
+      "key": "bpEarlyStudentId",
+      "value": ""
+    },
+    {
+      "key": "bpYoungStudentId",
+      "value": ""
+    },
+    {
+      "key": "bpElectiveId",
+      "value": ""
     }
   ],
   "item": [
@@ -19353,6 +19381,1121 @@
                   ]
                 },
                 "description": "Every advisingSchedules route needs a session."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bachelor project (req 60)",
+          "description": "Advisor (own students) and Coordinator. PATCH /api/advisingSchedules/:studentId/bachelor-project { included, season: Winter|Spring, academicTermId? } adds the project to an editable draft or removes it. Adding needs: req 59 eligibility; the project taken in semester 8, 9 or 10 (the current semester in the draft's own season, the next one in the other season); and, in the season it is taken, at most four core/humanities courses with it (two core, two humanities, no electives). Validation (req 79) then asks for activated extra hours for every course taken with it. Runs on the seed: Malek Hosny (semester 9, CSEN 901 already covered), Rania Sobhy (semester 7), both Tarek Adel's students; Mariam Adel (semester 5). It removes both projects at the end, so it can run again.",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Only to look the students up."
+              }
+            },
+            {
+              "name": "Find Malek Hosny (semester 9)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '50-11212');",
+                      "pm.test('Found 50-11212', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('bpStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=50-11212",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-11212"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find Rania Sobhy (semester 7)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '52-11313');",
+                      "pm.test('Found 52-11313', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('bpEarlyStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=52-11313",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-11313"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find Mariam Adel (semester 5)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '53-10202');",
+                      "pm.test('Found 53-10202', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('bpYoungStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=53-10202",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-10202"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Semester 5 -> 409 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"semester 6\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": true,\n  \"season\": \"Spring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpYoungStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpYoungStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": "As the Coordinator. Mariam Adel: semester 5, so even Spring would only be semester 6."
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{bpAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Tarek Adel (seed): advisor of Malek Hosny and Rania Sobhy."
+              }
+            },
+            {
+              "name": "Without the project, no project issue (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const bp = pm.response.json().data.issues.filter((i) => i.code === 'BACHELOR_PROJECT_INVALID');",
+                      "pm.test('No BACHELOR_PROJECT_INVALID', () => pm.expect(bp).to.eql([]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/validation-issues",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "validation-issues"
+                  ]
+                },
+                "description": "Malek Hosny's Winter 2026 Draft: CSEN 901 and CSEN 903, both core."
+              }
+            },
+            {
+              "name": "Summer is not a project season -> 400 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": true,\n  \"season\": \"Summer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "included not true/false -> 400 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": \"yes\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Add the project in Winter, semester 9 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Project added for Winter', () => pm.expect(d.bachelorProject).to.include({ included: true, season: 'Winter' }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": true,\n  \"season\": \"Winter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": "PATCH /api/advisingSchedules/:studentId/bachelor-project { included, season, academicTermId? }. Eligible (req 59), semester 8-10 when it is taken, and the draft's courses within the limits."
+              }
+            },
+            {
+              "name": "With the project, the uncovered course needs extra hours (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const bp = pm.response.json().data.issues.filter((i) => i.code === 'BACHELOR_PROJECT_INVALID');",
+                      "pm.test('Only CSEN 903 (CSEN 901 has deferred extra hours in the seed)', () => { pm.expect(bp.length).to.eql(1); pm.expect(bp[0].message).to.include('CSEN 903'); });",
+                      "pm.test('So the draft is not valid yet', () => pm.expect(pm.response.json().data.isValid).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/validation-issues",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "validation-issues"
+                  ]
+                },
+                "description": "The courses taken with the project are extra hours: each needs approved extra hours that are paid or deferred."
+              }
+            },
+            {
+              "name": "The schedule shows the project and course types (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('bachelorProject', () => pm.expect(d.bachelorProject).to.include({ included: true, season: 'Winter' }));",
+                      "pm.test('Every course has its courseType', () => d.courses.forEach((x) => pm.expect(x.course.courseType).to.be.oneOf(['Core', 'Huma', 'Elective'])));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Pick an elective he could add",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const e = pm.response.json().data.courses.find((x) => x.course.courseType === 'Elective');",
+                      "pm.test('An elective is eligible', () => pm.expect(e).to.be.an('object'));",
+                      "pm.collectionVariables.set('bpElectiveId', e.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/eligible-courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "eligible-courses"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "An elective with the project -> 409 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"Only core and humanities\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"addNonMandatory\",\n  \"courseId\": \"{{bpElectiveId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "courses"
+                  ]
+                },
+                "description": "Adding a course goes through the same limits: only core and humanities go with the project."
+              }
+            },
+            {
+              "name": "Move it to Spring, semester 10 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Moved to Spring', () => pm.expect(d.bachelorProject).to.include({ included: true, season: 'Spring' }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": true,\n  \"season\": \"Spring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Taken next term, this draft needs nothing for it (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const bp = pm.response.json().data.issues.filter((i) => i.code === 'BACHELOR_PROJECT_INVALID');",
+                      "pm.test('No BACHELOR_PROJECT_INVALID', () => pm.expect(bp).to.eql([]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/validation-issues",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "validation-issues"
+                  ]
+                },
+                "description": "The limits and extra hours only apply in the term the project is taken."
+              }
+            },
+            {
+              "name": "Semester 7 -> 409 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"semester 8, 9 or 10\"));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"semester 7\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": true,\n  \"season\": \"Winter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpEarlyStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpEarlyStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": "Rania Sobhy is eligible but in semester 7: Winter 2026 would be her semester 7."
+              }
+            },
+            {
+              "name": "Her semester 8 is fine (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Spring is her semester 8', () => pm.expect(d.bachelorProject).to.include({ included: true, season: 'Spring' }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": true,\n  \"season\": \"Spring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpEarlyStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpEarlyStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as another advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{bpOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed): not their advisor."
+              }
+            },
+            {
+              "name": "Not his student -> 403 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as the student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{bpStudentEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Malek Hosny himself."
+              }
+            },
+            {
+              "name": "Student -> 403 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as coordinator again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Coordinator removes his project (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Project removed', () => pm.expect(d.bachelorProject.included).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": "Removing is always allowed. This and the next step put the seed back, so the folder can run again."
+              }
+            },
+            {
+              "name": "Coordinator removes hers (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Project removed', () => pm.expect(d.bachelorProject.included).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpEarlyStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpEarlyStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 60)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"included\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{bpStudentId}}/bachelor-project",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{bpStudentId}}",
+                    "bachelor-project"
+                  ]
+                },
+                "description": ""
               }
             }
           ]
