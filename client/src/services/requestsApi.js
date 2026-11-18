@@ -28,8 +28,22 @@ export const extraHoursRequestsApi = {
   pay: (id, method, options) => api.post(`/extraHoursRequests/${id}/pay`, { method }, options),
   defer: (id, options) => api.post(`/extraHoursRequests/${id}/defer`, {}, options),
   retry: (id, options) => api.post(`/extraHoursRequests/${id}/retry`, {}, options),
-  receipt: (id, options) => api.download(`/extraHoursRequests/${id}/receipt`, options)
+  receipt: (id, options) => api.download(`/extraHoursRequests/${id}/receipt`, options),
+  statusHistory: (id, options) => api.get(`/extraHoursRequests/${id}/status`, options)
 };
+
+/*
+ * req 95: the status and decision history of one extra-hours request (ExtraHoursStatusHistory).
+ * GET /api/extraHoursRequests/:id/status   Advising Student (own), Advisor (own student's), Coordinator
+ *   The handler still answers 501 on main; the page says "not available yet" until it is built. Expected reply:
+ *   { coordinatorDecision, settlementStatus, events: [Event] }   (the page orders events oldest first itself)
+ *   Event: { at, status, by: { fullName, role } | null, note?, method?, amount?, reference? }
+ *     status: a decision ("Pending" = requested, "Approved", "Rejected", "Withdrawn") or a settlement status
+ *     ("Awaiting Payment Choice", "Paid", "Deferred to Next Installment", "Failed", "Cancelled", "Refunded").
+ *   Nothing is stored as a log yet: the server can build it from the request (createdAt + requestedBy, respondedAt +
+ *   respondedBy + responseNote) and its ExtraHoursSettlement rows (each attempt's createdAt, method, amount,
+ *   transaction or deferred-charge reference, status; reversedAt + reversedBy for a refund or cancellation).
+ */
 
 // req 43: advising-student slot-change requests for the Advisor (their assigned students) and the Coordinator
 // (every advising student). The server part is a teammate's and still answers 501 on main; the page shows a

@@ -8,6 +8,7 @@ import Toast from '../../components/ui/Toast.jsx';
 import { LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
 import DecisionPanel from '../../components/requests/DecisionPanel.jsx';
 import WithdrawExtraHoursModal from '../../components/requests/WithdrawExtraHoursModal.jsx';
+import ExtraHoursStatusHistory from '../../components/requests/ExtraHoursStatusHistory.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
@@ -258,6 +259,9 @@ export default function ExtraHoursRequestPage() {
             </dl>
             <p className="help ehr-help">{settlementHelp(request)}</p>
           </Window>
+
+          {/* req 95: every step so far, reloaded with the page after a decision or a withdrawal. */}
+          <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
 
           {notice && (
             <div className="alert info" role="status">
