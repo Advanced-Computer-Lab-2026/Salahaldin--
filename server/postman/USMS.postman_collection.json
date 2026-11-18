@@ -32697,7 +32697,7 @@
         },
         {
           "name": "Req 87 - decide an extra-hours request",
-          "description": "Coordinator only. POST /api/extraHoursRequests/:id/decide { decision: Approved|Rejected, responseNote }. Approval confirms the eligibility rules and the itemized cost again (req 83's checks) and makes the request available for the student to settle (Awaiting Payment Choice); it does not activate the hours or add the course. Rejection puts the draft back to the status it had before the request. A request is decided once (409 after). The student is notified. Runs on the seed (Hazem Lotfy's request is approved; Mai Ezzat, on probation now, is refused then rejected). Decisions cannot be undone: reseed before running it again.",
+          "description": "Coordinator only. POST /api/extraHoursRequests/:id/decide { decision: Approved|Rejected, responseNote }. Approval confirms the eligibility rules and the itemized cost again (req 83's checks) and makes the request available for the student to settle (Awaiting Payment Choice); it does not activate the hours or add the course. Rejection puts the draft back to the status it had before the request. A request is decided once (409 after). The student is notified; on a rejection the Advisor who sent it is notified too, with the note. Runs on the seed (Hazem Lotfy's request is approved; Mai Ezzat, on probation now, is refused then rejected). Decisions cannot be undone: reseed before running it again.",
           "item": [
             {
               "name": "Login as coordinator",
@@ -33421,6 +33421,38 @@
                   ]
                 },
                 "description": "Salma Ibrahim, who sent the requests."
+              }
+            },
+            {
+              "name": "The advisor was told about the rejection (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const fresh = pm.response.json().data.filter((x) => x.type === 'ExtraHoursRequestRejected' && Date.now() - Date.parse(x.createdAt) < 10 * 60 * 1000);",
+                      "pm.test(\"Told that Mai Ezzat's request was rejected, with the Coordinator's note\", () => { const n = fresh.find((x) => x.message.includes('Mai Ezzat')); pm.expect(n).to.be.an('object'); pm.expect(n.message).to.include('The student is on probation now.'); pm.expect(n.isRead).to.eql(false); });",
+                      "pm.test(\"Nothing about Hazem Lotfy's approved request\", () => pm.expect(fresh.some((x) => x.message.includes('Hazem Lotfy'))).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "ExtraHoursRequestRejected goes to the Advisor who sent the request, with the Coordinator's note. An approval only tells the student."
               }
             },
             {

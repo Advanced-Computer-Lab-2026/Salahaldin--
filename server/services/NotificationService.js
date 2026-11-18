@@ -42,6 +42,7 @@ const TYPES = Object.freeze({
   ADVISOR_ASSIGNED: "AdvisorAssigned",
   SLOT_CHANGE_SUBMITTED: "SlotChangeSubmitted",
   SLOT_CHANGE_WITHDRAWN: "SlotChangeWithdrawn",
+  EXTRA_HOURS_REQUEST_REJECTED: "ExtraHoursRequestRejected", // req 87: the Coordinator rejected the Advisor's request
 
   // Coordinators (req 120)
   GRADUATION_PLAN_SUBMITTED: "GraduationPlanSubmitted",
@@ -181,6 +182,11 @@ async function notifySlotChangeWithdrawn(student, courseCode, slotType) {
   return notify(student.assignedAdvisor, TYPES.SLOT_CHANGE_WITHDRAWN, message);
 }
 
+// req 87: the Advisor who sent an extra-hours request learns it was rejected, with the Coordinator's note.
+function notifyExtraHoursRequestRejected(advisor, studentName, note) {
+  return notify(advisor, TYPES.EXTRA_HOURS_REQUEST_REJECTED, `Your extra-hours request for ${studentName} was rejected: ${note}`);
+}
+
 // --- Req 120: Coordinators ---
 
 function notifyGraduationPlanSubmitted(advisorName, studentName) {
@@ -247,6 +253,7 @@ module.exports = {
   notifyAdvisorAssigned,
   notifySlotChangeSubmitted,
   notifySlotChangeWithdrawn,
+  notifyExtraHoursRequestRejected,
   notifyGraduationPlanSubmitted,
   notifyExitExamActionRequired,
   notifyMandatoryRemovalActionRequired,

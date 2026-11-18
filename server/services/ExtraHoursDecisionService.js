@@ -3,9 +3,10 @@
  * Approval confirms the eligibility rules and the itemized cost again (req 83's checks, as of now) and makes the
  * request available for the student to settle (Awaiting Payment Choice). It does NOT activate the hours or add the
  * courses to the schedule: that happens only once the student pays or defers (req 90-92).
- * Rejection puts the draft back to the status it had before the request.
+ * Rejection puts the draft back to the status it had before the request. The student is told either way; on a
+ * rejection the Advisor who sent the request is told too, with the Coordinator's note.
  */
-const { Request, Schedule, Eligibility, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
+const { Request, Schedule, User, Eligibility, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
 const { readDecision } = require("./RequestReviewService");
 const Term = require("../models/AcademicTerm");
 
@@ -44,6 +45,11 @@ async function decide(user, id, body) {
     return request;
   });
   await Notifications.notifyExtraHoursDecision(result.student, decision === "Approved", result.totalCost);
+  if (decision === "Rejected") {
+    // The Advisor who sent it learns it was rejected and why, so they can change the draft or ask again.
+    const student = await User.findById(result.student).select("fullName").lean();
+    await Notifications.notifyExtraHoursRequestRejected(result.requestedBy, student?.fullName || "a student", responseNote);
+  }
   return result;
 }
 
