@@ -1292,6 +1292,34 @@
     {
       "key": "finDet_deferred",
       "value": ""
+    },
+    {
+      "key": "finRevStudentEmail",
+      "value": "salma.yasser.test@student.guc.edu.eg"
+    },
+    {
+      "key": "finRevBalanceBefore",
+      "value": ""
+    },
+    {
+      "key": "finRevAmount",
+      "value": ""
+    },
+    {
+      "key": "finRev_paid",
+      "value": ""
+    },
+    {
+      "key": "finRev_refunded",
+      "value": ""
+    },
+    {
+      "key": "finRev_deferred",
+      "value": ""
+    },
+    {
+      "key": "finRev_failed",
+      "value": ""
     }
   ],
   "item": [
@@ -37478,6 +37506,440 @@
                     "exec": [
                       "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
                       "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Req 102 - refund or cancel a financial record",
+          "description": "Req 102: POST /extraHoursRequests/financial-records/:id/reverse, Coordinator or Administrator. Reverses the charge of an approved extra-hours request that is being cancelled. A Paid record (wallet or gateway) is refunded to the student's wallet once: the record becomes Refunded with reversedBy and reversedAt, a wallet Credit points back to it, the student's balance goes up by the amount, the request's settlementStatus becomes Refunded (which revokes its extra hours) and the student gets a Refund notification. Answers with the record's details as req 101 shows them. Refunding again, or reversing a Failed record, answers 409; malformed id 400, unknown id 404. This folder CHANGES data (it refunds the seeded wallet payment WAL-2026-000318), so run it on a freshly seeded database. finRevStudentEmail is that payment's student (seed S8).",
+          "item": [
+            {
+              "name": "Clear previous session",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Session cleared or absent',()=>pm.expect([200,401]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated access",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/000000000000000000000000/reverse",
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as the student who paid",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{finRevStudentEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Wallet before the refund",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/me/wallet",
+                "header": [],
+                "description": "Saves the balance in finRevBalanceBefore."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.collectionVariables.set('finRevBalanceBefore', String(pm.response.json().data.balance));",
+                      "pm.test('A balance', () => pm.expect(pm.response.json().data.balance).to.be.a('number'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as coordinator",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List all to pick the records",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records",
+                "header": [],
+                "description": "Saves the ids of the seeded wallet payment, refunded card payment, deferred charge and failed card attempt."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const rows = pm.response.json().data.records;",
+                      "const pick = (ref) => rows.find((r) => r.transactionReference === ref || r.deferredChargeReference === ref);",
+                      "const picked = { paid: pick('WAL-2026-000318'), refunded: pick('TXN-2026-000731'), deferred: pick('DEF-2026-0042'), failed: pick('TXN-2026-001207') };",
+                      "pm.test('The seeded records are listed', () => Object.values(picked).forEach((r) => pm.expect(r).to.be.an('object')));",
+                      "pm.test('The wallet payment is still paid (fresh seed)', () => pm.expect(picked.paid.status).to.eql('Paid'));",
+                      "Object.entries(picked).forEach(([k, r]) => pm.collectionVariables.set('finRev_' + k, r.id));",
+                      "pm.collectionVariables.set('finRevAmount', String(picked.paid.amount));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refund the wallet payment",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_paid}}/reverse",
+                "header": [],
+                "description": "Paid -> Refunded, the amount credited to the wallet, the request Refunded."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const d = pm.response.json().data;",
+                      "const amount = Number(pm.collectionVariables.get('finRevAmount'));",
+                      "pm.test('Record is Refunded', () => pm.expect(d.record.status).to.eql('Refunded'));",
+                      "pm.test('Reversal history kept', () => { pm.expect(d.record.reversedBy.gucEmail).to.eql(pm.variables.get('coordinatorEmail')); pm.expect(d.record.reversedAt).to.be.a('string'); });",
+                      "pm.test('Wallet credit for the amount', () => pm.expect(d.walletTransactions.filter((t) => t.type === 'Credit' && t.amount === amount)).to.have.lengthOf(1));",
+                      "pm.test('The original debit is kept', () => pm.expect(d.walletTransactions.some((t) => t.type === 'Debit')).to.eql(true));",
+                      "pm.test('Request is Refunded, so its hours are revoked', () => pm.expect(d.request.settlementStatus).to.eql('Refunded'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refund the same payment again",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_paid}}/reverse",
+                "header": [],
+                "description": "A paid amount cannot be refunded twice."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refund a seeded refunded payment",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_refunded}}/reverse",
+                "header": [],
+                "description": "Already refunded before this run."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reverse a failed attempt",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_failed}}/reverse",
+                "header": [],
+                "description": "A failed card attempt charged nothing."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown record",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/000000000000000000000000/reverse",
+                "header": [],
+                "description": "A valid id with no record."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Malformed id",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/not-an-id/reverse",
+                "header": [],
+                "description": "Record ids are MongoDB ids."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as advisor",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "advisor forbidden",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_deferred}}/reverse",
+                "header": [],
+                "description": "Only a Coordinator or an Administrator reverses a charge."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as the student who paid (after)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{finRevStudentEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Wallet after the refund",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/me/wallet",
+                "header": [],
+                "description": "The balance went up by exactly the refunded amount, and the credit is in the history."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const w = pm.response.json().data;",
+                      "const before = Number(pm.collectionVariables.get('finRevBalanceBefore')), amount = Number(pm.collectionVariables.get('finRevAmount'));",
+                      "pm.test('Balance up by the amount', () => pm.expect(w.balance).to.eql(before + amount));",
+                      "pm.test('The credit is in the history', () => pm.expect(w.transactions.some((t) => t.type === 'Credit' && t.amount === amount && t.balanceAfter === before + amount)).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Refund notification",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/notifications/mine",
+                "header": [],
+                "description": "The student is told the amount went back to their wallet (req 117)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const amount = pm.collectionVariables.get('finRevAmount');",
+                      "pm.test('A Refund notification with the amount', () => pm.expect(pm.response.json().data.some((n) => n.type === 'Refund' && !n.isRead && n.message.includes(amount))).to.eql(true));"
                     ]
                   }
                 }
