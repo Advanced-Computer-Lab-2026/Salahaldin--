@@ -8,13 +8,47 @@
  *   was paid. Like a refund, it happens once (Deferred -> Cancelled in one atomic step).
  * - Setting the request's settlementStatus to Refunded or Cancelled is what revokes its extra hours: eligibility counts
  *   only requests that are Paid or Deferred to Next Installment (ExtraHoursEligibilityService).
+ * - The courses that paying or deferring added to the student's draft (req 91-92) are taken out again while the
+ *   schedule is not Processed, and any seats an Advisor already assigned for them are released. A Processed schedule
+ *   has applied them, so it is left as it is.
  * - The record keeps who reversed it and when (reversedBy, reversedAt), and the wallet credit points back to it.
  *
  * Everything runs in one transaction; the student is notified after it commits.
  */
-const { Request, User, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
+const { Request, Schedule, User, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
 const Settlement = require("../models/ExtraHoursSettlement");
 const WalletTransaction = require("../models/WalletTransaction");
+const { releaseSeats } = require("./CapacityService");
+
+// Statuses a draft keeps when courses are taken out; any other unprocessed status goes back to Draft, because the
+// schedule the student or Coordinator was looking at has changed (as when req 91-92 add the courses).
+const DRAFT_STATUSES = ["Not Started", "Draft", "Reopened"];
+
+// Takes the request's courses back out of its draft, releasing their seats. Returns the removed course ids.
+// Nothing to do for a request with no draft recorded (e.g. older seeded requests) or a Processed schedule.
+async function removeUnappliedAdditions(request, session) {
+  if (!request.schedule) return [];
+  const schedule = await Schedule.findOne({ _id: request.schedule, student: request.student }).session(session);
+  if (!schedule || schedule.status === "Processed") return [];
+
+  const requested = new Set(request.courses.map((entry) => String(entry.course)));
+  const removed = schedule.courses.filter((entry) => requested.has(String(entry.course)));
+  if (removed.length === 0) return [];
+
+  for (const entry of removed) {
+    for (const assigned of entry.slots || []) {
+      if (!entry.offering || !assigned.slotId) throw httpError(409, "A course to remove has a slot without an offering");
+      // Part of the transaction: if anything later fails, the seat goes back to the student.
+      if (!(await releaseSeats(entry.offering, assigned.slotId, 1, { session }))) {
+        throw httpError(409, "A slot's seat count does not match the schedule; nothing was reversed");
+      }
+    }
+  }
+  schedule.courses = schedule.courses.filter((entry) => !requested.has(String(entry.course)));
+  if (!DRAFT_STATUSES.includes(schedule.status)) schedule.status = "Draft";
+  await schedule.save({ session });
+  return removed.map((entry) => entry.course);
+}
 
 async function refund(settlement, request, user, session) {
   if (!(settlement.amount > 0)) throw httpError(409, "This payment has no amount to refund");
@@ -40,7 +74,8 @@ async function refund(settlement, request, user, session) {
 
   request.settlementStatus = "Refunded";
   await request.save({ session });
-  return { kind: "refund", student: student._id, amount: settlement.amount };
+  const removedCourseIds = await removeUnappliedAdditions(request, session);
+  return { kind: "refund", student: student._id, amount: settlement.amount, removedCourseIds };
 }
 
 async function cancelDeferredCharge(settlement, request, user, session) {
@@ -54,7 +89,8 @@ async function cancelDeferredCharge(settlement, request, user, session) {
 
   request.settlementStatus = "Cancelled";
   await request.save({ session });
-  return { kind: "cancel", student: settlement.student, amount: settlement.amount, installmentLabel: settlement.installmentLabel };
+  const removedCourseIds = await removeUnappliedAdditions(request, session);
+  return { kind: "cancel", student: settlement.student, amount: settlement.amount, installmentLabel: settlement.installmentLabel, removedCourseIds };
 }
 
 async function reverse(user, id) {

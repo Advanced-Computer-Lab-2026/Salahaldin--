@@ -1328,6 +1328,22 @@
     {
       "key": "finRevDeferredBalanceBefore",
       "value": ""
+    },
+    {
+      "key": "finRevPaidStudentId",
+      "value": ""
+    },
+    {
+      "key": "finRevPaidCourses",
+      "value": ""
+    },
+    {
+      "key": "finRevDeferredStudentId",
+      "value": ""
+    },
+    {
+      "key": "finRevDeferredCourses",
+      "value": ""
     }
   ],
   "item": [
@@ -37523,7 +37539,7 @@
         },
         {
           "name": "Req 102 - refund or cancel a financial record",
-          "description": "Req 102: POST /extraHoursRequests/financial-records/:id/reverse, Coordinator or Administrator. Reverses the charge of an approved extra-hours request that is being cancelled. A Deferred record (unpaid) is cancelled: it becomes Cancelled with reversedBy and reversedAt, there is no wallet credit, the request becomes Cancelled and the student gets a DeferredCharge notification saying it was removed from the installment. A Paid record (wallet or gateway) is refunded to the student's wallet once: the record becomes Refunded with reversedBy and reversedAt, a wallet Credit points back to it, the student's balance goes up by the amount, the request's settlementStatus becomes Refunded (which revokes its extra hours) and the student gets a Refund notification. Answers with the record's details as req 101 shows them. Refunding or cancelling the same record again, or reversing a Failed record, answers 409; malformed id 400, unknown id 404. This folder CHANGES data (it refunds the seeded wallet payment WAL-2026-000318 and cancels the deferred charge DEF-2026-0042), so run it on a freshly seeded database. finRevStudentEmail is that payment's student (seed S8); finRevDeferredEmail is the deferred charge's student (seed S7).",
+          "description": "Req 102: POST /extraHoursRequests/financial-records/:id/reverse, Coordinator or Administrator. Reverses the charge of an approved extra-hours request that is being cancelled. A Deferred record (unpaid) is cancelled: it becomes Cancelled with reversedBy and reversedAt, there is no wallet credit, the request becomes Cancelled and the student gets a DeferredCharge notification saying it was removed from the installment. A Paid record (wallet or gateway) is refunded to the student's wallet once: the record becomes Refunded with reversedBy and reversedAt, a wallet Credit points back to it, the student's balance goes up by the amount, the request's settlementStatus becomes Refunded (which revokes its extra hours) and the student gets a Refund notification. The courses the payment or deferral added to the student's draft leave it again (seats released) unless the schedule is Processed; data.removedFromSchedule lists them. In the seed, Salma Yasser's draft holds the paid course CSEN 701 and Hassan Wael's the deferred CSEN 913; the folder checks they leave the current-term (Winter 2026) draft and the draft goes back to Draft. Answers with the record's details as req 101 shows them. Refunding or cancelling the same record again, or reversing a Failed record, answers 409; malformed id 400, unknown id 404. This folder CHANGES data (it refunds the seeded wallet payment WAL-2026-000318 and cancels the deferred charge DEF-2026-0042), so run it on a freshly seeded database. finRevStudentEmail is that payment's student (seed S8); finRevDeferredEmail is the deferred charge's student (seed S7).",
           "item": [
             {
               "name": "Clear previous session",
@@ -37761,7 +37777,38 @@
                       "pm.test('Reversal history kept', () => { pm.expect(d.record.reversedBy.gucEmail).to.eql(pm.variables.get('coordinatorEmail')); pm.expect(d.record.reversedAt).to.be.a('string'); });",
                       "pm.test('Wallet credit for the amount', () => pm.expect(d.walletTransactions.filter((t) => t.type === 'Credit' && t.amount === amount)).to.have.lengthOf(1));",
                       "pm.test('The original debit is kept', () => pm.expect(d.walletTransactions.some((t) => t.type === 'Debit')).to.eql(true));",
-                      "pm.test('Request is Refunded, so its hours are revoked', () => pm.expect(d.request.settlementStatus).to.eql('Refunded'));"
+                      "pm.test('Request is Refunded, so its hours are revoked', () => pm.expect(d.request.settlementStatus).to.eql('Refunded'));",
+                      "const courseIds = d.request.courses.map((x) => String(x.course._id || x.course));",
+                      "pm.test(\"The request's courses left the draft\", () => pm.expect(d.removedFromSchedule.map(String).sort()).to.eql(courseIds.sort()));",
+                      "pm.collectionVariables.set('finRevPaidStudentId', d.record.student.id);",
+                      "pm.collectionVariables.set('finRevPaidCourses', JSON.stringify(d.request.courses.map((x) => x.course.courseCode)));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "The draft without the paid course",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/advisingSchedules/{{finRevPaidStudentId}}",
+                "header": [],
+                "description": "The student's current-term draft (Winter 2026, the seeded requests' term) no longer has the extra-hours course, keeps the others, and is back to Draft (it was Ready to Process)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const s = pm.response.json().data;",
+                      "const removed = JSON.parse(pm.collectionVariables.get('finRevPaidCourses'));",
+                      "const codes = s.courses.map((x) => x.courseCode);",
+                      "pm.test('The extra-hours course is gone', () => removed.forEach((code) => pm.expect(codes).to.not.include(code)));",
+                      "pm.test('The other courses stay', () => pm.expect(codes.length).to.be.above(0));",
+                      "pm.test('Back to Draft for the Advisor', () => pm.expect(s.status).to.eql('Draft'));"
                     ]
                   }
                 }
@@ -37851,7 +37898,38 @@
                       "pm.test('Still a next-installment record', () => pm.expect(d.record.settlementOption).to.eql('Next Installment'));",
                       "pm.test('Reversal history kept', () => { pm.expect(d.record.reversedBy.gucEmail).to.eql(pm.variables.get('coordinatorEmail')); pm.expect(d.record.reversedAt).to.be.a('string'); });",
                       "pm.test('No wallet credit: nothing was paid', () => pm.expect(d.walletTransactions).to.eql([]));",
-                      "pm.test('Request is Cancelled, so its hours are revoked', () => pm.expect(d.request.settlementStatus).to.eql('Cancelled'));"
+                      "pm.test('Request is Cancelled, so its hours are revoked', () => pm.expect(d.request.settlementStatus).to.eql('Cancelled'));",
+                      "const courseIds = d.request.courses.map((x) => String(x.course._id || x.course));",
+                      "pm.test(\"The request's courses left the draft\", () => pm.expect(d.removedFromSchedule.map(String).sort()).to.eql(courseIds.sort()));",
+                      "pm.collectionVariables.set('finRevDeferredStudentId', d.record.student.id);",
+                      "pm.collectionVariables.set('finRevDeferredCourses', JSON.stringify(d.request.courses.map((x) => x.course.courseCode)));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "The draft without the deferred course",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/advisingSchedules/{{finRevDeferredStudentId}}",
+                "header": [],
+                "description": "The student's current-term draft (Winter 2026, the seeded requests' term) no longer has the extra-hours course, keeps the others, and is back to Draft (it was Deferred to Next Installment)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const s = pm.response.json().data;",
+                      "const removed = JSON.parse(pm.collectionVariables.get('finRevDeferredCourses'));",
+                      "const codes = s.courses.map((x) => x.courseCode);",
+                      "pm.test('The extra-hours course is gone', () => removed.forEach((code) => pm.expect(codes).to.not.include(code)));",
+                      "pm.test('The other courses stay', () => pm.expect(codes.length).to.be.above(0));",
+                      "pm.test('Back to Draft for the Advisor', () => pm.expect(s.status).to.eql('Draft'));"
                     ]
                   }
                 }
