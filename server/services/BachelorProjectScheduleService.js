@@ -17,6 +17,16 @@ function thisTerm(schedule, term) {
   return schedule.bachelorProject?.included && schedule.bachelorProject.season === term.season;
 }
 
+// The bachelor project is taken in semester 8, 9 or 10. The semester it is taken in: the student's current semester
+// when it is in the draft's own season, else the next semester (the other season is the following term).
+const PROJECT_SEMESTERS = [8, 9, 10];
+function semesterProblem(student, term, season) {
+  if (!Number.isInteger(student.currentSemester)) return "The student's current semester is not known, so the bachelor project cannot be placed";
+  const semester = student.currentSemester + (season === term.season ? 0 : 1);
+  if (PROJECT_SEMESTERS.includes(semester)) return null;
+  return `The bachelor project is taken in semester 8, 9 or 10; in ${season} the student would be in semester ${semester}`;
+}
+
 async function courseProblems(schedule, term, entries = schedule.courses) {
   if (!thisTerm(schedule, term)) return [];
   const courses = await Course.find({ _id: { $in: entries.map(e => e.course) } }).lean();
@@ -38,17 +48,17 @@ async function validationIssues(student, term, schedule) {
   if (!schedule.bachelorProject?.included) return [];
   const errors = [];
   if (!["Winter", "Spring"].includes(schedule.bachelorProject.season)) errors.push("Bachelor-project season must be Winter or Spring");
+  else {
+    const semester = semesterProblem(student, term, schedule.bachelorProject.season);
+    if (semester) errors.push(semester);
+  }
   if (!(await eligibilityFor(student)).eligible) errors.push("The student is not eligible for the bachelor project");
   errors.push(...await courseProblems(schedule, term));
   if (thisTerm(schedule, term)) {
-    // Only explicit same-term coverage counts for req 60. Shared legacy helpers are unchanged by request.
-    const requests = await require("../models/ExtraHoursRequest").find({ student: student._id, academicTerm: term._id,
-      coordinatorDecision: "Approved", settlementStatus: { $in: ["Paid", "Deferred to Next Installment"] } }).select("courses").lean();
-    const coverage = new Map();
-    for (const request of requests) for (const entry of request.courses) {
-      if (!entry.course || !Number.isFinite(entry.hours) || entry.hours <= 0) throw httpError(409, "Activated project-course coverage is invalid");
-      const key = String(entry.course); coverage.set(key, (coverage.get(key) || 0) + entry.hours);
-    }
+    // The courses taken with the project are extra hours: each needs activated (approved, then paid or deferred)
+    // extra hours covering it. The same rule the rest of the draft uses (AdvisingScheduleService.activeExtraHours).
+    // Extra-hours requests have no term of their own, so a term filter here would never match anything.
+    const { byCourse: coverage } = await require("./AdvisingScheduleService").activeExtraHours(student._id);
     const courses = await Course.find({ _id: { $in: schedule.courses.map(e => e.course) } }).lean();
     for (const course of courses) {
       if (!Number.isFinite(course.creditHours) || (coverage.get(String(course._id)) || 0) < course.creditHours) {
@@ -65,13 +75,17 @@ async function setBachelorProject({ user, studentId, academicTermId, included, s
   const student = await Advising.readStudent(studentId);
   Advising.assertCanEdit(user, student);
   const { term, schedule } = await Advising.readSelectedDraft(student, academicTermId);
-  if (included && !(await eligibilityFor(student)).eligible) throw httpError(409, "Student is not eligible for the bachelor project");
+  if (included) {
+    const semester = semesterProblem(student, term, season);
+    if (semester) throw httpError(409, semester);
+    if (!(await eligibilityFor(student)).eligible) throw httpError(409, "Student is not eligible for the bachelor project");
+  }
   schedule.bachelorProject = included ? { included, season } : { included: false };
   await assertCourseLimits(schedule, term, schedule.courses);
   const updated = await Schedule.findOneAndUpdate({ _id: schedule._id, updatedAt: schedule.updatedAt, status: schedule.status },
-    { $set: { bachelorProject: schedule.bachelorProject } }, { new: true, runValidators: true });
+    { $set: { bachelorProject: schedule.bachelorProject } }, { returnDocument: "after", runValidators: true });
   if (!updated) throw httpError(409, "Schedule changed; reload before editing the bachelor project");
   return updated;
 }
 
-module.exports = { eligibilityFor, thisTerm, courseProblems, assertCourseLimits, validationIssues, setBachelorProject };
+module.exports = { eligibilityFor, thisTerm, semesterProblem, courseProblems, assertCourseLimits, validationIssues, setBachelorProject };
