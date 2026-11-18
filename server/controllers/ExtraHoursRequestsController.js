@@ -67,6 +67,14 @@ async function exportFinancialRecords(req, res) {
   res.send(pdf);
 }
 
+// GET /api/extraHoursRequests/financial-records/:id — req 101 — Coordinator/Administrator opens one record from the list.
+// data: { record, request, walletTransactions }, see FinancialRecordService.readRecordDetails. 400 malformed id, 404 unknown.
+async function getFinancialRecord(req, res) {
+  const { readRecordDetails } = require("../services/FinancialRecordService");
+  const details = await readRecordDetails(req.params.id);
+  res.json({ success: true, data: details, error: null });
+}
+
 // POST /api/extraHoursRequests/financial-records/:id/reverse — req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
 async function reverseRecord(req, res) {
   // TODO: implement — see comment above
@@ -236,6 +244,7 @@ module.exports = {
   listRequests,
   listFinancialRecords,
   exportFinancialRecords,
+  getFinancialRecord,
   reverseRecord,
   getMyPaymentHistory,
   getRequest,
