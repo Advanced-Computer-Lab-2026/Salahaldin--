@@ -4,8 +4,10 @@
  *
  * - A paid charge (wallet or gateway) is refunded to the student's wallet, once: the record moves from Paid to
  *   Refunded in the same atomic step that checks it, so a second refund of the same record is refused.
- * - Setting the request's settlementStatus to Refunded is what revokes its extra hours: eligibility counts only
- *   requests that are Paid or Deferred to Next Installment (ExtraHoursEligibilityService).
+ * - An unpaid deferred charge is cancelled: removed from the next installment, with no wallet credit, since nothing
+ *   was paid. Like a refund, it happens once (Deferred -> Cancelled in one atomic step).
+ * - Setting the request's settlementStatus to Refunded or Cancelled is what revokes its extra hours: eligibility counts
+ *   only requests that are Paid or Deferred to Next Installment (ExtraHoursEligibilityService).
  * - The record keeps who reversed it and when (reversedBy, reversedAt), and the wallet credit points back to it.
  *
  * Everything runs in one transaction; the student is notified after it commits.
@@ -41,6 +43,20 @@ async function refund(settlement, request, user, session) {
   return { kind: "refund", student: student._id, amount: settlement.amount };
 }
 
+async function cancelDeferredCharge(settlement, request, user, session) {
+  // Deferred -> Cancelled only if it is still Deferred, so the same charge is never cancelled twice.
+  const cancelled = await Settlement.findOneAndUpdate(
+    { _id: settlement._id, status: "Deferred" },
+    { $set: { status: "Cancelled", reversedBy: user._id, reversedAt: new Date() } },
+    { new: true, session }
+  );
+  if (!cancelled) throw httpError(409, "This deferred charge was already cancelled");
+
+  request.settlementStatus = "Cancelled";
+  await request.save({ session });
+  return { kind: "cancel", student: settlement.student, amount: settlement.amount, installmentLabel: settlement.installmentLabel };
+}
+
 async function reverse(user, id) {
   requireObjectId(id, "financial record id");
   const result = await transaction(async (session) => {
@@ -51,11 +67,14 @@ async function reverse(user, id) {
       throw httpError(409, "Only the charge of an approved extra-hours request can be reversed");
     }
     if (settlement.status === "Paid") return refund(settlement, request, user, session);
+    if (settlement.status === "Deferred") return cancelDeferredCharge(settlement, request, user, session);
     if (settlement.status === "Refunded") throw httpError(409, "This payment was already refunded");
+    if (settlement.status === "Cancelled") throw httpError(409, "This deferred charge was already cancelled");
     throw httpError(409, `A ${settlement.status} record has no charge to reverse`);
   });
 
-  await Notifications.notifyRefund(result.student, result.amount);
+  if (result.kind === "refund") await Notifications.notifyRefund(result.student, result.amount);
+  else await Notifications.notifyDeferredChargeCancelled(result.student, result.amount, result.installmentLabel);
   return result;
 }
 

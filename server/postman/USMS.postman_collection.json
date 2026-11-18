@@ -1320,6 +1320,14 @@
     {
       "key": "finRev_failed",
       "value": ""
+    },
+    {
+      "key": "finRevDeferredEmail",
+      "value": "hassan.wael.test@student.guc.edu.eg"
+    },
+    {
+      "key": "finRevDeferredBalanceBefore",
+      "value": ""
     }
   ],
   "item": [
@@ -37515,7 +37523,7 @@
         },
         {
           "name": "Req 102 - refund or cancel a financial record",
-          "description": "Req 102: POST /extraHoursRequests/financial-records/:id/reverse, Coordinator or Administrator. Reverses the charge of an approved extra-hours request that is being cancelled. A Paid record (wallet or gateway) is refunded to the student's wallet once: the record becomes Refunded with reversedBy and reversedAt, a wallet Credit points back to it, the student's balance goes up by the amount, the request's settlementStatus becomes Refunded (which revokes its extra hours) and the student gets a Refund notification. Answers with the record's details as req 101 shows them. Refunding again, or reversing a Failed record, answers 409; malformed id 400, unknown id 404. This folder CHANGES data (it refunds the seeded wallet payment WAL-2026-000318), so run it on a freshly seeded database. finRevStudentEmail is that payment's student (seed S8).",
+          "description": "Req 102: POST /extraHoursRequests/financial-records/:id/reverse, Coordinator or Administrator. Reverses the charge of an approved extra-hours request that is being cancelled. A Deferred record (unpaid) is cancelled: it becomes Cancelled with reversedBy and reversedAt, there is no wallet credit, the request becomes Cancelled and the student gets a DeferredCharge notification saying it was removed from the installment. A Paid record (wallet or gateway) is refunded to the student's wallet once: the record becomes Refunded with reversedBy and reversedAt, a wallet Credit points back to it, the student's balance goes up by the amount, the request's settlementStatus becomes Refunded (which revokes its extra hours) and the student gets a Refund notification. Answers with the record's details as req 101 shows them. Refunding or cancelling the same record again, or reversing a Failed record, answers 409; malformed id 400, unknown id 404. This folder CHANGES data (it refunds the seeded wallet payment WAL-2026-000318 and cancels the deferred charge DEF-2026-0042), so run it on a freshly seeded database. finRevStudentEmail is that payment's student (seed S8); finRevDeferredEmail is the deferred charge's student (seed S7).",
           "item": [
             {
               "name": "Clear previous session",
@@ -37608,6 +37616,62 @@
                       "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
                       "pm.collectionVariables.set('finRevBalanceBefore', String(pm.response.json().data.balance));",
                       "pm.test('A balance', () => pm.expect(pm.response.json().data.balance).to.be.a('number'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as the student with the deferred charge",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{finRevDeferredEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Their wallet before the cancellation",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/me/wallet",
+                "header": [],
+                "description": "Saves the balance in finRevDeferredBalanceBefore."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.collectionVariables.set('finRevDeferredBalanceBefore', String(pm.response.json().data.balance));"
                     ]
                   }
                 }
@@ -37752,6 +37816,54 @@
                 "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_failed}}/reverse",
                 "header": [],
                 "description": "A failed card attempt charged nothing."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                      "pm.test('Error envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(false);pm.expect(b.data).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancel the deferred charge",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_deferred}}/reverse",
+                "header": [],
+                "description": "Deferred -> Cancelled: removed from the next installment, no wallet credit, the request Cancelled."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Record is Cancelled', () => pm.expect(d.record.status).to.eql('Cancelled'));",
+                      "pm.test('Still a next-installment record', () => pm.expect(d.record.settlementOption).to.eql('Next Installment'));",
+                      "pm.test('Reversal history kept', () => { pm.expect(d.record.reversedBy.gucEmail).to.eql(pm.variables.get('coordinatorEmail')); pm.expect(d.record.reversedAt).to.be.a('string'); });",
+                      "pm.test('No wallet credit: nothing was paid', () => pm.expect(d.walletTransactions).to.eql([]));",
+                      "pm.test('Request is Cancelled, so its hours are revoked', () => pm.expect(d.request.settlementStatus).to.eql('Cancelled'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancel the same charge again",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/extraHoursRequests/financial-records/{{finRev_deferred}}/reverse",
+                "header": [],
+                "description": "A deferred charge is cancelled only once."
               },
               "event": [
                 {
@@ -37940,6 +38052,86 @@
                       "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
                       "const amount = pm.collectionVariables.get('finRevAmount');",
                       "pm.test('A Refund notification with the amount', () => pm.expect(pm.response.json().data.some((n) => n.type === 'Refund' && !n.isRead && n.message.includes(amount))).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login as the student with the deferred charge (after)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/login",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{finRevDeferredEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Their wallet is unchanged",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/users/me/wallet",
+                "header": [],
+                "description": "Cancelling an unpaid charge does not credit the wallet."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "pm.test('Same balance as before', () => pm.expect(pm.response.json().data.balance).to.eql(Number(pm.collectionVariables.get('finRevDeferredBalanceBefore'))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancellation notification",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/notifications/mine",
+                "header": [],
+                "description": "The student is told the charge was removed from the installment (req 117)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                      "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
+                      "const n = pm.response.json().data.find((x) => x.type === 'DeferredCharge' && !x.isRead && x.message.includes('removed from'));",
+                      "pm.test('A DeferredCharge notification saying it was removed', () => pm.expect(n).to.be.an('object'));",
+                      "pm.test('Names the installment once', () => { pm.expect(n.message).to.include('Spring 2027 installment'); pm.expect(n.message).to.not.include('installment installment'); });"
                     ]
                   }
                 }

@@ -76,9 +76,10 @@ async function getFinancialRecord(req, res) {
 }
 
 // POST /api/extraHoursRequests/financial-records/:id/reverse — req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
-// A paid charge is refunded to the student's wallet, once (see ExtraHoursReversalService). Answers with the record's
-// details after the reversal, as GET /financial-records/:id shows them (req 101). 400 malformed id, 404 unknown record,
-// 409 when the record has nothing to reverse (already refunded, failed, or its request is not approved).
+// A paid charge is refunded to the student's wallet; an unpaid deferred charge is cancelled with no wallet credit.
+// Each happens once (see ExtraHoursReversalService). Answers with the record's details after the reversal, as
+// GET /financial-records/:id shows them (req 101). 400 malformed id, 404 unknown record, 409 when the record has
+// nothing to reverse (already refunded or cancelled, failed, or its request is not approved).
 async function reverseRecord(req, res) {
   await require("../services/ExtraHoursReversalService").reverse(req.user, req.params.id);
   const details = await require("../services/FinancialRecordService").readRecordDetails(req.params.id);
