@@ -19,6 +19,10 @@ const extraHoursRequestSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: "User", required: true },
     requestedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    // added — req 83: the term and draft schedule the request is for, so its hours are never applied to another
+    // term's schedule (req 91/92).
+    academicTerm: { type: Schema.Types.ObjectId, ref: "AcademicTerm" },
+    schedule: { type: Schema.Types.ObjectId, ref: "AdvisingStudentSchedule" },
     courses: [
       {
         course: { type: Schema.Types.ObjectId, ref: "Course" },
