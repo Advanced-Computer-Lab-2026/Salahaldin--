@@ -1248,6 +1248,34 @@
     {
       "key": "eh83MalekRequestId",
       "value": ""
+    },
+    {
+      "key": "eh87StudentEmail",
+      "value": "hazem.lotfy.test@student.guc.edu.eg"
+    },
+    {
+      "key": "eh87ProbationEmail",
+      "value": "mai.ezzat.test@student.guc.edu.eg"
+    },
+    {
+      "key": "eh87AdvisorEmail",
+      "value": "salma.ibrahim.test@guc.edu.eg"
+    },
+    {
+      "key": "eh87RequestId",
+      "value": ""
+    },
+    {
+      "key": "eh87StudentUserId",
+      "value": ""
+    },
+    {
+      "key": "eh87ProbationRequestId",
+      "value": ""
+    },
+    {
+      "key": "eh87ProbationUserId",
+      "value": ""
     }
   ],
   "item": [
@@ -32664,6 +32692,853 @@
                   }
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "Req 87 - decide an extra-hours request",
+          "description": "Coordinator only. POST /api/extraHoursRequests/:id/decide { decision: Approved|Rejected, responseNote }. Approval confirms the eligibility rules and the itemized cost again (req 83's checks) and makes the request available for the student to settle (Awaiting Payment Choice); it does not activate the hours or add the course. Rejection puts the draft back to the status it had before the request. A request is decided once (409 after). The student is notified. Runs on the seed (Hazem Lotfy's request is approved; Mai Ezzat, on probation now, is refused then rejected). Decisions cannot be undone: reseed before running it again.",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find the two requests waiting for a decision (req 84)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.requests;",
+                      "const pendingOf = (sid) => rows.find((r) => r.student && r.student.studentId === sid && r.coordinatorDecision === 'Pending');",
+                      "const hazem = pendingOf('50-11616'), mai = pendingOf('50-11717');",
+                      "pm.test('Hazem Lotfy and Mai Ezzat each have a Pending request (seed; reseed if this folder already ran)', () => { pm.expect(hazem).to.be.an('object'); pm.expect(mai).to.be.an('object'); });",
+                      "pm.collectionVariables.set('eh87RequestId', hazem._id); pm.collectionVariables.set('eh87StudentUserId', hazem.student._id);",
+                      "pm.collectionVariables.set('eh87ProbationRequestId', mai._id); pm.collectionVariables.set('eh87ProbationUserId', mai.student._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests"
+                  ]
+                },
+                "description": "Hazem Lotfy (50-11616) and Mai Ezzat (50-11717), Salma Ibrahim's students: PHYSP 301, 2 h, EGP 2,000."
+              }
+            },
+            {
+              "name": "Invalid id -> 400 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"ok\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/not-an-id/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "not-an-id",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Unknown request -> 404 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"ok\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/0123456789abcdef01234567/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "0123456789abcdef01234567",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Unknown decision -> 400 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"decision must be one of\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Maybe\",\n  \"responseNote\": \"ok\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87RequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87RequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "No response note -> 400 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"response note\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87RequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87RequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Approval re-checks the rules: probation -> 409 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"Probation students cannot receive extra hours\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"Eligible.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87ProbationRequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87ProbationRequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Mai Ezzat went on probation after the request: approving confirms the eligibility rules again, so it is refused."
+              }
+            },
+            {
+              "name": "Reject a request (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().data.request;",
+                      "pm.test('Rejected with the note and who decided', () => { pm.expect(r.coordinatorDecision).to.eql('Rejected'); pm.expect(r.responseNote).to.eql('The student is on probation now.'); pm.expect(r.respondedBy).to.be.a('string'); pm.expect(r.respondedAt).to.be.a('string'); });",
+                      "pm.test('Nothing to settle', () => pm.expect(r.settlementStatus == null).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"The student is on probation now.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87ProbationRequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87ProbationRequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "After rejection her draft is back to Draft (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Draft', () => pm.expect(pm.response.json().data.status).to.eql('Draft'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{eh87ProbationUserId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{eh87ProbationUserId}}"
+                  ]
+                },
+                "description": "The status it had before the request."
+              }
+            },
+            {
+              "name": "Approve a request (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().data.request;",
+                      "pm.test('Approved and waiting for the student to pay or defer', () => { pm.expect(r.coordinatorDecision).to.eql('Approved'); pm.expect(r.settlementStatus).to.eql('Awaiting Payment Choice'); pm.expect(r.settlementOption == null).to.eql(true); });",
+                      "pm.test('The itemized cost is confirmed: 2 h x EGP 1,000', () => { pm.expect(r.itemizedCost.length).to.eql(1); pm.expect(r.itemizedCost[0]).to.include({ hours: 2, ratePerHour: 1000, subtotal: 2000 }); pm.expect(r.totalCost).to.eql(2000); });",
+                      "pm.test('The eligibility checks are confirmed', () => pm.expect(r.eligibilityChecks.map((x) => x.rule)).to.include.members(['Not on probation', 'Maximum 34 total hours', 'Extra-hours allowance']));",
+                      "pm.test('Who decided and the note', () => { pm.expect(r.respondedBy).to.be.a('string'); pm.expect(r.responseNote).to.include('Eligible'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"Eligible: within the allowance plus three hours.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87RequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87RequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Approval confirms the eligibility rules and the itemized cost, then makes the request available for the student to settle."
+              }
+            },
+            {
+              "name": "Approval alone does not add the course (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('His schedule waits for the payment choice', () => pm.expect(d.status).to.eql('Awaiting Payment Choice'));",
+                      "pm.test('PHYSP 301 is not on his schedule', () => pm.expect(d.courses.map((x) => x.course.courseCode)).to.not.include('PHYSP 301'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{eh87StudentUserId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{eh87StudentUserId}}"
+                  ]
+                },
+                "description": "The hours are activated and the course can be added only after he pays or defers (req 90-92)."
+              }
+            },
+            {
+              "name": "Decide it again -> 409 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"no longer awaiting a decision\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"Changed my mind.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87RequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87RequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as the student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eh87StudentEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Hazem Lotfy."
+              }
+            },
+            {
+              "name": "He was told to choose how to pay (req 87, 119)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const n = pm.response.json().data.find((x) => x.type === 'ExtraHoursDecision' && Date.now() - Date.parse(x.createdAt) < 10 * 60 * 1000);",
+                      "pm.test('Approved, with the amount', () => { pm.expect(n).to.be.an('object'); pm.expect(n.message).to.include('approved'); pm.expect(n.message).to.include('2000'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "He sees the approved cost (req 88)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Approved, EGP 2,000', () => { const r = pm.response.json().data.request; pm.expect(r.coordinatorDecision).to.eql('Approved'); pm.expect(r.totalCost).to.eql(2000); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87RequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87RequestId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as the rejected student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eh87ProbationEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Mai Ezzat."
+              }
+            },
+            {
+              "name": "She was told it was rejected (req 87, 119)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const n = pm.response.json().data.find((x) => x.type === 'ExtraHoursDecision' && Date.now() - Date.parse(x.createdAt) < 10 * 60 * 1000);",
+                      "pm.test('Rejected', () => { pm.expect(n).to.be.an('object'); pm.expect(n.message).to.include('rejected'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{eh87AdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Salma Ibrahim, who sent the requests."
+              }
+            },
+            {
+              "name": "Advisor cannot decide -> 403 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"ok\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87RequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87RequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 87)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"ok\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/extraHoursRequests/{{eh87RequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extraHoursRequests",
+                    "{{eh87RequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": ""
+              }
             }
           ]
         },

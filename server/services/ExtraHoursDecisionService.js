@@ -1,5 +1,25 @@
-/** Requirement 87: scoped feature operations. */
-const { Request, Schedule, Term, Course, Offering, User, Settlement, Ledger, Eligibility, Dependencies, Notifications, crypto, httpError, requireObjectId, readDecision, event, transaction, owned, scope, price, approved, unsettled } = require("./ExtraHoursWorkflowCommonService");
+/**
+ * Requirement 87: the Coordinator approves or rejects an extra-hours request.
+ * Approval confirms the eligibility rules and the itemized cost again (req 83's checks, as of now) and makes the
+ * request available for the student to settle (Awaiting Payment Choice). It does NOT activate the hours or add the
+ * courses to the schedule: that happens only once the student pays or defers (req 90-92).
+ * Rejection puts the draft back to the status it had before the request.
+ */
+const { Request, Schedule, Eligibility, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
+const { readDecision } = require("./RequestReviewService");
+const Term = require("../models/AcademicTerm");
+
+// The term and the draft schedule the request was made for (req 83 stores both).
+async function scope(request, session) {
+  if (!request.schedule || !request.academicTerm) throw httpError(409, "This request has no term or schedule recorded, so it cannot be decided");
+  const [schedule, term] = await Promise.all([
+    Schedule.findOne({ _id: request.schedule, student: request.student, academicTerm: request.academicTerm }).session(session),
+    Term.findById(request.academicTerm).session(session).lean(),
+  ]);
+  if (!schedule || !term) throw httpError(409, "Request references a missing schedule or academic term");
+  if (["Processed", "Not Started"].includes(schedule.status)) throw httpError(409, "Schedule cannot accept extra hours in its current state");
+  return { schedule, term };
+}
 
 async function decide(user, id, body) {
   if (user.role !== "Coordinator") throw httpError(403, "Only Coordinators may decide requests");
@@ -20,7 +40,6 @@ async function decide(user, id, body) {
     } else schedule.status = request.scheduleStatusBefore || (schedule.readyForReviewAt ? "Ready for Student Review" : "Draft");
     request.coordinatorDecision = decision; request.responseNote = responseNote;
     request.respondedBy = user._id; request.respondedAt = new Date();
-    request.events.push(event(decision, user, request, responseNote));
     await request.save({ session }); await schedule.save({ session });
     return request;
   });
