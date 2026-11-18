@@ -1152,6 +1152,34 @@
     {
       "key": "scDetOtherAdvisorEmail",
       "value": "salma.ibrahim.test@guc.edu.eg"
+    },
+    {
+      "key": "swEmail",
+      "value": "ziad.khaled.test@student.guc.edu.eg"
+    },
+    {
+      "key": "swPartnerEmail",
+      "value": "adam.fady.test@student.guc.edu.eg"
+    },
+    {
+      "key": "swNoScheduleEmail",
+      "value": "omar.hatem.test@student.guc.edu.eg"
+    },
+    {
+      "key": "swPassword",
+      "value": "usms1234"
+    },
+    {
+      "key": "swPastTermId",
+      "value": ""
+    },
+    {
+      "key": "swCodes",
+      "value": ""
+    },
+    {
+      "key": "swRequestId",
+      "value": ""
     }
   ],
   "item": [
@@ -21533,6 +21561,1129 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "swapRequests",
+      "item": [
+        {
+          "name": "Submit a swap request (req 35)",
+          "description": "Normal Student only. GET /api/swapRequests/form shows the swap form: the current group and complete current schedule from the student's schedule (read-only), the eligible groups (req 34's rule: same major, exactly the same courses, not their own), the swap deadline and any active request. POST /api/swapRequests { desiredGroupNumbers, academicTermId? } submits one: the group and course set are snapshotted by the system (sending them -> 400), every desired group must be eligible (400), before the term's swap deadline (409), and only one active request (409). Students of the desired groups are notified. Runs on the seed (Ziad Khaled submits; Malak Tarek already has one); reseed before running it again.",
+          "item": [
+            {
+              "name": "Login as a normal student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{swEmail}}\",\n  \"password\": \"{{swPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ziad Khaled (seed, 57-20105): CS semester 3, group 1, no swap request yet. Group 2 has exactly his courses; group 3 is DMET."
+              }
+            },
+            {
+              "name": "The swap form (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('His current group comes from his schedule', () => { pm.expect(d.currentGroup).to.eql(1); pm.expect(d.currentSchedule.groupNumber).to.eql(1); });",
+                      "pm.test('His complete current schedule (as req 31 shows it)', () => { pm.expect(d.currentSchedule.courses.length).to.be.above(0); d.currentSchedule.courses.forEach((c) => pm.expect(c.slots.length).to.be.above(0)); pm.expect(d.currentSchedule.weekly).to.be.an('object'); });",
+                      "pm.test('Only group 2 is eligible (same major and courses, not his own)', () => pm.expect(d.eligibleGroups).to.eql([2]));",
+                      "pm.test('Before the Winter 2026 deadline (20 Dec)', () => { pm.expect(d.academicTerm.label).to.eql('Winter 2026'); pm.expect(d.deadline).to.eql({ date: '2026-12-20', passed: false }); });",
+                      "pm.test('He can submit', () => { pm.expect(d.activeRequest).to.eql(null); pm.expect(d.canSubmit).to.eql(true); pm.expect(d.reason).to.eql(null); });",
+                      "pm.collectionVariables.set('swCodes', JSON.stringify(d.currentSchedule.courses.map((c) => c.course.courseCode).sort()));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/form",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "form"
+                  ]
+                },
+                "description": "GET /api/swapRequests/form: current group and complete current schedule (read-only), eligible groups, deadline and any active request. Saves his course codes (swCodes). Reseed before running this folder again: the request it submits stays Open."
+              }
+            },
+            {
+              "name": "A term whose swap deadline has passed",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const terms = pm.response.json().data;",
+                      "const list = Array.isArray(terms) ? terms : terms.terms;",
+                      "const past = list.find((t) => t.season === 'Spring' && t.year === 2026);",
+                      "pm.test('Spring 2026 exists (swap deadline 3 Mar 2026)', () => pm.expect(past).to.be.an('object'));",
+                      "pm.collectionVariables.set('swPastTermId', past._id || past.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "He cannot set his own group -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"filled in by the system\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ],\n  \"groupNumber\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": "The current group and schedule come from the system; sending them is refused."
+              }
+            },
+            {
+              "name": "He cannot send a course set -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"filled in by the system\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ],\n  \"courseCodeSet\": [\n    \"CSEN 102\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "No desired group -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"at least one\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Desired group not a number -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"whole number\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    \"2\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Same group twice -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"more than once\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2,\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "His own group -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"your own group\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    1\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "A group without exactly his courses -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"Eligible groups: 2\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2,\n    3\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": "Group 3 is DMET: its courses differ, so nothing is saved even though group 2 is fine."
+              }
+            },
+            {
+              "name": "After the deadline -> 409 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"has passed\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ],\n  \"academicTermId\": \"{{swPastTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Bad term id -> 400 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ],\n  \"academicTermId\": \"nope\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Submit the swap request (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Open, in Winter 2026', () => { pm.expect(d.status).to.eql('Open'); pm.expect(d.academicTerm.label).to.eql('Winter 2026'); });",
+                      "pm.test('Snapshot of his group and courses at submission', () => { pm.expect(d.groupNumberAtSubmission).to.eql(1); pm.expect(d.courseCodeSet).to.eql(JSON.parse(pm.collectionVariables.get('swCodes'))); });",
+                      "pm.test('The group he asked for', () => pm.expect(d.desiredGroupNumbers).to.eql([2]));",
+                      "pm.test('With his full current schedule', () => pm.expect(d.currentSchedule.groupNumber).to.eql(1));",
+                      "pm.collectionVariables.set('swRequestId', d.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": "POST /api/swapRequests { desiredGroupNumbers }. 201 with the request and his current schedule."
+              }
+            },
+            {
+              "name": "A second active request -> 409 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already have an active swap request\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": "Only one active swap request at a time."
+              }
+            },
+            {
+              "name": "The form now shows his active request (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Active request, cannot submit another', () => { pm.expect(d.activeRequest.id).to.eql(pm.collectionVariables.get('swRequestId')); pm.expect(d.canSubmit).to.eql(false); pm.expect(d.reason).to.include('active swap request'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/form",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "form"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "His status is Swap Request Open (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Swap Request Open', () => pm.expect(pm.response.json().data.workflowStatus).to.eql('Swap Request Open'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as a student of the desired group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{swPartnerEmail}}\",\n  \"password\": \"{{swPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Adam Fady (seed): CS semester 3, group 2, the same courses as Ziad."
+              }
+            },
+            {
+              "name": "He was told a matching request is open (req 35, 117)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const fresh = pm.response.json().data.filter((n) => n.type === 'SwapRequestAvailable' && Date.now() - Date.parse(n.createdAt) < 10 * 60 * 1000);",
+                      "pm.test('A new SwapRequestAvailable notification', () => pm.expect(fresh.length).to.be.above(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as a student who already has an open request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Malak Tarek (seed): her swap request is Open."
+              }
+            },
+            {
+              "name": "Her form: cannot submit (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Her active request is shown', () => { pm.expect(d.activeRequest.status).to.eql('Open'); pm.expect(d.canSubmit).to.eql(false); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/form",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "form"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Her second request -> 409 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already have an active swap request\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as a student with no schedule",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{swNoScheduleEmail}}\",\n  \"password\": \"{{swPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Omar Hatem (seed): no schedule yet."
+              }
+            },
+            {
+              "name": "No schedule -> 404 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"no schedule\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/form",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "form"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "No schedule, no request -> 404 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as an advising student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advising student -> 403 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": "Whole-schedule swaps are for Normal Students."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
             }
           ]
         }
