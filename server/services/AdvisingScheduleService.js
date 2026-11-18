@@ -257,6 +257,8 @@ async function selectMandatoryCourses({ user, studentId, academicTermId, courseI
     };
   });
 
+  // Req 60: course edits must not bypass the bachelor-project limits.
+  await require("./BachelorProjectScheduleService").assertCourseLimits(schedule, term, [...selected, ...nonMandatory]);
   const changes = releaseChangesFor(dropped);
   const capacity = await CapacityService.applySeatChanges(changes);
   if (!capacity.ok) fail(409, "A slot's capacity changed; reload the draft and try again");
@@ -514,6 +516,7 @@ async function addNonMandatoryCourse({ user, studentId, academicTermId, courseId
     fail(409, "This course needs activated extra hours covering the course before it can be added");
   }
 
+  await require("./BachelorProjectScheduleService").assertCourseLimits(schedule, term, [...schedule.courses, { course: candidate.course._id }]);
   schedule.courses.push({
     course: candidate.course._id,
     offering: candidate.offering._id,

@@ -332,7 +332,18 @@ async function downloadSchedule(req, res) {
   res.send(pdf);
 }
 
+// Req 60: the existing frontend submits included/season and its selected draft term.
+async function setBachelorProject(req, res) {
+  const service = require("../services/BachelorProjectScheduleService");
+  const schedule = await service.setBachelorProject({ user: req.user, studentId: req.params.studentId,
+    academicTermId: req.body?.academicTermId, included: req.body?.included, season: req.body?.season });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours courseType" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.json({ success: true, data: schedule, error: null });
+}
+
 module.exports = {
+  setBachelorProject,
   getSchedule,
   createDraft,
   listEligibleCourses,
