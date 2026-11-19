@@ -1190,6 +1190,94 @@
       "value": ""
     },
     {
+      "key": "dcStudentEmail",
+      "value": "nada.khaled.test@student.guc.edu.eg"
+    },
+    {
+      "key": "dcAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "dcOtherAdvisorEmail",
+      "value": "salma.ibrahim.test@guc.edu.eg"
+    },
+    {
+      "key": "dcPendingId",
+      "value": ""
+    },
+    {
+      "key": "dcStudentId",
+      "value": ""
+    },
+    {
+      "key": "dcCurrentSlotId",
+      "value": ""
+    },
+    {
+      "key": "dcDecidedId",
+      "value": ""
+    },
+    {
+      "key": "dcTermId",
+      "value": ""
+    },
+    {
+      "key": "dcCourseId",
+      "value": ""
+    },
+    {
+      "key": "dcTutorialSlotId",
+      "value": ""
+    },
+    {
+      "key": "dcLectureSlotId",
+      "value": ""
+    },
+    {
+      "key": "dcOfferingId",
+      "value": ""
+    },
+    {
+      "key": "dcTutorialRequestId",
+      "value": ""
+    },
+    {
+      "key": "dcLectureRequestId",
+      "value": ""
+    },
+    {
+      "key": "dcBlockedSlotId",
+      "value": ""
+    },
+    {
+      "key": "dcBlockedWhy",
+      "value": ""
+    },
+    {
+      "key": "dcSeatsBefore",
+      "value": ""
+    },
+    {
+      "key": "dcNewSlotId",
+      "value": ""
+    },
+    {
+      "key": "dcNewSlots",
+      "value": ""
+    },
+    {
+      "key": "dcOldSlots",
+      "value": ""
+    },
+    {
+      "key": "dcOtherLectureSlotId",
+      "value": ""
+    },
+    {
+      "key": "dcBackRequestId",
+      "value": ""
+    },
+    {
       "key": "bpAdvisorEmail",
       "value": "tarek.adel.test@guc.edu.eg"
     },
@@ -27883,6 +27971,1557 @@
                     "slotChangeRequests",
                     "{{cmPendingId}}",
                     "alternatives"
+                  ]
+                },
+                "description": "Every slotChangeRequests route needs a session."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decide a slot-change request (req 48)",
+          "description": "The student's own Advisor or the Coordinator. POST /slotChangeRequests/:id/decide with { decision: \"Approved\" | \"Rejected\", replacementSlotId (to approve), responseNote? (up to 1000 characters) }, the same decision values as req 69 and 87. Reject: the request becomes Rejected with the note; the schedule is not touched. Approve: replacementSlotId is the exact slot picked from the alternatives (req 47); it is checked again now (same type, the student's lecture group, not full, no clash) and the student's whole current group is swapped for that slot's group together with both groups' seats, atomically, so the same last seat can't be given twice. A lecture can't change while the student's tutorial or lab belongs to it. The schedule stays Ready for Student Review until it is processed (req 81). The student is notified. 400 bad body or a slot the student can't be moved to, 403 not Advisor/Coordinator, 404 no such request or another Advisor's student, 409 not Pending, the replacement is the current group, full, clashing or a lecture with a tutorial/lab attached, or the schedule changed. Runs on the seed with Nada Khaled (advisor Karim Fawzy): her seeded CSEN 301 request is only used for blocked attempts and stays Pending (req 42, 47 and 81 need it). The folder makes its own requests as Nada (req 40): it approves a MATH 301 tutorial change, approves one back, and rejects a lecture change, then checks that her schedule and every MATH 301 seat are back to where they started. Each run leaves those three decided requests on her record; it can run again.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Set coordinatorEmail and coordinatorPassword (seed: coordinator.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pick the requests (req 43)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.requests;",
+                      "const pending = rows.find((r) => r.status === 'Pending' && r.student && r.student.studentId === '54-10404');",
+                      "const decided = rows.find((r) => r.status === 'Approved' || r.status === 'Rejected');",
+                      "pm.test('Nada Khaled\\'s seeded request is Pending (reseed if not)', () => pm.expect(pending).to.be.an('object'));",
+                      "pm.collectionVariables.set('dcPendingId', pending.id);",
+                      "pm.collectionVariables.set('dcStudentId', pending.student.id);",
+                      "pm.collectionVariables.set('dcCurrentSlotId', pending.currentSlot.slotId);",
+                      "pm.collectionVariables.set('dcDecidedId', decided.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "Saves Nada Khaled's seeded Pending request (dcPendingId, only used for blocked attempts), her id and a decided request."
+              }
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Winter' && x.year === 2026);",
+                      "pm.collectionVariables.set('dcTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Sets dcTermId."
+              }
+            },
+            {
+              "name": "Her MATH 301 slots",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const course = pm.response.json().data.courses.find((x) => x.courseCode === 'MATH 301' || (x.course && x.course.courseCode === 'MATH 301'));",
+                      "pm.test('MATH 301 is on her schedule', () => pm.expect(course).to.be.an('object'));",
+                      "const slots = course.slots || [];",
+                      "const of = (type) => slots.find((s) => s.type === type);",
+                      "pm.test('She holds a MATH 301 lecture and tutorial', () => { pm.expect(of('Lecture')).to.be.an('object'); pm.expect(of('Tutorial')).to.be.an('object'); });",
+                      "pm.collectionVariables.set('dcCourseId', course.courseId || (course.course && (course.course._id || course.course.id)) || course._id);",
+                      "pm.collectionVariables.set('dcTutorialSlotId', of('Tutorial').slotId);",
+                      "pm.collectionVariables.set('dcLectureSlotId', of('Lecture').slotId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{dcStudentId}}?academicTermId={{dcTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{dcStudentId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{dcTermId}}"
+                    }
+                  ]
+                },
+                "description": "Her MATH 301 course id, tutorial slot and lecture slot (req 31)."
+              }
+            },
+            {
+              "name": "Log in as Nada Khaled",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{dcStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "She asks for the changes this folder decides (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Setup: she asks to change her MATH 301 tutorial (req 40)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('dcTutorialRequestId', pm.response.json().data.id);",
+                      "pm.collectionVariables.set('dcOfferingId', pm.response.json().data.currentSlot.offering);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{dcCourseId}}\",\n  \"type\": \"Tutorial\",\n  \"slotId\": \"{{dcTutorialSlotId}}\",\n  \"academicTermId\": \"{{dcTermId}}\",\n  \"preferenceNote\": \"Any other tutorial, please.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "The request this folder approves. Saves MATH 301's offering (dcOfferingId) from it."
+              }
+            },
+            {
+              "name": "Setup: she asks to change her MATH 301 lecture (req 40)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('dcLectureRequestId', pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{dcCourseId}}\",\n  \"type\": \"Lecture\",\n  \"slotId\": \"{{dcLectureSlotId}}\",\n  \"academicTermId\": \"{{dcTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "The request this folder rejects (its lecture can't change alone)."
+              }
+            },
+            {
+              "name": "Log in as her Advisor (Karim Fawzy)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{dcAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Nada Khaled's assigned advisor (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Bad decision -> 400 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approve\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "decision must be Approved or Rejected (as req 69 and 87)."
+              }
+            },
+            {
+              "name": "Approve without a replacement slot -> 400 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Approval picks the exact replacement slot."
+              }
+            },
+            {
+              "name": "Note over 1000 characters -> 400 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "The note is optional but at most 1000 characters."
+              }
+            },
+            {
+              "name": "Unknown request -> 404 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/0123456789abcdef01234567/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "0123456789abcdef01234567",
+                    "decide"
+                  ]
+                },
+                "description": "No such request."
+              }
+            },
+            {
+              "name": "Her current slot -> 409 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: already has', () => pm.expect(pm.response.json().error).to.include('already has'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"replacementSlotId\": \"{{dcCurrentSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Moving her to the group she holds changes nothing."
+              }
+            },
+            {
+              "name": "Its alternatives (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const blocked = pm.response.json().data.alternatives.find((g) => !g.isAvailable);",
+                      "pm.test('Seed: an alternative that is full or clashing', () => pm.expect(blocked).to.be.an('object'));",
+                      "pm.collectionVariables.set('dcBlockedSlotId', blocked.sessions[0].slotId);",
+                      "pm.collectionVariables.set('dcBlockedWhy', blocked.isFull ? 'is full' : 'overlaps');"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Her CSEN 301 tutorial's alternatives: in the seed one clashes and one is full."
+              }
+            },
+            {
+              "name": "A full or clashing alternative -> 409 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why (full or overlapping)', () => pm.expect(pm.response.json().error).to.include(pm.collectionVariables.get('dcBlockedWhy')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"replacementSlotId\": \"{{dcBlockedSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Revalidated when approving: a full or clashing group is refused."
+              }
+            },
+            {
+              "name": "A decided request -> 409 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: Only a Pending request', () => pm.expect(pm.response.json().error).to.include('Only a Pending request'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcDecidedId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcDecidedId}}",
+                    "decide"
+                  ]
+                },
+                "description": "An Approved or Rejected request can't be decided again."
+              }
+            },
+            {
+              "name": "MATH 301 seats before",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('dcSeatsBefore', JSON.stringify(pm.response.json().data.slots.map((s) => [s._id, s.assignedCount, s.remainingCapacity])));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{dcOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{dcOfferingId}}"
+                  ]
+                },
+                "description": "Saves every MATH 301 slot's seats, to check them after each decision."
+              }
+            },
+            {
+              "name": "The tutorial's alternatives (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const pick = d.alternatives.find((g) => g.isAvailable);",
+                      "pm.test('An available tutorial (seed: MATH 301 tutorials 2 and 3)', () => pm.expect(pick).to.be.an('object'));",
+                      "pm.collectionVariables.set('dcNewSlotId', pick.sessions[0].slotId);",
+                      "pm.collectionVariables.set('dcNewSlots', JSON.stringify(pick.sessions.map((s) => s.slotId)));",
+                      "pm.collectionVariables.set('dcOldSlots', JSON.stringify(d.current.sessions.map((s) => s.slotId)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcTutorialRequestId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcTutorialRequestId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Picks the first available tutorial, as an advisor would from req 47."
+              }
+            },
+            {
+              "name": "Approve the tutorial change (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Approved, with the note', () => { pm.expect(d.status).to.eql('Approved'); pm.expect(d.response.decision).to.eql('Approved'); pm.expect(d.response.note).to.eql('Moved to the tutorial you asked for.'); });",
+                      "pm.test('The replacement is the exact slot picked', () => pm.expect(d.response.replacementSlot.slotId).to.eql(pm.collectionVariables.get('dcNewSlotId')));",
+                      "pm.test('Answered by Karim Fawzy', () => pm.expect(d.response.respondedBy.fullName).to.eql('Karim Fawzy'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"replacementSlotId\": \"{{dcNewSlotId}}\",\n  \"responseNote\": \"Moved to the tutorial you asked for.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcTutorialRequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcTutorialRequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Swaps her whole tutorial group for the picked one."
+              }
+            },
+            {
+              "name": "Seats moved from the old tutorial to the new one",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const before = new Map(JSON.parse(pm.collectionVariables.get('dcSeatsBefore')).map(([id, a, r]) => [id, [a, r]]));",
+                      "const oldSlots = JSON.parse(pm.collectionVariables.get('dcOldSlots')); const newSlots = JSON.parse(pm.collectionVariables.get('dcNewSlots'));",
+                      "pm.test('Old tutorial -1, new tutorial +1, nothing else', () => pm.response.json().data.slots.forEach((s) => { const [a, r] = before.get(s._id); const d = newSlots.includes(s._id) ? 1 : oldSlots.includes(s._id) ? -1 : 0; pm.expect([s.assignedCount, s.remainingCapacity]).to.eql([a + d, r - d]); }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{dcOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{dcOfferingId}}"
+                  ]
+                },
+                "description": "Both slot capacities changed together."
+              }
+            },
+            {
+              "name": "Her schedule has the new tutorial, still under review",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const course = d.courses.find((x) => x.courseCode === 'MATH 301' || (x.course && x.course.courseCode === 'MATH 301'));",
+                      "const ids = (course.slots || []).map((s) => s.slotId);",
+                      "pm.test('New tutorial in, old one out', () => { JSON.parse(pm.collectionVariables.get('dcNewSlots')).forEach((id) => pm.expect(ids).to.include(id)); JSON.parse(pm.collectionVariables.get('dcOldSlots')).forEach((id) => pm.expect(ids).to.not.include(id)); });",
+                      "pm.test('Not processed: still waiting for review', () => pm.expect(d.status || d.scheduleStatus || '').to.not.eql('Processed'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{dcStudentId}}?academicTermId={{dcTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{dcStudentId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{dcTermId}}"
+                    }
+                  ]
+                },
+                "description": "The schedule itself stays Ready for Student Review until req 81 processes it."
+              }
+            },
+            {
+              "name": "Approve it again -> 409 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: Only a Pending request', () => pm.expect(pm.response.json().error).to.include('Only a Pending request'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"replacementSlotId\": \"{{dcNewSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcTutorialRequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcTutorialRequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": "A decision is final."
+              }
+            },
+            {
+              "name": "The lecture's alternatives (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const alt = pm.response.json().data.alternatives[0];",
+                      "pm.test('Another lecture group exists (seed: MATH 301 lecture group 2)', () => pm.expect(alt).to.be.an('object'));",
+                      "pm.collectionVariables.set('dcOtherLectureSlotId', alt.sessions[0].slotId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcLectureRequestId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcLectureRequestId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Another MATH 301 lecture group."
+              }
+            },
+            {
+              "name": "Lecture with her tutorial attached -> 409 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: can\\'t change alone', () => pm.expect(pm.response.json().error).to.include('can\\'t change alone'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"replacementSlotId\": \"{{dcOtherLectureSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcLectureRequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcLectureRequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Her tutorial belongs to her lecture group, so the lecture can't move alone."
+              }
+            },
+            {
+              "name": "Reject the lecture change (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Rejected with the note and no replacement', () => { pm.expect(d.status).to.eql('Rejected'); pm.expect(d.response.note).to.eql('Your tutorial belongs to this lecture group.'); pm.expect(d.response.replacementSlot).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"Your tutorial belongs to this lecture group.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcLectureRequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcLectureRequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Rejecting changes nothing on the schedule."
+              }
+            },
+            {
+              "name": "Log in as Nada Khaled again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{dcStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "She asks to go back to her first tutorial."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Setup: she asks to go back (req 40)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('dcBackRequestId', pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{dcCourseId}}\",\n  \"type\": \"Tutorial\",\n  \"slotId\": \"{{dcNewSlotId}}\",\n  \"academicTermId\": \"{{dcTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "Undoes the approved change through another request."
+              }
+            },
+            {
+              "name": "Her notifications (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const messages = pm.response.json().data.slice(0, 5).map((n) => n.message);",
+                      "pm.test('Told about the approval and the rejection', () => { pm.expect(messages.some((m) => m.includes('MATH 301 was approved'))).to.eql(true); pm.expect(messages.some((m) => m.includes('MATH 301 was rejected'))).to.eql(true); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "notifySlotChangeDecision for both decisions."
+              }
+            },
+            {
+              "name": "Log in as the Coordinator again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "The Coordinator decides any request."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Coordinator approves the move back (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Approved', () => pm.expect(pm.response.json().data.status).to.eql('Approved'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"replacementSlotId\": \"{{dcTutorialSlotId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcBackRequestId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcBackRequestId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Back to her first tutorial; no note this time (it is optional)."
+              }
+            },
+            {
+              "name": "Every MATH 301 seat is back",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const before = new Map(JSON.parse(pm.collectionVariables.get('dcSeatsBefore')).map(([id, a, r]) => [id, [a, r]]));",
+                      "pm.test('Every MATH 301 slot has its starting seats again', () => pm.response.json().data.slots.forEach((s) => pm.expect([s.assignedCount, s.remainingCapacity]).to.eql(before.get(s._id))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{dcOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{dcOfferingId}}"
+                  ]
+                },
+                "description": "The folder leaves the seed as it found it (apart from the decided requests on her record)."
+              }
+            },
+            {
+              "name": "Her seeded request is still Pending",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Still Pending', () => pm.expect(pm.response.json().data.status).to.eql('Pending'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}"
+                  ]
+                },
+                "description": "Req 42, 47 and 81 still need it."
+              }
+            },
+            {
+              "name": "Log in as another Advisor (Salma Ibrahim)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{dcOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Not Nada Khaled's advisor."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Another advisor's student -> 404 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Reads as not found, as in req 43, 46 and 47."
+              }
+            },
+            {
+              "name": "Log in as Nada Khaled (student)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{dcStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "A student can't decide requests."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "As an Advising Student -> 403 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
+                  ]
+                },
+                "description": "Only Advisors and the Coordinator decide."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 48)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{dcPendingId}}/decide",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{dcPendingId}}",
+                    "decide"
                   ]
                 },
                 "description": "Every slotChangeRequests route needs a session."
