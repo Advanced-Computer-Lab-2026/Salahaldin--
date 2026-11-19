@@ -1340,6 +1340,42 @@
     {
       "key": "prSlotType",
       "value": ""
+    },
+    {
+      "key": "roAdvisorEmail",
+      "value": "tarek.adel.test@guc.edu.eg"
+    },
+    {
+      "key": "roOtherAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "roStudentEmail",
+      "value": "hassan.wael.test@student.guc.edu.eg"
+    },
+    {
+      "key": "roStudentId",
+      "value": ""
+    },
+    {
+      "key": "roNotProcessedId",
+      "value": ""
+    },
+    {
+      "key": "roTermId",
+      "value": ""
+    },
+    {
+      "key": "roVersion",
+      "value": ""
+    },
+    {
+      "key": "roSlots",
+      "value": ""
+    },
+    {
+      "key": "roReopenedAt",
+      "value": ""
     }
   ],
   "item": [
@@ -21591,6 +21627,1177 @@
                     "advisingSchedules",
                     "{{prStudentId}}",
                     "process"
+                  ]
+                },
+                "description": "Every advisingSchedules route needs a session."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reopen a schedule (req 82)",
+          "description": "The student's own Advisor or the Coordinator. POST /advisingSchedules/:studentId/reopen with { reason (required, up to 1000 characters), academicTermId? } reopens a Processed schedule: as the requirement says it returns to Draft (every draft action, req 63-78, works on it), its version goes up by one, and its courses, slots and seats stay as they are. A ScheduleActivityHistory entry records the new version, who and the reason, and the student is notified with the reason. The student can't see or download it until it is marked Ready for Student Review again (req 80); it is then processed again (req 81). 400 no reason, 403 not this student's advisor, 404 no schedule, 409 not Processed or changed meanwhile. Runs on the seed with Hassan Wael (advisor Tarek Adel, used by no folder but req 81's): if he isn't Processed yet it processes him first (req 81), reopens him, checks everything, then marks him ready (req 80) and processes him again, so it ends with him Processed one version higher and can run again.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Set coordinatorEmail and coordinatorPassword (seed: coordinator.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find the seeded students",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.students;",
+                      "const id = (code) => (rows.find((s) => s.studentId === code) || {}).id;",
+                      "pm.collectionVariables.set('roStudentId', id('50-10707'));",
+                      "pm.collectionVariables.set('roNotProcessedId', id('50-10808'));",
+                      "pm.test('Hassan Wael and Salma Yasser are there', () => { pm.expect(id('50-10707')).to.be.a('string'); pm.expect(id('50-10808')).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?studentType=AdvisingStudent&limit=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "studentType",
+                      "value": "AdvisingStudent"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "100"
+                    }
+                  ]
+                },
+                "description": "Saves Hassan Wael (roStudentId, the one reopened) and Salma Yasser (roNotProcessedId: Ready to Process, never processed here). Both are Tarek Adel's students."
+              }
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Winter' && x.year === 2026);",
+                      "pm.collectionVariables.set('roTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Sets roTermId."
+              }
+            },
+            {
+              "name": "Setup: make sure his schedule is Processed (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Processed now, or already (e.g. by req 81\\'s folder)', () => { pm.expect([200, 409]).to.include(pm.response.code); if (pm.response.code === 409) pm.expect(pm.response.json().error).to.include('already Processed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "process"
+                  ]
+                },
+                "description": "On a fresh seed his schedule is Deferred to Next Installment and valid, so it is processed; afterwards it stays Processed."
+              }
+            },
+            {
+              "name": "His schedule before (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Processed', () => pm.expect(d.status).to.eql('Processed'));",
+                      "pm.collectionVariables.set('roVersion', d.version);",
+                      "pm.collectionVariables.set('roSlots', JSON.stringify(d.courses.flatMap((x) => (x.slots || []).map((s) => s.slotId)).sort()));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}?academicTermId={{roTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{roTermId}}"
+                    }
+                  ]
+                },
+                "description": "Saves his version (roVersion) and every slot he holds (roSlots)."
+              }
+            },
+            {
+              "name": "Log in as another Advisor (Karim Fawzy)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{roOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Not Hassan Wael's advisor."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not his advisor -> 403 (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\",\n  \"reason\": \"Reopened to add MATH 203: the student passed the MATH 103 makeup.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "reopen"
+                  ]
+                },
+                "description": "Only his assigned advisor (or the Coordinator) reopens his schedule."
+              }
+            },
+            {
+              "name": "Log in as his Advisor (Tarek Adel)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{roAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Hassan Wael's assigned advisor (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "No reason -> 400 (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test('Says why: reason is required', () => pm.expect(pm.response.json().error).to.include('reason is required'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "reopen"
+                  ]
+                },
+                "description": "A reason is required."
+              }
+            },
+            {
+              "name": "Blank reason -> 400 (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test('Says why: reason is required', () => pm.expect(pm.response.json().error).to.include('reason is required'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\",\n  \"reason\": \"   \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "reopen"
+                  ]
+                },
+                "description": "Spaces only don't count."
+              }
+            },
+            {
+              "name": "Reason over 1000 characters -> 400 (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\",\n  \"reason\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "reopen"
+                  ]
+                },
+                "description": "At most 1000 characters."
+              }
+            },
+            {
+              "name": "Not Processed -> 409 (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: Only a Processed schedule', () => pm.expect(pm.response.json().error).to.include('Only a Processed schedule'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\",\n  \"reason\": \"Reopened to add MATH 203: the student passed the MATH 103 makeup.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roNotProcessedId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roNotProcessedId}}",
+                    "reopen"
+                  ]
+                },
+                "description": "Salma Yasser's schedule is Ready to Process, not Processed."
+              }
+            },
+            {
+              "name": "Reopen his schedule (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Back to Draft (the requirement)', () => pm.expect(d.schedule.status).to.eql('Draft'));",
+                      "pm.test('Version up by one', () => { pm.expect(d.version).to.eql(Number(pm.collectionVariables.get('roVersion')) + 1); pm.expect(d.schedule.version).to.eql(d.version); });",
+                      "pm.test('Every slot kept', () => pm.expect(d.schedule.courses.flatMap((x) => (x.slots || []).map((s) => s.slotId)).sort()).to.eql(JSON.parse(pm.collectionVariables.get('roSlots'))));",
+                      "pm.collectionVariables.set('roReopenedAt', d.reopenedAt);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\",\n  \"reason\": \"Reopened to add MATH 203: the student passed the MATH 103 makeup.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "reopen"
+                  ]
+                },
+                "description": "Reopens his processed schedule with a reason."
+              }
+            },
+            {
+              "name": "Reopen it again -> 409 (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: Only a Processed schedule', () => pm.expect(pm.response.json().error).to.include('Only a Processed schedule'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\",\n  \"reason\": \"Reopened to add MATH 203: the student passed the MATH 103 makeup.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "reopen"
+                  ]
+                },
+                "description": "It is a draft now."
+              }
+            },
+            {
+              "name": "Log in as Coordinator again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "To read the activity history (req 123)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "The activity history records it (req 123)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const latest = pm.response.json().data[0];",
+                      "pm.test('Newest entry: Reopened, at that time', () => { pm.expect(latest.action).to.eql('Reopened'); pm.expect(latest.date).to.eql(pm.collectionVariables.get('roReopenedAt')); });",
+                      "pm.test('By Tarek Adel, the new version and the reason', () => { pm.expect(latest.performedBy.gucEmail).to.eql(pm.collectionVariables.get('roAdvisorEmail')); pm.expect(latest.scheduleVersion).to.eql(Number(pm.collectionVariables.get('roVersion')) + 1); pm.expect(latest.reopeningReason).to.eql('Reopened to add MATH 203: the student passed the MATH 103 makeup.'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/activityHistory/{{roStudentId}}?action=Reopened",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "activityHistory",
+                    "{{roStudentId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "action",
+                      "value": "Reopened"
+                    }
+                  ]
+                },
+                "description": "The newest Reopened entry for Hassan Wael."
+              }
+            },
+            {
+              "name": "Log in as the student (Hassan Wael)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{roStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "What he sees now (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "He is told why",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Newest notification: reopened, with the reason', () => pm.expect(pm.response.json().data[0].message).to.eql('Your schedule was reopened: Reopened to add MATH 203: the student passed the MATH 103 makeup.'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "notifyScheduleReopened."
+              }
+            },
+            {
+              "name": "He can't see it now -> 404 (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}?academicTermId={{roTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{roTermId}}"
+                    }
+                  ]
+                },
+                "description": "Hidden from the student until it is Ready for Student Review again."
+              }
+            },
+            {
+              "name": "He can't download it now -> 409 (req 49)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: Only a processed schedule', () => pm.expect(pm.response.json().error).to.include('Only a processed schedule'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/download?academicTermId={{roTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "download"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{roTermId}}"
+                    }
+                  ]
+                },
+                "description": "Only a processed schedule can be downloaded."
+              }
+            },
+            {
+              "name": "Log in as his Advisor again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{roAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "To finish the reopened draft."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mark it Ready for Student Review again (req 80)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Ready for Student Review', () => pm.expect(pm.response.json().data.schedule.status).to.eql('Ready for Student Review'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/ready-for-review",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "ready-for-review"
+                  ]
+                },
+                "description": "The reopened draft is valid, so it can go back to the student."
+              }
+            },
+            {
+              "name": "Log in as the student again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{roStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "He can see it again."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "He sees it again (req 31)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Ready for Student Review', () => pm.expect(pm.response.json().data.status).to.eql('Ready for Student Review'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}?academicTermId={{roTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{roTermId}}"
+                    }
+                  ]
+                },
+                "description": "Visible once it is Ready for Student Review."
+              }
+            },
+            {
+              "name": "Log in as his Advisor once more",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{roAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "To process it again."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Process it again (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Processed, one version higher than before', () => { pm.expect(d.schedule.status).to.eql('Processed'); pm.expect(d.schedule.version).to.eql(Number(pm.collectionVariables.get('roVersion')) + 1); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "process"
+                  ]
+                },
+                "description": "Ends as it started (Processed), so the folder can run again."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 82)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{roTermId}}\",\n  \"reason\": \"Reopened to add MATH 203: the student passed the MATH 103 makeup.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{roStudentId}}/reopen",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{roStudentId}}",
+                    "reopen"
                   ]
                 },
                 "description": "Every advisingSchedules route needs a session."
