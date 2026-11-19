@@ -1276,6 +1276,70 @@
     {
       "key": "eh87ProbationUserId",
       "value": ""
+    },
+    {
+      "key": "prAdvisorEmail",
+      "value": "tarek.adel.test@guc.edu.eg"
+    },
+    {
+      "key": "prOtherAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
+    },
+    {
+      "key": "prStudentEmail",
+      "value": "hassan.wael.test@student.guc.edu.eg"
+    },
+    {
+      "key": "prStudentId",
+      "value": ""
+    },
+    {
+      "key": "prChangePendingId",
+      "value": ""
+    },
+    {
+      "key": "prApprovalPendingId",
+      "value": ""
+    },
+    {
+      "key": "prPaymentPendingId",
+      "value": ""
+    },
+    {
+      "key": "prProcessedId",
+      "value": ""
+    },
+    {
+      "key": "prReopenedId",
+      "value": ""
+    },
+    {
+      "key": "prDraftId",
+      "value": ""
+    },
+    {
+      "key": "prTermId",
+      "value": ""
+    },
+    {
+      "key": "prProcessedAt",
+      "value": ""
+    },
+    {
+      "key": "prVersion",
+      "value": ""
+    },
+    {
+      "key": "prCourseId",
+      "value": ""
+    },
+    {
+      "key": "prSlotId",
+      "value": ""
+    },
+    {
+      "key": "prSlotType",
+      "value": ""
     }
   ],
   "item": [
@@ -20592,6 +20656,944 @@
                   ]
                 },
                 "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Process a schedule (req 81)",
+          "description": "The student's own Advisor or the Coordinator. POST /advisingSchedules/:studentId/process with { academicTermId? } finalizes a schedule that is past the student's review: its status becomes Processed (processedAt is set), a ScheduleActivityHistory entry records who did it and the schedule's version, and the student is notified that it can be downloaded. Blocked (409) while a slot-change request is Pending, an extra-hours request waits for the Coordinator, or the student has not chosen to pay or defer approved extra hours; also for a Draft or Reopened schedule (mark it ready first, req 80), an already Processed one, and blocking validation issues (as req 80). Ready for Student Review (no extra hours), Deferred to Next Installment and Ready to Process (paid) can be processed. After processing, the student can download the schedule but can no longer ask for a slot change. Runs on the seed and PROCESSES Hassan Wael's Winter 2026 schedule (Deferred to Next Installment, used by no other folder). Processing can't be undone yet (reopening is req 82), so run it after reseeding.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Set coordinatorEmail and coordinatorPassword (seed: coordinator.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Find the seeded students",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.students;",
+                      "pm.collectionVariables.set('prStudentId', (rows.find((s) => s.studentId === '50-10707') || {}).id);",
+                      "pm.collectionVariables.set('prChangePendingId', (rows.find((s) => s.studentId === '54-10404') || {}).id);",
+                      "pm.collectionVariables.set('prApprovalPendingId', (rows.find((s) => s.studentId === '51-10505') || {}).id);",
+                      "pm.collectionVariables.set('prPaymentPendingId', (rows.find((s) => s.studentId === '51-10606') || {}).id);",
+                      "pm.collectionVariables.set('prProcessedId', (rows.find((s) => s.studentId === '49-10909') || {}).id);",
+                      "pm.collectionVariables.set('prReopenedId', (rows.find((s) => s.studentId === '53-11010') || {}).id);",
+                      "pm.collectionVariables.set('prDraftId', (rows.find((s) => s.studentId === '53-10202') || {}).id);",
+                      "pm.test('All 7 are there', () => ['prStudentId', 'prChangePendingId', 'prApprovalPendingId', 'prPaymentPendingId', 'prProcessedId', 'prReopenedId', 'prDraftId'].forEach((k) => pm.expect(pm.collectionVariables.get(k)).to.be.a('string')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?studentType=AdvisingStudent&limit=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "studentType",
+                      "value": "AdvisingStudent"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "100"
+                    }
+                  ]
+                },
+                "description": "Saves: prStudentId = Hassan Wael (Deferred to Next Installment, valid): the one this folder processes; prChangePendingId = Nada Khaled (a Pending slot-change request); prApprovalPendingId = Omar Tamer (extra hours waiting for the Coordinator); prPaymentPendingId = Farah Hesham (approved extra hours, no payment choice yet); prProcessedId = Karim Nabil (already Processed); prReopenedId = Layla Mahmoud (Reopened); prDraftId = Mariam Adel (Draft)."
+              }
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Winter' && x.year === 2026);",
+                      "pm.test('Winter 2026 exists', () => pm.expect(t).to.be.an('object'));",
+                      "pm.collectionVariables.set('prTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "Sets prTermId (the term of the seeded advising schedules)."
+              }
+            },
+            {
+              "name": "Pending slot-change request -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: slot-change request is still Pending', () => pm.expect(pm.response.json().error).to.include('slot-change request is still Pending'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prChangePendingId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prChangePendingId}}",
+                    "process"
+                  ]
+                },
+                "description": "Nada Khaled: her slot-change request must be answered first (req 48)."
+              }
+            },
+            {
+              "name": "Extra hours waiting for the Coordinator -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: waits for the Coordinator', () => pm.expect(pm.response.json().error).to.include('waits for the Coordinator'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prApprovalPendingId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prApprovalPendingId}}",
+                    "process"
+                  ]
+                },
+                "description": "Omar Tamer: the Coordinator must decide his extra-hours request first (req 87)."
+              }
+            },
+            {
+              "name": "No payment choice yet -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: not chosen to pay or defer', () => pm.expect(pm.response.json().error).to.include('not chosen to pay or defer'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prPaymentPendingId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prPaymentPendingId}}",
+                    "process"
+                  ]
+                },
+                "description": "Farah Hesham: she must pay or defer her approved extra hours first."
+              }
+            },
+            {
+              "name": "Already Processed -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: already Processed', () => pm.expect(pm.response.json().error).to.include('already Processed'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prProcessedId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prProcessedId}}",
+                    "process"
+                  ]
+                },
+                "description": "Karim Nabil's schedule was processed before."
+              }
+            },
+            {
+              "name": "Reopened -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: mark it Ready for Student Review first', () => pm.expect(pm.response.json().error).to.include('mark it Ready for Student Review first'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prReopenedId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prReopenedId}}",
+                    "process"
+                  ]
+                },
+                "description": "Layla Mahmoud's reopened schedule must be marked ready again (req 80)."
+              }
+            },
+            {
+              "name": "Draft -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: mark it Ready for Student Review first', () => pm.expect(pm.response.json().error).to.include('mark it Ready for Student Review first'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prDraftId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prDraftId}}",
+                    "process"
+                  ]
+                },
+                "description": "Mariam Adel's draft was never marked ready."
+              }
+            },
+            {
+              "name": "Log in as another Advisor (Karim Fawzy)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{prOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Not Hassan Wael's advisor."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not his advisor -> 403 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prStudentId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prStudentId}}",
+                    "process"
+                  ]
+                },
+                "description": "Only his assigned advisor (or the Coordinator) processes his schedule."
+              }
+            },
+            {
+              "name": "Log in as his Advisor (Tarek Adel)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{prAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Hassan Wael's assigned advisor (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Process his schedule (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('The schedule is Processed', () => pm.expect(d.schedule.status).to.eql('Processed'));",
+                      "pm.test('processedAt is set', () => { pm.expect(d.processedAt).to.be.a('string'); pm.expect(d.schedule.processedAt).to.eql(d.processedAt); });",
+                      "pm.test('It passed validation', () => pm.expect(d.validation.isValid).to.eql(true));",
+                      "pm.collectionVariables.set('prProcessedAt', d.processedAt);",
+                      "pm.collectionVariables.set('prVersion', d.schedule.version);",
+                      "const entry = d.schedule.courses.find((c) => c.slots && c.slots.length);",
+                      "pm.collectionVariables.set('prCourseId', entry.course._id);",
+                      "pm.collectionVariables.set('prSlotId', entry.slots[0].slotId);",
+                      "pm.collectionVariables.set('prSlotType', entry.slots[0].type);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prStudentId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prStudentId}}",
+                    "process"
+                  ]
+                },
+                "description": "Deferred to Next Installment counts as a settled payment choice, so his valid schedule is processed."
+              }
+            },
+            {
+              "name": "Process it again -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: already Processed', () => pm.expect(pm.response.json().error).to.include('already Processed'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prStudentId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prStudentId}}",
+                    "process"
+                  ]
+                },
+                "description": "It is final now."
+              }
+            },
+            {
+              "name": "Log in as Coordinator again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "To read the activity history (req 123)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "The activity history records it (req 123)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const latest = pm.response.json().data[0];",
+                      "pm.test('Newest entry: Processed, at that time', () => { pm.expect(latest.action).to.eql('Processed'); pm.expect(latest.date).to.eql(pm.collectionVariables.get('prProcessedAt')); });",
+                      "pm.test('By Tarek Adel, for the schedule\\'s version', () => { pm.expect(latest.performedBy.gucEmail).to.eql(pm.collectionVariables.get('prAdvisorEmail')); pm.expect(latest.scheduleVersion).to.eql(Number(pm.collectionVariables.get('prVersion'))); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/activityHistory/{{prStudentId}}?action=Processed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "activityHistory",
+                    "{{prStudentId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "action",
+                      "value": "Processed"
+                    }
+                  ]
+                },
+                "description": "The newest history entry for Hassan Wael."
+              }
+            },
+            {
+              "name": "Log in as the student (Hassan Wael)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{prStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "To check what he can do now (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "He is notified",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('Newest notification: schedule processed, can download', () => pm.expect(pm.response.json().data[0].message).to.include('processed. You can now download it'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "notifyScheduleProcessed."
+              }
+            },
+            {
+              "name": "He can download it (req 49)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test('A PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prStudentId}}/download?academicTermId={{prTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prStudentId}}",
+                    "download"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{prTermId}}"
+                    }
+                  ]
+                },
+                "description": "The processed schedule can be downloaded."
+              }
+            },
+            {
+              "name": "He can't ask for a slot change anymore -> 409 (req 40)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: schedule is Processed', () => pm.expect(pm.response.json().error).to.include('schedule is Processed'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{prCourseId}}\",\n  \"type\": \"{{prSlotType}}\",\n  \"slotId\": \"{{prSlotId}}\",\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "A pre-processing slot-change request is refused once the schedule is Processed."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prStudentId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prStudentId}}",
+                    "process"
+                  ]
+                },
+                "description": "Every advisingSchedules route needs a session."
               }
             }
           ]
