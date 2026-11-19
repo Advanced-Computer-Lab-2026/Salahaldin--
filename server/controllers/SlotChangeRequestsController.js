@@ -420,7 +420,9 @@ async function getRequest(req, res) {
 // Tutorials and labs are only offered from the student's lecture group; a lecture request lists every open lecture group.
 // Each group has its sessions (day, time, room, maxCapacity, assignedCount, remainingCapacity), remainingCapacity for the
 // whole group (its fullest session), isFull, and clashes: the student's other sessions it overlaps (the slot being
-// replaced is left out). isAvailable = not full and no clash; available alternatives come first.
+// replaced is left out). For a lecture request, attachedGroups lists the student's tutorial and lab groups that belong to
+// the current lecture group: the lecture can't change alone while there are any (req 48, as req 77); it is always empty
+// for a tutorial or lab request. isAvailable = not full, no clash and nothing attached; available alternatives come first.
 // An Advisor opens only their own students' requests (another's reads as not found), a Coordinator any. Read-only.
 // 200 -> { request, student, academicTerm, course, type, current, alternatives, summary: { alternatives, available } }
 // 400 -> bad id. 404 -> no such request, or not one of this Advisor's students.
@@ -466,10 +468,19 @@ async function getAlternatives(req, res) {
   }
 
   const lectureGroup = groups.find((g) => g.type === "Lecture" && g.isAssigned)?.groupNumber;
+  // The tutorials and labs the student holds that would be left in another lecture group if only the lecture changed.
+  const attachedTo = (alternative) => (type !== "Lecture"
+    ? []
+    : groups
+      .filter((g) => g.type !== "Lecture" && g.isAssigned && g.lectureGroup !== undefined && g.lectureGroup !== null && g.lectureGroup !== alternative.groupNumber)
+      .map((g) => ({ type: g.type, groupNumber: g.groupNumber })));
   const alternatives = groups
     .filter((g) => g.type === type && !holdsSession(g))
     .filter((g) => type === "Lecture" || g.lectureGroup === undefined || g.lectureGroup === null || g.lectureGroup === lectureGroup)
-    .map((g) => ({ ...g, isAvailable: !g.isFull && g.clashes.length === 0 }))
+    .map((g) => {
+      const attachedGroups = attachedTo(g);
+      return { ...g, attachedGroups, isAvailable: !g.isFull && g.clashes.length === 0 && attachedGroups.length === 0 };
+    })
     .sort((a, b) => Number(b.isAvailable) - Number(a.isAvailable) || a.groupNumber - b.groupNumber);
 
   res.json({
