@@ -19,6 +19,7 @@ const User = require("../models/User");
 const AcademicTerm = require("../models/AcademicTerm");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const SchedulingPreference = require("../models/SchedulingPreference");
+const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
 const AdvisingScheduleService = require("../services/AdvisingScheduleService");
@@ -302,10 +303,75 @@ async function markReadyForReview(req, res) {
   });
 }
 
+// req 81: stored statuses that are past the student's review. Draft and Reopened must be marked Ready first (req 80).
+const PROCESSABLE_STATUSES = [
+  "Ready for Student Review", "Change Request Pending", "Pending Approval",
+  "Awaiting Payment Choice", "Deferred to Next Installment", "Ready to Process",
+];
+// req 81: computed workflow statuses (WorkflowStatusService) that still wait for someone. Ready for Student Review
+// (no extra hours), Deferred to Next Installment (the student chose to defer) and Ready to Process (paid) can be processed.
+const PROCESS_BLOCKED_BY = {
+  "Change Request Pending": "A slot-change request is still Pending; answer it before processing (req 48)",
+  "Pending Approval": "An extra-hours request still waits for the Coordinator's decision (req 87)",
+  "Awaiting Payment Choice": "The student has not chosen to pay or defer the approved extra hours yet",
+};
+
 // POST /api/advisingSchedules/:studentId/process — req 81 — Finalize; blocked while a slot-change request is Pending. Writes a ScheduleActivityHistory entry.
+// Body (optional): { academicTermId } (default: the current term). The student's own Advisor or the Coordinator.
+// Processing finalizes the schedule: its status becomes Processed (processedAt is set), a ScheduleActivityHistory
+// entry records who did it and the schedule's version, and the student is notified that it can be downloaded (req 49).
+// After this the student can no longer ask for a slot change (req 40 only accepts a schedule under review).
+// 200 -> { schedule, processedAt, validation }. 400 -> bad ids. 403 -> not this student's advisor. 404 -> no schedule.
+// 409 -> not past review yet (Draft/Reopened) or already Processed; a slot-change request, extra-hours decision or
+// payment choice still pending; blocking validation issues (data: { scheduleId, validation }, as req 80); or the
+// schedule changed meanwhile.
 async function processSchedule(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor processes only their own students' schedules
+  const term = await AdvisingScheduleService.readTerm(req.body?.academicTermId ?? req.query.academicTermId);
+
+  const schedules = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id }).limit(2).lean();
+  if (schedules.length > 1) fail(409, "Multiple schedules exist for this student and term; resolve them before processing");
+  const schedule = schedules[0];
+  if (!schedule) fail(404, "No advising schedule exists for this student in that term");
+  if (schedule.status === "Processed") fail(409, "The schedule is already Processed");
+  if (!PROCESSABLE_STATUSES.includes(schedule.status)) {
+    fail(409, `The schedule is ${schedule.status}; mark it Ready for Student Review first (req 80)`);
+  }
+
+  const workflow = await WorkflowStatusService.computeForStudents([student], { academicTermId: term._id });
+  const blockedBy = PROCESS_BLOCKED_BY[workflow.get(String(student._id))?.status];
+  if (blockedBy) fail(409, blockedBy);
+
+  const validation = await ScheduleValidationService.validate({ student, term, schedule });
+  if (!validation.isValid) {
+    res.status(409).json({
+      success: false,
+      data: { scheduleId: schedule._id, validation },
+      error: "The schedule has blocking validation issues and cannot be processed",
+    });
+    return;
+  }
+
+  const processedAt = new Date();
+  const updated = await AdvisingStudentSchedule.findOneAndUpdate(
+    { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
+    { $set: { status: "Processed", processedAt } },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!updated) fail(409, "The schedule changed while it was being processed; reload it and try again");
+
+  await ScheduleActivityHistory.create({
+    student: student._id,
+    action: "Processed",
+    scheduleVersion: updated.version,
+    performedBy: req.user._id,
+    date: processedAt,
+  });
+  await NotificationService.notifyScheduleProcessed(student, term); // the student can now download it (req 49)
+  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: { schedule: updated, processedAt, validation }, error: null });
 }
 
 // POST /api/advisingSchedules/:studentId/reopen — req 82 — Requires a reason; bumps `version`; writes a ScheduleActivityHistory entry.
