@@ -716,6 +716,20 @@ async function changeSlot({ user, studentId, academicTermId, courseId, type, gro
   }
   if (group.isFull) fail(409, `${code} ${name} is full`);
 
+  await swapGroup({ schedule, entry, type, group, statuses: ["Draft", "Reopened"], label: `${code} ${name}`, what: "draft" });
+  return AdvisingStudentSchedule.findById(schedule._id);
+}
+
+/**
+ * Swaps a scheduled course's assigned group of `type` for `group` (one of courseGroups' groups), atomically:
+ * req 77 (change a draft's group) and req 48 (approve a slot-change request on a schedule under review).
+ * The old group's seats are given back and the new group's taken in one guarded batch (CapacityService), so if
+ * someone takes the last new seat first nothing changes; the schedule is then updated only if its status is one of
+ * `statuses` and the course's slots are still exactly what was read, and the seats are swapped back if not.
+ * Fails with 409 naming `label` (e.g. "CSEN 301 tutorial 2") and `what` ("draft" or "schedule").
+ */
+async function swapGroup({ schedule, entry, type, group, statuses, label, what }) {
+  const oldRefs = (entry.slots || []).filter((assigned) => assigned.type === type);
   const changes = [
     ...oldRefs.map((assigned) => ({ offeringId: entry.offering, slotId: assigned.slotId, delta: -1 })),
     ...group.sessions.map((session) => ({ offeringId: entry.offering, slotId: session.slotId, delta: 1 })),
@@ -724,8 +738,8 @@ async function changeSlot({ user, studentId, academicTermId, courseId, type, gro
   if (!capacity.ok) {
     const lost = capacity.failed.delta > 0;
     fail(409, lost
-      ? `${code} ${name} has just been filled by someone else; the student keeps the current ${type.toLowerCase()}`
-      : "The current slot's seat count changed; reload the draft and try again");
+      ? `${label} has just been filled by someone else; the student keeps the current ${type.toLowerCase()}`
+      : `The current slot's seat count changed; reload the ${what} and try again`);
   }
 
   // Swap only if the course's slots are still exactly the ones read above (same ids, same count).
@@ -737,16 +751,15 @@ async function changeSlot({ user, studentId, academicTermId, courseId, type, gro
   const swapped = await AdvisingStudentSchedule.updateOne(
     {
       _id: schedule._id,
-      status: { $in: ["Draft", "Reopened"] },
+      status: { $in: statuses },
       courses: { $elemMatch: { _id: entry._id, slots: { $size: heldIds.length }, "slots.slotId": { $all: heldIds } } },
     },
     { $set: { "courses.$.slots": nextSlots } }
   );
   if (swapped.modifiedCount !== 1) {
     await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
-    fail(409, "The draft changed while the slot was being changed; reload it and try again");
+    fail(409, `The ${what} changed while the slot was being changed; reload it and try again`);
   }
-  return AdvisingStudentSchedule.findById(schedule._id);
 }
 
 /**
@@ -849,6 +862,7 @@ module.exports = {
   removeNonMandatoryCourse,
   assignSlot,
   changeSlot,
+  swapGroup,
   removeSlot,
   getCreditHoursSummary,
   saveDraft,

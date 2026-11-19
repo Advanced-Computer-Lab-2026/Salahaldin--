@@ -26,7 +26,7 @@ const NotificationService = require("../services/NotificationService");
 const { checkDeadline } = require("../services/SchedulingPreferenceService");
 const { SLOT_TYPES, slotLabel } = require("../services/OfferingSlotsService");
 const { readText, readChoice, readObjectId, submittedRange, escapeRegex } = require("../services/RequestReviewService");
-const { courseGroups } = require("../services/AdvisingScheduleService");
+const { courseGroups, swapGroup } = require("../services/AdvisingScheduleService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -488,10 +488,125 @@ async function getAlternatives(req, res) {
   });
 }
 
+const DECISIONS = ["Approved", "Rejected"];
+const RESPONSE_NOTE_MAX = 1000; // the same limit as the other request decisions (RequestReviewService)
+
 // POST /api/slotChangeRequests/:id/decide — req 48 — Approve (pick exact replacement slot, revalidate + atomic capacity update) or reject.
+// Body: { decision: "Approved" | "Rejected", replacementSlotId (required to approve), responseNote? (up to 1000 characters) }
+// The same decision values as the other requests (req 69, 87); here the note is optional.
+// Reject: the request becomes Rejected with the note; the schedule is not touched.
+// Approve: replacementSlotId is the exact slot picked from the alternatives (req 47). It is checked again now (open to
+// the student, of the same type, from the student's lecture group, not full, no clash), and the student's whole
+// current group is swapped for the chosen slot's group (every session, as req 79 expects) together with both groups'
+// seats, atomically (AdvisingScheduleService.swapGroup), so the same last seat can't be given twice. A lecture can't
+// change while the student's tutorial or lab belongs to it (as req 77). The request is claimed first (Pending -> decided),
+// so two people can't decide it; if the swap fails it goes back to Pending.
+// The schedule stays Ready for Student Review: it is processed later (req 81), once no request is Pending.
+// The student is notified of the decision. An Advisor decides only their own students' requests, a Coordinator any.
+// 200 -> the request (the same row as the list, req 43) with its response. 400 -> bad body or a replacement slot
+// the student can't be moved to. 404 -> no such request, or another Advisor's student.
+// 409 -> not Pending, the schedule is no longer under review, the requested slot has moved, the replacement is the
+// current group, of another lecture group, full or clashing, a lecture with its tutorial/lab attached, or a
+// concurrent change.
 async function decideRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid slot-change request id");
+  const body = req.body || {};
+  const problems = [];
+  if (!DECISIONS.includes(body.decision)) problems.push(`decision must be one of: ${DECISIONS.join(", ")}.`);
+  let responseNote = "";
+  if (body.responseNote !== undefined && body.responseNote !== null) {
+    if (typeof body.responseNote !== "string") problems.push("responseNote must be text.");
+    else responseNote = body.responseNote.trim();
+    if (responseNote.length > RESPONSE_NOTE_MAX) problems.push(`responseNote must be at most ${RESPONSE_NOTE_MAX} characters.`);
+  }
+  const approved = body.decision === "Approved";
+  if (approved && !mongoose.isValidObjectId(body.replacementSlotId)) {
+    problems.push("replacementSlotId must be the id of the slot to move the student to (see GET /:id/alternatives).");
+  }
+  if (problems.length > 0) throw httpError(400, problems.join(" "));
+
+  const request = await SlotChangeRequest.findById(id).lean();
+  const student = request
+    ? await User.findById(request.student).select("role fullName studentId major currentSemester assignedAdvisor").lean()
+    : null;
+  if (!request || !student || (req.user.role === "Advisor" && String(student.assignedAdvisor || "") !== String(req.user._id))) {
+    throw httpError(404, "Slot-change request not found");
+  }
+  if (request.status !== "Pending") {
+    throw httpError(409, `Only a Pending request can be decided. This request is already ${request.status}.`);
+  }
+
+  const schedule = await AdvisingStudentSchedule.findById(request.schedule).select("academicTerm status courses").lean();
+  if (!schedule || !REVIEW_STATUSES.includes(schedule.status)) {
+    throw httpError(409, `The schedule is ${schedule ? schedule.status : "missing"}; a request can only be decided while it is Ready for Student Review`);
+  }
+  const entry = schedule.courses.find((c) => String(c.course) === String(request.course));
+  const held = (entry?.slots || []).find((s) => String(s.slotId) === String(request.currentSlot?.slotId));
+  if (!held) {
+    throw httpError(409, "The requested slot is no longer on the student's schedule; it was changed after the request was made");
+  }
+  const course = await Course.findById(request.course).select("courseCode").lean();
+  const courseCode = course?.courseCode || "the course";
+  const type = held.type;
+
+  // Approve: the chosen slot's group, checked again against today's seats and the student's schedule.
+  let group = null;
+  if (approved) {
+    const slotId = body.replacementSlotId.toLowerCase();
+    const { groups } = await courseGroups(student, schedule, entry);
+    group = groups.find((g) => g.sessions.some((s) => String(s.slotId) === slotId));
+    if (!group) throw httpError(400, `replacementSlotId is not a ${courseCode} slot this student can be moved to (see GET /:id/alternatives)`);
+    if (group.type !== type) throw httpError(400, `The request is about a ${type.toLowerCase()}; pick a ${type.toLowerCase()} to replace it`);
+    const name = type === "Lecture" ? `lecture group ${group.groupNumber}` : `${type.toLowerCase()} ${group.groupNumber}`;
+    if (group.isAssigned) throw httpError(409, `The student already has ${courseCode} ${name}`);
+    const lectureGroup = groups.find((g) => g.type === "Lecture" && g.isAssigned)?.groupNumber;
+    if (type === "Lecture") {
+      const attached = groups.filter((g) => g.type !== "Lecture" && g.isAssigned && g.lectureGroup !== group.groupNumber);
+      if (attached.length > 0) {
+        throw httpError(409, `The student's ${courseCode} ${attached.map((g) => `${g.type.toLowerCase()} ${g.groupNumber}`).join(" and ")} belong to the current lecture group, so the lecture group can't change alone; reject the request and explain in the note`);
+      }
+    } else if (group.lectureGroup !== undefined && group.lectureGroup !== null && group.lectureGroup !== lectureGroup) {
+      throw httpError(409, `${courseCode} ${name} belongs to lecture group ${group.lectureGroup}, but the student has lecture group ${lectureGroup ?? "none"}`);
+    }
+    if (group.clashes.length > 0) {
+      const clash = group.clashes.map((c) => `${c.courseCode} ${c.type.toLowerCase()} ${c.groupNumber} (${c.day} ${c.startTime}–${c.endTime})`);
+      throw httpError(409, `${courseCode} ${name} overlaps the student's ${clash.join(", ")}`);
+    }
+    if (group.isFull) throw httpError(409, `${courseCode} ${name} is full`);
+    group.label = `${courseCode} ${name}`;
+  }
+
+  // Claim the request first, so only one decision is ever made.
+  const decision = {
+    status: body.decision,
+    responseNote,
+    respondedBy: req.user._id,
+    respondedAt: new Date(),
+    ...(approved ? { approvedReplacementSlot: { offering: entry.offering, slotId: body.replacementSlotId, type } } : {}),
+  };
+  const decided = await SlotChangeRequest.findOneAndUpdate(
+    { _id: id, status: "Pending" },
+    { $set: decision },
+    { returnDocument: "after", runValidators: true }
+  ).lean();
+  if (!decided) throw httpError(409, "Someone else decided or withdrew this request a moment ago; reload it");
+
+  if (approved) {
+    try {
+      await swapGroup({ schedule, entry, type, group, statuses: REVIEW_STATUSES, label: group.label, what: "schedule" });
+    } catch (error) {
+      await SlotChangeRequest.updateOne(
+        { _id: id, status: "Approved" },
+        { $set: { status: "Pending" }, $unset: { responseNote: "", respondedBy: "", respondedAt: "", approvedReplacementSlot: "" } }
+      );
+      throw error;
+    }
+  }
+
+  await NotificationService.notifySlotChangeDecision(student._id, courseCode, approved); // the student learns the decision
+  const [row] = await staffRows([decided]);
+  res.json({ success: true, data: row, error: null });
 }
 
 module.exports = {
