@@ -25,6 +25,7 @@ const router = express.Router();
 
 router.use(authenticate);
 
+router.get("/form", authorize("NormalStudent"), controller.getSwapForm); // req 35 — What the swap form shows: current group + schedule (read-only), eligible groups, deadline, active request.
 router.post("/", authorize("NormalStudent"), controller.createSwapRequest); // req 35 — Snapshot current group + course set; store desired group numbers.
 router.get("/mine", authorize("NormalStudent"), controller.getMyRequests); // req 38 — My submitted/completed requests.
 router.get("/open", authorize("NormalStudent"), controller.getOpenEligibleRequests); // req 36 — Open requests I'm eligible to complete (identity hidden).

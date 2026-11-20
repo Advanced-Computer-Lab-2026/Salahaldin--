@@ -26,4 +26,8 @@ const swapRequestSchema = new Schema(
   { timestamps: true }
 );
 
+// added — req 35: a student may have only one active (Open) swap request per term. The database enforces it, so
+// two submissions at the same moment (e.g. a double click) cannot both be saved.
+swapRequestSchema.index({ requester: 1, academicTerm: 1 }, { unique: true, partialFilterExpression: { status: "Open" } });
+
 module.exports = mongoose.model("SwapRequest", swapRequestSchema);
