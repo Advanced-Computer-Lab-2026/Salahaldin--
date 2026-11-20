@@ -57,14 +57,14 @@ async function refund(settlement, request, user, session) {
   const refunded = await Settlement.findOneAndUpdate(
     { _id: settlement._id, status: "Paid" },
     { $set: { status: "Refunded", reversedBy: user._id, reversedAt: now } },
-    { new: true, session }
+    { returnDocument: "after", session }
   );
   if (!refunded) throw httpError(409, "This payment was already refunded");
 
   const student = await User.findOneAndUpdate(
     { _id: settlement.student },
     { $inc: { walletBalance: settlement.amount } },
-    { new: true, session }
+    { returnDocument: "after", session }
   );
   if (!student) throw httpError(409, "The student of this payment no longer exists");
   await WalletTransaction.create(
@@ -83,7 +83,7 @@ async function cancelDeferredCharge(settlement, request, user, session) {
   const cancelled = await Settlement.findOneAndUpdate(
     { _id: settlement._id, status: "Deferred" },
     { $set: { status: "Cancelled", reversedBy: user._id, reversedAt: new Date() } },
-    { new: true, session }
+    { returnDocument: "after", session }
   );
   if (!cancelled) throw httpError(409, "This deferred charge was already cancelled");
 
