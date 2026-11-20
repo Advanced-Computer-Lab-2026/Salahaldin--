@@ -11,12 +11,15 @@
  * Req 127 (export): the controller runs the same readRecords / recordFilters /
  * recordSearch as the list, so the exported file holds exactly the displayed
  * records; statusTotals(records) adds the per-status counts and amounts.
+ *
+ * Req 101 (details): readRecordDetails(id) opens one record from those results.
  */
 
 const ExtraHoursSettlement = require("../models/ExtraHoursSettlement");
+const WalletTransaction = require("../models/WalletTransaction");
 const User = require("../models/User");
-const { submittedRange, readChoice, readText, readObjectId, escapeRegex } = require("./RequestReviewService");
-const { findStudentIds } = require("./ExtraHoursRequestListService");
+const { submittedRange, readChoice, readText, readObjectId, requireObjectId, escapeRegex, httpError } = require("./RequestReviewService");
+const { findStudentIds, readRequests } = require("./ExtraHoursRequestListService");
 
 // The settlement option comes from this row's method, not the request's current choice (as in req 97).
 const SETTLEMENT_OPTIONS = { Wallet: "Pay Now", Gateway: "Pay Now", Deferred: "Next Installment" };
@@ -105,4 +108,37 @@ function statusTotals(records) {
   return [...totals.values()].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
 }
 
-module.exports = { readRecords, recordFilters, recordSearch, statusTotals };
+// Req 101: one record, opened from the list. Returns
+//   record               the same fields as a list row, plus who reversed it (req 102), if anyone did
+//   request              its extra-hours request as the request list shows it (req 84): courses, itemized cost,
+//                        decision and settlement status; null if the request no longer exists
+//   walletTransactions   the wallet debit that paid it, or the credit that refunded it, oldest first
+// 400 for a malformed id, 404 when no record has it.
+async function readRecordDetails(id) {
+  requireObjectId(id, "financial record id");
+  const settlement = await ExtraHoursSettlement.findById(id)
+    .populate({ path: "student", model: User, select: "fullName gucEmail studentId" })
+    .populate({ path: "reversedBy", model: User, select: "fullName gucEmail" })
+    .lean();
+  if (!settlement) throw httpError(404, "Financial record not found");
+
+  const { reversedBy } = settlement;
+  const [request] = settlement.request ? await readRequests({ _id: settlement.request }) : [];
+  const transactions = await WalletTransaction.find({ relatedSettlement: settlement._id }).sort({ date: 1, _id: 1 }).lean();
+  return {
+    record: {
+      ...toRecord(settlement),
+      reversedBy: reversedBy ? { id: reversedBy._id, fullName: reversedBy.fullName, gucEmail: reversedBy.gucEmail } : null,
+    },
+    request: request ?? null,
+    walletTransactions: transactions.map((t) => ({
+      id: t._id,
+      type: t.type,
+      amount: t.amount,
+      balanceAfter: t.balanceAfter ?? null,
+      date: t.date,
+    })),
+  };
+}
+
+module.exports = { readRecords, recordFilters, recordSearch, statusTotals, readRecordDetails };
