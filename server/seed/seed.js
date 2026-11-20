@@ -694,7 +694,9 @@ const ADVISING_SCHEDULES = {
   // CSEN 701 is the paid extra-hours course (req 91).
   S8: { status: "Ready to Process", readyForReviewAt: "2026-09-20T10:00:00Z", courses: [["CSEN 701", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 914", false], ["DMET 911", false]] },
   S9: { status: "Processed", readyForReviewAt: "2026-09-20T10:00:00Z", processedAt: "2026-09-24T13:00:00Z", courses: [["DMET 901", false], ["DMET 904", false], ["DMET 902", false], ["DMET 912", false], ["DMET 913", false], ["CSEN 913", false]] },
-  S10: { status: "Reopened", version: 1, readyForReviewAt: "2026-09-16T10:00:00Z", processedAt: "2026-09-20T12:00:00Z", courses: [["MATH 301", false], ["PHYST 301", false], ["PHYSP 301", false], ["ELCT 301", false], ["CSEN 301", false], ["DE 202", true], ["RPW 401", false]] },
+  // No readyForReviewAt: reopening clears it (req 82), so the reopened version must be marked Ready again before it
+  // can be processed (req 81).
+  S10: { status: "Reopened", version: 1, processedAt: "2026-09-20T12:00:00Z", courses: [["MATH 301", false], ["PHYST 301", false], ["PHYSP 301", false], ["ELCT 301", false], ["CSEN 301", false], ["DE 202", true], ["RPW 401", false]] },
   // req 60: two core courses each, so the bachelor project fits; no project yet (the Advisor adds it).
   S12: { status: "Draft", courses: [["CSEN 901", false], ["CSEN 903", false]] },
   S13: { status: "Draft", courses: [["CSEN 701", false], ["CSEN 703", false]] },

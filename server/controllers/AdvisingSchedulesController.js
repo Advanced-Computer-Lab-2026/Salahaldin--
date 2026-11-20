@@ -413,6 +413,8 @@ async function processSchedule(req, res) {
 }
 
 // POST /api/advisingSchedules/:studentId/reopen — req 82 — Requires a reason; bumps `version`; writes a ScheduleActivityHistory entry.
+// Must also unset readyForReviewAt: req 81 only processes a schedule whose current version the student has reviewed,
+// and it tells that from readyForReviewAt alone.
 async function reopenSchedule(req, res) {
   // TODO: implement — see comment above
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
