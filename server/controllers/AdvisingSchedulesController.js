@@ -19,6 +19,9 @@ const User = require("../models/User");
 const AcademicTerm = require("../models/AcademicTerm");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const SchedulingPreference = require("../models/SchedulingPreference");
+const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
 const AdvisingScheduleService = require("../services/AdvisingScheduleService");
@@ -302,13 +305,116 @@ async function markReadyForReview(req, res) {
   });
 }
 
+// req 81: stored statuses that are past the student's review. Draft and Reopened must be marked Ready first (req 80).
+const PROCESSABLE_STATUSES = [
+  "Ready for Student Review", "Change Request Pending", "Pending Approval",
+  "Awaiting Payment Choice", "Deferred to Next Installment", "Ready to Process",
+];
+// req 81: an extra-hours request whose payment is settled no longer holds the schedule.
+const SETTLED_EXTRA_HOURS = ["Paid", "Deferred to Next Installment", "Cancelled", "Refunded"];
+
+// req 81: what still waits for someone, read from the requests themselves. The schedule's status label is not
+// enough: it shows a Pending slot-change request only while the schedule is under the student's review, and a
+// failed payment keeps whatever label the schedule had. Returns the reason processing is blocked, or null.
+async function processBlocker(student, schedule, term) {
+  if (await SlotChangeRequest.exists({ schedule: schedule._id, status: "Pending" })) {
+    return "A slot-change request is still Pending; answer it before processing (req 48)";
+  }
+  // This term's requests (by draft or term); a request with no term recorded could be about this one, so it counts too.
+  const live = await ExtraHoursRequest.find({
+    student: student._id,
+    $or: [{ schedule: schedule._id }, { academicTerm: term._id }, { academicTerm: { $exists: false } }],
+    coordinatorDecision: { $in: ["Pending", "Approved"] },
+    settlementStatus: { $nin: SETTLED_EXTRA_HOURS },
+  }).select("coordinatorDecision settlementStatus").lean();
+  if (live.some((r) => r.coordinatorDecision === "Pending")) {
+    return "An extra-hours request still waits for the Coordinator's decision (req 87)";
+  }
+  if (live.some((r) => r.settlementStatus === "Failed")) {
+    return "The student's payment for the approved extra hours did not go through; it must be paid or deferred before processing";
+  }
+  if (live.length) return "The student has not chosen to pay or defer the approved extra hours yet";
+  return null;
+}
+
 // POST /api/advisingSchedules/:studentId/process — req 81 — Finalize; blocked while a slot-change request is Pending. Writes a ScheduleActivityHistory entry.
+// Body (optional): { academicTermId } (default: the current term). The student's own Advisor or the Coordinator.
+// Processing finalizes the schedule: its status becomes Processed (processedAt is set), a ScheduleActivityHistory
+// entry records who did it and the schedule's version, and the student is notified that it can be downloaded (req 49).
+// After this the student can no longer ask for a slot change (req 40 only accepts a schedule under review).
+// 200 -> { schedule, processedAt, validation }. 400 -> bad ids. 403 -> not this student's advisor. 404 -> no schedule.
+// 409 -> not past review yet (Draft/Reopened) or already Processed; a slot-change request, extra-hours decision or
+// payment choice still pending; blocking validation issues (data: { scheduleId, validation }, as req 80); or the
+// schedule changed meanwhile.
 async function processSchedule(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor processes only their own students' schedules
+  const term = await AdvisingScheduleService.readTerm(req.body?.academicTermId ?? req.query.academicTermId);
+
+  const schedules = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id }).limit(2).lean();
+  if (schedules.length > 1) fail(409, "Multiple schedules exist for this student and term; resolve them before processing");
+  const schedule = schedules[0];
+  if (!schedule) fail(404, "No advising schedule exists for this student in that term");
+  if (schedule.status === "Processed") fail(409, "The schedule is already Processed");
+  if (!PROCESSABLE_STATUSES.includes(schedule.status)) {
+    fail(409, `The schedule is ${schedule.status}; mark it Ready for Student Review first (req 80)`);
+  }
+  // The student must have reviewed this version (req 80 sets readyForReviewAt; it lets them see it and ask for slot
+  // changes). Extra hours are requested from a Draft (req 83), so a schedule can reach Awaiting Payment Choice or
+  // Deferred without ever being marked Ready. Anything that sends a schedule back to Draft clears readyForReviewAt
+  // (req 102's reversal; req 82's reopen must do the same), so it is always about the current version.
+  if (!schedule.readyForReviewAt) {
+    fail(409, "The student has not reviewed this schedule yet: mark it Ready for Student Review first (req 80)");
+  }
+
+  const blockedBy = await processBlocker(student, schedule, term);
+  if (blockedBy) fail(409, blockedBy);
+
+  const validation = await ScheduleValidationService.validate({ student, term, schedule });
+  if (!validation.isValid) {
+    res.status(409).json({
+      success: false,
+      data: { scheduleId: schedule._id, validation },
+      error: "The schedule has blocking validation issues and cannot be processed",
+    });
+    return;
+  }
+
+  const processedAt = new Date();
+  const updated = await AdvisingStudentSchedule.findOneAndUpdate(
+    { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
+    { $set: { status: "Processed", processedAt } },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!updated) fail(409, "The schedule changed while it was being processed; reload it and try again");
+
+  // A slot-change request sent in the moment between the check above and this update would not touch the schedule,
+  // so look again now that it is Processed. If one arrived, put the schedule back as it was. (req 40 does the same
+  // from its side: a request that finds the schedule Processed right after it was saved is removed again.)
+  if (await SlotChangeRequest.exists({ schedule: schedule._id, status: "Pending" })) {
+    await AdvisingStudentSchedule.updateOne(
+      { _id: schedule._id, status: "Processed", processedAt },
+      schedule.processedAt ? { $set: { status: schedule.status, processedAt: schedule.processedAt } } : { $set: { status: schedule.status }, $unset: { processedAt: 1 } }
+    );
+    fail(409, "A slot-change request arrived while the schedule was being processed; answer it first (req 48)");
+  }
+
+  await ScheduleActivityHistory.create({
+    student: student._id,
+    action: "Processed",
+    scheduleVersion: updated.version,
+    performedBy: req.user._id,
+    date: processedAt,
+  });
+  await NotificationService.notifyScheduleProcessed(student, term); // the student can now download it (req 49)
+  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: { schedule: updated, processedAt, validation }, error: null });
 }
 
 // POST /api/advisingSchedules/:studentId/reopen — req 82 — Requires a reason; bumps `version`; writes a ScheduleActivityHistory entry.
+// Must also unset readyForReviewAt: req 81 only processes a schedule whose current version the student has reviewed,
+// and it tells that from readyForReviewAt alone.
 async function reopenSchedule(req, res) {
   // TODO: implement — see comment above
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
