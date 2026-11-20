@@ -391,6 +391,25 @@ async function listCourseSlots({ studentId, academicTermId, courseId }) {
   const { term, schedule } = await readSelectedDraft(student, academicTermId);
   const entry = schedule.courses.find((item) => String(item.course) === courseId.toLowerCase());
   if (!entry) fail(404, "The course is not in this draft schedule; add it first");
+  const { offering, groups, heldIds } = await courseGroups(student, schedule, entry);
+
+  return {
+    student: { _id: student._id, fullName: student.fullName, studentId: student.studentId, major: student.major, currentSemester: student.currentSemester },
+    academicTerm: { _id: term._id, year: term.year, season: term.season },
+    course: offering.course,
+    offering: { _id: offering._id, publicationStatus: offering.publicationStatus },
+    isMandatory: entry.isMandatory === true,
+    assignedSlotIds: [...heldIds],
+    groups,
+  };
+}
+
+/**
+ * The groups of one scheduled course (`entry`, one of `schedule.courses`) that are open to the student, with
+ * seats, isAssigned and clashes, for any schedule status: req 75 uses it on a draft, req 47 on the schedule a
+ * slot-change request is about. Returns { offering (with its course), groups, heldIds (this course's slot ids) }.
+ */
+async function courseGroups(student, schedule, entry) {
   if (!entry.offering) fail(409, "The scheduled course has no offering reference");
 
   const offering = await CourseOffering.findById(entry.offering)
@@ -471,16 +490,7 @@ async function listCourseSlots({ studentId, academicTermId, courseId }) {
     });
   }
   groups.sort((a, b) => SLOT_TYPE_ORDER.indexOf(a.type) - SLOT_TYPE_ORDER.indexOf(b.type) || a.groupNumber - b.groupNumber);
-
-  return {
-    student: { _id: student._id, fullName: student.fullName, studentId: student.studentId, major: student.major, currentSemester: student.currentSemester },
-    academicTerm: { _id: term._id, year: term.year, season: term.season },
-    course: offering.course,
-    offering: { _id: offering._id, publicationStatus: offering.publicationStatus },
-    isMandatory: entry.isMandatory === true,
-    assignedSlotIds: [...heldIds],
-    groups,
-  };
+  return { offering, groups, heldIds };
 }
 
 /** Add a course returned by req 70 to the editable draft (req 71). */
@@ -832,6 +842,7 @@ module.exports = {
   selectMandatoryCourses,
   listEligibleCourses,
   listCourseSlots,
+  courseGroups,
   activeExtraHours,
   creditHoursSummary,
   addNonMandatoryCourse,

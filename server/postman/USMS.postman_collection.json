@@ -1154,6 +1154,42 @@
       "value": "salma.ibrahim.test@guc.edu.eg"
     },
     {
+      "key": "cmStudentEmail",
+      "value": "ahmed.samir.test@student.guc.edu.eg"
+    },
+    {
+      "key": "cmPendingId",
+      "value": ""
+    },
+    {
+      "key": "cmDecidedId",
+      "value": ""
+    },
+    {
+      "key": "cmAdvisorEmail",
+      "value": ""
+    },
+    {
+      "key": "cmOtherAdvisorEmail",
+      "value": ""
+    },
+    {
+      "key": "cmSlotId",
+      "value": ""
+    },
+    {
+      "key": "cmSlotType",
+      "value": ""
+    },
+    {
+      "key": "cmOfferingId",
+      "value": ""
+    },
+    {
+      "key": "cmOfferingSlots",
+      "value": ""
+    },
+    {
       "key": "bpAdvisorEmail",
       "value": "tarek.adel.test@guc.edu.eg"
     },
@@ -1372,6 +1408,30 @@
     {
       "key": "finRevDeferredCourses",
       "value": ""
+    },
+    {
+      "key": "cmLecStudentId",
+      "value": ""
+    },
+    {
+      "key": "cmLecCourseId",
+      "value": ""
+    },
+    {
+      "key": "cmLecSlotId",
+      "value": ""
+    },
+    {
+      "key": "cmLecTutorialGroup",
+      "value": ""
+    },
+    {
+      "key": "cmLecRequestId",
+      "value": ""
+    },
+    {
+      "key": "cmLecAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
     }
   ],
   "item": [
@@ -28445,6 +28505,915 @@
                   ]
                 },
                 "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compare a slot with alternatives (req 47)",
+          "description": "Advisor (only their own students' requests) or Coordinator. GET /slotChangeRequests/:id/alternatives compares the slot a Pending request asks to change with every other group of the same type the student could take: `current` (the group they hold now) and `alternatives`, each with its sessions (day, time, room, maxCapacity, assignedCount, remainingCapacity), remainingCapacity for the whole group (its fullest session), isFull, clashes (the student's other sessions it overlaps; the slot being replaced is left out), attachedGroups (lecture requests: the student's tutorial and lab groups that belong to the current lecture group, so it can't change alone, as req 48) and isAvailable (not full, no clash, nothing attached; listed first). Tutorials and labs come from the student's lecture group; a lecture request lists every open lecture group. Worked out like req 75, so it matches what req 76/77 allow. 400 bad id, 403 not Advisor/Coordinator, 404 no such request or another Advisor's student, 409 the request is not Pending or the slot has moved since. Read-only. Runs on the seed: it picks a Pending request from the list (Nada Khaled's if it is still Pending, else any, e.g. the one req 40 creates) and its student's advisor, and an already decided one for the 409. A lecture request (Ahmed Samir's CSEN 701, made and withdrawn by the folder) checks attachedGroups: his tutorial keeps every other lecture group unavailable.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Set coordinatorEmail and coordinatorPassword (seed: coordinator.test@guc.edu.eg / usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pick requests from the list (req 43)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data.requests;",
+                      "const pending = rows.find((r) => r.status === 'Pending' && r.student && r.student.studentId === '54-10404') || rows.find((r) => r.status === 'Pending' && r.advisor);",
+                      "const decided = rows.find((r) => r.status === 'Approved' || r.status === 'Rejected');",
+                      "pm.test('A Pending request exists (reseed if not)', () => pm.expect(pending).to.be.an('object'));",
+                      "pm.test('A decided request exists', () => pm.expect(decided).to.be.an('object'));",
+                      "pm.collectionVariables.set('cmPendingId', pending.id);",
+                      "pm.collectionVariables.set('cmAdvisorEmail', pending.advisor.gucEmail);",
+                      "pm.collectionVariables.set('cmOtherAdvisorEmail', pending.advisor.gucEmail === 'salma.ibrahim.test@guc.edu.eg' ? 'karim.fawzy.test@guc.edu.eg' : 'salma.ibrahim.test@guc.edu.eg');",
+                      "pm.collectionVariables.set('cmDecidedId', decided.id);",
+                      "pm.collectionVariables.set('cmSlotId', pending.currentSlot.slotId);",
+                      "pm.collectionVariables.set('cmSlotType', pending.currentSlot.type);",
+                      "pm.collectionVariables.set('cmOfferingId', pending.currentSlot.offering);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": "Saves a Pending request (cmPendingId) with its slot and its student's advisor, another advisor, and a decided request (cmDecidedId)."
+              }
+            },
+            {
+              "name": "The offering's seats",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('cmOfferingSlots', JSON.stringify(pm.response.json().data.slots));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{cmOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{cmOfferingId}}"
+                  ]
+                },
+                "description": "Saves the course's slots, to compare the seat counts with."
+              }
+            },
+            {
+              "name": "Compare as the Coordinator (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('It is the picked request', () => { pm.expect(d.request.id).to.eql(pm.collectionVariables.get('cmPendingId')); pm.expect(d.request.status).to.eql('Pending'); });",
+                      "pm.test('Current is the group of the requested slot', () => { pm.expect(d.type).to.eql(pm.collectionVariables.get('cmSlotType')); pm.expect(d.current.type).to.eql(d.type); pm.expect(d.current.sessions.map((s) => s.slotId)).to.include(pm.collectionVariables.get('cmSlotId')); });",
+                      "pm.test('Alternatives are other groups of the same type', () => d.alternatives.forEach((g) => { pm.expect(g.type).to.eql(d.type); pm.expect(g.groupNumber).to.not.eql(d.current.groupNumber); }));",
+                      "pm.test('Tutorials and labs come from her lecture group', () => d.type === 'Lecture' || d.alternatives.forEach((g) => pm.expect(g.lectureGroup).to.eql(d.current.lectureGroup)));",
+                      "const offeringSlots = JSON.parse(pm.collectionVariables.get('cmOfferingSlots'));",
+                      "pm.test('Seats match the offering', () => [d.current, ...d.alternatives].forEach((g) => g.sessions.forEach((s) => { const o = offeringSlots.find((x) => x._id === s.slotId); pm.expect([s.maxCapacity, s.assignedCount, s.remainingCapacity]).to.eql([o.maxCapacity, o.assignedCount, o.remainingCapacity]); })));",
+                      "pm.test('A group has the seats of its fullest session', () => [d.current, ...d.alternatives].forEach((g) => pm.expect(g.remainingCapacity).to.eql(Math.min(...g.sessions.map((s) => s.remainingCapacity)))));",
+                      "pm.test('Every alternative lists its attached groups (only a lecture request can have any)', () => d.alternatives.forEach((g) => { pm.expect(g.attachedGroups).to.be.an('array'); if (d.type !== 'Lecture') pm.expect(g.attachedGroups).to.eql([]); }));",
+                      "pm.test('isAvailable = not full, no clash and nothing attached', () => d.alternatives.forEach((g) => pm.expect(g.isAvailable).to.eql(!g.isFull && g.clashes.length === 0 && g.attachedGroups.length === 0)));",
+                      "pm.test('Available alternatives come first', () => d.alternatives.forEach((g, i) => i && pm.expect(Number(g.isAvailable)).to.be.at.most(Number(d.alternatives[i - 1].isAvailable))));",
+                      "pm.test('The slot being replaced is never a clash', () => d.alternatives.forEach((g) => g.clashes.forEach((c) => pm.expect(c.courseCode === d.course.courseCode && c.type === d.type).to.eql(false))));",
+                      "pm.test('Summary counts the alternatives', () => { pm.expect(d.summary.alternatives).to.eql(d.alternatives.length); pm.expect(d.summary.available).to.eql(d.alternatives.filter((g) => g.isAvailable).length); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmPendingId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmPendingId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "The Coordinator compares any request's slot with its alternatives."
+              }
+            },
+            {
+              "name": "Log in as the student's Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{cmAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "The advisor of the request's student (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Compare as her Advisor (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('It is the picked request', () => { pm.expect(d.request.id).to.eql(pm.collectionVariables.get('cmPendingId')); pm.expect(d.request.status).to.eql('Pending'); });",
+                      "pm.test('Current is the group of the requested slot', () => { pm.expect(d.type).to.eql(pm.collectionVariables.get('cmSlotType')); pm.expect(d.current.type).to.eql(d.type); pm.expect(d.current.sessions.map((s) => s.slotId)).to.include(pm.collectionVariables.get('cmSlotId')); });",
+                      "pm.test('Alternatives are other groups of the same type', () => d.alternatives.forEach((g) => { pm.expect(g.type).to.eql(d.type); pm.expect(g.groupNumber).to.not.eql(d.current.groupNumber); }));",
+                      "pm.test('Tutorials and labs come from her lecture group', () => d.type === 'Lecture' || d.alternatives.forEach((g) => pm.expect(g.lectureGroup).to.eql(d.current.lectureGroup)));",
+                      "const offeringSlots = JSON.parse(pm.collectionVariables.get('cmOfferingSlots'));",
+                      "pm.test('Seats match the offering', () => [d.current, ...d.alternatives].forEach((g) => g.sessions.forEach((s) => { const o = offeringSlots.find((x) => x._id === s.slotId); pm.expect([s.maxCapacity, s.assignedCount, s.remainingCapacity]).to.eql([o.maxCapacity, o.assignedCount, o.remainingCapacity]); })));",
+                      "pm.test('A group has the seats of its fullest session', () => [d.current, ...d.alternatives].forEach((g) => pm.expect(g.remainingCapacity).to.eql(Math.min(...g.sessions.map((s) => s.remainingCapacity)))));",
+                      "pm.test('Every alternative lists its attached groups (only a lecture request can have any)', () => d.alternatives.forEach((g) => { pm.expect(g.attachedGroups).to.be.an('array'); if (d.type !== 'Lecture') pm.expect(g.attachedGroups).to.eql([]); }));",
+                      "pm.test('isAvailable = not full, no clash and nothing attached', () => d.alternatives.forEach((g) => pm.expect(g.isAvailable).to.eql(!g.isFull && g.clashes.length === 0 && g.attachedGroups.length === 0)));",
+                      "pm.test('Available alternatives come first', () => d.alternatives.forEach((g, i) => i && pm.expect(Number(g.isAvailable)).to.be.at.most(Number(d.alternatives[i - 1].isAvailable))));",
+                      "pm.test('The slot being replaced is never a clash', () => d.alternatives.forEach((g) => g.clashes.forEach((c) => pm.expect(c.courseCode === d.course.courseCode && c.type === d.type).to.eql(false))));",
+                      "pm.test('Summary counts the alternatives', () => { pm.expect(d.summary.alternatives).to.eql(d.alternatives.length); pm.expect(d.summary.available).to.eql(d.alternatives.filter((g) => g.isAvailable).length); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmPendingId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmPendingId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Her own advisor gets the same comparison."
+              }
+            },
+            {
+              "name": "Lecture request: log in as Ahmed Samir",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('cmLecStudentId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ahmed Samir (seed): CSEN 701 lecture group 1 with tutorial 1, which belongs to lecture group 1."
+              }
+            },
+            {
+              "name": "Lecture request: his CSEN 701 lecture and tutorial",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const course = pm.response.json().data.courses.find((x) => x.course.courseCode === 'CSEN 701');",
+                      "const lecture = course && course.slots.find((s) => s.type === 'Lecture'), tutorial = course && course.slots.find((s) => s.type === 'Tutorial');",
+                      "pm.test('He holds a CSEN 701 lecture and tutorial (seed)', () => { pm.expect(lecture).to.be.an('object'); pm.expect(tutorial).to.be.an('object'); });",
+                      "pm.collectionVariables.set('cmLecCourseId', course.course._id);",
+                      "pm.collectionVariables.set('cmLecSlotId', lecture.slotId);",
+                      "pm.collectionVariables.set('cmLecTutorialGroup', tutorial.groupNumber);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{cmLecStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{cmLecStudentId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Lecture request: he asks for another lecture group (req 40)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('cmLecRequestId', pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{cmLecCourseId}}\",\n  \"type\": \"Lecture\",\n  \"slotId\": \"{{cmLecSlotId}}\",\n  \"preferenceNote\": \"Another lecture group, please.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Lecture request: log in as his Advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{cmLecAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed)."
+              }
+            },
+            {
+              "name": "Lecture alternatives: his tutorial blocks a lecture-only change (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('A lecture request on CSEN 701', () => { pm.expect(d.type).to.eql('Lecture'); pm.expect(d.course.courseCode).to.eql('CSEN 701'); });",
+                      "pm.test('Another lecture group is listed', () => pm.expect(d.alternatives.length).to.be.above(0));",
+                      "pm.test('Each one names his tutorial as attached', () => d.alternatives.forEach((g) => pm.expect(g.attachedGroups).to.deep.include({ type: 'Tutorial', groupNumber: Number(pm.collectionVariables.get('cmLecTutorialGroup')) })));",
+                      "pm.test('So none is available: the lecture cannot change alone (req 77, 48)', () => { d.alternatives.forEach((g) => pm.expect(g.isAvailable).to.eql(false)); pm.expect(d.summary.available).to.eql(0); });",
+                      "pm.test('The current group is the one he holds', () => pm.expect(d.current.sessions.map((s) => s.slotId)).to.include(pm.collectionVariables.get('cmLecSlotId')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmLecRequestId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmLecRequestId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Without the 'lecture availability fix' lecture group 2 showed as available here."
+              }
+            },
+            {
+              "name": "Lecture request: log in as Ahmed Samir again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Clean-up: he withdraws the lecture request (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmLecRequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmLecRequestId}}"
+                  ]
+                },
+                "description": "So the folder can run again."
+              }
+            },
+            {
+              "name": "Log in as the student's Advisor again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{cmAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Back to the picked request's Advisor for the checks below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Malformed id -> 400 (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/nope/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "nope",
+                    "alternatives"
+                  ]
+                },
+                "description": "The id must be a valid id."
+              }
+            },
+            {
+              "name": "Unknown request -> 404 (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/0123456789abcdef01234567/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "0123456789abcdef01234567",
+                    "alternatives"
+                  ]
+                },
+                "description": "No such request."
+              }
+            },
+            {
+              "name": "Log in as another Advisor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{cmOtherAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Not the advisor of the request's student."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Another advisor's student -> 404 (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmPendingId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmPendingId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Reads as not found, as in req 43 and 46."
+              }
+            },
+            {
+              "name": "Log in as Coordinator again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "For the decided-request check."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "A decided request -> 409 (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include('only a Pending request'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmDecidedId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmDecidedId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "An Approved or Rejected request has nothing left to compare."
+              }
+            },
+            {
+              "name": "Log in as an Advising Student",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{cmStudentEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "An active Advising Student (seed password usms1234)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "As an Advising Student -> 403 (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmPendingId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmPendingId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Only Advisors and the Coordinator compare alternatives."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Ends the session for the 401 check below."
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmPendingId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmPendingId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Every slotChangeRequests route needs a session."
               }
             }
           ]

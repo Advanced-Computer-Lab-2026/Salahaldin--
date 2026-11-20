@@ -26,6 +26,7 @@ const NotificationService = require("../services/NotificationService");
 const { checkDeadline } = require("../services/SchedulingPreferenceService");
 const { SLOT_TYPES, slotLabel } = require("../services/OfferingSlotsService");
 const { readText, readChoice, readObjectId, submittedRange, escapeRegex } = require("../services/RequestReviewService");
+const { courseGroups } = require("../services/AdvisingScheduleService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -414,9 +415,88 @@ async function getRequest(req, res) {
 }
 
 // GET /api/slotChangeRequests/:id/alternatives — req 47 — Compare current slot vs. alternatives, remaining seats, clashes.
+// For a Pending request: the group the student holds now (`current`) and every other group of the same type open to
+// them (`alternatives`), worked out like req 75 (AdvisingScheduleService.courseGroups) so it matches what req 76/77 allow.
+// Tutorials and labs are only offered from the student's lecture group; a lecture request lists every open lecture group.
+// Each group has its sessions (day, time, room, maxCapacity, assignedCount, remainingCapacity), remainingCapacity for the
+// whole group (its fullest session), isFull, and clashes: the student's other sessions it overlaps (the slot being
+// replaced is left out). For a lecture request, attachedGroups lists the student's tutorial and lab groups that belong to
+// the current lecture group: the lecture can't change alone while there are any (req 48, as req 77); it is always empty
+// for a tutorial or lab request. isAvailable = not full, no clash and nothing attached; available alternatives come first.
+// An Advisor opens only their own students' requests (another's reads as not found), a Coordinator any. Read-only.
+// 200 -> { request, student, academicTerm, course, type, current, alternatives, summary: { alternatives, available } }
+// 400 -> bad id. 404 -> no such request, or not one of this Advisor's students.
+// 409 -> the request is not Pending, or the requested slot is no longer on the student's schedule.
 async function getAlternatives(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid slot-change request id");
+  const request = await SlotChangeRequest.findById(id).lean();
+  const student = request
+    ? await User.findById(request.student).select("role fullName studentId major currentSemester assignedAdvisor").lean()
+    : null;
+  if (!request || !student || (req.user.role === "Advisor" && String(student.assignedAdvisor || "") !== String(req.user._id))) {
+    throw httpError(404, "Slot-change request not found");
+  }
+  if (request.status !== "Pending") {
+    throw httpError(409, `This request is ${request.status}; only a Pending request is compared with alternatives`);
+  }
+
+  const schedule = await AdvisingStudentSchedule.findById(request.schedule).select("academicTerm status courses").lean();
+  const entry = (schedule?.courses || []).find((c) => String(c.course) === String(request.course));
+  const held = (entry?.slots || []).find((s) => String(s.slotId) === String(request.currentSlot?.slotId));
+  if (!held) {
+    throw httpError(409, "The requested slot is no longer on the student's schedule; it was changed after the request was made");
+  }
+
+  const [{ offering, groups }, term] = await Promise.all([
+    courseGroups(student, schedule, entry),
+    AcademicTerm.findById(schedule.academicTerm).select("year season").lean(),
+  ]);
+  const type = held.type;
+  const holdsSession = (group) => group.sessions.some((s) => String(s.slotId) === String(held.slotId));
+
+  // The held group, from the open groups; if it is no longer open to the student (e.g. their semester changed), it is
+  // still shown from the offering, without clashes, so the advisor sees what is being replaced.
+  let current = groups.find((g) => g.type === type && holdsSession(g));
+  if (!current) {
+    const heldSlot = (offering.slots || []).find((s) => String(s._id) === String(held.slotId));
+    const sessions = (offering.slots || [])
+      .filter((s) => s.type === type && s.groupNumber === heldSlot?.groupNumber)
+      .map((s) => ({ slotId: s._id, day: s.day, startTime: s.startTime, endTime: s.endTime, room: s.room, maxCapacity: s.maxCapacity, assignedCount: s.assignedCount, remainingCapacity: s.remainingCapacity }));
+    const remainingCapacity = sessions.length ? Math.min(...sessions.map((s) => s.remainingCapacity)) : null;
+    current = { type, groupNumber: heldSlot?.groupNumber ?? null, lectureGroup: heldSlot?.lectureGroup, sessions, remainingCapacity, isFull: !(remainingCapacity > 0), isAssigned: true, clashes: [] };
+  }
+
+  const lectureGroup = groups.find((g) => g.type === "Lecture" && g.isAssigned)?.groupNumber;
+  // The tutorials and labs the student holds that would be left in another lecture group if only the lecture changed.
+  const attachedTo = (alternative) => (type !== "Lecture"
+    ? []
+    : groups
+      .filter((g) => g.type !== "Lecture" && g.isAssigned && g.lectureGroup !== undefined && g.lectureGroup !== null && g.lectureGroup !== alternative.groupNumber)
+      .map((g) => ({ type: g.type, groupNumber: g.groupNumber })));
+  const alternatives = groups
+    .filter((g) => g.type === type && !holdsSession(g))
+    .filter((g) => type === "Lecture" || g.lectureGroup === undefined || g.lectureGroup === null || g.lectureGroup === lectureGroup)
+    .map((g) => {
+      const attachedGroups = attachedTo(g);
+      return { ...g, attachedGroups, isAvailable: !g.isFull && g.clashes.length === 0 && attachedGroups.length === 0 };
+    })
+    .sort((a, b) => Number(b.isAvailable) - Number(a.isAvailable) || a.groupNumber - b.groupNumber);
+
+  res.json({
+    success: true,
+    data: {
+      request: { id: request._id, status: request.status, preferenceNote: request.preferenceNote || "", submittedAt: request.createdAt },
+      student: { id: student._id, fullName: student.fullName, studentId: student.studentId },
+      academicTerm: term ? { id: term._id, label: termLabel(term) } : null,
+      course: { id: offering.course._id, courseCode: offering.course.courseCode, courseName: offering.course.courseName },
+      type,
+      current,
+      alternatives,
+      summary: { alternatives: alternatives.length, available: alternatives.filter((g) => g.isAvailable).length },
+    },
+    error: null,
+  });
 }
 
 // POST /api/slotChangeRequests/:id/decide — req 48 — Approve (pick exact replacement slot, revalidate + atomic capacity update) or reject.
