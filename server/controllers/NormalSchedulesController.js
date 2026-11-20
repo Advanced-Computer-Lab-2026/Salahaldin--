@@ -45,8 +45,8 @@ async function getSchedule(req, res) {
 // GET /api/normalSchedules/:studentId/swap-eligible-groups — req 34 — Groups whose course-code set exactly matches this student's.
 // Optional query: ?academicTermId=<id> (defaults to the current term, like req 31).
 // A Normal Student sees, for a whole-schedule swap, the other standard schedule groups (templates, req 28) of
-// the same term and major whose registered course codes are exactly theirs: no extra and no missing subject.
-// CS and DMET groups never match each other (they have their own tutorials), and the student's own group is left out.
+// the same term whose registered course codes are exactly theirs: no extra and no missing subject. The major does not
+// matter (semesters 1-4: CS and DMET groups with the same courses are eligible); the student's own group is left out.
 // 200 -> { academicTerm, currentGroup: { groupNumber, courseCodes }, groups: [{ _id, groupNumber, lectureGroups,
 //          courses: [{ course, groups, slots }], totalCreditHours, weekly }] } sorted by group number; groups can be [].
 // 400 -> bad id. 403 -> another student's id. 404 -> no such term, or no schedule in that term yet.
@@ -70,9 +70,9 @@ async function getSwapEligibleGroups(req, res) {
   if (!schedule) throw httpError(404, `You have no schedule in ${term.season} ${term.year} yet, so there is no group to swap with.`);
   const myCodes = courseCodeSet(schedule);
 
-  // Same term and major; exactly the same course codes; not the student's own group. Shared with req 35, which
+  // Same term; exactly the same course codes; not the student's own group. Shared with req 35, which
   // only accepts desired groups from this list.
-  const eligible = await SwapRequestService.eligibleTemplates({ termId: term._id, major: req.user.major, schedule });
+  const eligible = await SwapRequestService.eligibleTemplates({ termId: term._id, schedule });
 
   const groups = await Promise.all(
     eligible.map(async (t) => {

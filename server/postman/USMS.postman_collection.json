@@ -1500,6 +1500,22 @@
     {
       "key": "prNeverReviewedId",
       "value": ""
+    },
+    {
+      "key": "swDmetEmail",
+      "value": "yara.nabil.test@student.guc.edu.eg"
+    },
+    {
+      "key": "swDmetId",
+      "value": ""
+    },
+    {
+      "key": "sw34Sem5Email",
+      "value": "rana.amr.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw34Sem5Id",
+      "value": ""
     }
   ],
   "item": [
@@ -14999,7 +15015,7 @@
         },
         {
           "name": "Eligible swap groups (req 34)",
-          "description": "Normal Student only, for their own id. GET /normalSchedules/:studentId/swap-eligible-groups[?academicTermId=] (default: the current term) lists, for a whole-schedule swap, the other standard schedule groups of the same term and major whose course codes are exactly the student's (no extra or missing subject). CS and DMET groups never match each other; the student's own group is left out. 200 -> { academicTerm, currentGroup: { groupNumber, courseCodes }, groups: [{ groupNumber (tutorial number), lectureGroups, courses: [{ course, groups, slots }], totalCreditHours, weekly }] }. Seed example: normalEmail = malak.tarek.test@student.guc.edu.eg (CS semester 3, tutorial 1) sees tutorial 2. Run in order.",
+          "description": "Normal Student only, for their own id. GET /normalSchedules/:studentId/swap-eligible-groups[?academicTermId=] (default: the current term) lists, for a whole-schedule swap, the other standard schedule groups of the same term whose course codes are exactly the student's (no extra or missing subject), whatever the major: in semesters 1-4 CS and DMET take the same courses, so their groups are eligible for each other; from semester 5 the courses differ; the student's own group is left out. 200 -> { academicTerm, currentGroup: { groupNumber, courseCodes }, groups: [{ groupNumber (tutorial number), lectureGroups, courses: [{ course, groups, slots }], totalCreditHours, weekly }] }. Seed example: normalEmail = malak.tarek.test@student.guc.edu.eg (CS semester 3, tutorial 1) sees tutorial 2. Run in order.",
           "item": [
             {
               "name": "Log in as NormalStudent",
@@ -15088,7 +15104,8 @@
                       "pm.test(\"Lists groups\", () => pm.expect(d.groups).to.be.an(\"array\"));",
                       "pm.test(\"Not my own group\", () => pm.expect(d.groups.every((g) => g.groupNumber !== d.currentGroup.groupNumber)).to.eql(true));",
                       "pm.test(\"Exactly my subjects\", () => pm.expect(d.groups.every((g) => [...new Set(g.courses.map((c) => c.course.courseCode))].sort().join(\"|\") === d.currentGroup.courseCodes.join(\"|\"))).to.eql(true));",
-                      "pm.test(\"Each has its full week\", () => pm.expect(d.groups.every((g) => Object.keys(g.weekly).length === 7 && g.courses.every((c) => c.slots.every((s) => s.day && s.startTime && s.room)))).to.eql(true));"
+                      "pm.test(\"Each has its full week\", () => pm.expect(d.groups.every((g) => Object.keys(g.weekly).length === 7 && g.courses.every((c) => c.slots.every((s) => s.day && s.startTime && s.room)))).to.eql(true));",
+                      "pm.test('Semester 3: the DMET group with the same courses is eligible too (CS 2 and DMET 3)', () => pm.expect(d.groups.map((g) => g.groupNumber)).to.include.members([2, 3]));"
                     ]
                   }
                 }
@@ -15204,6 +15221,82 @@
                   ]
                 },
                 "description": "404: that academic term doesn't exist."
+              }
+            },
+            {
+              "name": "Log in as a semester-5 student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('sw34Sem5Id', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw34Sem5Email}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Rana Amr (seed): CS semester 5, group 1. From semester 5 CS and DMET take different courses."
+              }
+            },
+            {
+              "name": "Semester 5: only groups with exactly my courses (req 34)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('CS group 2 only: DMET group 3 has different courses in semester 5', () => pm.expect(d.groups.map((g) => g.groupNumber)).to.eql([2]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/{{sw34Sem5Id}}/swap-eligible-groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "{{sw34Sem5Id}}",
+                    "swap-eligible-groups"
+                  ]
+                },
+                "description": ""
               }
             },
             {
@@ -23991,7 +24084,7 @@
       "item": [
         {
           "name": "Submit a swap request (req 35)",
-          "description": "Normal Student only. GET /api/swapRequests/form shows the swap form: the current group and complete current schedule from the student's schedule (read-only), the eligible groups (req 34's rule: same major, exactly the same courses, not their own), the swap deadline and any active request. POST /api/swapRequests { desiredGroupNumbers, academicTermId? } submits one: the group and course set are snapshotted by the system (sending them -> 400), every desired group must be eligible (400), before the term's swap deadline (409), and only one active request (409). Students of the desired groups are notified. Runs on the seed (Ziad Khaled submits; Malak Tarek already has one; Spring 2027 has no schedules); reseed before running it again.",
+          "description": "Normal Student only. GET /api/swapRequests/form shows the swap form: the current group and complete current schedule from the student's schedule (read-only), the eligible groups (req 34's rule: same term, exactly the same courses, not their own group, whatever the major: in semesters 1-4 CS and DMET groups can swap), the swap deadline and any active request. POST /api/swapRequests { desiredGroupNumbers, academicTermId? } submits one: the group and course set are snapshotted by the system (sending them -> 400), every desired group must be eligible (400), before the term's swap deadline (409), and only one active request (409). Students of the desired groups are notified. Runs on the seed (Ziad Khaled, CS semester 3, asks for CS group 2 or DMET group 3; Malak Tarek already has one; Spring 2027 has no schedules); reseed before running it again.",
           "item": [
             {
               "name": "Login as a normal student",
@@ -24048,7 +24141,7 @@
                       "const d = pm.response.json().data;",
                       "pm.test('His current group comes from his schedule', () => { pm.expect(d.currentGroup).to.eql(1); pm.expect(d.currentSchedule.groupNumber).to.eql(1); });",
                       "pm.test('His complete current schedule (as req 31 shows it)', () => { pm.expect(d.currentSchedule.courses.length).to.be.above(0); d.currentSchedule.courses.forEach((c) => pm.expect(c.slots.length).to.be.above(0)); pm.expect(d.currentSchedule.weekly).to.be.an('object'); });",
-                      "pm.test('Only group 2 is eligible (same major and courses, not his own)', () => pm.expect(d.eligibleGroups).to.eql([2]));",
+                      "pm.test('Groups 2 (CS) and 3 (DMET) are eligible: in semester 3 both majors take the same courses', () => pm.expect(d.eligibleGroups).to.eql([2, 3]));",
                       "pm.test('Before the Winter 2026 deadline (20 Dec)', () => { pm.expect(d.academicTerm.label).to.eql('Winter 2026'); pm.expect(d.deadline).to.eql({ date: '2026-12-20', passed: false }); });",
                       "pm.test('He can submit', () => { pm.expect(d.activeRequest).to.eql(null); pm.expect(d.canSubmit).to.eql(true); pm.expect(d.reason).to.eql(null); });",
                       "pm.collectionVariables.set('swCodes', JSON.stringify(d.currentSchedule.courses.map((c) => c.course.courseCode).sort()));"
@@ -24367,7 +24460,7 @@
               }
             },
             {
-              "name": "A group without exactly his courses -> 400 (req 35)",
+              "name": "A group that is not eligible -> 400 (req 35)",
               "event": [
                 {
                   "listen": "test",
@@ -24375,7 +24468,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"Eligible groups: 2\"));"
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"Eligible groups: 2, 3\"));"
                     ]
                   }
                 }
@@ -24390,7 +24483,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2,\n    3\n  ]\n}",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2,\n    9\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -24406,7 +24499,7 @@
                     "swapRequests"
                   ]
                 },
-                "description": "Group 3 is DMET: its courses differ, so nothing is saved even though group 2 is fine."
+                "description": "There is no group 9 with his courses, so nothing is saved even though group 2 is fine."
               }
             },
             {
@@ -24506,7 +24599,7 @@
                       "const d = pm.response.json().data;",
                       "pm.test('Open, in Winter 2026', () => { pm.expect(d.status).to.eql('Open'); pm.expect(d.academicTerm.label).to.eql('Winter 2026'); });",
                       "pm.test('Snapshot of his group and courses at submission', () => { pm.expect(d.groupNumberAtSubmission).to.eql(1); pm.expect(d.courseCodeSet).to.eql(JSON.parse(pm.collectionVariables.get('swCodes'))); });",
-                      "pm.test('The group he asked for', () => pm.expect(d.desiredGroupNumbers).to.eql([2]));",
+                      "pm.test('The groups he asked for, CS and DMET', () => pm.expect(d.desiredGroupNumbers).to.eql([2, 3]));",
                       "pm.test('With his full current schedule', () => pm.expect(d.currentSchedule.groupNumber).to.eql(1));",
                       "pm.collectionVariables.set('swRequestId', d.id);"
                     ]
@@ -24523,7 +24616,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2\n  ]\n}",
+                  "raw": "{\n  \"desiredGroupNumbers\": [\n    2,\n    3\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -24539,7 +24632,7 @@
                     "swapRequests"
                   ]
                 },
-                "description": "POST /api/swapRequests { desiredGroupNumbers }. 201 with the request and his current schedule."
+                "description": "POST /api/swapRequests { desiredGroupNumbers: [2, 3] }: his CS group 2 or the DMET group 3, both with exactly his courses. 201 with the request and his current schedule."
               }
             },
             {
@@ -24718,6 +24811,81 @@
                   ]
                 },
                 "description": ""
+              }
+            },
+            {
+              "name": "Login as a DMET student of the desired group 3",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('swDmetId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{swDmetEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Yara Nabil (seed): DMET semester 3, group 3, the same courses as Ziad."
+              }
+            },
+            {
+              "name": "A DMET student was told too (req 35, 117)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const fresh = pm.response.json().data.filter((n) => n.type === 'SwapRequestAvailable' && Date.now() - Date.parse(n.createdAt) < 10 * 60 * 1000);",
+                      "pm.test('A new SwapRequestAvailable notification', () => pm.expect(fresh.length).to.be.above(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "Swaps don't depend on the major: group 3 is DMET."
               }
             },
             {

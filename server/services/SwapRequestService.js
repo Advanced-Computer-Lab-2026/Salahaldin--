@@ -16,13 +16,15 @@ const courseCodeSet = (doc) => [...new Set((doc.courses || []).map((c) => c.cour
 const sameCodes = (a, b) => a.join("|") === b.join("|");
 
 /**
- * The standard schedule groups (templates, req 28) a student may swap into, sorted by group number: the same term
- * and major, exactly the same course codes as the student's schedule (no extra and no missing subject), and not the
- * student's own group. `schedule` must have courses[].course populated with courseCode.
+ * The standard schedule groups (templates, req 28) a student may swap into, sorted by group number: the same term,
+ * exactly the same course codes as the student's schedule (no extra and no missing subject), and not the student's
+ * own group (req 34-37). The major does not matter: in semesters 1-4 CS and DMET take the same courses, so their
+ * groups can swap; from semester 5 their courses differ, so the course codes keep them apart.
+ * `schedule` must have courses[].course populated with courseCode.
  */
-async function eligibleTemplates({ termId, major, schedule }) {
+async function eligibleTemplates({ termId, schedule }) {
   const codes = courseCodeSet(schedule);
-  const templates = await StandardScheduleTemplate.find({ academicTerm: termId, major })
+  const templates = await StandardScheduleTemplate.find({ academicTerm: termId })
     .populate("courses.course", "courseCode")
     .lean();
   return templates
