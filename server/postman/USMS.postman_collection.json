@@ -1443,7 +1443,7 @@
     },
     {
       "key": "prStudentEmail",
-      "value": "hassan.wael.test@student.guc.edu.eg"
+      "value": "mostafa.ragab.test@student.guc.edu.eg"
     },
     {
       "key": "prStudentId",
@@ -20818,7 +20818,7 @@
         },
         {
           "name": "Process a schedule (req 81)",
-          "description": "The student's own Advisor or the Coordinator. POST /advisingSchedules/:studentId/process with { academicTermId? } finalizes a schedule that is past the student's review: its status becomes Processed (processedAt is set), a ScheduleActivityHistory entry records who did it and the schedule's version, and the student is notified that it can be downloaded. Blocked (409) while a slot-change request is Pending, an extra-hours request waits for the Coordinator, or the student has not chosen to pay or defer approved extra hours; also for a Draft or Reopened schedule (mark it ready first, req 80), an already Processed one, and blocking validation issues (as req 80). Ready for Student Review (no extra hours), Deferred to Next Installment and Ready to Process (paid) can be processed. After processing, the student can download the schedule but can no longer ask for a slot change. Runs on the seed and PROCESSES Hassan Wael's Winter 2026 schedule (Deferred to Next Installment, used by no other folder). Processing can't be undone yet (reopening is req 82), so run it after reseeding.",
+          "description": "The student's own Advisor or the Coordinator. POST /advisingSchedules/:studentId/process with { academicTermId? } finalizes a schedule that is past the student's review: its status becomes Processed (processedAt is set), a ScheduleActivityHistory entry records who did it and the schedule's version, and the student is notified that it can be downloaded. Blocked (409) while a slot-change request is Pending, an extra-hours request waits for the Coordinator, or the student has not chosen to pay or defer approved extra hours (or the payment failed), read from the requests themselves whatever the schedule's status; also for a Draft or Reopened schedule (mark it ready first, req 80), an already Processed one, and blocking validation issues (as req 80). Ready for Student Review (no extra hours), Deferred to Next Installment and Ready to Process (paid) can be processed. After processing, the student can download the schedule but can no longer ask for a slot change. Runs on the seed and PROCESSES Mostafa Ragab's Winter 2026 schedule (seed S18: Deferred to Next Installment, used by no other folder; Hassan Wael, also deferred, is left for req 102). Processing can't be undone yet (reopening is req 82), so run it after reseeding.",
           "item": [
             {
               "name": "Log in as Coordinator (run first)",
@@ -20874,7 +20874,7 @@
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                       "const rows = pm.response.json().data.students;",
-                      "pm.collectionVariables.set('prStudentId', (rows.find((s) => s.studentId === '50-10707') || {}).id);",
+                      "pm.collectionVariables.set('prStudentId', (rows.find((s) => s.studentId === '50-11818') || {}).id);",
                       "pm.collectionVariables.set('prChangePendingId', (rows.find((s) => s.studentId === '54-10404') || {}).id);",
                       "pm.collectionVariables.set('prApprovalPendingId', (rows.find((s) => s.studentId === '51-10505') || {}).id);",
                       "pm.collectionVariables.set('prPaymentPendingId', (rows.find((s) => s.studentId === '51-10606') || {}).id);",
@@ -21526,7 +21526,7 @@
               }
             },
             {
-              "name": "Log in as the student (Hassan Wael)",
+              "name": "Log in as the student (Mostafa Ragab)",
               "request": {
                 "method": "POST",
                 "header": [

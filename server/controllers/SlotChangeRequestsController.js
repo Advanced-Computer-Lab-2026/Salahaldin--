@@ -167,6 +167,13 @@ async function createRequest(req, res) {
     preferenceNote,
     status: "Pending",
   });
+  // req 81: if the schedule was processed in the moment between reading it above and saving this request, the
+  // request must not stay (processing checks again from its side too, so the two can never both go through).
+  const still = await AdvisingStudentSchedule.findById(schedule._id).select("status").lean();
+  if (!still || !REVIEW_STATUSES.includes(still.status)) {
+    await SlotChangeRequest.deleteOne({ _id: request._id });
+    throw httpError(409, `Your ${termLabel(term)} schedule was just processed, so a slot change can no longer be requested.`);
+  }
   await NotificationService.notifySlotChangeSubmitted(req.user, course.courseCode, assigned.type); // req 119
 
   // The slot's day, time and room, so the response says exactly which session the request is about.

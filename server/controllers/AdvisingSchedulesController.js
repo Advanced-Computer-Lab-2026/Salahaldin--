@@ -20,6 +20,8 @@ const AcademicTerm = require("../models/AcademicTerm");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
+const SlotChangeRequest = require("../models/SlotChangeRequest");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
 const AdvisingScheduleService = require("../services/AdvisingScheduleService");
@@ -308,13 +310,32 @@ const PROCESSABLE_STATUSES = [
   "Ready for Student Review", "Change Request Pending", "Pending Approval",
   "Awaiting Payment Choice", "Deferred to Next Installment", "Ready to Process",
 ];
-// req 81: computed workflow statuses (WorkflowStatusService) that still wait for someone. Ready for Student Review
-// (no extra hours), Deferred to Next Installment (the student chose to defer) and Ready to Process (paid) can be processed.
-const PROCESS_BLOCKED_BY = {
-  "Change Request Pending": "A slot-change request is still Pending; answer it before processing (req 48)",
-  "Pending Approval": "An extra-hours request still waits for the Coordinator's decision (req 87)",
-  "Awaiting Payment Choice": "The student has not chosen to pay or defer the approved extra hours yet",
-};
+// req 81: an extra-hours request whose payment is settled no longer holds the schedule.
+const SETTLED_EXTRA_HOURS = ["Paid", "Deferred to Next Installment", "Cancelled", "Refunded"];
+
+// req 81: what still waits for someone, read from the requests themselves. The schedule's status label is not
+// enough: it shows a Pending slot-change request only while the schedule is under the student's review, and a
+// failed payment keeps whatever label the schedule had. Returns the reason processing is blocked, or null.
+async function processBlocker(student, schedule, term) {
+  if (await SlotChangeRequest.exists({ schedule: schedule._id, status: "Pending" })) {
+    return "A slot-change request is still Pending; answer it before processing (req 48)";
+  }
+  // This term's requests (by draft or term); a request with no term recorded could be about this one, so it counts too.
+  const live = await ExtraHoursRequest.find({
+    student: student._id,
+    $or: [{ schedule: schedule._id }, { academicTerm: term._id }, { academicTerm: { $exists: false } }],
+    coordinatorDecision: { $in: ["Pending", "Approved"] },
+    settlementStatus: { $nin: SETTLED_EXTRA_HOURS },
+  }).select("coordinatorDecision settlementStatus").lean();
+  if (live.some((r) => r.coordinatorDecision === "Pending")) {
+    return "An extra-hours request still waits for the Coordinator's decision (req 87)";
+  }
+  if (live.some((r) => r.settlementStatus === "Failed")) {
+    return "The student's payment for the approved extra hours did not go through; it must be paid or deferred before processing";
+  }
+  if (live.length) return "The student has not chosen to pay or defer the approved extra hours yet";
+  return null;
+}
 
 // POST /api/advisingSchedules/:studentId/process — req 81 — Finalize; blocked while a slot-change request is Pending. Writes a ScheduleActivityHistory entry.
 // Body (optional): { academicTermId } (default: the current term). The student's own Advisor or the Coordinator.
@@ -339,8 +360,7 @@ async function processSchedule(req, res) {
     fail(409, `The schedule is ${schedule.status}; mark it Ready for Student Review first (req 80)`);
   }
 
-  const workflow = await WorkflowStatusService.computeForStudents([student], { academicTermId: term._id });
-  const blockedBy = PROCESS_BLOCKED_BY[workflow.get(String(student._id))?.status];
+  const blockedBy = await processBlocker(student, schedule, term);
   if (blockedBy) fail(409, blockedBy);
 
   const validation = await ScheduleValidationService.validate({ student, term, schedule });
@@ -360,6 +380,17 @@ async function processSchedule(req, res) {
     { returnDocument: "after", runValidators: true }
   );
   if (!updated) fail(409, "The schedule changed while it was being processed; reload it and try again");
+
+  // A slot-change request sent in the moment between the check above and this update would not touch the schedule,
+  // so look again now that it is Processed. If one arrived, put the schedule back as it was. (req 40 does the same
+  // from its side: a request that finds the schedule Processed right after it was saved is removed again.)
+  if (await SlotChangeRequest.exists({ schedule: schedule._id, status: "Pending" })) {
+    await AdvisingStudentSchedule.updateOne(
+      { _id: schedule._id, status: "Processed", processedAt },
+      schedule.processedAt ? { $set: { status: schedule.status, processedAt: schedule.processedAt } } : { $set: { status: schedule.status }, $unset: { processedAt: 1 } }
+    );
+    fail(409, "A slot-change request arrived while the schedule was being processed; answer it first (req 48)");
+  }
 
   await ScheduleActivityHistory.create({
     student: student._id,
