@@ -67,10 +67,25 @@ async function exportFinancialRecords(req, res) {
   res.send(pdf);
 }
 
+// GET /api/extraHoursRequests/financial-records/:id — req 101 — Coordinator/Administrator opens one record from the list.
+// data: { record, request, walletTransactions }, see FinancialRecordService.readRecordDetails. 400 malformed id, 404 unknown.
+async function getFinancialRecord(req, res) {
+  const { readRecordDetails } = require("../services/FinancialRecordService");
+  const details = await readRecordDetails(req.params.id);
+  res.json({ success: true, data: details, error: null });
+}
+
 // POST /api/extraHoursRequests/financial-records/:id/reverse — req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
+// A paid charge is refunded to the student's wallet; an unpaid deferred charge is cancelled with no wallet credit.
+// Each happens once, and the request's courses leave the student's unprocessed draft (see ExtraHoursReversalService).
+// data: the record's details after the reversal, as GET /financial-records/:id shows them (req 101), plus
+// removedFromSchedule: the ids of the courses taken out of the draft (empty when there were none to take out).
+// 400 malformed id, 404 unknown record, 409 when the record has nothing to reverse (already refunded or cancelled,
+// failed, or its request is not approved).
 async function reverseRecord(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const result = await require("../services/ExtraHoursReversalService").reverse(req.user, req.params.id);
+  const details = await require("../services/FinancialRecordService").readRecordDetails(req.params.id);
+  res.json({ success: true, data: { ...details, removedFromSchedule: result.removedCourseIds }, error: null });
 }
 
 // GET /api/extraHoursRequests/mine/history — req 97 — Student's own payment/deferred-charge history.
@@ -236,6 +251,7 @@ module.exports = {
   listRequests,
   listFinancialRecords,
   exportFinancialRecords,
+  getFinancialRecord,
   reverseRecord,
   getMyPaymentHistory,
   getRequest,

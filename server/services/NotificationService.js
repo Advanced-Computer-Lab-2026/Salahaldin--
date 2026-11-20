@@ -144,8 +144,19 @@ function notifyPaymentFailed(student) {
   return notify(student, TYPES.PAYMENT_FAILED, "Your payment did not go through. You can try again.");
 }
 
+// "Spring 2027 installment" or "Spring 2027" both read as "your Spring 2027 installment"; no label: "your next installment".
+const installmentText = (label) => {
+  if (!label) return "your next installment";
+  return /installment/i.test(label) ? `your ${label}` : `your ${label} installment`;
+};
+
 function notifyDeferredCharge(student, amount, installmentLabel) {
-  return notify(student, TYPES.DEFERRED_CHARGE, `EGP ${amount} was added to your ${installmentLabel} installment.`);
+  return notify(student, TYPES.DEFERRED_CHARGE, `EGP ${amount} was added to ${installmentText(installmentLabel)}.`);
+}
+
+// Req 102: an unpaid deferred charge was cancelled, so it no longer goes on the installment (nothing to refund).
+function notifyDeferredChargeCancelled(student, amount, installmentLabel) {
+  return notify(student, TYPES.DEFERRED_CHARGE, `EGP ${amount} was removed from ${installmentText(installmentLabel)}.`);
 }
 
 function notifyRefund(student, amount) {
@@ -247,6 +258,7 @@ module.exports = {
   notifyPaymentReceived,
   notifyPaymentFailed,
   notifyDeferredCharge,
+  notifyDeferredChargeCancelled,
   notifyRefund,
   notifyGraduationPlanDecision,
   notifyExitExamDecision,
