@@ -52,7 +52,7 @@ async function swapContext(user, term) {
   if (!schedule) throw httpError(404, `You have no schedule in ${label} yet, so there is nothing to swap.`);
   const [currentSchedule, eligible, active] = await Promise.all([
     ScheduleViewService.getWeeklySchedule({ viewer: user, studentId: String(user._id), academicTermId: String(term._id), kind: "normal" }),
-    SwapRequestService.eligibleTemplates({ termId: term._id, major: user.major, schedule }),
+    SwapRequestService.eligibleTemplates({ termId: term._id, schedule }),
     SwapRequest.findOne({ requester: user._id, academicTerm: term._id, status: "Open" }).lean(),
   ]);
   return { schedule, currentSchedule, eligibleGroups: eligible.map((t) => t.groupNumber), active, label };
@@ -100,7 +100,7 @@ async function getSwapForm(req, res) {
 // processed record) and stores a snapshot (groupNumberAtSubmission, courseCodeSet). Sending them is refused.
 // Rules, in order: the term's swap deadline has not passed (the deadline day itself still counts); the student has a
 // schedule in that term; they have no other active (Open) request in it; every desired group is one of their
-// eligible groups (req 34: same major, exactly the same courses, not their own group).
+// eligible groups (req 34: same term, exactly the same courses, not their own group; any major).
 // After saving, the schedule shows "Swap Request Open" and the students of the desired groups who could complete
 // the swap are notified (req 117). Nothing else changes until another student completes it (req 37).
 // 201 -> the request plus currentSchedule (the student's full schedule, as req 31 shows it).
