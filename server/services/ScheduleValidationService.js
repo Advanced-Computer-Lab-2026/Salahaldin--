@@ -291,6 +291,16 @@ async function validate({ student, term, schedule }) {
     addIssue(issues, "CREDIT_HOURS_INVALID", error.message);
   }
 
+  // Req 60: accompanying courses need settlement even when below the ordinary allowance.
+  try {
+    for (const message of await require("./BachelorProjectScheduleService").validationIssues(student, term, schedule)) {
+      addIssue(issues, "BACHELOR_PROJECT_INVALID", message);
+    }
+  } catch (error) {
+    if (error.statusCode !== 409) throw error;
+    addIssue(issues, "BACHELOR_PROJECT_INVALID", error.message);
+  }
+
   // Valid when nothing blocks; notes (blocking: false) are listed but don't count.
   return { isValid: !issues.some((issue) => issue.blocking), issues, creditHours };
 }

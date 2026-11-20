@@ -93,7 +93,7 @@ async function getWeeklySchedule({ viewer, studentId, academicTermId, kind }) {
 
   let schedules = await config.Model.find(filter)
     .populate({ path: "academicTerm", select: "year season termStart" })
-    .populate({ path: "courses.course", select: "courseCode courseName creditHours" })
+    .populate({ path: "courses.course", select: "courseCode courseName creditHours courseType" })
     .populate({ path: "courses.offering", select: "course academicTerm slots" })
     .lean();
 
@@ -156,6 +156,7 @@ function buildView(student, schedule, kind) {
         courseCode: entry.course.courseCode,
         courseName: entry.course.courseName,
         creditHours: entry.course.creditHours,
+        ...(kind === "advising" ? { courseType: entry.course.courseType ?? null } : {}),
       },
       ...(kind === "advising" ? { isMandatory: entry.isMandatory ?? null } : {}),
       slots,
@@ -177,7 +178,7 @@ function buildView(student, schedule, kind) {
     isFinal: kind === "normal" ? true : schedule.status === "Processed",
     ...(kind === "normal"
       ? { groupNumber: schedule.groupNumber ?? null }
-      : { version: schedule.version ?? 0 }),
+      : { version: schedule.version ?? 0, bachelorProject: schedule.bachelorProject ?? { included: false } }),
     courses,
     totalCreditHours,
     weekly,
