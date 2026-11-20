@@ -1496,6 +1496,10 @@
     {
       "key": "prSlotType",
       "value": ""
+    },
+    {
+      "key": "prNeverReviewedId",
+      "value": ""
     }
   ],
   "item": [
@@ -20818,7 +20822,7 @@
         },
         {
           "name": "Process a schedule (req 81)",
-          "description": "The student's own Advisor or the Coordinator. POST /advisingSchedules/:studentId/process with { academicTermId? } finalizes a schedule that is past the student's review: its status becomes Processed (processedAt is set), a ScheduleActivityHistory entry records who did it and the schedule's version, and the student is notified that it can be downloaded. Blocked (409) while a slot-change request is Pending, an extra-hours request waits for the Coordinator, or the student has not chosen to pay or defer approved extra hours (or the payment failed), read from the requests themselves whatever the schedule's status; also for a Draft or Reopened schedule (mark it ready first, req 80), an already Processed one, and blocking validation issues (as req 80). Ready for Student Review (no extra hours), Deferred to Next Installment and Ready to Process (paid) can be processed. After processing, the student can download the schedule but can no longer ask for a slot change. Runs on the seed and PROCESSES Mostafa Ragab's Winter 2026 schedule (seed S18: Deferred to Next Installment, used by no other folder; Hassan Wael, also deferred, is left for req 102). Processing can't be undone yet (reopening is req 82), so run it after reseeding.",
+          "description": "The student's own Advisor or the Coordinator. POST /advisingSchedules/:studentId/process with { academicTermId? } finalizes a schedule that is past the student's review: its status becomes Processed (processedAt is set), a ScheduleActivityHistory entry records who did it and the schedule's version, and the student is notified that it can be downloaded. Blocked (409) while a slot-change request is Pending, an extra-hours request waits for the Coordinator, or the student has not chosen to pay or defer approved extra hours (or the payment failed), read from the requests themselves whatever the schedule's status; also for a Draft or Reopened schedule (mark it ready first, req 80), one the student never reviewed (readyForReviewAt not set, e.g. extra hours arranged from the draft), an already Processed one, and blocking validation issues (as req 80). Ready for Student Review (no extra hours), Deferred to Next Installment and Ready to Process (paid) can be processed. After processing, the student can download the schedule but can no longer ask for a slot change. Runs on the seed and PROCESSES Mostafa Ragab's Winter 2026 schedule (seed S18: Deferred to Next Installment, used by no other folder; Hassan Wael, also deferred, is left for req 102). Processing can't be undone yet (reopening is req 82), so run it after reseeding.",
           "item": [
             {
               "name": "Log in as Coordinator (run first)",
@@ -20881,7 +20885,9 @@
                       "pm.collectionVariables.set('prProcessedId', (rows.find((s) => s.studentId === '49-10909') || {}).id);",
                       "pm.collectionVariables.set('prReopenedId', (rows.find((s) => s.studentId === '53-11010') || {}).id);",
                       "pm.collectionVariables.set('prDraftId', (rows.find((s) => s.studentId === '53-10202') || {}).id);",
-                      "pm.test('All 7 are there', () => ['prStudentId', 'prChangePendingId', 'prApprovalPendingId', 'prPaymentPendingId', 'prProcessedId', 'prReopenedId', 'prDraftId'].forEach((k) => pm.expect(pm.collectionVariables.get(k)).to.be.a('string')));"
+                      "pm.collectionVariables.set('prNeverReviewedId', (rows.find((s) => s.studentId === '50-11616') || {}).id);",
+                      "pm.test('All 7 are there', () => ['prStudentId', 'prChangePendingId', 'prApprovalPendingId', 'prPaymentPendingId', 'prProcessedId', 'prReopenedId', 'prDraftId'].forEach((k) => pm.expect(pm.collectionVariables.get(k)).to.be.a('string')));",
+                      "pm.test('Hazem Lotfy is there (never marked Ready)', () => pm.expect(pm.collectionVariables.get('prNeverReviewedId')).to.be.a('string'));"
                     ]
                   }
                 }
@@ -21210,6 +21216,51 @@
                   ]
                 },
                 "description": "Mariam Adel's draft was never marked ready."
+              }
+            },
+            {
+              "name": "Never reviewed by the student -> 409 (req 81)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "pm.test('Says why: the student has not reviewed it', () => pm.expect(pm.response.json().error).to.include('has not reviewed this schedule yet'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{prTermId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{prNeverReviewedId}}/process",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{prNeverReviewedId}}",
+                    "process"
+                  ]
+                },
+                "description": "Hazem Lotfy (seed S16): his extra hours were requested from his Draft (req 83), so his schedule is past Draft but was never marked Ready for Student Review (readyForReviewAt not set). The student must have reviewed it before it is processed."
               }
             },
             {

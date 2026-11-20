@@ -359,6 +359,13 @@ async function processSchedule(req, res) {
   if (!PROCESSABLE_STATUSES.includes(schedule.status)) {
     fail(409, `The schedule is ${schedule.status}; mark it Ready for Student Review first (req 80)`);
   }
+  // The student must have reviewed this version (req 80 sets readyForReviewAt; it lets them see it and ask for slot
+  // changes). Extra hours are requested from a Draft (req 83), so a schedule can reach Awaiting Payment Choice or
+  // Deferred without ever being marked Ready. Anything that sends a schedule back to Draft clears readyForReviewAt
+  // (req 102's reversal; req 82's reopen must do the same), so it is always about the current version.
+  if (!schedule.readyForReviewAt) {
+    fail(409, "The student has not reviewed this schedule yet: mark it Ready for Student Review first (req 80)");
+  }
 
   const blockedBy = await processBlocker(student, schedule, term);
   if (blockedBy) fail(409, blockedBy);

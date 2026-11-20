@@ -328,8 +328,8 @@ const ADVISING = [
   //  - Mai Ezzat: went on probation after the request (GPA 3.75), so approving it is refused; it can be rejected.
   { key: "S16", studentId: "50-11616", fullName: "Hazem Lotfy", major: "CS", sem: 9, gpa: 2.9, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Pending Approval" },
   { key: "S17", studentId: "50-11717", fullName: "Mai Ezzat", major: "CS", sem: 9, gpa: 3.75, standing: "Probation", reason: "Probation", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Pending Approval" },
-  // req 81: processing. Tarek Adel's student, semester 9, retaking PHYSP 301 (unattended) on deferred extra hours, so his
-  // schedule is "Deferred to Next Installment" and nothing waits: it can be processed. Used only by req 81's tests
+  // req 81: processing. Tarek Adel's student, semester 9, retaking PHYSP 301 (unattended) on deferred extra hours; his
+  // schedule was reviewed (marked Ready) and nothing waits, so it can be processed. Used only by req 81's tests
   // (Hassan Wael, also deferred, is left for req 102's).
   { key: "S18", studentId: "50-11818", fullName: "Mostafa Ragab", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A4", active: true, fails: { "PHYSP 301": "FA" }, status: "Deferred to Next Installment" },
 ];
@@ -704,8 +704,10 @@ const ADVISING_SCHEDULES = {
   // req 87: the same 24 h, waiting for the Coordinator's decision on their extra-hours request.
   S16: { status: "Pending Approval", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
   S17: { status: "Pending Approval", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
-  // req 81: the semester-9 courses plus PHYSP 301, covered by deferred extra hours (24 + 2 = 26 h).
-  S18: { status: "Deferred to Next Installment", readyForReviewAt: "2026-09-25T10:00:00Z", courses: [["PHYSP 301", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  // req 81: the semester-9 courses plus PHYSP 301, covered by deferred extra hours (24 + 2 = 26 h). After the deferral
+  // the course was added and the schedule marked Ready again, so he has reviewed it; its workflow status still reads
+  // "Deferred to Next Installment" (derived from the deferred request).
+  S18: { status: "Ready for Student Review", readyForReviewAt: "2026-09-25T10:00:00Z", courses: [["PHYSP 301", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
 };
 
 const advisingSchedules = {};
