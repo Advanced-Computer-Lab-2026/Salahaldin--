@@ -1408,6 +1408,30 @@
     {
       "key": "finRevDeferredCourses",
       "value": ""
+    },
+    {
+      "key": "cmLecStudentId",
+      "value": ""
+    },
+    {
+      "key": "cmLecCourseId",
+      "value": ""
+    },
+    {
+      "key": "cmLecSlotId",
+      "value": ""
+    },
+    {
+      "key": "cmLecTutorialGroup",
+      "value": ""
+    },
+    {
+      "key": "cmLecRequestId",
+      "value": ""
+    },
+    {
+      "key": "cmLecAdvisorEmail",
+      "value": "karim.fawzy.test@guc.edu.eg"
     }
   ],
   "item": [
@@ -28487,7 +28511,7 @@
         },
         {
           "name": "Compare a slot with alternatives (req 47)",
-          "description": "Advisor (only their own students' requests) or Coordinator. GET /slotChangeRequests/:id/alternatives compares the slot a Pending request asks to change with every other group of the same type the student could take: `current` (the group they hold now) and `alternatives`, each with its sessions (day, time, room, maxCapacity, assignedCount, remainingCapacity), remainingCapacity for the whole group (its fullest session), isFull, clashes (the student's other sessions it overlaps; the slot being replaced is left out), attachedGroups (lecture requests: the student's tutorial and lab groups that belong to the current lecture group, so it can't change alone, as req 48) and isAvailable (not full, no clash, nothing attached; listed first). Tutorials and labs come from the student's lecture group; a lecture request lists every open lecture group. Worked out like req 75, so it matches what req 76/77 allow. 400 bad id, 403 not Advisor/Coordinator, 404 no such request or another Advisor's student, 409 the request is not Pending or the slot has moved since. Read-only. Runs on the seed: it picks a Pending request from the list (Nada Khaled's if it is still Pending, else any, e.g. the one req 40 creates) and its student's advisor, and an already decided one for the 409.",
+          "description": "Advisor (only their own students' requests) or Coordinator. GET /slotChangeRequests/:id/alternatives compares the slot a Pending request asks to change with every other group of the same type the student could take: `current` (the group they hold now) and `alternatives`, each with its sessions (day, time, room, maxCapacity, assignedCount, remainingCapacity), remainingCapacity for the whole group (its fullest session), isFull, clashes (the student's other sessions it overlaps; the slot being replaced is left out), attachedGroups (lecture requests: the student's tutorial and lab groups that belong to the current lecture group, so it can't change alone, as req 48) and isAvailable (not full, no clash, nothing attached; listed first). Tutorials and labs come from the student's lecture group; a lecture request lists every open lecture group. Worked out like req 75, so it matches what req 76/77 allow. 400 bad id, 403 not Advisor/Coordinator, 404 no such request or another Advisor's student, 409 the request is not Pending or the slot has moved since. Read-only. Runs on the seed: it picks a Pending request from the list (Nada Khaled's if it is still Pending, else any, e.g. the one req 40 creates) and its student's advisor, and an already decided one for the 409. A lecture request (Ahmed Samir's CSEN 701, made and withdrawn by the folder) checks attachedGroups: his tutorial keeps every other lecture group unavailable.",
           "item": [
             {
               "name": "Log in as Coordinator (run first)",
@@ -28732,6 +28756,323 @@
                 },
                 "description": "Her own advisor gets the same comparison."
               }
+            },
+            {
+              "name": "Lecture request: log in as Ahmed Samir",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('cmLecStudentId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ahmed Samir (seed): CSEN 701 lecture group 1 with tutorial 1, which belongs to lecture group 1."
+              }
+            },
+            {
+              "name": "Lecture request: his CSEN 701 lecture and tutorial",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const course = pm.response.json().data.courses.find((x) => x.course.courseCode === 'CSEN 701');",
+                      "const lecture = course && course.slots.find((s) => s.type === 'Lecture'), tutorial = course && course.slots.find((s) => s.type === 'Tutorial');",
+                      "pm.test('He holds a CSEN 701 lecture and tutorial (seed)', () => { pm.expect(lecture).to.be.an('object'); pm.expect(tutorial).to.be.an('object'); });",
+                      "pm.collectionVariables.set('cmLecCourseId', course.course._id);",
+                      "pm.collectionVariables.set('cmLecSlotId', lecture.slotId);",
+                      "pm.collectionVariables.set('cmLecTutorialGroup', tutorial.groupNumber);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{cmLecStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{cmLecStudentId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Lecture request: he asks for another lecture group (req 40)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('cmLecRequestId', pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{cmLecCourseId}}\",\n  \"type\": \"Lecture\",\n  \"slotId\": \"{{cmLecSlotId}}\",\n  \"preferenceNote\": \"Another lecture group, please.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Lecture request: log in as his Advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{cmLecAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Karim Fawzy (seed)."
+              }
+            },
+            {
+              "name": "Lecture alternatives: his tutorial blocks a lecture-only change (req 47)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('A lecture request on CSEN 701', () => { pm.expect(d.type).to.eql('Lecture'); pm.expect(d.course.courseCode).to.eql('CSEN 701'); });",
+                      "pm.test('Another lecture group is listed', () => pm.expect(d.alternatives.length).to.be.above(0));",
+                      "pm.test('Each one names his tutorial as attached', () => d.alternatives.forEach((g) => pm.expect(g.attachedGroups).to.deep.include({ type: 'Tutorial', groupNumber: Number(pm.collectionVariables.get('cmLecTutorialGroup')) })));",
+                      "pm.test('So none is available: the lecture cannot change alone (req 77, 48)', () => { d.alternatives.forEach((g) => pm.expect(g.isAvailable).to.eql(false)); pm.expect(d.summary.available).to.eql(0); });",
+                      "pm.test('The current group is the one he holds', () => pm.expect(d.current.sessions.map((s) => s.slotId)).to.include(pm.collectionVariables.get('cmLecSlotId')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmLecRequestId}}/alternatives",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmLecRequestId}}",
+                    "alternatives"
+                  ]
+                },
+                "description": "Without the 'lecture availability fix' lecture group 2 showed as available here."
+              }
+            },
+            {
+              "name": "Lecture request: log in as Ahmed Samir again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Clean-up: he withdraws the lecture request (req 42)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/slotChangeRequests/{{cmLecRequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "slotChangeRequests",
+                    "{{cmLecRequestId}}"
+                  ]
+                },
+                "description": "So the folder can run again."
+              }
+            },
+            {
+              "name": "Log in as the student's Advisor again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{cmAdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Back to the picked request's Advisor for the checks below."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Malformed id -> 400 (req 47)",
