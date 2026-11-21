@@ -412,12 +412,56 @@ async function processSchedule(req, res) {
   res.status(200).json({ success: true, data: { schedule: updated, processedAt, validation }, error: null });
 }
 
+const REOPEN_REASON_MAX = 1000; // the same limit as the request response notes (RequestReviewService)
+
 // POST /api/advisingSchedules/:studentId/reopen — req 82 — Requires a reason; bumps `version`; writes a ScheduleActivityHistory entry.
+// Body: { reason (required, up to 1000 characters), academicTermId? (default: the current term) }.
+// The student's own Advisor or the Coordinator. Only a Processed schedule can be reopened. As the requirement says, it
+// returns to Draft (so every draft action, req 63-78, works on it) and its version goes up by one; its courses, slots and
+// seats stay as they are. A ScheduleActivityHistory entry records the new version, who reopened it and why (the stored
+// status itself no longer shows it was reopened, so the history is that record), and the student is
+// notified with the reason. The student can't see the schedule (req 31, 49) until it is marked Ready for Student Review
+// again (req 80); it is then processed again (req 81).
+// 200 -> { schedule, version, reopenedAt }. 400 -> bad ids or no reason. 403 -> not this student's advisor.
+// 404 -> no schedule in that term. 409 -> the schedule is not Processed, or it changed meanwhile.
 // Must also unset readyForReviewAt: req 81 only processes a schedule whose current version the student has reviewed,
 // and it tells that from readyForReviewAt alone.
 async function reopenSchedule(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const raw = req.body?.reason;
+  const reason = typeof raw === "string" ? raw.trim() : "";
+  if (!reason) fail(400, "A reason is required to reopen a processed schedule");
+  if (reason.length > REOPEN_REASON_MAX) fail(400, `The reason must be at most ${REOPEN_REASON_MAX} characters`);
+
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  AdvisingScheduleService.assertCanEdit(req.user, student); // an Advisor reopens only their own students' schedules
+  const term = await AdvisingScheduleService.readTerm(req.body?.academicTermId ?? req.query.academicTermId);
+
+  const schedules = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id }).limit(2).lean();
+  if (schedules.length > 1) fail(409, "Multiple schedules exist for this student and term; resolve them before reopening");
+  const schedule = schedules[0];
+  if (!schedule) fail(404, "No advising schedule exists for this student in that term");
+  if (schedule.status !== "Processed") fail(409, `Only a Processed schedule can be reopened; this one is ${schedule.status}`);
+
+  const reopenedAt = new Date();
+  const updated = await AdvisingStudentSchedule.findOneAndUpdate(
+    { _id: schedule._id, status: "Processed", updatedAt: schedule.updatedAt },
+    { $set: { status: "Draft" }, $inc: { version: 1 } },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!updated) fail(409, "The schedule changed while it was being reopened; reload it and try again");
+
+  await ScheduleActivityHistory.create({
+    student: student._id,
+    action: "Reopened",
+    scheduleVersion: updated.version,
+    performedBy: req.user._id,
+    reopeningReason: reason,
+    date: reopenedAt,
+  });
+  await NotificationService.notifyScheduleReopened(student, reason);
+  await updated.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await updated.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: { schedule: updated, version: updated.version, reopenedAt }, error: null });
 }
 
 // GET /api/advisingSchedules/:studentId/download — req 49 — PDF export of the processed schedule.
