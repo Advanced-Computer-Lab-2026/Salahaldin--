@@ -1516,6 +1516,54 @@
     {
       "key": "sw34Sem5Id",
       "value": ""
+    },
+    {
+      "key": "sw36RequestId",
+      "value": ""
+    },
+    {
+      "key": "sw36RequesterId",
+      "value": ""
+    },
+    {
+      "key": "sw36RequesterName",
+      "value": ""
+    },
+    {
+      "key": "sw36RequesterStudentId",
+      "value": ""
+    },
+    {
+      "key": "sw36RequesterEmail",
+      "value": ""
+    },
+    {
+      "key": "sw36ViewerId",
+      "value": ""
+    },
+    {
+      "key": "sw36ViewerCodes",
+      "value": ""
+    },
+    {
+      "key": "sw36NoScheduleTermId",
+      "value": ""
+    },
+    {
+      "key": "sw36ViewerEmail",
+      "value": "adam.fady.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw36DmetEmail",
+      "value": "yara.nabil.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw36NotWantedEmail",
+      "value": "ziad.khaled.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw36OtherSemesterEmail",
+      "value": "rana.amr.test@student.guc.edu.eg"
     }
   ],
   "item": [
@@ -25234,6 +25282,734 @@
                   ],
                   "path": [
                     "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "View open swap requests (req 36)",
+          "description": "Normal Student only. GET /api/swapRequests/open[?academicTermId=] lists the Open whole-schedule swap requests the student could complete: not their own, their current group is one of the desired groups, both have a schedule in that term with exactly the same course codes (whatever the major), the requester is active, and the swap deadline has not passed. Each shows the request id, submittedAt, the requester's current group, complete schedule and desired groups; the requester's identity is never shown. Oldest first. 404 no schedule in that term, 400 bad term id. Read-only, runs on the seed (Malak Tarek's Open request; viewers Adam Fady, Yara Nabil, Ziad Khaled, Rana Amr).",
+          "item": [
+            {
+              "name": "Login as the requester",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('sw36RequesterId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Malak Tarek (seed): CS semester 3, group 1, with an Open request for group 2 or 3."
+              }
+            },
+            {
+              "name": "Her open request (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('She has an Open request for groups 2 and 3 (seed)', () => { pm.expect(d.activeRequest.status).to.eql('Open'); pm.expect(d.activeRequest.desiredGroupNumbers).to.eql([2, 3]); pm.expect(d.currentGroup).to.eql(1); });",
+                      "pm.collectionVariables.set('sw36RequestId', d.activeRequest.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/form",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "form"
+                  ]
+                },
+                "description": "Saves the request's id (sw36RequestId) to look for it below."
+              }
+            },
+            {
+              "name": "Who she is (to check it is never shown)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const me = pm.response.json().data;",
+                      "pm.collectionVariables.set('sw36RequesterName', me.fullName);",
+                      "pm.collectionVariables.set('sw36RequesterStudentId', me.studentId);",
+                      "pm.collectionVariables.set('sw36RequesterEmail', me.gucEmail);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "She does not see her own request (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const mine = d.requests.find((r) => r.id === pm.collectionVariables.get('sw36RequestId'));",
+                      "pm.test('Not listed to herself', () => pm.expect(mine).to.eql(undefined));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Find a term with no schedules",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data; const list = Array.isArray(body) ? body : body.terms;",
+                      "const t = list.find((x) => x.season === 'Spring' && x.year === 2027);",
+                      "pm.test('Spring 2027 exists (no schedules yet)', () => pm.expect(t).to.be.an('object'));",
+                      "pm.collectionVariables.set('sw36NoScheduleTermId', t._id || t.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as a student of a desired group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('sw36ViewerId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw36ViewerEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Adam Fady (seed): CS semester 3, group 2, the same courses as Malak."
+              }
+            },
+            {
+              "name": "His own courses",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('sw36ViewerCodes', JSON.stringify([...new Set(pm.response.json().data.courses.map((x) => x.course.courseCode))].sort()));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/normalSchedules/{{sw36ViewerId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "normalSchedules",
+                    "{{sw36ViewerId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "He sees it, without who sent it (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const mine = d.requests.find((r) => r.id === pm.collectionVariables.get('sw36RequestId'));",
+                      "pm.test('Malak\\'s request is listed', () => pm.expect(mine).to.be.an('object'));",
+                      "pm.test('My group is 2', () => pm.expect(d.myGroup).to.eql(2));",
+                      "pm.test('The requester\\'s current group and every group she would take', () => { pm.expect(mine.requesterGroup).to.eql(1); pm.expect(mine.desiredGroupNumbers).to.eql([2, 3]); });",
+                      "pm.test('Her complete schedule: exactly my courses, with every session', () => { pm.expect([...new Set(mine.schedule.courses.map((x) => x.course.courseCode))].sort()).to.eql(JSON.parse(pm.collectionVariables.get('sw36ViewerCodes'))); mine.schedule.courses.forEach((x) => { pm.expect(x.slots.length).to.be.above(0); x.slots.forEach((s) => { pm.expect(s.day).to.be.a('string'); pm.expect(s.startTime).to.be.a('string'); }); }); pm.expect(Object.keys(mine.schedule.weekly).length).to.eql(7); });",
+                      "pm.test('Her identity is never shown (no name, ID, email or user id anywhere)', () => { const text = JSON.stringify(pm.response.json()); ['sw36RequesterId', 'sw36RequesterName', 'sw36RequesterStudentId', 'sw36RequesterEmail'].forEach((k) => pm.expect(text).to.not.include(pm.collectionVariables.get(k))); pm.expect(mine).to.not.have.any.keys('student', 'requester'); pm.expect(mine.schedule).to.not.have.property('student'); });",
+                      "pm.test('total is the number listed', () => pm.expect(d.total).to.eql(d.requests.length));",
+                      "pm.test('Every request wants my group, and its requester is in another group', () => d.requests.forEach((r) => { pm.expect(r.desiredGroupNumbers).to.include(d.myGroup); pm.expect(r.requesterGroup).to.not.eql(d.myGroup); }));",
+                      "pm.test('Oldest first', () => d.requests.forEach((r, i) => i && pm.expect(Date.parse(r.submittedAt)).to.be.at.least(Date.parse(d.requests[i - 1].submittedAt))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ]
+                },
+                "description": "GET /api/swapRequests/open: the Open requests he could complete. Each shows the request id, when it was submitted, the requester's current group, complete schedule and desired groups, never who the requester is."
+              }
+            },
+            {
+              "name": "Login as a DMET student of a desired group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw36DmetEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Yara Nabil (seed): DMET semester 3, group 3. In semester 3 CS and DMET take the same courses."
+              }
+            },
+            {
+              "name": "A DMET student with the same courses sees it too (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const mine = d.requests.find((r) => r.id === pm.collectionVariables.get('sw36RequestId'));",
+                      "pm.test('Malak\\'s request is listed', () => pm.expect(mine).to.be.an('object'));",
+                      "pm.test('My group is 3', () => pm.expect(d.myGroup).to.eql(3));",
+                      "pm.test('total is the number listed', () => pm.expect(d.total).to.eql(d.requests.length));",
+                      "pm.test('Every request wants my group, and its requester is in another group', () => d.requests.forEach((r) => { pm.expect(r.desiredGroupNumbers).to.include(d.myGroup); pm.expect(r.requesterGroup).to.not.eql(d.myGroup); }));",
+                      "pm.test('Oldest first', () => d.requests.forEach((r, i) => i && pm.expect(Date.parse(r.submittedAt)).to.be.at.least(Date.parse(d.requests[i - 1].submittedAt))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as a student of a group she does not want",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw36NotWantedEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ziad Khaled (seed): CS semester 3, group 1, her own group."
+              }
+            },
+            {
+              "name": "Not one of her desired groups -> not listed (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const mine = d.requests.find((r) => r.id === pm.collectionVariables.get('sw36RequestId'));",
+                      "pm.test('Malak\\'s request is not listed', () => pm.expect(mine).to.eql(undefined));",
+                      "pm.test('total is the number listed', () => pm.expect(d.total).to.eql(d.requests.length));",
+                      "pm.test('Every request wants my group, and its requester is in another group', () => d.requests.forEach((r) => { pm.expect(r.desiredGroupNumbers).to.include(d.myGroup); pm.expect(r.requesterGroup).to.not.eql(d.myGroup); }));",
+                      "pm.test('Oldest first', () => d.requests.forEach((r, i) => i && pm.expect(Date.parse(r.submittedAt)).to.be.at.least(Date.parse(d.requests[i - 1].submittedAt))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as a student with other courses",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw36OtherSemesterEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Rana Amr (seed): CS semester 5, group 1: other courses than semester 3."
+              }
+            },
+            {
+              "name": "Different courses -> not listed (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const mine = d.requests.find((r) => r.id === pm.collectionVariables.get('sw36RequestId'));",
+                      "pm.test('Malak\\'s request is not listed', () => pm.expect(mine).to.eql(undefined));",
+                      "pm.test('total is the number listed', () => pm.expect(d.total).to.eql(d.requests.length));",
+                      "pm.test('Every request wants my group, and its requester is in another group', () => d.requests.forEach((r) => { pm.expect(r.desiredGroupNumbers).to.include(d.myGroup); pm.expect(r.requesterGroup).to.not.eql(d.myGroup); }));",
+                      "pm.test('Oldest first', () => d.requests.forEach((r, i) => i && pm.expect(Date.parse(r.submittedAt)).to.be.at.least(Date.parse(d.requests[i - 1].submittedAt))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "No schedule in that term -> 404 (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include('no schedule'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open?academicTermId={{sw36NoScheduleTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{sw36NoScheduleTermId}}"
+                    }
+                  ]
+                },
+                "description": "Nobody has a schedule in Spring 2027."
+              }
+            },
+            {
+              "name": "Bad term id -> 400 (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open?academicTermId=nope",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "nope"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor -> 403 (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
+                  ]
+                },
+                "description": "Only Normal Students take part in whole-schedule swaps."
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 36)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "open"
                   ]
                 },
                 "description": ""

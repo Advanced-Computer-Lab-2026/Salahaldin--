@@ -75,4 +75,4 @@ function requestView(request, term) {
   };
 }
 
-module.exports = { courseCodeSet, eligibleTemplates, matchingStudents, swapDeadline, termLabel, requestView };
+module.exports = { courseCodeSet, sameCodes, eligibleTemplates, matchingStudents, swapDeadline, termLabel, requestView };
