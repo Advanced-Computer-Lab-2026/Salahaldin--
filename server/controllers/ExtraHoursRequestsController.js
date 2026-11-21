@@ -231,8 +231,8 @@ async function deferToInstallment(req, res) {
 
 // POST /api/extraHoursRequests/:id/retry — req 93 — Retry a failed/cancelled gateway attempt — creates a new ExtraHoursSettlement row.
 async function retryPayment(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursRetryService").retry(req.user, req.params.id);
+  res.json({ success: true, data, error: null });
 }
 
 // GET /api/extraHoursRequests/:id/receipt — req 94 — Paid receipt or deferred-payment confirmation (never mislabel one as the other).
