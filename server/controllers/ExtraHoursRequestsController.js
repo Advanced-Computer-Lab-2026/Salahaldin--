@@ -212,8 +212,8 @@ async function withdrawRequest(req, res) {
 
 // POST /api/extraHoursRequests/:id/payment-choice — req 90 — Pay now vs. defer to next installment.
 async function choosePaymentPath(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const request = await require("../services/ExtraHoursPaymentChoiceService").choose(req.user, req.params.id, req.body?.option);
+  res.json({ success: true, data: { request }, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/pay — req 91 — Wallet or gateway (sandbox) — activate hours only after success.
@@ -246,7 +246,13 @@ async function getStatusHistory(req, res) {
   res.status(501).json({ success: false, data: null, error: "Not implemented" });
 }
 
+async function getMyRequests(req, res) {
+  const requests = await require("../services/ExtraHoursRequestListService").readRequests({ student: req.user._id, coordinatorDecision: "Approved" });
+  res.json({ success: true, data: { requests }, error: null });
+}
+
 module.exports = {
+  getMyRequests,
   createRequest,
   listRequests,
   listFinancialRecords,

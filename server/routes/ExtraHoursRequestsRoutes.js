@@ -31,6 +31,7 @@ router.get("/financial-records", authorize("Coordinator", "Administrator"), cont
 router.get("/financial-records/export", authorize("Coordinator", "Administrator"), controller.exportFinancialRecords); // req 127 — Export the filtered records as a PDF: same dateFrom/dateTo/settlementOption/status/studentId/requestId/reference as the list; times in Cairo.
 router.get("/financial-records/:id", authorize("Coordinator", "Administrator"), controller.getFinancialRecord); // req 101 — Open one record from the list: the record, its request and its wallet transactions.
 router.post("/financial-records/:id/reverse", authorize("Coordinator", "Administrator"), controller.reverseRecord); // req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
+router.get("/mine", authorize("AdvisingStudent"), controller.getMyRequests); // req 88/90
 router.get("/mine/history", authorize("AdvisingStudent"), controller.getMyPaymentHistory); // req 97 — Student's own payment/deferred-charge history.
 router.get("/:id", authorize("AdvisingStudent", "Advisor", "Coordinator"), controller.getRequest); // req 88 — Full itemized breakdown once approved. (Advisor/Coordinator read access added for req 87, 96.)
 router.post("/:id/decide", authorize("Coordinator"), controller.decideRequest); // req 87 — Approve confirms eligibility + itemized cost; does NOT activate hours yet.
