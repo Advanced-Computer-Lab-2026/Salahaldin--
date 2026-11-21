@@ -1,0 +1,132 @@
+{
+  "info": {
+    "_postman_id": "8a08e31e-d053-4a78-bf0d-d7a15920fd4c",
+    "name": "USMS backend requirement 90",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Mutating tests for a designated disposable database only. Set fixture variables and a request in the required starting state: approved request. No credentials or fixture writes are embedded."
+  },
+  "item": [
+    {
+      "name": "Login student",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{fixturePassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm Pay Now",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extraHoursRequests/{{requestId}}/payment-choice",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"option\": \"Pay Now\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+              "pm.test('Choice saved',()=>pm.expect(pm.response.json().data.request.settlementOption).to.eql('Pay Now'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid choice",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extraHoursRequests/{{requestId}}/payment-choice",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"option\": \"invalid\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Own approved landing list",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/extraHoursRequests/mine",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000/api"
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "fixturePassword",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    }
+  ]
+}

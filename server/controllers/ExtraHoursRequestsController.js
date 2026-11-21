@@ -67,16 +67,31 @@ async function exportFinancialRecords(req, res) {
   res.send(pdf);
 }
 
+// GET /api/extraHoursRequests/financial-records/:id — req 101 — Coordinator/Administrator opens one record from the list.
+// data: { record, request, walletTransactions }, see FinancialRecordService.readRecordDetails. 400 malformed id, 404 unknown.
+async function getFinancialRecord(req, res) {
+  const { readRecordDetails } = require("../services/FinancialRecordService");
+  const details = await readRecordDetails(req.params.id);
+  res.json({ success: true, data: details, error: null });
+}
+
 // POST /api/extraHoursRequests/financial-records/:id/reverse — req 102 — Refund a paid charge to wallet, or cancel an unpaid deferred charge; revoke the hours.
+// A paid charge is refunded to the student's wallet; an unpaid deferred charge is cancelled with no wallet credit.
+// Each happens once, and the request's courses leave the student's unprocessed draft (see ExtraHoursReversalService).
+// data: the record's details after the reversal, as GET /financial-records/:id shows them (req 101), plus
+// removedFromSchedule: the ids of the courses taken out of the draft (empty when there were none to take out).
+// 400 malformed id, 404 unknown record, 409 when the record has nothing to reverse (already refunded or cancelled,
+// failed, or its request is not approved).
 async function reverseRecord(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const result = await require("../services/ExtraHoursReversalService").reverse(req.user, req.params.id);
+  const details = await require("../services/FinancialRecordService").readRecordDetails(req.params.id);
+  res.json({ success: true, data: { ...details, removedFromSchedule: result.removedCourseIds }, error: null });
 }
 
 // GET /api/extraHoursRequests/mine/history — req 97 — Student's own payment/deferred-charge history.
 async function getMyPaymentHistory(req, res) {
   // The authenticated student is the only selector; query parameters cannot select another owner.
-  // TODO: awaiting tasks 91/92/93 — persist each payment attempt or deferred charge separately.
+  // Tasks 91/92 persist wallet/deferred records; gateway attempt creation remains disabled pending configuration.
   // TODO: awaiting task 102 — retain reversed settlements and their reversal timestamp.
   const settlements = await ExtraHoursSettlement.find({ student: req.user._id })
     .select("request method amount status transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt")
@@ -106,6 +121,10 @@ async function getMyPaymentHistory(req, res) {
 async function getRequest(req, res) {
   const { readRequest } = require("../services/ExtraHoursRequestDetailsService");
   const request = await readRequest(req.params.id, req.user);
+  if (!request.student?._id) throw require("../services/RequestReviewService").httpError(409, "Request references a missing student");
+  request.settlements = await ExtraHoursSettlement.find({ request: request._id, student: request.student._id })
+    .select("method status amount transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt")
+    .sort({ createdAt: -1, _id: -1 }).lean();
   res.json({ success: true, data: { request }, error: null });
 }
 
@@ -162,7 +181,7 @@ async function withdrawRequest(req, res) {
   const { id } = req.params;
   requireObjectId(id, "extra-hours request ID");
   const owner = { _id: id, requestedBy: req.user._id };
-  // TODO: awaiting task 87 — approval/rejection must also update only a still-Pending request.
+  // Approval and withdrawal must share the Pending condition; competing transactions cannot both succeed.
   // One conditional write: never withdraw a decided request or one that has entered settlement.
   let request = null;
   let scheduleStatus = null;
@@ -172,7 +191,8 @@ async function withdrawRequest(req, res) {
       scheduleStatus = null;
       request = await ExtraHoursRequest.findOneAndUpdate(
         { ...owner, coordinatorDecision: "Pending", settlementOption: null, settlementStatus: null },
-        { $set: { coordinatorDecision: "Withdrawn", respondedBy: req.user._id, respondedAt: new Date() } },
+        { $set: { coordinatorDecision: "Withdrawn", respondedBy: req.user._id, respondedAt: new Date() },
+          $push: { events: { action: "Withdrawn", actor: req.user._id, at: new Date(), coordinatorDecision: "Withdrawn" } } },
         { returnDocument: "after", runValidators: true, session }
       ).lean();
       if (request) scheduleStatus = await restoreScheduleStatus(request, session);
@@ -197,45 +217,56 @@ async function withdrawRequest(req, res) {
 
 // POST /api/extraHoursRequests/:id/payment-choice — req 90 — Pay now vs. defer to next installment.
 async function choosePaymentPath(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const request = await require("../services/ExtraHoursPaymentChoiceService").choose(req.user, req.params.id, req.body?.option);
+  res.json({ success: true, data: { request }, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/pay — req 91 — Wallet or gateway (sandbox) — activate hours only after success.
 async function payNow(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  if (!["Wallet", "Gateway"].includes(req.body?.method)) throw require("../services/RequestReviewService").httpError(400, "method must be Wallet or Gateway");
+  const data = await require("../services/ExtraHoursSettlementService").settle(req.user, req.params.id, req.body.method);
+  res.json({ success: true, data, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/defer — req 92 — Create a deferred charge; activates hours immediately.
 async function deferToInstallment(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursSettlementService").settle(req.user, req.params.id, "Deferred");
+  res.json({ success: true, data, error: null });
 }
 
 // POST /api/extraHoursRequests/:id/retry — req 93 — Retry a failed/cancelled gateway attempt — creates a new ExtraHoursSettlement row.
 async function retryPayment(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursRetryService").retry(req.user, req.params.id);
+  res.json({ success: true, data, error: null });
 }
 
 // GET /api/extraHoursRequests/:id/receipt — req 94 — Paid receipt or deferred-payment confirmation (never mislabel one as the other).
 async function getReceipt(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursReceiptService").receipt(req.user, req.params.id);
+  const pdf = await require("../services/PdfService").buildExtraHoursReceiptPdf(data);
+  res.type("application/pdf");
+  res.attachment("extra-hours-" + (data.settlement.method === "Deferred" ? "confirmation" : "receipt") + "-" + data.requestId + ".pdf");
+  res.send(pdf);
 }
 
 // GET /api/extraHoursRequests/:id/status — req 95 — Decision + settlement status history.
 async function getStatusHistory(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const data = await require("../services/ExtraHoursStatusHistoryService").history(req.user, req.params.id);
+  res.json({ success: true, data, error: null });
+}
+
+async function getMyRequests(req, res) {
+  const requests = await require("../services/ExtraHoursRequestListService").readRequests({ student: req.user._id, coordinatorDecision: "Approved" });
+  res.json({ success: true, data: { requests }, error: null });
 }
 
 module.exports = {
+  getMyRequests,
   createRequest,
   listRequests,
   listFinancialRecords,
   exportFinancialRecords,
+  getFinancialRecord,
   reverseRecord,
   getMyPaymentHistory,
   getRequest,

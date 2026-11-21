@@ -13,18 +13,19 @@ async function readForTerm(studentId, academicTermId, role) {
   const Model = role === "NormalStudent" ? NormalStudentSchedule : AdvisingStudentSchedule;
   const schedules = await Model.find({ student: studentId, academicTerm: academicTermId })
     .populate({ path: "courses.course", model: Course, select: "courseCode courseName creditHours" })
-    .populate({ path: "courses.offering", model: CourseOffering, select: "course academicTerm slots" }).limit(2).lean();
+    .populate({ path: "courses.offering", model: CourseOffering, select: "course academicTerm slots instructors" }).limit(2).lean();
   if (schedules.length > 1) fail(409, "Multiple schedules exist for this student and term; selection requires resolution");
   return { term, schedule: schedules[0] ?? null };
 }
 
-function exportData(student, term, schedule) {
+// `action` only words the refusal below ("downloaded" for the PDF, req 49; "synced to your calendar", req 116).
+function exportData(student, term, schedule, action = "downloaded") {
   if (!schedule) fail(404, "No schedule exists for the requested term");
   // TODO: awaiting tasks 30/81 — assignment/processing owners persist the finalized
   // schedules read here. Export must never call these mutation operations.
   const normalStates = ["Schedule Assigned", "Swap Request Open", "Swap Completed", "Swap Withdrawn", "Swap Expired"];
   const processed = student.role === "NormalStudent" ? normalStates.includes(schedule.status) : schedule.status === "Processed";
-  if (!processed) fail(409, "Only a processed schedule may be downloaded");
+  if (!processed) fail(409, `Only a processed schedule may be ${action}`);
   const courses = schedule.courses.map((entry) => {
     if (!entry.course || !entry.offering) fail(409, "Schedule references a missing course or offering");
     if (String(entry.offering.course) !== String(entry.course._id) || String(entry.offering.academicTerm) !== String(term._id)) {
@@ -35,7 +36,8 @@ function exportData(student, term, schedule) {
       if (!slot || slot.type !== reference.type) fail(409, "Schedule references a missing or mismatched slot");
       return { type: slot.type, groupNumber: slot.groupNumber, day: slot.day, startTime: slot.startTime, endTime: slot.endTime, room: slot.room };
     });
-    return { course: entry.course, slots };
+    // instructors: plain names from the offering (req 116 puts them in the calendar event; the PDFs ignore them)
+    return { course: entry.course, slots, instructors: entry.offering.instructors || [] };
   });
   return { student, term, status: schedule.status, groupNumber: schedule.groupNumber ?? null, courses };
 }
