@@ -167,9 +167,85 @@ async function getMyRequests(req, res) {
 }
 
 // GET /api/swapRequests/open — req 36 — Open requests I'm eligible to complete (identity hidden).
+// Optional query: ?academicTermId=<id> (default: the current term).
+// The Open whole-schedule swap requests of other students that the logged-in Normal Student could complete (req 37).
+// A request is listed only when all of these hold:
+//   - it is Open, in that term, and not the viewer's own;
+//   - the viewer's current group is one of its desired groups;
+//   - both students have a schedule in that term (a Normal Student's assigned schedule is their processed, final
+//     record) and both have exactly the same course codes (read from the schedules now, not from the snapshot);
+//   - the requester's account is active, and the term's swap deadline has not passed (after it nothing can be
+//     completed, so nothing is listed).
+// The requester stays anonymous: each request shows its id (to complete it, req 37), when it was submitted, the
+// requester's current group, their complete schedule (as req 31 shows it, without who it is) and all their desired
+// groups. Oldest first.
+// 200 -> { academicTerm, deadline: { date, passed }, myGroup, requests: [{ id, submittedAt, requesterGroup,
+//          desiredGroupNumbers, schedule }], total, reason }   (reason: why the list is empty because of the deadline, else null)
+// 400 -> bad academicTermId. 404 -> no such term, or the viewer has no schedule in it.
 async function getOpenEligibleRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const term = await readTerm(req.query.academicTermId);
+  const label = SwapRequestService.termLabel(term);
+  const mine = await NormalStudentSchedule.findOne({ student: req.user._id, academicTerm: term._id })
+    .populate("courses.course", "courseCode")
+    .lean();
+  if (!mine) throw httpError(404, `You have no schedule in ${label} yet, so there is no swap you could complete.`);
+  const myCodes = SwapRequestService.courseCodeSet(mine);
+  const deadline = SwapRequestService.swapDeadline(term);
+
+  let reason = null;
+  if (!deadline.set) reason = `${label} has no swap deadline set, so swaps are not open.`;
+  else if (deadline.passed) reason = `The swap deadline for ${label} (${deadline.day}) has passed.`;
+
+  const requests = [];
+  if (!reason) {
+    const open = await SwapRequest.find({
+      academicTerm: term._id,
+      status: "Open",
+      requester: { $ne: req.user._id },
+      desiredGroupNumbers: mine.groupNumber,
+    })
+      .sort({ createdAt: 1, _id: 1 })
+      .lean();
+    const schedules = await NormalStudentSchedule.find({ academicTerm: term._id, student: { $in: open.map((r) => r.requester) } })
+      .populate("courses.course", "courseCode")
+      .populate("student", "role isActive")
+      .lean();
+    const scheduleOf = new Map(schedules.map((s) => [String(s.student?._id), s]));
+
+    for (const request of open) {
+      const theirs = scheduleOf.get(String(request.requester));
+      if (!theirs || theirs.student?.role !== "NormalStudent" || theirs.student.isActive === false) continue;
+      if (theirs.groupNumber === mine.groupNumber) continue; // already in the viewer's group: nothing to swap
+      if (!SwapRequestService.sameCodes(SwapRequestService.courseCodeSet(theirs), myCodes)) continue;
+      let schedule;
+      try {
+        schedule = await ScheduleViewService.anonymousNormalView(theirs._id);
+      } catch {
+        schedule = null; // a schedule pointing at a missing slot can't be shown, so it can't be swapped into either
+      }
+      if (!schedule) continue;
+      requests.push({
+        id: request._id,
+        submittedAt: request.createdAt,
+        requesterGroup: theirs.groupNumber,
+        desiredGroupNumbers: request.desiredGroupNumbers || [],
+        schedule,
+      });
+    }
+  }
+
+  res.json({
+    success: true,
+    data: {
+      academicTerm: { id: term._id, label },
+      deadline: { date: deadline.day, passed: deadline.passed },
+      myGroup: mine.groupNumber ?? null,
+      requests,
+      total: requests.length,
+      reason,
+    },
+    error: null,
+  });
 }
 
 // POST /api/swapRequests/:id/complete — req 37 — Revalidate everything, then atomically exchange both students' groups/slots.
