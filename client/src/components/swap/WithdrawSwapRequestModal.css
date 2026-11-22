@@ -1,0 +1,9 @@
+/* Withdraw swap request window (req 39). Layout only; colours come from theme.css. */
+.wsr-text {
+  gap: 6px;
+}
+
+.wsr-actions {
+  gap: 12px;
+  align-items: center;
+}
