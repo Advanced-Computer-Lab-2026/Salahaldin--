@@ -76,6 +76,10 @@ export default function GraduationPlanPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [lockedByExisting, setLockedByExisting] = useState('');
+  // req 105: deleting the saved draft, confirmed first.
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [serverError, setServerError] = useState('');
   // The Advisor's saved draft for this student (req 104), or null before the first Save. Saving a plan that already
   // exists updates it; the plan stays editable until it is submitted.
@@ -228,6 +232,43 @@ export default function GraduationPlanPage() {
       setSubmitError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // req 105: after a delete (or when the draft turns out to be gone already), the page starts a new plan.
+  const startOver = () => {
+    setDraft(null);
+    setAssignments({});
+    setSavedAssignments({});
+    setTriedSave(false);
+    setServerError('');
+    setLoad((prev) => ({ ...prev, dropped: 0 }));
+  };
+
+  const deletePlan = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await graduationPlansApi.remove(draft._id);
+      setConfirmDelete(false);
+      startOver();
+      setToast(`The draft graduation plan for ${student.fullName || 'this student'} was deleted. You can start a new one.`);
+    } catch (err) {
+      if (err.status === 409) {
+        // Submitted meanwhile (e.g. from another tab): a submitted plan cannot be deleted and is read-only, so lock the
+        // page the same way Save and Submit do on their 409.
+        setConfirmDelete(false);
+        setLockedByExisting(err.message);
+      } else if (err.status === 404) {
+        // Already deleted (another tab): the outcome the Advisor wanted, so start over and say so.
+        setConfirmDelete(false);
+        startOver();
+        setToast('This draft had already been deleted. You can start a new plan.');
+      } else {
+        setDeleteError(err.message);
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -427,7 +468,7 @@ export default function GraduationPlanPage() {
                 <b className="px">Already submitted</b>
                 <span>
                   {lockedByExisting.replace(/\.$/, '')}. A submitted plan is read-only while it waits for the Coordinator’s decision, so
-                  nothing here can be saved.
+                  nothing here can be changed or deleted.
                 </span>
               </div>
             </div>
@@ -578,6 +619,21 @@ export default function GraduationPlanPage() {
               >
                 Cancel
               </Link>
+              {/* req 105: only a saved draft can be deleted; a submitted plan is read-only. */}
+              {draft && !readOnly && (
+                <button
+                  type="button"
+                  className="btn dan"
+                  onClick={() => {
+                    setDeleteError('');
+                    setConfirmDelete(true);
+                  }}
+                  disabled={saving}
+                >
+                  <i className="ic ic-x" aria-hidden="true" />
+                  Delete draft
+                </button>
+              )}
               <span className="sp" />
               {readOnly ? (
                 <span className="help">Submitted plans are read-only until the Coordinator decides.</span>
@@ -644,6 +700,39 @@ export default function GraduationPlanPage() {
             <button type="button" className="btn ok" onClick={submitPlan} disabled={submitting}>
               <i className="ic ic-up" aria-hidden="true" />
               {submitting ? 'Submitting…' : 'Submit'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* req 105: deleting cannot be undone, so it is confirmed first (THEME 9). */}
+      {confirmDelete && draft && (
+        <Modal title="Delete draft graduation plan" icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
+          <p style={{ margin: 0 }}>
+            Delete your draft graduation plan for <b>{student.fullName || 'this student'}</b>?
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 22 }}>
+            <li>The saved terms for every course are removed. This cannot be undone.</li>
+            <li>Drafts are private to you, so nobody else loses anything. You can start a new plan straight away.</li>
+          </ul>
+          {deleteError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div>
+                <b className="px">Not deleted</b>
+                <br />
+                {deleteError}
+              </div>
+            </div>
+          )}
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={deleting} data-autofocus>
+              Keep it
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn dan" onClick={deletePlan} disabled={deleting}>
+              <i className="ic ic-x" aria-hidden="true" />
+              {deleting ? 'Deleting…' : 'Delete draft'}
             </button>
           </div>
         </Modal>
