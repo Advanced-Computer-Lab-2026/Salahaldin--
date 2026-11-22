@@ -62,13 +62,62 @@
   white-space: nowrap;
 }
 
+/* req 101: one record's details. The Record and Request windows sit side by side when there is room, else stacked. */
+.fin-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.fin-detail-grid .dl {
+  grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
+}
+
+.fin-detail-grid .dl dt {
+  white-space: normal;
+}
+
+.fin-detail-grid .dl dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* On a narrow screen a reference may break, but only at its hyphens (TXN-2026-|000731). */
+.fin-detail-grid .fin-ref {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+/* The second line of a value (an email, who did it, a note) goes under it. */
+.fin-detail-grid .dl dd .sub {
+  display: block;
+  color: var(--muted);
+}
+
+.fin-detail-table .tr {
+  align-items: start;
+}
+
 @media (max-width: 1100px) {
-  .fin-table {
+  .fin-table,
+  .fin-detail-table {
     overflow-x: auto;
   }
 
   .fin-table .th,
   .fin-table .tr {
     min-width: 1000px;
+  }
+
+  .fin-detail-table .th,
+  .fin-detail-table .tr {
+    min-width: 560px;
+  }
+}
+
+@media (max-width: 760px) {
+  .fin-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

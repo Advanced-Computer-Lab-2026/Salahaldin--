@@ -27,6 +27,7 @@ import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import ActivityHistoryPage from './pages/history/ActivityHistoryPage.jsx';
 import FinancialRecordsPage from './pages/history/FinancialRecordsPage.jsx';
+import FinancialRecordPage from './pages/history/FinancialRecordPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
 import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
@@ -345,6 +346,23 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <FinancialRecordsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 101: one financial record, opened with Details from the list's search or filter results */}
+      <Route
+        path="/coordinator/history/finance/:recordId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <FinancialRecordPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/history/finance/:recordId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <FinancialRecordPage />
           </RequireRole>
         }
       />
