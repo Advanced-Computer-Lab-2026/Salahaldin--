@@ -185,4 +185,18 @@ function buildView(student, schedule, kind) {
   };
 }
 
-module.exports = { getWeeklySchedule };
+// req 36: the complete weekly view of one Normal Student's schedule WITHOUT who it belongs to, so another student can
+// see the schedule a swap request offers while the requester stays anonymous. Same shape as getWeeklySchedule's
+// view minus `student`. null when the schedule (or its term) no longer exists.
+async function anonymousNormalView(scheduleId) {
+  const schedule = await NormalStudentSchedule.findById(scheduleId)
+    .populate({ path: "academicTerm", select: "year season termStart" })
+    .populate({ path: "courses.course", select: "courseCode courseName creditHours courseType" })
+    .populate({ path: "courses.offering", select: "course academicTerm slots" })
+    .lean();
+  if (!schedule || !schedule.academicTerm) return null;
+  const { student, ...view } = buildView({}, schedule, "normal");
+  return view;
+}
+
+module.exports = { getWeeklySchedule, anonymousNormalView };

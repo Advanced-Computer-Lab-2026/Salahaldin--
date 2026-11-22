@@ -14,13 +14,14 @@
  *   - Staff: 1 Administrator, 1 Coordinator, 8 Advisors (5 active in the
  *     advising system, 2 never added for req 11, 1 removed for req 12 whose
  *     past actions stay in the activity history).
- *   - 17 Advising Students (the Evaluation DB tab), one in EACH advising
+ *   - 18 Advising Students (the Evaluation DB tab), one in EACH advising
  *     workflow status (req 6), with transcripts, failed/unattended courses,
  *     probation cases, one deactivated account and one with no advisor yet,
  *     plus Tamer Hossam (S11), eligible for an exit exam (req 108), and Malek Hosny (S12, semester 9) and
  *     Rania Sobhy (S13, semester 7), both eligible for the bachelor project with an editable draft (req 60),
  *     Ola Fahmy (S14) and Sherif Nagy (S15), semester 9 with a 24-hour draft, for extra hours (req 83), and
- *     Hazem Lotfy (S16) and Mai Ezzat (S17), whose extra-hours requests wait for the Coordinator (req 87).
+ *     Hazem Lotfy (S16) and Mai Ezzat (S17), whose extra-hours requests wait for the Coordinator (req 87), and
+ *     Mostafa Ragab (S18), whose schedule can be processed (req 81).
  *   - 18 Normal Students: 17 placed in standard schedule groups (one of them
  *     deactivated) and one with no group yet.
  *   - Two accounts with REAL inboxes, for the emails of req 2 (password-reset OTP) and req 11/13
@@ -327,6 +328,10 @@ const ADVISING = [
   //  - Mai Ezzat: went on probation after the request (GPA 3.75), so approving it is refused; it can be rejected.
   { key: "S16", studentId: "50-11616", fullName: "Hazem Lotfy", major: "CS", sem: 9, gpa: 2.9, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Pending Approval" },
   { key: "S17", studentId: "50-11717", fullName: "Mai Ezzat", major: "CS", sem: 9, gpa: 3.75, standing: "Probation", reason: "Probation", advisor: "A5", active: true, fails: { "PHYSP 301": "FA" }, status: "Pending Approval" },
+  // req 81: processing. Tarek Adel's student, semester 9, retaking PHYSP 301 (unattended) on deferred extra hours; his
+  // schedule was reviewed (marked Ready) and nothing waits, so it can be processed. Used only by req 81's tests
+  // (Hassan Wael, also deferred, is left for req 102's).
+  { key: "S18", studentId: "50-11818", fullName: "Mostafa Ragab", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A4", active: true, fails: { "PHYSP 301": "FA" }, status: "Deferred to Next Installment" },
 ];
 
 const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
@@ -689,7 +694,9 @@ const ADVISING_SCHEDULES = {
   // CSEN 701 is the paid extra-hours course (req 91).
   S8: { status: "Ready to Process", readyForReviewAt: "2026-09-20T10:00:00Z", courses: [["CSEN 701", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 914", false], ["DMET 911", false]] },
   S9: { status: "Processed", readyForReviewAt: "2026-09-20T10:00:00Z", processedAt: "2026-09-24T13:00:00Z", courses: [["DMET 901", false], ["DMET 904", false], ["DMET 902", false], ["DMET 912", false], ["DMET 913", false], ["CSEN 913", false]] },
-  S10: { status: "Reopened", version: 1, readyForReviewAt: "2026-09-16T10:00:00Z", processedAt: "2026-09-20T12:00:00Z", courses: [["MATH 301", false], ["PHYST 301", false], ["PHYSP 301", false], ["ELCT 301", false], ["CSEN 301", false], ["DE 202", true], ["RPW 401", false]] },
+  // No readyForReviewAt: reopening clears it (req 82), so the reopened version must be marked Ready again before it
+  // can be processed (req 81).
+  S10: { status: "Reopened", version: 1, processedAt: "2026-09-20T12:00:00Z", courses: [["MATH 301", false], ["PHYST 301", false], ["PHYSP 301", false], ["ELCT 301", false], ["CSEN 301", false], ["DE 202", true], ["RPW 401", false]] },
   // req 60: two core courses each, so the bachelor project fits; no project yet (the Advisor adds it).
   S12: { status: "Draft", courses: [["CSEN 901", false], ["CSEN 903", false]] },
   S13: { status: "Draft", courses: [["CSEN 701", false], ["CSEN 703", false]] },
@@ -699,6 +706,10 @@ const ADVISING_SCHEDULES = {
   // req 87: the same 24 h, waiting for the Coordinator's decision on their extra-hours request.
   S16: { status: "Pending Approval", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
   S17: { status: "Pending Approval", courses: [["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  // req 81: the semester-9 courses plus PHYSP 301, covered by deferred extra hours (24 + 2 = 26 h). After the deferral
+  // the course was added and the schedule marked Ready again, so he has reviewed it; its workflow status still reads
+  // "Deferred to Next Installment" (derived from the deferred request).
+  S18: { status: "Ready for Student Review", readyForReviewAt: "2026-09-25T10:00:00Z", courses: [["PHYSP 301", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
 };
 
 const advisingSchedules = {};
@@ -820,6 +831,11 @@ const wallet = (student, type, amount, relatedSettlement, date) => {
   student.walletBalance += type === "Credit" ? amount : -amount;
   walletTx.push({ _id: oid(), student: student._id, type, amount, relatedSettlement, balanceAfter: student.walletBalance, date, createdAt: date, updatedAt: date });
 };
+
+// S18 — req 81: PHYSP 301 approved and deferred (hours active), so his schedule can be processed.
+const s18Items = [["PHYSP 301", "Repeated"]];
+const s18 = extra({ student: S.S18._id, requestedBy: A.A4._id, courses: asked(s18Items), eligibilityChecks: checks(24, 26, false), itemizedCost: itemize(s18Items), totalCost: total(s18Items), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Deferred to Next Installment", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-23T10:00:00Z"), scheduleStatusBefore: "Draft", createdAt: at("2026-09-22T12:00:00Z") });
+settle({ request: s18._id, student: S.S18._id, method: "Deferred", amount: total(s18Items), deferredChargeReference: "DEF-2026-0063", installmentLabel: "Spring 2027 installment", status: "Deferred", createdAt: at("2026-09-24T10:00:00Z") });
 
 // S16, S17 — req 87: Pending, made through req 83 from their Draft (so Rejected puts it back to Draft).
 const pendingPhysp = [["PHYSP 301", "Repeated"]];
