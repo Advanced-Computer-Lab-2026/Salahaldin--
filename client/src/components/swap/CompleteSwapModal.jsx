@@ -5,7 +5,9 @@ import './CompleteSwapModal.css';
 
 /*
  * req 37: confirm before completing another student's open whole-schedule swap request.
- * One state at a time: confirm -> completing -> (done: the window closes) | refused (server error) | not available yet (501).
+ * One state at a time: confirm -> completing -> done (the window closes) | failed | refused | not available yet (501).
+ * failed (server error 5xx or no connection): nothing changed, so the amber button stays as "Try again".
+ * refused (404/409): the request is gone or can no longer be completed; the list is reloaded and only Close is offered.
  * The server checks everything again just before it completes (deadline, still Open, desired group, same subjects, term,
  * both processed schedules) and only the first valid completion succeeds, so a refusal here is normal and is explained.
  * POST /api/swapRequests/:id/complete still answers 501 on the server; the expected answer is in services/swapRequestsApi.js.
@@ -14,11 +16,12 @@ import './CompleteSwapModal.css';
 const groupText = (n) => (n == null ? '—' : `Group ${n}`);
 
 export default function CompleteSwapModal({ request, myGroup, onClose, onDone, onRefused }) {
-  // 'confirm' | 'busy' | 'error' | 'unavailable'
+  // 'confirm' | 'busy' | 'failed' | 'refused' | 'unavailable'
   const [state, setState] = useState('confirm');
   const [error, setError] = useState('');
   const busy = state === 'busy';
   const asking = state === 'confirm' || state === 'busy';
+  const canSend = asking || state === 'failed';
 
   const complete = async () => {
     setState('busy');
@@ -32,9 +35,13 @@ export default function CompleteSwapModal({ request, myGroup, onClose, onDone, o
         return;
       }
       setError(err.message);
-      setState('error');
       // 404 / 409: the request changed on the server (taken by someone else, withdrawn, expired...). Reload the list.
-      if (err.status === 404 || err.status === 409) onRefused?.();
+      if (err.status === 404 || err.status === 409) {
+        setState('refused');
+        onRefused?.();
+        return;
+      }
+      setState('failed');
     }
   };
 
@@ -70,26 +77,29 @@ export default function CompleteSwapModal({ request, myGroup, onClose, onDone, o
         </div>
       )}
 
-      {state === 'error' && (
+      {(state === 'failed' || state === 'refused') && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col csm-text">
             <b className="px">Could not complete the swap</b>
             <span>{error}</span>
-            <span>Nothing was changed; you are still in {groupText(myGroup)}. The list shows the requests you can complete now.</span>
+            <span>
+              Nothing was changed; you are still in {groupText(myGroup)}.
+              {state === 'refused' ? ' The list shows the requests you can complete now.' : ''}
+            </span>
           </div>
         </div>
       )}
 
       <div className="row csm-actions">
         <button type="button" className="btn" onClick={onClose} disabled={busy} data-autofocus>
-          {asking ? 'Keep my group' : 'Close'}
+          {canSend ? 'Keep my group' : 'Close'}
         </button>
         <span className="sp" />
-        {asking && (
+        {canSend && (
           <button type="button" className="btn pri" onClick={complete} disabled={busy}>
             <i className="ic ic-check" aria-hidden="true" />
-            {busy ? 'Completing…' : 'Complete swap'}
+            {busy ? 'Completing…' : state === 'failed' ? 'Try again' : 'Complete swap'}
           </button>
         )}
       </div>
