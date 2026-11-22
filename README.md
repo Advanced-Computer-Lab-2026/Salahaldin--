@@ -235,17 +235,24 @@ Example body:
 
 <!-- 1 mark. Screenshots of at least 5 passing Postman tests (Postman is the project's only test tool; see server/postman/README.md). -->
 
-The tests are in `server/postman/USMS.postman_collection.json`. To run them: start the server on a freshly seeded database (`cd server && npm run seed && npm run dev`), import the collection into Postman, fill in the login variables (`adminEmail`, `adminPassword`, and the other roles' `…Email` / `…Password`) with seeded accounts, then run a folder with the Collection Runner.
+The tests are in `server/postman/USMS.postman_collection.json`. To run them: start the server on a freshly seeded database (`cd server && npm run seed && npm run dev`), import the collection into Postman, fill in the login variables (`adminEmail`, `adminPassword`, and the other roles' `…Email` / `…Password`) with seeded accounts, then run a folder with the Collection Runner. The same folders also run from the command line with [Newman](https://github.com/postmanlabs/newman), Postman's collection runner, passing the login variables with `--env-var`:
+
+```bash
+npx newman run server/postman/USMS.postman_collection.json --folder "Create term (req 16)" \
+  --env-var adminEmail=… --env-var adminPassword=…   # and the other roles' …Email / …Password
+```
 
 ### Squad A: Foundation
 
+The screenshots below are Newman runs of the two folders against a freshly seeded database.
+
 **Create term (req 16): `academicTerms / Create term (req 16)`, 16 requests.** Creates a term with all six dates and checks every date is stored as sent, then checks each rule is refused: a missing date, an invalid date and dates out of order (`400`), a duplicate term (`409`), every non-Administrator role (`403`) and no session (`401`).
 
-![Postman Collection Runner: all requests of the Create term (req 16) folder passed](docs/postman/squad-a-create-term.png)
+![Newman run of the Create term (req 16) folder: 16 requests and 49 assertions, 0 failed](docs/postman/squad-a-create-term.png)
 
 **Update term (req 17): `academicTerms / Update term (req 17)`, 19 requests.** Changes only the two deadlines and checks nothing else moved, then checks the refusals: a malformed id (`400`), an unknown id (`404`), no field to update, clearing a date, an invalid date or a teaching end after the term end (`400`), renaming onto an existing term (`409`), every non-Administrator role (`403`) and no session (`401`).
 
-![Postman Collection Runner: all requests of the Update term (req 17) folder passed](docs/postman/squad-a-update-term.png)
+![Newman run of the Update term (req 17) folder: 19 requests and 59 assertions, 0 failed](docs/postman/squad-a-update-term.png)
 
 <!-- Other squads: add your test screenshots below, each under its own "### Squad …" heading. -->
 
