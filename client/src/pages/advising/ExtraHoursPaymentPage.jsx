@@ -16,6 +16,7 @@ import { normalizeWallet, requestNumber } from '../../utils/wallet.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime, formatTime } from '../../utils/formatDate.js';
 import { saveFile } from '../../utils/saveFile.js';
+import ExtraHoursStatusHistory from '../../components/requests/ExtraHoursStatusHistory.jsx';
 import './ExtraHoursPayment.css';
 
 const LIST = '/advising/extra-hours';
@@ -652,6 +653,9 @@ export default function ExtraHoursPaymentPage() {
               </div>
             </div>
           )}
+
+          {/* req 95: every step so far, reloaded with the page after a payment or a deferral. */}
+          <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
         </>
       )}
 
