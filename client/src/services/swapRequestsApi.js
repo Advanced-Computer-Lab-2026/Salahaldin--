@@ -20,7 +20,16 @@ import { api } from './api.js';
  *                                                    // for a request the viewer completed (falls back to updatedAt)
  *   Every term, the requests the student submitted and the ones they completed for another student. The other
  *   student's identity is never sent (as in req 36). The page sorts newest first itself.
+ *
+ * DELETE /api/swapRequests/:id   (req 39, Normal Student: own Open request only)
+ *   Not built on the server yet: the handler answers 501 "Not implemented". The withdraw window then says
+ *   "not available yet" and nothing changes. Expected:
+ *   -> 200 { the request in the same shape as above, status: "Withdrawn", updatedAt }
+ *   -> 404 when the request does not exist or is not the student's own
+ *   -> 409 when it is no longer Open ("A completed, withdrawn or expired request cannot be withdrawn.")
+ *   The page also blocks Completed, Withdrawn and Expired requests before sending anything.
  */
 export const swapRequestsApi = {
-  mine: (options) => api.get('/swapRequests/mine', options)
+  mine: (options) => api.get('/swapRequests/mine', options),
+  withdraw: (id, options) => api.delete(`/swapRequests/${encodeURIComponent(id)}`, options)
 };

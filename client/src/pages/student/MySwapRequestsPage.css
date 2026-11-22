@@ -95,3 +95,9 @@
   font: 400 9px/1.6 var(--px);
   text-transform: uppercase;
 }
+
+/* req 39: Withdraw request …, or the reason it can't be withdrawn, under the request's facts. */
+.msr-actions {
+  gap: 12px;
+  align-items: center;
+}

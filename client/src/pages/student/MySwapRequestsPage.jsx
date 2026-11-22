@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
 import SwapTabs from '../../components/swap/SwapTabs.jsx';
+import WithdrawSwapRequestModal from '../../components/swap/WithdrawSwapRequestModal.jsx';
 import { dateCell } from '../../components/requests/requestCells.jsx';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
@@ -19,7 +20,9 @@ import './MySwapRequestsPage.css';
  * browser and live in the URL (?status=, ?search=), like the opened request (?request=<id>), so a reload or Back
  * keeps them. GET /api/swapRequests/mine still answers 501 on the server, so the page shows "not available yet"
  * until a teammate builds it (expected answer: services/swapRequestsApi.js).
- * Withdrawing an open request is req 39.
+ * req 39: the student withdraws their own Open request from its details ("Withdraw request …", confirmed in a
+ * window). Completed, Withdrawn and Expired requests can't be withdrawn: the button is disabled with the reason.
+ * DELETE /api/swapRequests/:id still answers 501, so the window says "not available yet" and nothing changes.
  * Layout follows THEME.md v1.8: filter toolbar inside the table window (7.22), clickable rows with the › box (7.21),
  * the request drawn as a ticket (7.27), no KPI tiles, no file-name titles.
  */
@@ -33,6 +36,13 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const groupText = (n) => (n == null ? null : `Group ${n}`);
 const groupsText = (list = []) => (list.length ? `${list.length === 1 ? 'Group' : 'Groups'} ${list.join(', ')}` : null);
 const isCompleter = (r) => r.role === 'completer';
+
+// req 39: only an Open request can be withdrawn.
+const CANT_WITHDRAW = {
+  Completed: 'A completed request can’t be withdrawn.',
+  Withdrawn: 'This request is already withdrawn.',
+  Expired: 'An expired request can’t be withdrawn.'
+};
 
 // Which group the student was in, and which group they moved into, from their side of the request.
 // The requester starts in groupNumberAtSubmission and moves into completedGroupNumber; the student who completed it
@@ -114,7 +124,7 @@ const COLUMNS = [
 ];
 
 // The opened request: a ticket (you leave → you want any of / you moved into), then its facts.
-function RequestDetails({ request, onClose, headingRef }) {
+function RequestDetails({ request, onClose, onWithdraw, justWithdrawn, headingRef }) {
   const { before, after } = sides(request);
   const completer = isCompleter(request);
   const codes = request.courseCodeSet || [];
@@ -135,6 +145,16 @@ function RequestDetails({ request, onClose, headingRef }) {
           Close
         </button>
       </div>
+
+      {justWithdrawn && request.status === 'Withdrawn' && (
+        <div className="alert ok" role="status">
+          <i className="ic ic-check lg" aria-hidden="true" />
+          <div className="col msr-alert-text">
+            <b className="px">Request withdrawn</b>
+            <span>Other students can no longer complete it.</span>
+          </div>
+        </div>
+      )}
 
       <div className="ticket msr-ticket" role="group" aria-label="Groups of this swap">
         <div className="tk-s">
@@ -194,6 +214,28 @@ function RequestDetails({ request, onClose, headingRef }) {
           </>
         )}
       </dl>
+
+      {!completer && (
+        <div className="row wrap msr-actions">
+          {request.status === 'Open' ? (
+            <button type="button" className="btn out-dan" onClick={onWithdraw}>
+              <i className="ic ic-x" aria-hidden="true" />
+              Withdraw request …
+            </button>
+          ) : (
+            <>
+              <span className="why" id="msr-why">
+                <i className="ic ic-warn" aria-hidden="true" />
+                {CANT_WITHDRAW[request.status] || 'Only an open request can be withdrawn.'}
+              </span>
+              <button type="button" className="btn out-dan" disabled aria-describedby="msr-why">
+                <i className="ic ic-x" aria-hidden="true" />
+                Withdraw request …
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </Window>
   );
 }
@@ -206,6 +248,8 @@ export default function MySwapRequestsPage() {
   const [searchText, setSearchText] = useState(search);
   const [view, setView] = useState({ status: 'loading', rows: [], error: '' });
   const [loadKey, setLoadKey] = useState(0);
+  const [withdrawing, setWithdrawing] = useState(null); // the request in the confirm window (req 39)
+  const [withdrawnId, setWithdrawnId] = useState(''); // shows "Request withdrawn" on that request's details
   const headingRef = useRef(null);
 
   useEffect(() => {
@@ -273,6 +317,25 @@ export default function MySwapRequestsPage() {
   }, [openId, Boolean(opened)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const retry = () => setLoadKey((k) => k + 1);
+
+  // req 39: show the new status at once, then reload the list so every field matches the server.
+  const onWithdrawn = (data) => {
+    const id = String(withdrawing.id);
+    setView((current) => ({
+      ...current,
+      rows: current.rows.map((r) => (String(r.id) === id ? { ...r, ...(data?.id != null ? data : {}), status: 'Withdrawn' } : r))
+    }));
+    setWithdrawing(null);
+    setWithdrawnId(id);
+    retry();
+    headingRef.current?.focus();
+  };
+
+  // The "Request withdrawn" note belongs to the request it was shown for.
+  useEffect(() => {
+    if (withdrawnId && withdrawnId !== openId) setWithdrawnId('');
+  }, [openId, withdrawnId]);
+
   const toggleRequest = (r) => setParams({ request: String(r.id) === openId ? '' : String(r.id) }, true);
   const statusLine = STATUSES.filter((s) => counts[s] > 0)
     .map((s) => `${s} ${counts[s]}`)
@@ -440,9 +503,19 @@ export default function MySwapRequestsPage() {
             />
           </Window>
 
-          {opened && <RequestDetails request={opened} headingRef={headingRef} onClose={() => setParams({ request: '' }, true)} />}
+          {opened && (
+            <RequestDetails
+              request={opened}
+              headingRef={headingRef}
+              justWithdrawn={withdrawnId === openId}
+              onWithdraw={() => setWithdrawing(opened)}
+              onClose={() => setParams({ request: '' }, true)}
+            />
+          )}
         </>
       )}
+
+      {withdrawing && <WithdrawSwapRequestModal request={withdrawing} onClose={() => setWithdrawing(null)} onDone={onWithdrawn} onRefused={retry} />}
     </Shell>
   );
 }
