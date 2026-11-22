@@ -158,6 +158,7 @@ export default function ReverseChargePanel({ record, request, onReversed, onChan
               <div className="col" style={{ gap: 4 }}>
                 <b className="px">{record.status === 'Paid' ? 'Not refunded' : 'Not cancelled'}</b>
                 <span>{error}</span>
+                <span>You can try again. A charge is never reversed twice: if it already went through, trying again says so.</span>
               </div>
             </div>
           )}
@@ -166,12 +167,12 @@ export default function ReverseChargePanel({ record, request, onReversed, onChan
               {error ? 'Close' : 'Keep it'}
             </button>
             <span className="sp" />
-            {!error && (
-              <button type="button" className="btn dan" onClick={reverse} disabled={busy}>
-                <i className={`ic ic-${action.icon}`} aria-hidden="true" />
-                {busy ? 'Working…' : `${action.button} ${amount}`}
-              </button>
-            )}
+            {/* Stays after a failure (e.g. the server did not answer), so the Coordinator can retry right here. A
+                refusal because the record changed closes this window instead (see reverse). */}
+            <button type="button" className="btn dan" onClick={reverse} disabled={busy}>
+              <i className={`ic ic-${action.icon}`} aria-hidden="true" />
+              {busy ? 'Working…' : error ? 'Try again' : `${action.button} ${amount}`}
+            </button>
           </div>
         </Modal>
       )}
