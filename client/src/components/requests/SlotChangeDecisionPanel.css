@@ -1,0 +1,122 @@
+/* Slot-change decision panel: Approve / Reject radio cards, the replacement group list, the note and Confirm.
+   Theme 7.29 (decision panel), 7.24 (notes), 7.23 (.why). Tokens only. */
+.scd {
+  gap: 16px;
+}
+
+.scd-set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scd-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.scd-card,
+.scd-group {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+
+.scd-card:hover,
+.scd-group:not(.off):hover,
+.scd-card.on,
+.scd-group.on {
+  background: var(--paper-2);
+}
+
+.scd-card input,
+.scd-group input {
+  margin-top: 2px;
+}
+
+.scd-card-t,
+.scd-group-t {
+  gap: 4px;
+  min-width: 0;
+}
+
+.scd-card-t .px {
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.scd-groups {
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scd-group-h {
+  gap: 10px;
+}
+
+.scd-group-h b {
+  font-weight: 400;
+}
+
+.scd-group-h .chip {
+  white-space: nowrap;
+}
+
+/* A group that can't take the student: still readable, not clickable. */
+.scd-group.off {
+  cursor: default;
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.scd-why {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.scd-none {
+  margin: 0;
+}
+
+.scd-act {
+  gap: 12px;
+  align-items: center;
+}
+
+.scd-mnote {
+  gap: 6px;
+}
+
+.scd-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .scd-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scd-act .btn {
+    width: 100%;
+  }
+}
+
+/* The stamp keeps its own width inside the column. */
+.scd > .stmp {
+  align-self: flex-start;
+}

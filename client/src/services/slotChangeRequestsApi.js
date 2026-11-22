@@ -1,7 +1,7 @@
 import { api } from './api.js';
 
 /*
- * Slot-change requests of an Advising Student (req 40-41). Routes are in server/routes/SlotChangeRequestsRoutes.js.
+ * Slot-change requests of an Advising Student (req 40-41), and the Advisor or Coordinator answer to one (req 48). Routes are in server/routes/SlotChangeRequestsRoutes.js.
  *
  * POST /api/slotChangeRequests                            (req 40, Advising Student)
  *   body: { courseId, type: "Lecture" | "Tutorial" | "Lab", slotId, preferenceNote? (up to 500 characters),
@@ -15,6 +15,15 @@ import { api } from './api.js';
  *
  * GET /api/slotChangeRequests/mine?status=&academicTermId=   (req 41, Advising Student)
  *   -> { requests: [same shape as above, response filled once answered], counts: { Pending, Approved, Rejected, Withdrawn } }
+ *
+ * POST /api/slotChangeRequests/:id/decide                 (req 48, Advisor for their own students, Coordinator for all)
+ *   body: { decision: "Approved" | "Rejected", replacementSlotId (required to approve: the slotId of one session of
+ *           the group picked from GET /:id/alternatives), responseNote? (up to 1000 characters) }
+ *   -> 200 the request as the staff list shows it, with response: { decision, note, respondedBy: { id, fullName, role },
+ *      respondedAt, replacementSlot: { type, groupNumber, day, startTime, endTime, room } | null }
+ *   400 bad body, or a slot the student can't be moved to. 404 no such request, or another Advisor's student.
+ *   409 not Pending any more, the schedule is no longer under review, the slot moved, or the picked group is the
+ *   current one, of another lecture group, full, clashing, or a lecture with its tutorial or lab attached.
  */
 function toQuery(params = {}) {
   const search = new URLSearchParams();
@@ -27,5 +36,6 @@ function toQuery(params = {}) {
 
 export const slotChangeRequestsApi = {
   create: (body, options) => api.post('/slotChangeRequests', body, options),
-  mine: (params, options) => api.get(`/slotChangeRequests/mine${toQuery(params)}`, options)
+  mine: (params, options) => api.get(`/slotChangeRequests/mine${toQuery(params)}`, options),
+  decide: (id, body, options) => api.post(`/slotChangeRequests/${encodeURIComponent(id)}/decide`, body, options)
 };

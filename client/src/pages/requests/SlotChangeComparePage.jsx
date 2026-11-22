@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import { LoadingWindow } from '../../components/requests/RequestParts.jsx';
+import SlotChangeDecisionPanel, { SlotChangeDecisionResult } from '../../components/requests/SlotChangeDecisionPanel.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { slotChangeReviewApi } from '../../services/requestsApi.js';
@@ -17,7 +19,10 @@ import './SlotChangeComparePage.css';
  * req 47: compare an advising student's current slot with the other groups of the same type, their remaining seats
  * and the clashes each would make with the student's timetable. For the Advisor (own students) and the Coordinator
  * (any student). Opened from a Pending request in the slot-change list (req 43); the server compares Pending
- * requests only. Read-only: approving or rejecting is req 48.
+ * requests only.
+ * req 48: under the comparison, the Advisor or Coordinator approves (picking the replacement group) or rejects the
+ * request with an optional note (components/requests/SlotChangeDecisionPanel.jsx). After the decision the page shows
+ * it instead of the comparison, because the server only compares Pending requests.
  * GET /api/slotChangeRequests/:id/alternatives (services/requestsApi.js).
  */
 
@@ -168,6 +173,9 @@ export default function SlotChangeComparePage() {
   const [cameFromApp] = useState(location.key !== 'default');
   const [view, setView] = useState({ status: 'loading', data: null, error: null, loadedAt: null });
   const [loadKey, setLoadKey] = useState(0);
+  const [decided, setDecided] = useState(null);
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -184,8 +192,18 @@ export default function SlotChangeComparePage() {
   }, [id, loadKey]);
 
   const retry = () => setLoadKey((k) => k + 1);
+  const onDecided = (row, movedTo) => {
+    setDecided(row);
+    const who = view.data?.student?.fullName?.split(' ')[0] || 'The student';
+    setToast(
+      row?.status === 'Approved'
+        ? `Approved. ${who} now has ${view.data?.course?.courseCode || 'the course'} ${movedTo} and was told about it.`
+        : `Rejected. ${who} was told about it.`
+    );
+  };
   const data = view.data;
   const ready = view.status === 'ready' || view.status === 'refreshing';
+  const status = decided?.status || (ready ? data.request?.status : null);
   const type = data?.type;
   const alternatives = Array.isArray(data?.alternatives) ? data.alternatives : [];
   const available = alternatives.filter((g) => g.isAvailable).length;
@@ -227,7 +245,7 @@ export default function SlotChangeComparePage() {
       <PageHead
         title="Compare slots"
         subtitle={subtitle}
-        actions={ready && data.request?.status ? <span className={statusChipClass(data.request.status)}>{data.request.status}</span> : null}
+        actions={status ? <span className={statusChipClass(status)}>{status}</span> : null}
       />
 
       {view.status === 'loading' && <LoadingWindow title="Slot-change request" text="Loading the slots" />}
@@ -237,25 +255,28 @@ export default function SlotChangeComparePage() {
       {ready && (
         <>
           <Window title="Slot-change request" icon="file" bodyClassName="win-b col scp-request">
-            <div className="ticket scp-ticket" role="group" aria-label={`The student's ${typeWord} and the groups it can change to`}>
-              <div className="tk-s">
-                <small>Student has now</small>
-                <b>{current?.groupNumber ?? '—'}</b>
-                <small>{current ? groupName(type, current.groupNumber) : 'Group not set'}</small>
+            {/* After a decision the groups it shows are out of date, so it is left out. */}
+            {!decided && (
+              <div className="ticket scp-ticket" role="group" aria-label={`The student's ${typeWord} and the groups it can change to`}>
+                <div className="tk-s">
+                  <small>Student has now</small>
+                  <b>{current?.groupNumber ?? '—'}</b>
+                  <small>{current ? groupName(type, current.groupNumber) : 'Group not set'}</small>
+                </div>
+                <div className="tk-x" aria-hidden="true">
+                  →
+                </div>
+                <div className="tk-s get">
+                  <small>Available to move to</small>
+                  <span className="tk-gs">{availableGroups.length ? availableGroups.map((g) => <b key={g}>{g}</b>) : <b>—</b>}</span>
+                  <small>
+                    {alternatives.length
+                      ? `${available} of ${plural(alternatives.length, 'alternative', 'alternatives')} available`
+                      : 'No alternatives'}
+                  </small>
+                </div>
               </div>
-              <div className="tk-x" aria-hidden="true">
-                →
-              </div>
-              <div className="tk-s get">
-                <small>Available to move to</small>
-                <span className="tk-gs">{availableGroups.length ? availableGroups.map((g) => <b key={g}>{g}</b>) : <b>—</b>}</span>
-                <small>
-                  {alternatives.length
-                    ? `${available} of ${plural(alternatives.length, 'alternative', 'alternatives')} available`
-                    : 'No alternatives'}
-                </small>
-              </div>
-            </div>
+            )}
 
             <dl className="dl">
               <dt>Student</dt>
@@ -276,40 +297,49 @@ export default function SlotChangeComparePage() {
             </dl>
           </Window>
 
-          <Window title={`Current ${typeWord} and alternatives`} icon="list" bodyClassName={null} footer={footer}>
-            <div className="rescap" aria-live="polite">
-              <b>
-                {plural(alternatives.length, 'alternative', 'alternatives')} · {available} available
-              </b>
-              <span className="mut">Seats left of a group = its fullest session</span>
-            </div>
-            <DataTable
-              label={`The student's ${typeWord} and the other ${typeWord} groups`}
-              className="scp-table"
-              columns={COLUMNS}
-              rows={rows}
-              getRowKey={(row) => `${row.isCurrent ? 'current' : 'alt'}-${row.type}-${row.groupNumber}`}
-              loading={view.status === 'refreshing'}
-              emptyTitle="No groups"
-              emptyMessage="This course has no groups of this type open to the student."
-            />
-            {alternatives.length === 0 && (
-              <div className="win-b">
-                <div className="alert info" role="status">
-                  <i className="ic ic-clock lg" aria-hidden="true" />
-                  <div className="col scp-alert">
-                    <b className="px">No alternatives</b>
-                    <span>
-                      No other {typeWord} group of {course?.courseCode || 'this course'} is open to this student
-                      {type !== 'Lecture' && current?.lectureGroup != null ? ` in lecture group ${current.lectureGroup}` : ''}.
-                    </span>
+          {decided && <SlotChangeDecisionResult request={decided} />}
+
+          {!decided && (
+            <Window title={`Current ${typeWord} and alternatives`} icon="list" bodyClassName={null} footer={footer}>
+              <div className="rescap" aria-live="polite">
+                <b>
+                  {plural(alternatives.length, 'alternative', 'alternatives')} · {available} available
+                </b>
+                <span className="mut">Seats left of a group = its fullest session</span>
+              </div>
+              <DataTable
+                label={`The student's ${typeWord} and the other ${typeWord} groups`}
+                className="scp-table"
+                columns={COLUMNS}
+                rows={rows}
+                getRowKey={(row) => `${row.isCurrent ? 'current' : 'alt'}-${row.type}-${row.groupNumber}`}
+                loading={view.status === 'refreshing'}
+                emptyTitle="No groups"
+                emptyMessage="This course has no groups of this type open to the student."
+              />
+              {alternatives.length === 0 && (
+                <div className="win-b">
+                  <div className="alert info" role="status">
+                    <i className="ic ic-clock lg" aria-hidden="true" />
+                    <div className="col scp-alert">
+                      <b className="px">No alternatives</b>
+                      <span>
+                        No other {typeWord} group of {course?.courseCode || 'this course'} is open to this student
+                        {type !== 'Lecture' && current?.lectureGroup != null ? ` in lecture group ${current.lectureGroup}` : ''}.
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </Window>
+              )}
+            </Window>
+          )}
+
+          {!decided && data.request?.status === 'Pending' && (
+            <SlotChangeDecisionPanel data={data} onDecided={onDecided} onStale={retry} />
+          )}
         </>
       )}
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }
