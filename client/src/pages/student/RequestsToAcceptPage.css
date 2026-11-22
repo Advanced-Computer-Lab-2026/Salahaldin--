@@ -1,0 +1,86 @@
+/* Requests to accept (req 36-37). Theme v1.8 classes (.rescap, .go, .ticket) plus layout only, tokens only. */
+.rta-state {
+  min-height: 220px;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+
+.rta-loading {
+  margin: 0;
+  font-size: 13px;
+}
+
+.rta-alert-text {
+  gap: 8px;
+}
+
+.rta-done-actions {
+  gap: 8px;
+}
+
+.rta-empty-action {
+  display: block;
+  margin-top: 12px;
+}
+
+.rta-table {
+  border-width: 0;
+}
+
+.tbl.rta-table .tr {
+  align-items: center;
+}
+
+.rta-details {
+  gap: 16px;
+}
+
+.rta-details-head {
+  align-items: center;
+  gap: 12px;
+}
+
+.rta-details-head .h2:focus,
+.rta-details-head .h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.rta-ticket {
+  max-width: 560px;
+}
+
+.rta-codes {
+  gap: 6px;
+}
+
+.rta-sub {
+  margin: 0;
+}
+
+.rta-note {
+  margin: 0;
+}
+
+.rta-actions {
+  gap: 12px;
+  align-items: center;
+}
+
+@media (max-width: 1100px) {
+  .rta-table,
+  .rta-sessions {
+    overflow-x: auto;
+  }
+
+  .rta-table .th,
+  .rta-table .tr {
+    min-width: 640px;
+  }
+
+  .rta-sessions .th,
+  .rta-sessions .tr {
+    min-width: 760px;
+  }
+}

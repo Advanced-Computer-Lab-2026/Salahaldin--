@@ -28,8 +28,34 @@ import { api } from './api.js';
  *   -> 404 when the request does not exist or is not the student's own
  *   -> 409 when it is no longer Open ("A completed, withdrawn or expired request cannot be withdrawn.")
  *   The page also blocks Completed, Withdrawn and Expired requests before sending anything.
+ *
+ * GET /api/swapRequests/open   (req 36, Normal Student; built on the server)
+ *   Optional ?academicTermId=<id> (default: the current term).
+ *   -> { academicTerm: { id, label }, deadline: { date: "YYYY-MM-DD" | null, passed }, myGroup,
+ *        requests: [{ id, submittedAt, requesterGroup, desiredGroupNumbers: [groupNumber],
+ *                     schedule: { groupNumber, courses: [{ course: { courseCode, courseName, creditHours },
+ *                                 slots: [{ slotId, type, groupNumber, day, startTime, endTime, room }] }],
+ *                                 totalCreditHours, weekly } }],
+ *        total, reason }   (reason: why the list is empty because of the deadline, else null)
+ *   -> 404 when the student has no schedule in that term.
+ *   The requester's identity is never sent.
+ *
+ * POST /api/swapRequests/:id/complete   (req 37, Normal Student)
+ *   Not built on the server yet: the handler answers 501 "Not implemented". The confirm window then says
+ *   "not available yet" and nothing changes. No body. Expected:
+ *   -> 200 { request: the request in the same shape as GET /mine, status: "Completed", completedGroupNumber,
+ *            myGroup }   // myGroup: the viewer's new group (the requester's old group)
+ *   -> 404 when the request does not exist or the viewer can't see it (as in GET /open)
+ *   -> 409 when it can no longer be completed: the server checks again, just before completing, the deadline,
+ *          that it is still Open, that the viewer's group is one of its desired groups, the exact same course
+ *          codes, the same term and both processed schedules; and only the first valid completion succeeds.
+ *          The error text says which check failed. Nothing is changed on a 409.
+ *   On 200 both students' groups and every lecture, tutorial and lab slot have been exchanged in one step;
+ *   neither student's subjects change.
  */
 export const swapRequestsApi = {
   mine: (options) => api.get('/swapRequests/mine', options),
-  withdraw: (id, options) => api.delete(`/swapRequests/${encodeURIComponent(id)}`, options)
+  withdraw: (id, options) => api.delete(`/swapRequests/${encodeURIComponent(id)}`, options),
+  open: (options) => api.get('/swapRequests/open', options),
+  complete: (id, options) => api.post(`/swapRequests/${encodeURIComponent(id)}/complete`, undefined, options)
 };

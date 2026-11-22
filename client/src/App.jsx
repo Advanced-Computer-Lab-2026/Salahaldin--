@@ -35,6 +35,7 @@ import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
 import SwapGroupsPage from './pages/student/SwapGroupsPage.jsx';
 import MySwapRequestsPage from './pages/student/MySwapRequestsPage.jsx';
+import RequestsToAcceptPage from './pages/student/RequestsToAcceptPage.jsx';
 import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
 import OverviewPage from './pages/advising/OverviewPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
@@ -519,6 +520,15 @@ export default function App() {
         element={
           <RequireRole roles={['normalStudent']}>
             <MySwapRequestsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 36-37: other students' open swap requests this student can complete, and completing one */}
+      <Route
+        path="/student/swap/accept"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <RequestsToAcceptPage />
           </RequireRole>
         }
       />
