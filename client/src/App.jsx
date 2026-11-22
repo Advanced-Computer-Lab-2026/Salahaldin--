@@ -41,6 +41,7 @@ import PreferencesPage from './pages/advising/PreferencesPage.jsx';
 import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
+import PaymentHistoryPage from './pages/advising/PaymentHistoryPage.jsx';
 import ExtraHoursListPage from './pages/advising/ExtraHoursListPage.jsx';
 import ExtraHoursPaymentPage from './pages/advising/ExtraHoursPaymentPage.jsx';
 import RequestsInboxPage from './pages/coordinator/RequestsInboxPage.jsx';
@@ -596,6 +597,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <WalletPage />
+          </RequireRole>
+        }
+      />
+      {/* req 97: my extra-hours payment and deferred-charge history ("Wallet & extra hours" > "Payment history") */}
+      <Route
+        path="/advising/wallet/history"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <PaymentHistoryPage />
           </RequireRole>
         }
       />
