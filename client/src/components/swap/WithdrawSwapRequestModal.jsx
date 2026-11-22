@@ -6,14 +6,16 @@ import './WithdrawSwapRequestModal.css';
 
 /*
  * req 39: confirm before withdrawing the student's own Open whole-schedule swap request.
- * One state at a time: confirm -> withdrawing -> (done: the window closes) | refused (server error) | not available yet (501).
+ * One state at a time: confirm -> withdrawing -> done (the window closes) | failed | refused | not available yet (501).
+ * failed (server error 5xx or no connection): nothing changed, so the red button stays as "Try again".
+ * refused (404/409): the request is gone or no longer Open; the list is reloaded and only Close is offered.
  * DELETE /api/swapRequests/:id still answers 501 on the server; the expected answer is in services/swapRequestsApi.js.
  */
 
 const groupsText = (list = []) => (list.length ? `${list.length === 1 ? 'Group' : 'Groups'} ${list.join(', ')}` : '—');
 
 export default function WithdrawSwapRequestModal({ request, onClose, onDone, onRefused }) {
-  // 'confirm' | 'busy' | 'error' | 'unavailable'
+  // 'confirm' | 'busy' | 'failed' | 'refused' | 'unavailable'
   const [state, setState] = useState('confirm');
   const [error, setError] = useState('');
   const busy = state === 'busy';
@@ -30,9 +32,13 @@ export default function WithdrawSwapRequestModal({ request, onClose, onDone, onR
         return;
       }
       setError(err.message);
-      setState('error');
       // 404 / 409: the request changed on the server (or isn't there); reload the list so it shows its real status.
-      if (err.status === 404 || err.status === 409) onRefused?.();
+      if (err.status === 404 || err.status === 409) {
+        setState('refused');
+        onRefused?.();
+        return;
+      }
+      setState('failed');
     }
   };
 
@@ -69,26 +75,30 @@ export default function WithdrawSwapRequestModal({ request, onClose, onDone, onR
         </div>
       )}
 
-      {state === 'error' && (
+      {(state === 'failed' || state === 'refused') && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col wsr-text">
             <b className="px">Could not withdraw it</b>
             <span>{error}</span>
-            <span>Nothing was withdrawn. The list shows the request's latest status.</span>
+            <span>
+              {state === 'refused'
+                ? "Nothing was withdrawn. The list shows the request's latest status."
+                : 'Nothing was withdrawn. Your request is still Open.'}
+            </span>
           </div>
         </div>
       )}
 
       <div className="row wsr-actions">
         <button type="button" className="btn" onClick={onClose} disabled={busy} data-autofocus>
-          {state === 'confirm' || state === 'busy' ? 'Keep it' : 'Close'}
+          {state === 'confirm' || state === 'busy' || state === 'failed' ? 'Keep it' : 'Close'}
         </button>
         <span className="sp" />
-        {(state === 'confirm' || state === 'busy') && (
+        {(state === 'confirm' || state === 'busy' || state === 'failed') && (
           <button type="button" className="btn dan" onClick={withdraw} disabled={busy}>
             <i className="ic ic-x" aria-hidden="true" />
-            {busy ? 'Withdrawing…' : 'Withdraw request'}
+            {busy ? 'Withdrawing…' : state === 'failed' ? 'Try again' : 'Withdraw request'}
           </button>
         )}
       </div>
