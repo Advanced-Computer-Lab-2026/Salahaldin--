@@ -8,9 +8,9 @@ import Field from '../../components/ui/Field.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
-import { SEARCH_KEYS, financialRecordsApi } from '../../services/financialRecordsApi.js';
+import { FILTER_KEYS, RECORD_STATUSES, SEARCH_KEYS, SETTLEMENT_OPTIONS, financialRecordsApi } from '../../services/financialRecordsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDateTime } from '../../utils/formatDate.js';
+import { formatDate, formatDateTime } from '../../utils/formatDate.js';
 import { formatMoney } from '../../utils/extraHours.js';
 import './FinancialRecordsPage.css';
 
@@ -21,6 +21,7 @@ import './FinancialRecordsPage.css';
 // req 99: search by a student ID, a request ID, or a transaction or deferred-charge reference. The server matches
 // whole values only, so the page searches when asked (Enter or Search), not on every letter. The search lives in the
 // address (?studentId=, ?requestId= or ?reference=), so Back and a reload keep it.
+// req 100: filter by date range, settlement option and status, together with the search (see readFilters).
 
 const SEARCH_BY = {
   studentId: {
@@ -46,6 +47,20 @@ const REQUEST_ID = /^[0-9a-f]{24}$/i;
 
 // The search in the address: the first key with a value. A malformed request ID (typed into the address) is ignored
 // rather than sent, as the server would only refuse it.
+// req 100: the filters in the address (?dateFrom=&dateTo=&settlementOption=&status=). They combine with each other and
+// with the search, and are filtered on the server. A value the page does not offer (typed into the address) is
+// ignored rather than sent.
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+function readFilters(params) {
+  const get = (key) => (params.get(key) || '').trim();
+  return {
+    dateFrom: DAY.test(get('dateFrom')) ? get('dateFrom') : '',
+    dateTo: DAY.test(get('dateTo')) ? get('dateTo') : '',
+    settlementOption: SETTLEMENT_OPTIONS.includes(get('settlementOption')) ? get('settlementOption') : '',
+    status: RECORD_STATUSES.includes(get('status')) ? get('status') : ''
+  };
+}
+
 function readSearch(params) {
   for (const key of SEARCH_KEYS) {
     const value = (params.get(key) || '').trim();
@@ -153,6 +168,17 @@ function columns(requestTo, showRequest) {
 // "6 records · 1 paid · 2 refunded …", in a fixed order. No grand total of the amounts: it would add paid, failed and
 // cancelled attempts into a number that means nothing.
 const STATUS_ORDER = ['Pending', 'Paid', 'Deferred', 'Failed', 'Cancelled', 'Refunded'];
+// "Matching student ID “50-10808”, Pay Now, paid, from 1 Sep 2026: ", in front of the summary when anything applies.
+function matchingText(applied, searching, filters) {
+  const parts = [];
+  if (searching) parts.push(SEARCH_BY[applied.by].describe(applied.value));
+  if (filters.settlementOption) parts.push(filters.settlementOption);
+  if (filters.status) parts.push(filters.status.toLowerCase());
+  if (filters.dateFrom) parts.push(`from ${formatDate(filters.dateFrom)}`);
+  if (filters.dateTo) parts.push(`to ${formatDate(filters.dateTo)}`);
+  return parts.length ? `Matching ${parts.join(', ')}: ` : '';
+}
+
 function summary(records) {
   const counts = STATUS_ORDER.map((status) => [status, records.filter((r) => r.status === status).length]).filter(([, n]) => n > 0);
   const total = `${records.length} ${records.length === 1 ? 'record' : 'records'}`;
@@ -165,9 +191,26 @@ export default function FinancialRecordsPage() {
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [params, setParams] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
   const applied = readSearch(params);
   const searching = Boolean(applied.value);
+  const filters = readFilters(params);
+  const filtering = FILTER_KEYS.some((key) => filters[key]);
+  const dateError = filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo ? 'The "from" date must be on or before the "to" date.' : '';
+
+  // One address update for any number of keys, so the search and the filters never overwrite each other.
+  const setParams = (changes) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+        return next;
+      },
+      { replace: true }
+    );
+  // A new search replaces the old one (only one kind at a time) and keeps the filters.
+  const noSearch = Object.fromEntries(SEARCH_KEYS.map((key) => [key, '']));
+  const noFilters = Object.fromEntries(FILTER_KEYS.map((key) => [key, '']));
   const [by, setBy] = useState(applied.by || 'studentId');
   const [text, setText] = useState(applied.value);
   const [searchError, setSearchError] = useState('');
@@ -187,30 +230,35 @@ export default function FinancialRecordsPage() {
       return setSearchError('A request ID is 24 characters: the digits 0–9 and the letters a–f.');
     }
     setSearchError('');
-    setParams({ [by]: value });
+    setParams({ ...noSearch, [by]: value });
   };
   const clearSearch = () => {
     setText('');
     setSearchError('');
-    setParams({});
+    setParams(noSearch);
   };
-  const showRequest = (requestId) => setParams({ requestId });
+  const showRequest = (requestId) => setParams({ ...noSearch, requestId });
+  const clearFilters = () => setParams(noFilters);
 
+  const { dateFrom, dateTo, settlementOption, status } = filters;
   useEffect(() => {
+    // A reversed date range cannot match anything: say so at the dates instead of asking the server.
+    if (dateError) return undefined;
     const controller = new AbortController();
     setList((prev) => ({ ...prev, status: 'loading', error: '' }));
     financialRecordsApi
-      .list(applied.by ? { [applied.by]: applied.value } : {}, { signal: controller.signal })
+      .list({ ...(applied.by ? { [applied.by]: applied.value } : {}), dateFrom, dateTo, settlementOption, status }, { signal: controller.signal })
       .then((records) => setList({ status: 'ready', data: records, error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
         setList({ status: err.status === 501 ? 'unavailable' : 'error', data: [], error: err.message });
       });
     return () => controller.abort();
-  }, [reloadKey, applied.by, applied.value]);
+  }, [reloadKey, applied.by, applied.value, dateFrom, dateTo, settlementOption, status, dateError]);
 
-  const records = list.data;
-  const ready = list.status === 'ready';
+  // Nothing is shown for a reversed range: the old list would look like the answer to it.
+  const records = dateError ? [] : list.data;
+  const ready = list.status === 'ready' && !dateError;
   const count = (status) => records.filter((r) => r.status === status).length;
 
   return (
@@ -218,7 +266,7 @@ export default function FinancialRecordsPage() {
       path={[viewer.segment, 'HISTORY', 'FINANCIAL_RECORDS']}
       tip="Every extra-hours payment attempt and deferred charge, newest first. A retried payment shows each attempt."
       keybar={[
-        { label: 'RECORDS', value: ready ? `${records.length}` : '–' },
+        { label: searching || filtering ? 'MATCHING' : 'RECORDS', value: ready ? `${records.length}` : '–' },
         { label: 'PAID', value: ready ? `${count('Paid')}` : '–' },
         { label: 'DEFERRED', value: ready ? `${count('Deferred')}` : '–' }
       ]}
@@ -227,7 +275,7 @@ export default function FinancialRecordsPage() {
       <HistoryTabs base={viewer.base} current="finance" />
 
       {list.status !== 'unavailable' && (
-        <Window title="Search" icon="search">
+        <Window title="Search and filters" icon="search" bodyClassName="win-b col">
           <form className="fin-search" role="search" aria-label="Search the financial records" onSubmit={search} noValidate>
             <Field
               id="fin-search-by"
@@ -274,6 +322,54 @@ export default function FinancialRecordsPage() {
               </button>
             </div>
           </form>
+
+          {/* req 100: each filter applies as soon as it changes. */}
+          <div className="fin-filters" role="group" aria-label="Filter the financial records">
+            <Field
+              id="fin-filter-option"
+              label="Settlement option"
+              as="select"
+              value={settlementOption}
+              onChange={(event) => setParams({ settlementOption: event.target.value })}
+            >
+              <option value="">All options</option>
+              {SETTLEMENT_OPTIONS.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </Field>
+            <Field id="fin-filter-status" label="Status" as="select" value={status} onChange={(event) => setParams({ status: event.target.value })}>
+              <option value="">All statuses</option>
+              {RECORD_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Field>
+            <Field
+              id="fin-filter-from"
+              label="From"
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(event) => setParams({ dateFrom: event.target.value })}
+              error={dateError}
+            />
+            <Field
+              id="fin-filter-to"
+              label="To"
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(event) => setParams({ dateTo: event.target.value })}
+              help="Both days are included."
+            />
+            <button type="button" className="btn" onClick={clearFilters} disabled={!filtering}>
+              <i className="ic ic-x" aria-hidden="true" />
+              Clear filters
+            </button>
+          </div>
         </Window>
       )}
 
@@ -307,11 +403,13 @@ export default function FinancialRecordsPage() {
           bodyClassName="win-b col"
           footer={
             <span className="mut" aria-live="polite">
-              {list.status === 'loading'
-                ? 'Loading…'
-                : ready
-                  ? `${searching ? `Matching ${SEARCH_BY[applied.by].describe(applied.value)}: ` : ''}${summary(records)}`
-                  : 'Not available yet'}
+              {dateError
+                ? 'No results until the dates are fixed'
+                : list.status === 'loading'
+                  ? 'Loading…'
+                  : ready
+                    ? `${matchingText(applied, searching, filters)}${summary(records)}`
+                    : 'Not available yet'}
             </span>
           }
         >
@@ -321,14 +419,18 @@ export default function FinancialRecordsPage() {
             columns={columns(viewer.requestTo, applied.by === 'requestId' ? null : showRequest)}
             rows={records}
             getRowKey={(r) => r.id}
-            loading={list.status === 'loading'}
-            emptyTitle={searching ? 'No matches' : 'No records yet'}
+            loading={list.status === 'loading' && !dateError}
+            emptyTitle={dateError ? 'Check the dates' : searching || filtering ? 'No matches' : 'No records yet'}
             emptyMessage={
               list.status === 'unavailable'
                 ? 'Nothing to show until the server can list the records.'
-                : searching
-                  ? `No record has ${SEARCH_BY[applied.by].describe(applied.value)}. The search needs the whole value, not part of it. Check it, or choose Clear search.`
-                  : 'A record appears here when an advising student pays for extra hours or adds them to an installment.'
+                : dateError
+                  ? 'Fix the dates above to see the matching records.'
+                  : filtering
+                    ? `No record ${searching ? `with ${SEARCH_BY[applied.by].describe(applied.value)} ` : ''}matches these filters. Change them, or choose Clear filters.`
+                    : searching
+                      ? `No record has ${SEARCH_BY[applied.by].describe(applied.value)}. The search needs the whole value, not part of it. Check it, or choose Clear search.`
+                      : 'A record appears here when an advising student pays for extra hours or adds them to an installment.'
             }
           />
         </Window>
