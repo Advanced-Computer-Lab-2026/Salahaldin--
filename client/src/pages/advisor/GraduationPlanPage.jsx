@@ -180,11 +180,20 @@ export default function GraduationPlanPage() {
     () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds }),
     [remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds]
   );
-  // Mistakes in what is already assigned (season, prerequisite order, over the allowance) show at once;
-  // "not assigned yet" waits for the first Save, so the page does not open covered in red.
-  const errors = triedSave
-    ? allErrors
-    : Object.fromEntries(Object.entries(allErrors).filter(([id]) => !id.startsWith('gp-course-') || assignments[id.slice('gp-course-'.length)]));
+  // req 106: an unfinished plan can be saved as a private draft. Save only checks what is already placed (season,
+  // prerequisite order, over the allowance), as the server does with `unfinished: true`; these show at once and block
+  // Save. Courses with no term yet are not mistakes: they only keep the plan from being complete, which Submit needs.
+  const errors = useMemo(
+    () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds, unfinished: true }),
+    [remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds]
+  );
+  const complete = Object.keys(allErrors).length === 0;
+  const unplacedCount = toPlaceCount - remaining.filter((c) => c.id !== exitExamCourseId && assignments[c.id]).length;
+  // What else stands between this plan and a complete one, besides the courses with no term (e.g. a course whose
+  // prerequisite is an elective outside the plan).
+  const toFinish = Object.entries(allErrors)
+    .filter(([id]) => !errors[id] && !(id.startsWith('gp-course-') && !assignments[id.slice('gp-course-'.length)]))
+    .map(([, text]) => text);
   // Summary links follow the page order: the term cards come first, then the courses table.
   const summaryItems = [
     ...terms.map((t) => termField(t._id)),
@@ -208,9 +217,13 @@ export default function GraduationPlanPage() {
     ? 'Save the plan as a draft first.'
     : !isClean
       ? 'Save your changes first: only the saved plan is submitted.'
-      : Object.keys(allErrors).length > 0
-        ? 'Every remaining course needs a term (and the problems above fixed) before the plan can be submitted.'
-        : '';
+      : Object.keys(errors).length > 0
+        ? 'Fix the problems above first.'
+        : !complete
+          ? `The draft is unfinished: ${
+              unplacedCount > 0 ? `${unplacedCount} ${unplacedCount === 1 ? 'course still needs' : 'courses still need'} a term` : 'it is not complete yet'
+            }. Only a complete plan can be submitted.`
+          : '';
 
   const submitPlan = async () => {
     setSubmitting(true);
@@ -276,17 +289,20 @@ export default function GraduationPlanPage() {
     if (saving || blockedReason || readOnly) return;
     setTriedSave(true);
     setServerError('');
-    if (Object.keys(allErrors).length > 0) {
+    if (Object.keys(errors).length > 0) {
       setFailedSaves((n) => n + 1);
       return;
     }
     setSaving(true);
     try {
+      // Only the courses that have a term are sent; an unfinished plan says so (req 106), so the server skips
+      // "every course is placed" and still checks everything else.
       const plan = {
         courseAssignments: remaining
-          .filter((c) => c.id !== exitExamCourseId)
+          .filter((c) => c.id !== exitExamCourseId && assignments[c.id])
           .map((c) => ({ course: c.id, academicTerm: assignments[c.id] })),
-        ...(exitExamCourseId ? { exitExamCourse: exitExamCourseId } : {})
+        ...(exitExamCourseId ? { exitExamCourse: exitExamCourseId } : {}),
+        ...(complete ? {} : { unfinished: true })
       };
       // The first Save creates the draft (req 103); every later one updates it (req 104).
       const result = draft
@@ -295,7 +311,12 @@ export default function GraduationPlanPage() {
       setDraft(result || { _id: draft?._id, status: 'Draft' });
       setSavedAssignments({ ...assignments });
       setLoad((prev) => ({ ...prev, dropped: 0 })); // the courses that no longer fit have been placed again
-      setToast(`The graduation plan for ${student.fullName || 'this student'} was ${draft ? 'updated' : 'saved as a draft'}.`);
+      const name = student.fullName || 'this student';
+      setToast(
+        complete
+          ? `The graduation plan for ${name} was ${draft ? 'updated' : 'saved as a draft'}. It is complete and can be submitted.`
+          : `The unfinished graduation plan for ${name} was ${draft ? 'updated' : 'saved as a private draft'}. Only you can see it until you submit it.`
+      );
     } catch (err) {
       // req 107: the student already has a submitted (or accepted) plan, which this page could not load. It stays
       // read-only until the Coordinator decides, so lock the page and say so instead of showing a Save error.
@@ -479,10 +500,13 @@ export default function GraduationPlanPage() {
               <i className="ic ic-check lg" aria-hidden="true" />
               <div className="row wrap" style={{ gap: 12 }}>
                 <span className="stamp green">Draft</span>
+                {/* req 106: a draft is private to the Advisor who made it until it is submitted. */}
                 <span>
-                  {isClean
-                    ? 'This draft is saved and only you can see it. You can change it until it is submitted.'
-                    : 'You have changes that are not saved yet. Save to keep them in the draft.'}
+                  {!isClean
+                    ? 'You have changes that are not saved yet. Save to keep them in the draft.'
+                    : complete
+                      ? 'This draft is saved and complete. Only you can see it: the Coordinator, the student and other advisors cannot until you submit it.'
+                      : 'This draft is saved but unfinished. Only you can see it: the Coordinator, the student and other advisors cannot until you submit it. Come back to finish it any time.'}
                 </span>
               </div>
             </div>
@@ -650,7 +674,19 @@ export default function GraduationPlanPage() {
             {/* req 107: submit the saved, complete draft. Disabled with the reason until it can be submitted. */}
             {!readOnly && !blockedReason && (
               <div className="win-f gp-submit">
-                <span className="help">{submitBlockedReason || 'The plan is saved and complete. Submitting sends it to the Coordinator.'}</span>
+                <span className="help">
+                  {submitBlockedReason || 'The plan is saved and complete. Submitting sends it to the Coordinator.'}
+                  {draft && isClean && Object.keys(errors).length === 0 && toFinish.length > 0 && (
+                    <>
+                      {' '}Also to finish:
+                      <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+                        {toFinish.map((text) => (
+                          <li key={text}>{text}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </span>
                 <span className="sp" />
                 <button
                   type="button"

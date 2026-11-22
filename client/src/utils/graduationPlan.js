@@ -44,8 +44,11 @@ export const termField = (id) => `gp-term-${id}`;
  * limit: allowed hours per term (null when unknown)  ·  exitExamCourseId: the course an approved exit exam replaces
  * unfinishedIds: every course the student has not passed and is not taking now, electives included (they can be
  * prerequisites). A prerequisite outside this set is already met, as on the server.
+ * unfinished (req 106): check an unfinished draft, as the server does with `unfinished: true`. A course with no term
+ * yet, or whose prerequisite has no term yet, is not a problem; what is placed must still be right (season,
+ * prerequisite order, allowance).
  */
-export function validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds }) {
+export function validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds, unfinished = false }) {
   const errors = {};
   const order = new Map(terms.map((t, i) => [String(t._id), i]));
   const byId = new Map(terms.map((t) => [String(t._id), t]));
@@ -55,7 +58,7 @@ export function validatePlan({ remaining, assignments, terms, limit, exitExamCou
     if (course.id === exitExamCourseId) return; // covered by the approved exit exam
     const termId = assignments[course.id];
     if (!termId) {
-      errors[courseField(course.id)] = `Assign ${course.code} to a term.`;
+      if (!unfinished) errors[courseField(course.id)] = `Assign ${course.code} to a term.`;
       return;
     }
     const term = byId.get(termId);
@@ -67,12 +70,15 @@ export function validatePlan({ remaining, assignments, terms, limit, exitExamCou
     for (const pre of course.prerequisites || []) {
       if (pre.status !== 'missing' || !unfinishedIds?.has(pre.id) || pre.id === exitExamCourseId) continue;
       if (!remainingIds.has(pre.id)) {
-        // An unfinished elective is never part of the plan, so a course that needs it cannot be planned yet.
+        // An unfinished elective is never part of the plan, so a course that needs it cannot be planned yet. An
+        // unfinished draft may keep it for now (the server allows it); only the complete plan must solve it.
+        if (unfinished) continue;
         errors[courseField(course.id)] = `${course.code} needs ${pre.code}, which the student has not passed and which is not part of this plan.`;
         break;
       }
       const preTerm = assignments[pre.id];
       if (!preTerm) {
+        if (unfinished) continue; // placed later, when the draft is finished
         errors[courseField(course.id)] = `Assign its prerequisite ${pre.code} to an earlier term first.`;
         break;
       }
