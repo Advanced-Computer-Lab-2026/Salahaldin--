@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import ReverseChargePanel from '../../components/finance/ReverseChargePanel.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { financialRecordsApi } from '../../services/financialRecordsApi.js';
@@ -87,6 +89,30 @@ export default function FinancialRecordPage() {
   const [params] = useSearchParams();
   const [view, setView] = useState({ status: 'loading', data: null, error: null });
   const [reloadKey, setReloadKey] = useState(0);
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  const [notice, setNotice] = useState('');
+
+  // req 102: the reply is the record's details again, so the page shows the result without loading it again.
+  const reversed = (details) => {
+    setNotice('');
+    const { removedFromSchedule, ...rest } = details;
+    setView({ status: 'ready', data: rest, error: null });
+    const who = rest.record.student?.fullName || 'The student';
+    const removed = Array.isArray(removedFromSchedule) ? removedFromSchedule.length : 0;
+    const courses = removed
+      ? ` ${removed} ${removed === 1 ? 'course was' : 'courses were'} taken off the draft schedule.`
+      : ' No course had to be taken off the schedule.';
+    setToast(
+      rest.record.status === 'Refunded'
+        ? `Refunded ${formatMoney(rest.record.amount)} to ${who}’s wallet. The extra hours are revoked.${courses}`
+        : `Cancelled the ${formatMoney(rest.record.amount)} deferred charge. The extra hours are revoked.${courses}`
+    );
+  };
+  const changed = (message) => {
+    setNotice(message);
+    setReloadKey((k) => k + 1);
+  };
 
   // Back to the same results: the list's own query, carried in ?list=, on the fixed list path.
   const listQuery = params.get('list') || '';
@@ -94,7 +120,8 @@ export default function FinancialRecordPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setView({ status: 'loading', data: null, error: null });
+    // A reload after a refused reversal keeps the page on screen while it refreshes.
+    setView((prev) => (prev.status === 'ready' ? prev : { status: 'loading', data: null, error: null }));
     financialRecordsApi
       .detail(recordId, { signal: controller.signal })
       .then((data) => {
@@ -168,6 +195,17 @@ export default function FinancialRecordPage() {
 
       {view.status === 'ready' && (
         <>
+          {notice && (
+            <div className="alert info" role="status">
+              <i className="ic ic-clock lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">The record changed while you were reading</b>
+                <span>{/[.!?]$/.test(notice) ? notice : `${notice}.`}</span>
+                <span>Your refund or cancellation was not applied. The page now shows the record as it is.</span>
+              </div>
+            </div>
+          )}
+
           <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
             <span className="lbl">Status</span>
             <span className={statusChipClass(record.status)}>{record.status}</span>
@@ -260,6 +298,9 @@ export default function FinancialRecordPage() {
             </Window>
           </div>
 
+          {/* req 102: refund a paid charge or cancel a deferred one, for an approved request being cancelled. */}
+          <ReverseChargePanel record={record} request={request} onReversed={reversed} onChanged={changed} />
+
           {request && (
             <Window title="COURSES" icon="book" bodyClassName="win-b col">
               <DataTable
@@ -291,6 +332,8 @@ export default function FinancialRecordPage() {
           </Window>
         </>
       )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }
