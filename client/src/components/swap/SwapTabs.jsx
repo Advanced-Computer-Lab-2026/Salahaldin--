@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import '../requests/InboxTabs.css';
 
-// The Normal Student's "Group swap" tabs: the groups they can swap with (req 34) and their own swap requests
-// (req 38). Each tab has its own address, so Back and a reload keep the tab.
+// The Normal Student's "Group swap" tabs: the groups they can swap with (req 34), their own swap requests
+// (req 38) and other students' open requests they can complete (req 36-37). Each tab has its own address, so Back and a reload keep the tab.
 
 const TABS = [
   { key: 'groups', label: 'Swap groups', icon: 'list', to: '/student/swap' },
-  { key: 'requests', label: 'My swap requests', icon: 'file', to: '/student/swap/requests' }
+  { key: 'requests', label: 'My swap requests', icon: 'file', to: '/student/swap/requests' },
+  { key: 'accept', label: 'Requests to accept', icon: 'inbox', to: '/student/swap/accept' }
 ];
 
 export default function SwapTabs({ current }) {

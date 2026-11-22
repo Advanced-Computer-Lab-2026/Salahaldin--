@@ -1,0 +1,9 @@
+/* Complete swap window (req 37). Layout only; colours come from theme.css. */
+.csm-text {
+  gap: 6px;
+}
+
+.csm-actions {
+  gap: 12px;
+  align-items: center;
+}
