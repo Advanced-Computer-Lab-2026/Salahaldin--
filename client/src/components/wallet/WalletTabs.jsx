@@ -6,7 +6,9 @@ import '../requests/InboxTabs.css';
 
 const TABS = [
   { key: 'wallet', label: 'Wallet', icon: 'coin', to: '/advising/wallet' },
-  { key: 'extraHours', label: 'Extra hours', icon: 'clock', to: '/advising/extra-hours' }
+  { key: 'extraHours', label: 'Extra hours', icon: 'clock', to: '/advising/extra-hours' },
+  // req 97: every extra-hours payment attempt and deferred charge
+  { key: 'history', label: 'Payment history', icon: 'list', to: '/advising/wallet/history' }
 ];
 
 export function useWaitingExtraHours(refreshKey) {

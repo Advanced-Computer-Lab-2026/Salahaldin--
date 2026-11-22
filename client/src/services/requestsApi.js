@@ -24,6 +24,12 @@ export const extraHoursRequestsApi = {
   decide: (id, body, options) => api.post(`/extraHoursRequests/${id}/decide`, body, options),
   withdraw: (id, options) => api.post(`/extraHoursRequests/${id}/withdraw`, {}, options),
   mine: (options) => api.get('/extraHoursRequests/mine', options),
+  // req 97: GET /api/extraHoursRequests/mine/history (Advising Student, own records only), newest first:
+  //   { studentId, records: [{ id, requestId, settlementOption ("Pay Now" | "Next Installment"), method ("Wallet" |
+  //     "Gateway" | "Deferred"), status ("Pending" | "Paid" | "Deferred" | "Failed" | "Cancelled" | "Refunded"), amount,
+  //     transactionReference, deferredChargeReference, installmentLabel, createdAt, updatedAt, reversedAt }] }
+  //   One record per payment attempt or deferred charge; the option comes from that record's method.
+  myHistory: (options) => api.get('/extraHoursRequests/mine/history', options),
   choosePayment: (id, option, options) => api.post(`/extraHoursRequests/${id}/payment-choice`, { option }, options),
   pay: (id, method, options) => api.post(`/extraHoursRequests/${id}/pay`, { method }, options),
   defer: (id, options) => api.post(`/extraHoursRequests/${id}/defer`, {}, options),
