@@ -8,3 +8,8 @@
 .scr-clear {
   margin-top: 22px;
 }
+
+/* req 47: "Compare slots →" under a Pending request's slot. */
+.scr-compare {
+  margin-top: 6px;
+}

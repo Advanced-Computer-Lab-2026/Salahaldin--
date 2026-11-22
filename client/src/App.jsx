@@ -51,6 +51,7 @@ import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
 import SlotChangeInboxPage from './pages/coordinator/SlotChangeInboxPage.jsx';
 import AdvisorSlotChangesPage from './pages/advisor/AdvisorSlotChangesPage.jsx';
+import SlotChangeComparePage from './pages/requests/SlotChangeComparePage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
 import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
@@ -687,6 +688,15 @@ export default function App() {
           </RequireRole>
         }
       />
+      {/* req 47: compare a Pending slot-change request's current slot with the alternatives, seats and clashes */}
+      <Route
+        path="/coordinator/inbox/slot-changes/:id/compare"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <SlotChangeComparePage />
+          </RequireRole>
+        }
+      />
       {/* req 43: every advising student's slot-change requests (Requests inbox, Slot changes tab) */}
       <Route
         path="/coordinator/inbox/slot-changes"
@@ -709,6 +719,15 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <PlansRequestsPage />
+          </RequireRole>
+        }
+      />
+      {/* req 47: compare a Pending slot-change request's current slot with the alternatives, seats and clashes */}
+      <Route
+        path="/advisor/plans/slot-changes/:id/compare"
+        element={
+          <RequireRole roles={['advisor']}>
+            <SlotChangeComparePage />
           </RequireRole>
         }
       />
