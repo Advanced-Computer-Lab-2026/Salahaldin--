@@ -15,14 +15,22 @@ import { api } from './api.js';
  *     studentId=52-10101          the exact university student ID
  *     requestId=<24-character id> every payment attempt and deferred charge of that extra-hours request (400 if malformed)
  *     reference=TXN-2026-000731   a whole transaction or deferred-charge reference, ignoring case
- *   Filters (req 100) and export (req 127) are separate requirements.
+ *   req 100, filters (combined with each other and with the search; 400 for a value not listed here):
+ *     dateFrom=2026-09-01, dateTo=2026-09-30   inclusive Cairo days, on the record's date (createdAt)
+ *     settlementOption=Pay Now | Next Installment
+ *     status=Pending | Paid | Deferred | Failed | Cancelled | Refunded
+ *   Export is req 127.
  */
 
-// The search keys the list understands (req 99). Empty values are left out, so "no search" sends nothing.
+// The search keys (req 99) and the filter keys (req 100) the list understands. Empty values are left out, so "no
+// search or filter" sends nothing.
 export const SEARCH_KEYS = ['studentId', 'requestId', 'reference'];
+export const FILTER_KEYS = ['dateFrom', 'dateTo', 'settlementOption', 'status'];
+export const SETTLEMENT_OPTIONS = ['Pay Now', 'Next Installment'];
+export const RECORD_STATUSES = ['Pending', 'Paid', 'Deferred', 'Failed', 'Cancelled', 'Refunded'];
 function withSearch(path, search = {}) {
   const query = new URLSearchParams();
-  SEARCH_KEYS.forEach((key) => {
+  [...SEARCH_KEYS, ...FILTER_KEYS].forEach((key) => {
     if (search[key]) query.set(key, search[key]);
   });
   const text = query.toString();
