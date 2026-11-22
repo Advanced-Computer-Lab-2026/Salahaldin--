@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -6,6 +6,8 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import { saveFile } from '../../utils/saveFile.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { FILTER_KEYS, RECORD_STATUSES, SEARCH_KEYS, SETTLEMENT_OPTIONS, financialRecordsApi } from '../../services/financialRecordsApi.js';
@@ -23,6 +25,7 @@ import './FinancialRecordsPage.css';
 // whole values only, so the page searches when asked (Enter or Search), not on every letter. The search lives in the
 // address (?studentId=, ?requestId= or ?reference=), so Back and a reload keep it.
 // req 100: filter by date range, settlement option and status, together with the search (see readFilters).
+// req 127: Export PDF (top right) downloads exactly the records shown, with the same search and filters.
 // req 101: each row's Details opens that record (FinancialRecordPage), carrying the search and filters in ?list= so
 // "Back to the records" returns to the same results.
 
@@ -262,6 +265,38 @@ export default function FinancialRecordsPage() {
   const ready = list.status === 'ready' && !dateError;
   const count = (status) => records.filter((r) => r.status === status).length;
 
+  // req 127: export what the list shows as a PDF: the applied search and filters (a search typed but not yet sent with
+  // Enter or Search is not part of the list, so it is not part of the export either). Only once the list is loaded.
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  useEffect(() => setExportError(''), [applied.by, applied.value, dateFrom, dateTo, settlementOption, status]); // an old failure is not about the new list
+  const exportBlocked = ready && records.length === 0 ? 'Nothing to export: no records are shown.' : '';
+  const canExport = ready && !exportBlocked && !exporting;
+
+  const exportPdf = async () => {
+    setExporting(true);
+    setExportError('');
+    try {
+      const blob = await financialRecordsApi.exportPdf({
+        ...(applied.by ? { [applied.by]: applied.value } : {}),
+        dateFrom,
+        dateTo,
+        settlementOption,
+        status
+      });
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()); // 2026-11-22
+      saveFile(blob, `extra-hours-financial-records-${today}.pdf`);
+      const n = records.length;
+      setToast(`The ${searching || filtering ? 'matching ' : ''}financial records were exported as a PDF (${n} ${n === 1 ? 'record' : 'records'}).`);
+    } catch (err) {
+      setExportError(err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <Shell
       path={[viewer.segment, 'HISTORY', 'FINANCIAL_RECORDS']}
@@ -272,8 +307,33 @@ export default function FinancialRecordsPage() {
         { label: 'DEFERRED', value: ready ? `${count('Deferred')}` : '–' }
       ]}
     >
-      <PageHead title="History & finance" subtitle="The extra-hours payments, deferred charges, refunds and cancellations of every advising student." />
+      <PageHead
+        title="History & finance"
+        subtitle="The extra-hours payments, deferred charges, refunds and cancellations of every advising student."
+        actions={
+          list.status !== 'unavailable' && (
+            <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}>
+              <button type="button" className="btn pri" onClick={exportPdf} disabled={!canExport}>
+                <i className="ic ic-down" aria-hidden="true" />
+                {exporting ? 'Preparing PDF…' : searching || filtering ? 'Export shown records' : 'Export PDF'}
+              </button>
+              {exportBlocked && <span className="help">{exportBlocked}</span>}
+            </div>
+          )
+        }
+      />
       <HistoryTabs base={viewer.base} current="finance" />
+
+      {exportError && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col" style={{ gap: 8 }}>
+            <b className="px">Could not export the records</b>
+            <span>{exportError}</span>
+            <span>The list below is still correct.</span>
+          </div>
+        </div>
+      )}
 
       {list.status !== 'unavailable' && (
         <Window title="Search and filters" icon="search" bodyClassName="win-b col">
@@ -439,6 +499,8 @@ export default function FinancialRecordsPage() {
           />
         </Window>
       )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

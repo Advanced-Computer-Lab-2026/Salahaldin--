@@ -19,7 +19,10 @@ import { api } from './api.js';
  *     dateFrom=2026-09-01, dateTo=2026-09-30   inclusive Cairo days, on the record's date (createdAt)
  *     settlementOption=Pay Now | Next Installment
  *     status=Pending | Paid | Deferred | Failed | Cancelled | Refunded
- *   Export is req 127.
+ *
+ * GET /api/extraHoursRequests/financial-records/export   (req 127)
+ *   The same search and filters as the list -> a PDF of exactly those records (with per-status totals, times in Cairo),
+ *   sent as a download.
  */
 
 // The search keys (req 99) and the filter keys (req 100) the list understands. Empty values are left out, so "no
@@ -45,6 +48,8 @@ function readRecords(data) {
 
 export const financialRecordsApi = {
   list: (search, options) => api.get(withSearch('/extraHoursRequests/financial-records', search), options).then(readRecords),
+  // req 127: the PDF of what the list shows (same search and filters).
+  exportPdf: (search, options) => api.download(withSearch('/extraHoursRequests/financial-records/export', search), options),
   // req 101: GET /api/extraHoursRequests/financial-records/:id -> { record, request, walletTransactions }
   //   record: as in the list, plus reversedBy: { id, fullName, gucEmail } | null
   //   request: the extra-hours request (student, requestedBy, courses [{ course: { courseCode, courseName }, hours,
