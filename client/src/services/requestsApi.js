@@ -35,14 +35,18 @@ export const extraHoursRequestsApi = {
 /*
  * req 95: the status and decision history of one extra-hours request (ExtraHoursStatusHistory).
  * GET /api/extraHoursRequests/:id/status   Advising Student (own), Advisor (own student's), Coordinator
- *   The handler still answers 501 on main; the page says "not available yet" until it is built. Expected reply:
- *   { coordinatorDecision, settlementStatus, events: [Event] }   (the page orders events oldest first itself)
- *   Event: { at, status, by: { fullName, role } | null, note?, method?, amount?, reference? }
- *     status: a decision ("Pending" = requested, "Approved", "Rejected", "Withdrawn") or a settlement status
- *     ("Awaiting Payment Choice", "Paid", "Deferred to Next Installment", "Failed", "Cancelled", "Refunded").
- *   Nothing is stored as a log yet: the server can build it from the request (createdAt + requestedBy, respondedAt +
- *   respondedBy + responseNote) and its ExtraHoursSettlement rows (each attempt's createdAt, method, amount,
- *   transaction or deferred-charge reference, status; reversedAt + reversedBy for a refund or cancellation).
+ *   Built by server/services/ExtraHoursStatusHistoryService.js (PR #174). Reply:
+ *   { requestId, coordinatorDecision, settlementOption, settlementStatus, historyComplete, events: [Event],
+ *     settlements: [Settlement] }
+ *   Event (ExtraHoursRequest.events, appended at each step): { action, actor, at, coordinatorDecision?,
+ *     settlementStatus?, settlementOption?, note? }. action is e.g. "Submitted", "Approved", "Rejected", "Withdrawn",
+ *     "Payment choice confirmed", "Wallet payment succeeded", "Charge deferred"; the other fields are the request's
+ *     state after that step. actor should be populated as { fullName, role }: a bare id shows no name.
+ *   Settlement (every payment attempt or deferred charge, oldest first): { method ("Wallet" | "Gateway" | "Deferred"),
+ *     status ("Pending" | "Paid" | "Deferred" | "Failed" | "Cancelled" | "Refunded"), amount, transactionReference,
+ *     deferredChargeReference, installmentLabel, createdAt, updatedAt, reversedAt }
+ *   historyComplete is false when the request has no "Submitted" event: steps from before events were recorded are
+ *   missing, so the page says the history is incomplete instead of passing a partial list off as the whole one.
  */
 
 // req 43: advising-student slot-change requests for the Advisor (their assigned students) and the Coordinator

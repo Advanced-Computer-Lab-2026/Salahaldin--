@@ -3,6 +3,11 @@
   align-items: start;
 }
 
+/* References are codes (TXN-2026-000731): never break them across lines. */
+.ehh-ref {
+  white-space: nowrap;
+}
+
 @media (max-width: 1100px) {
   .ehh-table {
     overflow-x: auto;
