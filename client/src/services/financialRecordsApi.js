@@ -44,5 +44,13 @@ function readRecords(data) {
 }
 
 export const financialRecordsApi = {
-  list: (search, options) => api.get(withSearch('/extraHoursRequests/financial-records', search), options).then(readRecords)
+  list: (search, options) => api.get(withSearch('/extraHoursRequests/financial-records', search), options).then(readRecords),
+  // req 101: GET /api/extraHoursRequests/financial-records/:id -> { record, request, walletTransactions }
+  //   record: as in the list, plus reversedBy: { id, fullName, gucEmail } | null
+  //   request: the extra-hours request (student, requestedBy, courses [{ course: { courseCode, courseName }, hours,
+  //     costType }], itemizedCost, totalCost, coordinatorDecision, settlementOption, settlementStatus, responseNote,
+  //     respondedBy, respondedAt, createdAt) or null
+  //   walletTransactions: [{ id, type ("Credit" | "Debit"), amount, balanceAfter, date }] that this record moved
+  //   400 for a malformed id, 404 for an unknown one.
+  detail: (id, options) => api.get(`/extraHoursRequests/financial-records/${id}`, options)
 };

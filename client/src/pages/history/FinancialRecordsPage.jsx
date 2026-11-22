@@ -12,6 +12,7 @@ import { FILTER_KEYS, RECORD_STATUSES, SEARCH_KEYS, SETTLEMENT_OPTIONS, financia
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime } from '../../utils/formatDate.js';
 import { formatMoney } from '../../utils/extraHours.js';
+import { FINANCE_VIEWERS, METHOD_LABELS, recordTo, shortId } from '../../utils/financialRecords.js';
 import './FinancialRecordsPage.css';
 
 // req 98 (Coordinator, Administrator): the extra-hours financial records, "History & finance" > "Financial records".
@@ -22,6 +23,8 @@ import './FinancialRecordsPage.css';
 // whole values only, so the page searches when asked (Enter or Search), not on every letter. The search lives in the
 // address (?studentId=, ?requestId= or ?reference=), so Back and a reload keep it.
 // req 100: filter by date range, settlement option and status, together with the search (see readFilters).
+// req 101: each row's Details opens that record (FinancialRecordPage), carrying the search and filters in ?list= so
+// "Back to the records" returns to the same results.
 
 const SEARCH_BY = {
   studentId: {
@@ -45,8 +48,6 @@ const SEARCH_BY = {
 };
 const REQUEST_ID = /^[0-9a-f]{24}$/i;
 
-// The search in the address: the first key with a value. A malformed request ID (typed into the address) is ignored
-// rather than sent, as the server would only refuse it.
 // req 100: the filters in the address (?dateFrom=&dateTo=&settlementOption=&status=). They combine with each other and
 // with the search, and are filtered on the server. A value the page does not offer (typed into the address) is
 // ignored rather than sent.
@@ -61,6 +62,8 @@ function readFilters(params) {
   };
 }
 
+// The search in the address: the first key with a value. A malformed request ID (typed into the address) is ignored
+// rather than sent, as the server would only refuse it.
 function readSearch(params) {
   for (const key of SEARCH_KEYS) {
     const value = (params.get(key) || '').trim();
@@ -69,22 +72,9 @@ function readSearch(params) {
   return { by: '', value: '' };
 }
 
-const VIEWERS = {
-  coordinator: {
-    segment: 'COORDINATOR',
-    base: '/coordinator/history',
-    // Only the Coordinator has a page for one extra-hours request (the Requests inbox).
-    requestTo: (id) => `/coordinator/inbox/extra-hours/${id}`
-  },
-  administrator: { segment: 'ADMINISTRATOR', base: '/admin/history', requestTo: null }
-};
+const VIEWERS = FINANCE_VIEWERS;
 
-// A request has no number of its own: the end of its id is enough to tell two apart in the list.
-const shortId = (id) => (id ? `#${String(id).slice(-6).toUpperCase()}` : '—');
-
-const METHOD_LABELS = { Wallet: 'Wallet', Gateway: 'Card (payment gateway)', Deferred: 'Added to an installment' };
-
-function columns(requestTo, showRequest) {
+function columns(requestTo, showRequest, openTo) {
   return [
     {
       key: 'student',
@@ -161,7 +151,18 @@ function columns(requestTo, showRequest) {
         </>
       )
     },
-    { key: 'status', header: 'Status', width: '120px', render: (r) => <span className={statusChipClass(r.status)}>{r.status}</span> }
+    { key: 'status', header: 'Status', width: '120px', render: (r) => <span className={statusChipClass(r.status)}>{r.status}</span> },
+    {
+      key: 'open',
+      header: '',
+      width: '110px',
+      // req 101: open this record's details. The link keeps the list's search and filters for the way back.
+      render: (r) => (
+        <Link className="btn sm" to={openTo(r.id)} aria-label={`Open the details of the ${r.status.toLowerCase()} record from ${formatDateTime(r.createdAt)}`}>
+          Details
+        </Link>
+      )
+    }
   ];
 }
 
@@ -416,7 +417,10 @@ export default function FinancialRecordsPage() {
           <DataTable
             label="Extra-hours financial records"
             className="fin-table"
-            columns={columns(viewer.requestTo, applied.by === 'requestId' ? null : showRequest)}
+            columns={columns(viewer.requestTo, applied.by === 'requestId' ? null : showRequest, (id) => ({
+              pathname: recordTo(viewer.base, id),
+              search: params.toString() ? `?list=${encodeURIComponent(params.toString())}` : ''
+            }))}
             rows={records}
             getRowKey={(r) => r.id}
             loading={list.status === 'loading' && !dateError}
