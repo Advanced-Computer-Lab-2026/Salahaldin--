@@ -52,5 +52,12 @@ export const financialRecordsApi = {
   //     respondedBy, respondedAt, createdAt) or null
   //   walletTransactions: [{ id, type ("Credit" | "Debit"), amount, balanceAfter, date }] that this record moved
   //   400 for a malformed id, 404 for an unknown one.
-  detail: (id, options) => api.get(`/extraHoursRequests/financial-records/${id}`, options)
+  detail: (id, options) => api.get(`/extraHoursRequests/financial-records/${id}`, options),
+  // req 102: POST /api/extraHoursRequests/financial-records/:id/reverse (Coordinator, Administrator)
+  //   A Paid record is refunded to the student's wallet; a Deferred record (unpaid deferred charge) is cancelled and
+  //   taken off the next installment with no wallet credit. Only for an approved request, and only once. The request's
+  //   extra hours are revoked and its courses are taken off a draft (not Processed) schedule.
+  //   -> the record's details again (as detail above) plus removedFromSchedule: [courseId]
+  //   409 when it was already refunded or cancelled, has no charge (Pending, Failed), or its request is not approved.
+  reverse: (id, options) => api.post(`/extraHoursRequests/financial-records/${id}/reverse`, {}, options)
 };
