@@ -1,0 +1,90 @@
+/* My swap requests (req 38). Theme v1.8 classes (.tbar, .chipx, .rescap, .go, .ticket) plus layout only, tokens only. */
+.msr-state {
+  min-height: 220px;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+
+.msr-loading {
+  margin: 0;
+  font-size: 13px;
+}
+
+.msr-alert-text {
+  gap: 8px;
+}
+
+.msr-search {
+  flex: 1 1 320px;
+}
+
+.msr-status {
+  flex: 0 1 220px;
+}
+
+.msr-status select {
+  width: 100%;
+}
+
+.msr-chips {
+  gap: 8px;
+  align-items: center;
+}
+
+.msr-empty-action {
+  display: block;
+  margin-top: 12px;
+}
+
+.msr-table {
+  border-width: 0;
+}
+
+.tbl.msr-table .tr {
+  align-items: center;
+}
+
+.tbl.msr-table .tr .chip {
+  white-space: nowrap;
+}
+
+.msr-details {
+  gap: 16px;
+}
+
+.msr-details-head {
+  align-items: center;
+  gap: 12px;
+}
+
+.msr-details-head .h2:focus,
+.msr-details-head .h2:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.msr-ticket {
+  max-width: 560px;
+}
+
+.msr-codes {
+  gap: 6px;
+}
+
+@media (max-width: 1100px) {
+  .msr-table {
+    overflow-x: auto;
+  }
+
+  .msr-table .th,
+  .msr-table .tr {
+    min-width: 1020px;
+  }
+}
+
+/* "You submitted it" / "You completed it" under the term: real data, so ink, not the muted help colour. */
+.msr-part {
+  display: block;
+  font-size: 18px;
+}

@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
+import SwapTabs from '../../components/swap/SwapTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { schedulesApi } from '../../services/schedulesApi.js';
 import { DAYS, SLOT_STYLE, SLOT_TYPES, slotSummary, termLabel } from '../../utils/offerings.js';
@@ -105,6 +106,7 @@ export default function SwapGroupsPage() {
         title="Group swap"
         subtitle={term ? `${termLabel(term)}${myGroup != null ? ` · Your group ${myGroup}` : ''}` : 'Groups you can swap your whole schedule with.'}
       />
+      <SwapTabs current="groups" />
 
       {view.status === 'loading' && (
         <Window title="Swap groups" icon="list">
