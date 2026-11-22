@@ -63,6 +63,17 @@ export const extraHoursRequestsApi = {
 //                  updatedAt, response, student: { id, fullName, studentId, gucEmail }, advisor: { id, fullName, gucEmail } | null }],
 //     total }
 // Each request has the same fields as GET /api/slotChangeRequests/mine (req 41), plus student and advisor.
+//
+// req 47: GET /api/slotChangeRequests/:id/alternatives (Advisor: own students only, Coordinator: any), Pending only.
+//   -> { request: { id, status, preferenceNote, submittedAt }, student: { id, fullName, studentId },
+//        academicTerm: { id, label } | null, course: { id, courseCode, courseName }, type,
+//        current: group, alternatives: [group], summary: { alternatives, available } }
+//   group: { type, groupNumber, lectureGroup?, sessions: [{ slotId, day, startTime, endTime, room, maxCapacity,
+//            assignedCount, remainingCapacity }], remainingCapacity (the fullest session), isFull, isAssigned,
+//            clashes: [{ courseId, courseCode, type, groupNumber, day, startTime, endTime }],
+//            attachedGroups (alternatives only: [{ type, groupNumber }]), isAvailable (alternatives only) }
+//   400 bad id. 404 not found, or not this Advisor's student. 409 not Pending, or the slot left the schedule.
 export const slotChangeReviewApi = {
-  list: (options) => api.get('/slotChangeRequests', options)
+  list: (options) => api.get('/slotChangeRequests', options),
+  alternatives: (id, options) => api.get(`/slotChangeRequests/${encodeURIComponent(id)}/alternatives`, options)
 };

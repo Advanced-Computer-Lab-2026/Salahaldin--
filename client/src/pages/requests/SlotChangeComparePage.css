@@ -1,0 +1,73 @@
+/* Compare slots (req 47). Theme v1.8 classes (.ticket, .rescap, .chip) plus layout only, tokens only. */
+.scp-request {
+  gap: 16px;
+}
+
+.scp-ticket {
+  max-width: 560px;
+}
+
+.scp-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scp-alert {
+  gap: 8px;
+}
+
+.scp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scp-bad {
+  color: var(--tomato);
+}
+
+.scp-ok {
+  color: var(--ok-ink);
+}
+
+.scp-num {
+  font: 400 14px/1 var(--px);
+}
+
+.scp-table {
+  border-width: 0;
+}
+
+.tbl.scp-table .tr {
+  align-items: start;
+}
+
+.tbl.scp-table .tr .chip {
+  white-space: nowrap;
+}
+
+/* Seats left is a number column: right-aligned in the header and the cells. */
+.scp-table .th > span:nth-child(3),
+.scp-table .tr > span:nth-child(3) {
+  text-align: right;
+}
+
+@media (max-width: 1100px) {
+  .scp-table {
+    overflow-x: auto;
+  }
+
+  .scp-table .th,
+  .scp-table .tr {
+    min-width: 900px;
+  }
+}
+
+/* The ticket's small headings may wrap at phone width: give them room so they don't overlap the number. */
+.scp-ticket .tk-s small {
+  line-height: 1.4;
+  text-align: center;
+}

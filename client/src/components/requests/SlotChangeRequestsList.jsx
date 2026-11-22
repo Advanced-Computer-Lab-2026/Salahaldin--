@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
 import Field from '../ui/Field.jsx';
@@ -61,6 +61,14 @@ function courseSlotCell(r) {
             {slot.groupNumber != null ? ` ${slot.groupNumber}` : ''}
           </span>{' '}
           {where}
+        </span>
+      )}
+      {/* req 47: the server compares Pending requests only, so only they get the link. Relative to the list's route. */}
+      {r.status === 'Pending' && (
+        <span className="sub">
+          <Link className="btn sm scr-compare" to={`${encodeURIComponent(r.id)}/compare`}>
+            Compare slots →
+          </Link>
         </span>
       )}
     </>
