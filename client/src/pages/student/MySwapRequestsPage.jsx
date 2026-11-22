@@ -44,25 +44,31 @@ function sides(r) {
   return { before: r.groupNumberAtSubmission ?? null, after: r.status === 'Completed' ? (r.completedGroupNumber ?? null) : null };
 }
 
+// The date that matters to the student: when they submitted it, or, for a request they completed for another
+// student, when they completed it (the swap date). completedAt is expected from the server; until it sends it, the
+// last change of a completed request is the swap date.
+const dateOf = (r) => (isCompleter(r) ? (r.completedAt ?? r.updatedAt) : r.submittedAt);
+const dateLabel = (r) => (isCompleter(r) ? 'Completed on' : 'Submitted');
+
 // Newest first on the page, whatever order the server sends; requests without a date go last.
 const time = (r) => {
-  const t = Date.parse(r?.submittedAt);
+  const t = Date.parse(dateOf(r));
   return Number.isNaN(t) ? -Infinity : t;
 };
 const newestFirst = (rows) => [...rows].sort((a, b) => time(b) - time(a));
 
-// Search: a number finds that group in any group field; text finds a course code ("csen 5" finds CSEN 501).
+// Search: a number finds that group in any group field and any course code holding it ("501" finds group 501 and
+// CSEN 501); text finds a course code ("csen 5" finds CSEN 501).
 const compact = (text) =>
   String(text ?? '')
     .replace(/\s+/g, '')
     .toLowerCase();
 function matches(r, search) {
   const wanted = compact(search);
-  if (/^\d+$/.test(wanted)) {
-    const { before, after } = sides(r);
-    return [before, after, ...(r.desiredGroupNumbers || [])].includes(Number(wanted));
-  }
-  return (r.courseCodeSet || []).some((code) => compact(code).includes(wanted));
+  if ((r.courseCodeSet || []).some((code) => compact(code).includes(wanted))) return true;
+  if (!/^\d+$/.test(wanted)) return false;
+  const { before, after } = sides(r);
+  return [before, after, ...(r.desiredGroupNumbers || [])].includes(Number(wanted));
 }
 
 // 501 (stub) or 404 (no route): the server part of this list is not on this server yet.
@@ -83,7 +89,17 @@ const COLUMNS = [
   { key: 'before', header: 'Your group', width: '110px', render: (r) => groupText(sides(r).before) || '—' },
   { key: 'asked', header: 'Groups asked for', width: 'minmax(150px, 1fr)', render: (r) => groupsText(r.desiredGroupNumbers) || '—' },
   { key: 'after', header: 'Moved into', width: '110px', render: (r) => groupText(sides(r).after) || '—' },
-  { key: 'submitted', header: 'Submitted ▾', width: '150px', render: (r) => dateCell(r.submittedAt) },
+  {
+    key: 'date',
+    header: 'Date',
+    width: '160px',
+    render: (r) => (
+      <>
+        <span className="msr-date-k">{dateLabel(r)}</span>
+        {dateCell(dateOf(r))}
+      </>
+    )
+  },
   { key: 'status', header: 'Status', width: '130px', render: (r) => <span className={chipClass(r.status)}>{r.status}</span> },
   {
     key: 'go',
@@ -169,10 +185,14 @@ function RequestDetails({ request, onClose, headingRef }) {
             '—'
           )}
         </dd>
-        <dt>Submitted</dt>
-        <dd>{request.submittedAt ? formatDateTime(request.submittedAt) : '—'}</dd>
-        <dt>Last change</dt>
-        <dd>{request.updatedAt ? formatDateTime(request.updatedAt) : '—'}</dd>
+        <dt>{dateLabel(request)}</dt>
+        <dd>{dateOf(request) ? formatDateTime(dateOf(request)) : '—'}</dd>
+        {!completer && (
+          <>
+            <dt>Last change</dt>
+            <dd>{request.updatedAt ? formatDateTime(request.updatedAt) : '—'}</dd>
+          </>
+        )}
       </dl>
     </Window>
   );

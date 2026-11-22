@@ -88,3 +88,10 @@
   display: block;
   font-size: 18px;
 }
+
+/* "Submitted" / "Completed on" above the date in the Date column. */
+.msr-date-k {
+  display: block;
+  font: 400 9px/1.6 var(--px);
+  text-transform: uppercase;
+}

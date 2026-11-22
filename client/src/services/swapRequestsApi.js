@@ -15,7 +15,9 @@ import { api } from './api.js';
  *                     completedGroupNumber,          // the group the requester moved into (null until Completed)
  *                     role?: "requester" | "completer", // "completer" for a request the viewer completed (req 37);
  *                                                    // left out = "requester"
- *                     submittedAt, updatedAt }] }
+ *                     submittedAt, updatedAt,
+ *                     completedAt? }] }                  // when the swap happened; the page shows it as "Completed on"
+ *                                                    // for a request the viewer completed (falls back to updatedAt)
  *   Every term, the requests the student submitted and the ones they completed for another student. The other
  *   student's identity is never sent (as in req 36). The page sorts newest first itself.
  */
