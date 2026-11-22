@@ -86,10 +86,15 @@ const fallbackLabel = (type = '') => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+// The server sends a cancelled deferred charge (req 102, notifyDeferredChargeCancelled) with the same type as a new
+// one, DeferredCharge; only its message tells them apart ("EGP 2000 was removed from your … installment."). Without
+// this a cancellation would read "Deferred charge", as if the student now owed the money.
+const isCancelledCharge = (n) => n.type === 'DeferredCharge' && /\bremoved from\b/i.test(n.message || '');
+
 export function describeNotification(notification, roleKey) {
   const known = TYPES[notification.type];
   return {
-    label: known?.label || fallbackLabel(notification.type),
+    label: isCancelledCharge(notification) ? 'Deferred charge cancelled' : known?.label || fallbackLabel(notification.type),
     category: known?.category || 'other',
     to: known?.to?.(roleKey) || null
   };
