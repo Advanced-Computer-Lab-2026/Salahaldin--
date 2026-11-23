@@ -18,6 +18,7 @@ const mongoose = require("mongoose");
 const SwapRequest = require("../models/SwapRequest");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const AcademicTerm = require("../models/AcademicTerm");
+const User = require("../models/User");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
 const ScheduleViewService = require("../services/ScheduleViewService");
 const NotificationService = require("../services/NotificationService");
@@ -249,9 +250,134 @@ async function getOpenEligibleRequests(req, res) {
 }
 
 // POST /api/swapRequests/:id/complete — req 37 — Revalidate everything, then atomically exchange both students' groups/slots.
+// No body. The logged-in Normal Student (the completer) takes another student's Open request and moves into the
+// requester's current group; the requester moves into the completer's group.
+// Inside ONE transaction, immediately before changing anything, it checks again: the request exists, is not the
+// completer's own and is still Open; its term's swap deadline has not passed; both students have a schedule in that
+// term (a Normal Student's assigned schedule is their processed record) and the requester's account is active; the
+// completer's current group is one of the desired groups and differs from the requester's; both have exactly the
+// same course codes, each course on the same offering. Then it exchanges the two schedules' group numbers and every
+// lecture, tutorial and lab slot, course by course (so neither student's subjects change and no seat count changes:
+// each slot keeps the same number of students), marks the request Completed and closes the completer's own Open
+// request in that term (Withdrawn: it described the schedule they no longer have). Any failed check, or another
+// completion or change getting there first, aborts the whole transaction: nothing is half-applied, and only the
+// first valid completion succeeds. Both students are notified afterwards.
+// 200 -> { request: the request (status Completed, completedGroupNumber = the requester's new group), myGroup (the
+//          completer's new group), ownRequestWithdrawn: the id of the completer's own request closed, or null }
+// 400 -> bad id. 404 -> no such request. 409 -> a check failed (the message says which); nothing changed.
 async function completeSwap(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id)) throw httpError(400, "Invalid swap request id");
+
+  const session = await mongoose.startSession();
+  let outcome;
+  try {
+    // withTransaction re-runs the whole check-and-exchange if another transaction touched the same documents, so
+    // the second of two simultaneous completions sees the request already Completed and stops with a 409.
+    await session.withTransaction(async () => {
+      outcome = await completeInTransaction(req.user, id, session);
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  await NotificationService.notifySwapCompleted(outcome.requesterId, outcome.requesterNewGroup); // req 117
+  await NotificationService.notifySwapCompleted(req.user._id, outcome.myGroup);
+  if (outcome.ownRequestWithdrawn) await NotificationService.notifySwapWithdrawn(req.user._id);
+
+  res.json({
+    success: true,
+    data: {
+      request: SwapRequestService.requestView(outcome.request, outcome.term),
+      myGroup: outcome.myGroup,
+      ownRequestWithdrawn: outcome.ownRequestWithdrawn,
+    },
+    error: null,
+  });
+}
+
+// The checks and the exchange of req 37, all reading and writing through `session`. Throws (409/404) to abort.
+async function completeInTransaction(user, id, session) {
+  const request = await SwapRequest.findById(id).session(session);
+  if (!request) throw httpError(404, "Swap request not found");
+  if (String(request.requester) === String(user._id)) throw httpError(409, "This is your own swap request; another student has to complete it.");
+  if (request.status !== "Open") throw httpError(409, `This swap request is ${request.status}; only an Open request can be completed.`);
+
+  const term = await AcademicTerm.findById(request.academicTerm).session(session).lean();
+  if (!term) throw httpError(409, "This swap request's term no longer exists.");
+  const label = SwapRequestService.termLabel(term);
+  const deadline = SwapRequestService.swapDeadline(term);
+  if (!deadline.set) throw httpError(409, `${label} has no swap deadline set, so swaps are not open.`);
+  if (deadline.passed) throw httpError(409, `The swap deadline for ${label} (${deadline.day}) has passed.`);
+
+  // One after another: a transaction's operations must not run in parallel on the same session.
+  const mine = await NormalStudentSchedule.findOne({ student: user._id, academicTerm: term._id }).populate("courses.course", "courseCode").session(session).lean();
+  const theirs = await NormalStudentSchedule.findOne({ student: request.requester, academicTerm: term._id }).populate("courses.course", "courseCode").session(session).lean();
+  const requester = await User.findById(request.requester).select("role isActive").session(session).lean();
+  if (!mine) throw httpError(409, `You have no schedule in ${label}, so you cannot take part in a swap there.`);
+  if (!theirs) throw httpError(409, `The requester no longer has a schedule in ${label}.`);
+  if (!requester || requester.role !== "NormalStudent" || requester.isActive === false) throw httpError(409, "The requester's account is no longer active.");
+  if (!(request.desiredGroupNumbers || []).includes(mine.groupNumber)) {
+    throw httpError(409, `Your group ${mine.groupNumber} is not one the requester asked for (${(request.desiredGroupNumbers || []).join(", ")}).`);
+  }
+  if (mine.groupNumber === theirs.groupNumber) throw httpError(409, `You are both in group ${mine.groupNumber} already; there is nothing to swap.`);
+  if (!SwapRequestService.sameCodes(SwapRequestService.courseCodeSet(mine), SwapRequestService.courseCodeSet(theirs))) {
+    throw httpError(409, "Your registered subjects are no longer exactly the requester's, so the schedules cannot be swapped.");
+  }
+
+  // Course by course: the same course on the same offering in both schedules; each takes the other's slots.
+  const theirsByCourse = new Map(theirs.courses.map((c) => [String(c.course?._id ?? c.course), c]));
+  if (theirsByCourse.size !== mine.courses.length) throw httpError(409, "The two schedules do not hold the same courses.");
+  const slotsOf = (entry) => (entry.slots || []).map((s) => ({ slotId: s.slotId, type: s.type }));
+  const myNew = [];
+  const theirNew = [];
+  for (const entry of mine.courses) {
+    const courseId = String(entry.course?._id ?? entry.course);
+    const other = theirsByCourse.get(courseId);
+    if (!other || String(other.offering) !== String(entry.offering)) {
+      throw httpError(409, `${entry.course?.courseCode || "A course"} is not on the same offering in both schedules, so its slots cannot be exchanged.`);
+    }
+    myNew.push({ course: courseId, offering: entry.offering, slots: slotsOf(other) });
+    theirNew.push({ course: courseId, offering: other.offering, slots: slotsOf(entry) });
+  }
+
+  // The exchange. Each write only applies to the schedule exactly as it was read; together with the request's
+  // Open -> Completed write they commit or abort as one.
+  const applied = [];
+  applied.push(await NormalStudentSchedule.updateOne(
+    { _id: mine._id, groupNumber: mine.groupNumber, updatedAt: mine.updatedAt },
+    { $set: { groupNumber: theirs.groupNumber, courses: myNew, status: "Swap Completed" } },
+    { session }
+  ));
+  applied.push(await NormalStudentSchedule.updateOne(
+    { _id: theirs._id, groupNumber: theirs.groupNumber, updatedAt: theirs.updatedAt },
+    { $set: { groupNumber: mine.groupNumber, courses: theirNew, status: "Swap Completed" } },
+    { session }
+  ));
+  if (applied.some((r) => r.modifiedCount !== 1)) throw httpError(409, "One of the schedules changed meanwhile; reload and try again.");
+
+  // The completer's own Open request described the schedule they no longer have. Closed first, so the completed
+  // swap is the newest change in their status (WorkflowStatusService).
+  const own = await SwapRequest.findOneAndUpdate(
+    { requester: user._id, academicTerm: term._id, status: "Open" },
+    { $set: { status: "Withdrawn" } },
+    { session, returnDocument: "after" }
+  );
+  const completed = await SwapRequest.findOneAndUpdate(
+    { _id: request._id, status: "Open" },
+    { $set: { status: "Completed", completedWith: user._id, completedGroupNumber: mine.groupNumber } },
+    { session, returnDocument: "after" }
+  );
+  if (!completed) throw httpError(409, "This swap request was just completed or withdrawn.");
+
+  return {
+    request: completed,
+    term,
+    requesterId: request.requester,
+    requesterNewGroup: mine.groupNumber,
+    myGroup: theirs.groupNumber,
+    ownRequestWithdrawn: own ? own._id : null,
+  };
 }
 
 // DELETE /api/swapRequests/:id — req 39 — Withdraw my own open request.
