@@ -172,7 +172,8 @@ async function computeForStudents(students, { academicTermId } = {}) {
 
   const [normalSchedules, swaps, advisingSchedules, slotChanges, extraHours] = await Promise.all([
     NormalStudentSchedule.find({ student: { $in: normalIds }, ...termFilter }).lean(),
-    SwapRequest.find({ requester: { $in: normalIds }, ...termFilter }).lean(),
+    // A student's swap requests: the ones they sent and the one they completed for another student (req 37).
+    SwapRequest.find({ $or: [{ requester: { $in: normalIds } }, { completedWith: { $in: normalIds } }], ...termFilter }).lean(),
     AdvisingStudentSchedule.find({ student: { $in: advisingIds }, ...termFilter }).lean(),
     SlotChangeRequest.find({ student: { $in: advisingIds } }).lean(),
     ExtraHoursRequest.find({ student: { $in: advisingIds } }).lean(),
@@ -180,6 +181,12 @@ async function computeForStudents(students, { academicTermId } = {}) {
 
   const schedByStudent = groupBy([...normalSchedules, ...advisingSchedules], "student");
   const swapByStudent = groupBy(swaps, "requester");
+  for (const swap of swaps) {
+    if (!swap.completedWith) continue;
+    const id = String(swap.completedWith);
+    if (!swapByStudent.has(id)) swapByStudent.set(id, []);
+    swapByStudent.get(id).push(swap);
+  }
   const slotByStudent = groupBy(slotChanges, "student");
   const extraByStudent = groupBy(extraHours, "student");
 
