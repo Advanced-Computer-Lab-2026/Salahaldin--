@@ -1,9 +1,9 @@
 /**
  * index.js
  *
- * Route aggregator: mounts all 19 resource routers under /api/<resourceKey>
+ * Route aggregator: mounts all 20 resource routers under /api/<resourceKey>
  * (camelCase key, exactly as the URLs use it). It lives next to app.js, not
- * inside routes/, which holds only the 19 individual resource router files.
+ * inside routes/, which holds only the 20 individual resource router files.
  * app.js mounts this router under /api.
  *
  * Deliverable: add a line here whenever a new resource router is created.
@@ -32,5 +32,6 @@ router.use("/preferences", require("./routes/PreferencesRoutes"));
 router.use("/calendarIntegration", require("./routes/CalendarIntegrationRoutes"));
 router.use("/notifications", require("./routes/NotificationsRoutes"));
 router.use("/activityHistory", require("./routes/ActivityHistoryRoutes"));
+router.use("/pendingWork", require("./routes/PendingWorkRoutes")); // req 122
 
 module.exports = router;
