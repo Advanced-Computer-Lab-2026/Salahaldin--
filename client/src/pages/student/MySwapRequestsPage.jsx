@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
-import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
-import SwapTabs from '../../components/swap/SwapTabs.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import TicketStrip from '../../components/paper/TicketStrip.jsx';
+import SwapHead, { useAcceptCount, useSwapForm } from '../../components/swap/SwapHead.jsx';
+import { dayMonth } from '../../utils/swap.js';
 import WithdrawSwapRequestModal from '../../components/swap/WithdrawSwapRequestModal.jsx';
 import { dateCell } from '../../components/requests/requestCells.jsx';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
@@ -36,13 +38,6 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const groupText = (n) => (n == null ? null : `Group ${n}`);
 const groupsText = (list = []) => (list.length ? `${list.length === 1 ? 'Group' : 'Groups'} ${list.join(', ')}` : null);
 const isCompleter = (r) => r.role === 'completer';
-
-// req 39: only an Open request can be withdrawn.
-const CANT_WITHDRAW = {
-  Completed: 'A completed request can’t be withdrawn.',
-  Withdrawn: 'This request is already withdrawn.',
-  Expired: 'An expired request can’t be withdrawn.'
-};
 
 // Which group the student was in, and which group they moved into, from their side of the request.
 // The requester starts in groupNumberAtSubmission and moves into completedGroupNumber; the student who completed it
@@ -124,12 +119,44 @@ const COLUMNS = [
 ];
 
 // The opened request: a ticket (you leave → you want any of / you moved into), then its facts.
-function RequestDetails({ request, onClose, onWithdraw, justWithdrawn, headingRef }) {
+function ticketOf(request, completer, before, after, wanted) {
+  if (request.status === 'Completed') {
+    return { leftLabel: 'You left', rightLabel: 'You moved into', rightValue: groupText(after) || '—', tone: '' };
+  }
+  if (request.status === 'Open') {
+    return {
+      leftLabel: 'You leave',
+      rightLabel: completer ? 'Asked for any of' : 'You move into any of',
+      rightValue: groupsText(wanted) || '—',
+      tone: ''
+    };
+  }
+  return { leftLabel: 'You stayed in', rightLabel: 'You asked for', rightValue: groupsText(wanted) || '—', tone: 'none' };
+}
+
+function requestLine(request, deadline) {
+  const until = dayMonth(deadline);
+  if (request.status === 'Open') {
+    return `Waiting for a student in one of these groups to accept. It expires at the deadline${until ? `, ${until}` : ''}.`;
+  }
+  if (request.status === 'Withdrawn') {
+    const on = dayMonth(request.updatedAt);
+    return `You withdrew it${on ? ` on ${on}` : ''}. Nobody can accept it.`;
+  }
+  if (request.status === 'Expired') {
+    return `Nobody accepted it before the ${request.academicTerm?.label ? `${request.academicTerm.label} ` : ''}deadline.`;
+  }
+  const when = dayMonth(dateOf(request));
+  return `The swap happened${when ? ` on ${when}` : ''}. Your lectures, tutorials and labs changed with it.`;
+}
+
+function RequestDetails({ request, onClose, onWithdraw, justWithdrawn, headingRef, deadline }) {
   const { before, after } = sides(request);
   const completer = isCompleter(request);
   const codes = request.courseCodeSet || [];
   const wanted = request.desiredGroupNumbers || [];
   const moved = request.status === 'Completed';
+  const ticket = ticketOf(request, completer, before, after, wanted);
 
   return (
     <Window title="Group details" icon="file" bodyClassName="win-b col msr-details">
@@ -156,31 +183,11 @@ function RequestDetails({ request, onClose, onWithdraw, justWithdrawn, headingRe
         </div>
       )}
 
-      <div className="ticket msr-ticket" role="group" aria-label="Groups of this swap">
-        <div className="tk-s">
-          <small>{moved ? 'You left' : 'You leave'}</small>
-          <b>{before ?? '—'}</b>
-          <small>{groupText(before) || 'Group not set'}</small>
-        </div>
-        <div className="tk-x" aria-hidden="true">
-          →
-        </div>
-        <div className="tk-s get">
-          {moved ? (
-            <>
-              <small>You moved into</small>
-              <b>{after ?? '—'}</b>
-              <small>{groupText(after) || 'Group not set'}</small>
-            </>
-          ) : (
-            <>
-              <small>{completer ? 'Asked for any of' : 'You want any of'}</small>
-              <span className="tk-gs">{wanted.length ? wanted.map((g) => <b key={g}>{g}</b>) : <b>—</b>}</span>
-              <small>{groupsText(wanted) || 'No group listed'}</small>
-            </>
-          )}
-        </div>
-      </div>
+      <TicketStrip
+        left={{ label: ticket.leftLabel, value: groupText(before) || '—' }}
+        right={{ label: ticket.rightLabel, value: ticket.rightValue, tone: ticket.tone }}
+      />
+      <p className="msr-line">{requestLine(request, deadline)}</p>
 
       <dl className="dl">
         <dt>Your part</dt>
@@ -215,25 +222,11 @@ function RequestDetails({ request, onClose, onWithdraw, justWithdrawn, headingRe
         )}
       </dl>
 
-      {!completer && (
+      {!completer && request.status === 'Open' && (
         <div className="row wrap msr-actions">
-          {request.status === 'Open' ? (
-            <button type="button" className="btn out-dan" onClick={onWithdraw}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Withdraw request …
-            </button>
-          ) : (
-            <>
-              <span className="why" id="msr-why">
-                <i className="ic ic-warn" aria-hidden="true" />
-                {CANT_WITHDRAW[request.status] || 'Only an open request can be withdrawn.'}
-              </span>
-              <button type="button" className="btn out-dan" disabled aria-describedby="msr-why">
-                <i className="ic ic-x" aria-hidden="true" />
-                Withdraw request …
-              </button>
-            </>
-          )}
+          <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={onWithdraw}>
+            Withdraw request…
+          </button>
         </div>
       )}
     </Window>
@@ -251,6 +244,18 @@ export default function MySwapRequestsPage() {
   const [withdrawing, setWithdrawing] = useState(null); // the request in the confirm window (req 39)
   const [withdrawnId, setWithdrawnId] = useState(''); // shows "Request withdrawn" on that request's details
   const headingRef = useRef(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [toast, setToast] = useState(location.state?.toast || '');
+  const closeToast = useCallback(() => setToast(''), []);
+  const [formKey, setFormKey] = useState(0);
+  const form = useSwapForm(formKey);
+  const acceptCount = useAcceptCount();
+  const deadline = form.data?.deadline?.date || null;
+
+  useEffect(() => {
+    if (location.state?.toast) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const controller = new AbortController();
@@ -325,8 +330,11 @@ export default function MySwapRequestsPage() {
       ...current,
       rows: current.rows.map((r) => (String(r.id) === id ? { ...r, ...(data?.id != null ? data : {}), status: 'Withdrawn' } : r))
     }));
+    const kept = withdrawing.groupNumberAtSubmission;
     setWithdrawing(null);
     setWithdrawnId(id);
+    setToast(`Swap request withdrawn.${kept != null ? ` You stay in Group ${kept}.` : ''}`);
+    setFormKey((key) => key + 1);
     retry();
     headingRef.current?.focus();
   };
@@ -343,8 +351,7 @@ export default function MySwapRequestsPage() {
 
   return (
     <Shell path={['NORMAL_STUDENT', 'GROUP_SWAP', 'MY_SWAP_REQUESTS']}>
-      <PageHead title="Group swap" subtitle="Your submitted and completed whole-schedule swap requests, with their groups and statuses." />
-      <SwapTabs current="requests" />
+      <SwapHead current="requests" form={form} acceptCount={acceptCount} />
 
       {view.status === 'loading' && (
         <Window title="Your swap requests" icon="list">
@@ -508,6 +515,7 @@ export default function MySwapRequestsPage() {
               request={opened}
               headingRef={headingRef}
               justWithdrawn={withdrawnId === openId}
+              deadline={deadline}
               onWithdraw={() => setWithdrawing(opened)}
               onClose={() => setParams({ request: '' }, true)}
             />
@@ -515,7 +523,16 @@ export default function MySwapRequestsPage() {
         </>
       )}
 
-      {withdrawing && <WithdrawSwapRequestModal request={withdrawing} onClose={() => setWithdrawing(null)} onDone={onWithdrawn} onRefused={retry} />}
+      {withdrawing && (
+        <WithdrawSwapRequestModal
+          request={withdrawing}
+          deadline={deadline}
+          onClose={() => setWithdrawing(null)}
+          onDone={onWithdrawn}
+          onRefused={retry}
+        />
+      )}
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

@@ -10,7 +10,7 @@ const TABS = [
   { key: 'accept', label: 'Requests to accept', icon: 'inbox', to: '/student/swap/accept' }
 ];
 
-export default function SwapTabs({ current }) {
+export default function SwapTabs({ current, acceptCount = 0 }) {
   return (
     <nav className="tabs inbox-tabs" aria-label="Group swap">
       {TABS.map((tab) => (
@@ -22,6 +22,11 @@ export default function SwapTabs({ current }) {
         >
           <i className={`ic ic-${tab.icon}`} aria-hidden="true" />
           {tab.label}
+          {tab.key === 'accept' && acceptCount > 0 && (
+            <span className="n" aria-label={`${acceptCount} to accept`}>
+              {acceptCount}
+            </span>
+          )}
         </Link>
       ))}
     </nav>

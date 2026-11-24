@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import Modal from '../ui/Modal.jsx';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
-import { formatDateTime } from '../../utils/formatDate.js';
+import TicketStrip from '../paper/TicketStrip.jsx';
+import WhatHappens from '../paper/WhatHappens.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import { andList, dayMonth } from '../../utils/swap.js';
 import './WithdrawSwapRequestModal.css';
 
 /*
@@ -14,11 +17,14 @@ import './WithdrawSwapRequestModal.css';
 
 const groupsText = (list = []) => (list.length ? `${list.length === 1 ? 'Group' : 'Groups'} ${list.join(', ')}` : '—');
 
-export default function WithdrawSwapRequestModal({ request, onClose, onDone, onRefused }) {
+export default function WithdrawSwapRequestModal({ request, deadline, onClose, onDone, onRefused }) {
   // 'confirm' | 'busy' | 'failed' | 'refused' | 'unavailable'
   const [state, setState] = useState('confirm');
   const [error, setError] = useState('');
   const busy = state === 'busy';
+  const wanted = request.desiredGroupNumbers || [];
+  const mine = request.groupNumberAtSubmission != null ? `Group ${request.groupNumberAtSubmission}` : 'your group';
+  const until = dayMonth(deadline);
 
   const withdraw = async () => {
     setState('busy');
@@ -31,7 +37,7 @@ export default function WithdrawSwapRequestModal({ request, onClose, onDone, onR
         setState('unavailable');
         return;
       }
-      setError(err.message);
+      setError(cleanMessage(err.message));
       // 404 / 409: the request changed on the server (or isn't there); reload the list so it shows its real status.
       if (err.status === 404 || err.status === 409) {
         setState('refused');
@@ -44,25 +50,21 @@ export default function WithdrawSwapRequestModal({ request, onClose, onDone, onR
 
   return (
     <Modal title="Withdraw your swap request?" icon="warn" onClose={onClose} busy={busy}>
-      <dl className="dl">
-        <dt>Term</dt>
-        <dd>{request.academicTerm?.label || '—'}</dd>
-        <dt>Your group</dt>
-        <dd>{request.groupNumberAtSubmission != null ? `Group ${request.groupNumberAtSubmission}` : '—'}</dd>
-        <dt>Groups asked for</dt>
-        <dd>{groupsText(request.desiredGroupNumbers)}</dd>
-        <dt>Submitted</dt>
-        <dd>{request.submittedAt ? formatDateTime(request.submittedAt) : '—'}</dd>
-      </dl>
+      <TicketStrip
+        left={{ label: 'You stay in', value: mine }}
+        right={{ label: 'Not moving into', value: groupsText(wanted), tone: 'none' }}
+        sep="✕"
+      />
 
       {(state === 'confirm' || state === 'busy') && (
-        <div className="alert warn">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col wsr-text">
-            <b className="px">What happens</b>
-            <span>Its status becomes Withdrawn and other students can no longer complete it. This can't be undone.</span>
-          </div>
-        </div>
+        <WhatHappens
+          items={[
+            { kind: 'n', text: `Students in ${wanted.length === 1 ? 'Group' : 'Groups'} ${andList(wanted.map(String))} can't accept it any more` },
+            { kind: 'y', text: `You keep ${mine} and your whole week` },
+            { kind: 'y', text: `You can send a new request${until ? ` before ${until}` : ' before the swap deadline'}` }
+          ]}
+          footnote="This can't be undone."
+        />
       )}
 
       {state === 'unavailable' && (

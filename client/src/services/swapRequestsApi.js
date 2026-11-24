@@ -1,5 +1,14 @@
 import { api } from './api.js';
 
+function toQuery(params = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) search.set(key, String(value));
+  });
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
 /*
  * Whole-schedule swap requests of a Normal Student (req 35-39). Routes are in server/routes/SwapRequestsRoutes.js.
  *
@@ -41,8 +50,7 @@ import { api } from './api.js';
  *   The requester's identity is never sent.
  *
  * POST /api/swapRequests/:id/complete   (req 37, Normal Student)
- *   Not built on the server yet: the handler answers 501 "Not implemented". The confirm window then says
- *   "not available yet" and nothing changes. No body. Expected:
+ *   Built on the server (#202). No body:
  *   -> 200 { request: the request in the same shape as GET /mine, status: "Completed", completedGroupNumber,
  *            myGroup }   // myGroup: the viewer's new group (the requester's old group)
  *   -> 404 when the request does not exist or the viewer can't see it (as in GET /open)
@@ -52,8 +60,22 @@ import { api } from './api.js';
  *          The error text says which check failed. Nothing is changed on a 409.
  *   On 200 both students' groups and every lecture, tutorial and lab slot have been exchanged in one step;
  *   neither student's subjects change.
+ *
+ * GET /api/swapRequests/form   (req 35, Normal Student; built on the server)
+ *   -> { academicTerm: { id, label }, deadline: { date, passed }, currentGroup, currentSchedule,
+ *        eligibleGroups: [groupNumber], activeRequest: request | null, canSubmit, reason }
+ *   -> 404 when the student has no schedule.
+ *
+ * POST /api/swapRequests   (req 35, Normal Student; built on the server)
+ *   body: { desiredGroupNumbers: [groupNumber, ...] }
+ *   -> 201 the request (+ currentSchedule). 400 bad body, own group or a group that is not eligible. 404 no schedule.
+ *   409 deadline passed or not set, an active request exists, or no eligible group.
+ *
+ * GET /api/swapRequests/mine and DELETE /api/swapRequests/:id are still 501 on the server.
  */
 export const swapRequestsApi = {
+  form: (params, options) => api.get(`/swapRequests/form${toQuery(params)}`, options),
+  create: (body, options) => api.post('/swapRequests', body, options),
   mine: (options) => api.get('/swapRequests/mine', options),
   withdraw: (id, options) => api.delete(`/swapRequests/${encodeURIComponent(id)}`, options),
   open: (options) => api.get('/swapRequests/open', options),
