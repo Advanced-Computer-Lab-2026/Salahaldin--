@@ -14,17 +14,23 @@
  * the same envelope: { success: true, data, error: null }.
  */
 
+const mongoose = require("mongoose");
 const ExitExamRequest = require("../models/ExitExamRequest");
+const User = require("../models/User");
+const Course = require("../models/Course");
 const Review = require("../services/RequestReviewService");
 const ExitExamService = require("../services/ExitExamService");
 const NotificationService = require("../services/NotificationService");
 
+const STATUSES = ["Pending", "Approved", "Rejected"];
+const DECISIONS = ["Approved", "Rejected"];
 const JUSTIFICATION_MIN = 20;
 const JUSTIFICATION_MAX = 1000;
 
 function requestRow(request) {
   return {
     id: request._id,
+    ...(request.student && request.student._id ? { student: Review.person(request.student) } : {}),
     course: Review.courseSummary(request.course),
     advisor: Review.person(request.requestedBy),
     justification: request.justification || "",
@@ -34,6 +40,15 @@ function requestRow(request) {
     respondedBy: Review.person(request.respondedBy),
     respondedAt: request.respondedAt || null,
   };
+}
+
+// The request with its student, course, Advisor and Coordinator filled in (req 109, 115).
+function populateRequest(query) {
+  return query
+    .populate({ path: "student", model: User, select: `${Review.PERSON_FIELDS} assignedAdvisor isActive` })
+    .populate({ path: "course", model: Course, select: "courseCode courseName creditHours offeringSeason" })
+    .populate({ path: "requestedBy", model: User, select: "fullName gucEmail" })
+    .populate({ path: "respondedBy", model: User, select: "fullName gucEmail" });
 }
 
 // GET /api/exitExamRequests/eligibility/:studentId — req 108 — Can this Advisor request an exit exam for the student?
@@ -114,21 +129,104 @@ async function createRequest(req, res) {
   res.status(201).json({ success: true, data: requestRow(request), error: null });
 }
 
+// GET /api/exitExamRequests — req 109 — The Coordinator's list of exit-exam requests, so a Pending one can be
+// opened and decided. Every request, newest first. Query (all optional, combined with AND):
+//   search         student ID or name, course code ("CSEN 501" or "csen501"), or the Advisor's name or GUC email
+//   status         Pending | Approved | Rejected
+//   advisor        the requesting Advisor's user id
+//   submittedFrom, submittedTo   YYYY-MM-DD, Cairo calendar days, both inclusive
+// Answers { requests, total, filtered }: total counts every request, filtered the ones that match.
+async function listRequests(req, res) {
+  const search = Review.readText(req.query, "search");
+  const status = Review.readChoice(req.query, "status", STATUSES);
+  const advisor = Review.readObjectId(req.query, "advisor");
+  const submitted = Review.submittedRange(req.query);
+
+  const conditions = [{}];
+  if (status) conditions.push({ status });
+  if (advisor) conditions.push({ requestedBy: new mongoose.Types.ObjectId(advisor) });
+  if (submitted) conditions.push({ createdAt: submitted });
+  if (search) {
+    const [studentIds, advisorIds, courseIds] = await Promise.all([
+      Review.matchingUserIds(search, ["AdvisingStudent"], ["studentId", "fullName"]),
+      Review.matchingUserIds(search, ["Advisor"], ["fullName", "gucEmail"]),
+      Review.matchingCourseIds(search),
+    ]);
+    conditions.push({
+      $or: [{ student: { $in: studentIds } }, { requestedBy: { $in: advisorIds } }, { course: { $in: courseIds } }],
+    });
+  }
+
+  const [requests, total] = await Promise.all([
+    populateRequest(ExitExamRequest.find({ $and: conditions })).sort({ createdAt: -1, _id: -1 }).lean(),
+    ExitExamRequest.countDocuments({}),
+  ]);
+  const rows = requests.map(requestRow);
+  res.json({ success: true, data: { requests: rows, total, filtered: rows.length }, error: null });
+}
+
+// GET /api/exitExamRequests/:id — req 109 — One request with what the Coordinator needs to decide it: the student,
+// the course and where it is offered, the Advisor's explanation, and the placement check of the next Winter, Spring
+// and Summer terms (is the course offered in any of them?). 400 bad id, 404 not found.
+async function getRequest(req, res) {
+  Review.requireObjectId(req.params.id, "request id");
+  const request = await populateRequest(ExitExamRequest.findById(req.params.id)).lean();
+  if (!request) throw Review.httpError(404, "Exit-exam request not found");
+  if (!request.student || !request.course) {
+    throw Review.httpError(409, "This request points at a student or course that no longer exists");
+  }
+  const placement = await ExitExamService.placementFor(request.course);
+  res.json({
+    success: true,
+    data: {
+      ...requestRow(request),
+      student: { ...Review.person(request.student), isActive: request.student.isActive !== false },
+      placement,
+    },
+    error: null,
+  });
+}
+
 // POST /api/exitExamRequests/:id/decide — req 109 — Coordinator approve/reject.
+// Body: { decision: "Approved" | "Rejected", responseNote }. The note is required. Only a Pending request can be
+// decided, and only once: the update is atomic, so a second Coordinator gets 409 with the status that stands.
+//   Approved: the course may be represented by an exit exam in the student's graduation plan. The plan rules
+//             (GraduationPlanService.loadContext) read the Approved request, so the Advisor can now leave that one
+//             course out of the terms and submit (req 107).
+//   Rejected: nothing in the plan may use an exit exam; the Advisor must place the course in a valid term before
+//             submitting (checkPlan refuses a plan whose exit exam has no Approved request). The Advisor may send a
+//             new request later (only a Pending or Approved request blocks one, req 108).
+// The student is notified (req 117).
 async function decideRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { decision, responseNote } = Review.readDecision(req.body, DECISIONS);
+  const decided = await Review.decideOnce(
+    ExitExamRequest,
+    req.params.id,
+    "Pending",
+    { $set: { status: decision, responseNote, respondedBy: req.user._id, respondedAt: new Date() } },
+    "Exit-exam request"
+  );
+  const request = await populateRequest(ExitExamRequest.findById(decided._id)).lean();
+  if (request.student?._id) {
+    await NotificationService.notifyExitExamDecision(request.student._id, request.course?.courseCode || "your course", decision === "Approved"); // req 117
+  }
+  res.json({ success: true, data: requestRow(request), error: null });
 }
 
 // GET /api/exitExamRequests/mine — req 115 — Student's own request status + response.
+// Every exit-exam request submitted for the signed-in advising student, newest first: the course, the Advisor who
+// sent it and their explanation, the status, and the Coordinator's response note, name and date once decided.
+// The filter comes from the session, never from the request, so a student only ever sees their own requests.
 async function getMyRequestStatus(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const requests = await ExitExamService.requestsFor(req.user._id);
+  res.json({ success: true, data: { requests: requests.map(requestRow) }, error: null });
 }
 
 module.exports = {
   getEligibility,
   createRequest,
+  listRequests,
+  getRequest,
   decideRequest,
   getMyRequestStatus,
 };
