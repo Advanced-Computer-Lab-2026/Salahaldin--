@@ -36,6 +36,7 @@ function fail(statusCode, message) {
 
 // GET /api/advisingSchedules/:studentId — req 31,54 — Current draft/ready/processed schedule.
 // Optional query: ?academicTermId=<id> (defaults to the current term, WorkflowStatusService.getCurrentTerm).
+// Besides the weekly view it answers version, bachelorProject, readyForReviewAt and processedAt (null until set).
 async function getSchedule(req, res) {
   const data = await ScheduleViewService.getWeeklySchedule({
     viewer: req.user,
