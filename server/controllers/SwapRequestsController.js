@@ -177,6 +177,17 @@ async function createSwapRequest(req, res) {
 // 200 -> { requests, total, counts: { Open, Completed, Withdrawn, Expired } }   (counts ignore ?status)
 // 400 -> unknown status.
 const SWAP_STATUSES = ["Open", "Completed", "Withdrawn", "Expired"];
+
+// A request as the student it concerns sees it (req 38, 39): the req 35 view plus their role and their own groups.
+function myRequestView(request, term, me) {
+  const role = String(request.requester) === String(me) ? "requester" : "completer";
+  const view = SwapRequestService.requestView(request, term);
+  const [before, after] = role === "requester"
+    ? [view.groupNumberAtSubmission, view.completedGroupNumber]
+    : [view.completedGroupNumber, view.groupNumberAtSubmission];
+  return { ...view, role, myGroup: { before, after: request.status === "Completed" ? after : null } };
+}
+
 async function getMyRequests(req, res) {
   const { status } = req.query;
   if (status !== undefined && !SWAP_STATUSES.includes(status)) throw httpError(400, `status must be one of ${SWAP_STATUSES.join(", ")}`);
@@ -188,15 +199,7 @@ async function getMyRequests(req, res) {
   const terms = await AcademicTerm.find({ _id: { $in: [...new Set(all.map((r) => String(r.academicTerm)))] } }).lean();
   const termOf = new Map(terms.map((t) => [String(t._id), t]));
 
-  const rows = all.map((request) => {
-    const role = String(request.requester) === me ? "requester" : "completer";
-    const view = SwapRequestService.requestView(request, termOf.get(String(request.academicTerm)));
-    const completed = request.status === "Completed";
-    const [mineBefore, mineAfter] = role === "requester"
-      ? [view.groupNumberAtSubmission, view.completedGroupNumber]
-      : [view.completedGroupNumber, view.groupNumberAtSubmission];
-    return { ...view, role, myGroup: { before: mineBefore, after: completed ? mineAfter : null } };
-  });
+  const rows = all.map((request) => myRequestView(request, termOf.get(String(request.academicTerm)), me));
   const dateOf = (r) => new Date(r.role === "completer" ? r.completedAt : r.submittedAt).getTime() || 0;
   rows.sort((a, b) => dateOf(b) - dateOf(a) || String(b.id).localeCompare(String(a.id)));
 
@@ -419,9 +422,46 @@ async function completeInTransaction(user, id, session) {
 }
 
 // DELETE /api/swapRequests/:id — req 39 — Withdraw my own open request.
+// No body. The logged-in Normal Student withdraws a whole-schedule swap request they submitted, while it is Open.
+// A Completed, Withdrawn or Expired request cannot be withdrawn. An Open request whose swap deadline has passed is
+// marked Expired first (as req 38 does), so it is refused as expired. The change is one conditional write
+// (Open -> Withdrawn), so a completion (req 37) or a second withdrawal at the same moment cannot both succeed: whichever
+// is first wins and the other gets 409. Nothing else about the student's schedule changes (no group or slot moves);
+// the schedule shows "Swap Withdrawn", the request stops being offered to other students (req 36) and the student
+// may submit a new one (req 35). The student is notified (req 117).
+// 200 -> the request as GET /mine shows it (status "Withdrawn", role "requester", myGroup, updatedAt).
+// 400 -> bad id. 404 -> no such request, or it is not the student's own (another student's request is not revealed).
+// 409 -> it is Completed, already Withdrawn or Expired (the message says which); nothing changed.
+const CANNOT_WITHDRAW = {
+  Completed: "This swap request is already completed, so it cannot be withdrawn.",
+  Withdrawn: "This swap request is already withdrawn.",
+  Expired: "This swap request has expired, so it cannot be withdrawn.",
+};
 async function withdrawSwapRequest(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { id } = req.params;
+  if (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id)) throw httpError(400, "Invalid swap request id");
+
+  await SwapRequestService.expireOverdue({ requester: req.user._id });
+
+  const withdrawn = await SwapRequest.findOneAndUpdate(
+    { _id: id, requester: req.user._id, status: "Open" },
+    { $set: { status: "Withdrawn" } },
+    { returnDocument: "after" }
+  ).lean();
+  if (!withdrawn) {
+    const existing = await SwapRequest.findOne({ _id: id, requester: req.user._id }).select("status").lean();
+    if (!existing) throw httpError(404, "Swap request not found");
+    throw httpError(409, CANNOT_WITHDRAW[existing.status] || `This swap request is ${existing.status}; only an Open request can be withdrawn.`);
+  }
+
+  await NormalStudentSchedule.updateOne(
+    { student: req.user._id, academicTerm: withdrawn.academicTerm, status: "Swap Request Open" },
+    { $set: { status: "Swap Withdrawn" } }
+  );
+  await NotificationService.notifySwapWithdrawn(req.user._id); // req 117
+
+  const term = await AcademicTerm.findById(withdrawn.academicTerm).lean();
+  res.json({ success: true, data: myRequestView(withdrawn, term, req.user._id), error: null });
 }
 
 module.exports = {
