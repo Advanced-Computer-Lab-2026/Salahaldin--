@@ -27,5 +27,6 @@ function toQuery(params = {}) {
 
 export const slotChangeRequestsApi = {
   create: (body, options) => api.post('/slotChangeRequests', body, options),
-  mine: (params, options) => api.get(`/slotChangeRequests/mine${toQuery(params)}`, options)
+  mine: (params, options) => api.get(`/slotChangeRequests/mine${toQuery(params)}`, options),
+  withdraw: (id, options) => api.delete(`/slotChangeRequests/${encodeURIComponent(id)}`, options)
 };

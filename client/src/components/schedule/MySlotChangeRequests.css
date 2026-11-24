@@ -1,0 +1,157 @@
+.msc-shd {
+  flex-wrap: wrap;
+}
+
+.msc-ftx {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.msc-ftx h2 {
+  flex: none;
+}
+
+.msc-sum {
+  font: 400 19px/1.1 var(--tx);
+  color: var(--muted);
+}
+
+.msc-right {
+  flex-wrap: wrap;
+}
+
+.msc-bar {
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.msc-bar .qseg {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.th.msc-grid,
+.tr.msc-grid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) 120px minmax(0, 1.8fr) 44px;
+}
+
+.msc-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.35);
+  background: var(--paper);
+  font: 400 20px/1.2 var(--tx);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.msc-row:hover,
+.msc-row.on {
+  background: var(--paper-2);
+  box-shadow: inset 5px 0 0 var(--ink);
+}
+
+.msc-row.on .go .ic {
+  transform: rotate(180deg);
+}
+
+.msc-upd {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.msc-stc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.msc-stc .chip {
+  white-space: normal;
+  text-align: left;
+}
+
+.msc-nx {
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+.msc-det {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  gap: 18px;
+  padding: 16px;
+  background: var(--paper-2);
+  border-bottom: 3px solid var(--ink);
+}
+
+.msc-ticket {
+  align-self: start;
+}
+
+.msc-ticket .tk-s.get.none b {
+  color: var(--muted);
+}
+
+.msc-ticket .tk-s.get.kept {
+  background: var(--paper-3);
+}
+
+.msc-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.msc-wd {
+  gap: 10px;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.msc-wd .mut {
+  font-size: 19px;
+}
+
+@media (max-width: 900px) {
+  .msc-tbl {
+    overflow-x: visible;
+  }
+
+  .msc-tbl .th.msc-grid {
+    display: none;
+  }
+
+  .msc-tbl .tr.msc-grid {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .msc-tbl .tr.msc-grid > :nth-child(2),
+  .msc-tbl .tr.msc-grid > :nth-child(3),
+  .msc-tbl .tr.msc-grid > :nth-child(4) {
+    grid-column: 1;
+  }
+
+  .msc-tbl .tr.msc-grid > .go {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .msc-det {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .msc-det .slips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
