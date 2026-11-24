@@ -30,7 +30,7 @@ const JUSTIFICATION_MAX = 1000;
 function requestRow(request) {
   return {
     id: request._id,
-    ...(request.student && request.student._id ? { student: Review.person(request.student) } : {}),
+    ...(request.student?.fullName ? { student: Review.person(request.student) } : {}),
     course: Review.courseSummary(request.course),
     advisor: Review.person(request.requestedBy),
     justification: request.justification || "",
