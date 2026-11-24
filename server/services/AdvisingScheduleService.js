@@ -103,6 +103,29 @@ async function readSelectedDraft(student, academicTermId) {
   return { term, schedule: drafts[0] };
 }
 
+/**
+ * For reads that change nothing (req 79 validation): the student's schedule in any status, so it can be checked
+ * after it left Draft too (e.g. the Process page, req 81). With academicTermId, that term's schedule. Without it, the
+ * same term an edit would pick (the one editable draft), or, when there is none, the current term's schedule.
+ * Editing keeps using readSelectedDraft, which refuses a schedule that is not Draft or Reopened.
+ */
+async function readScheduleToView(student, academicTermId) {
+  let term;
+  if (academicTermId !== undefined) {
+    term = await readTerm(academicTermId);
+  } else {
+    const drafts = await AdvisingStudentSchedule.find({ student: student._id, status: { $in: ["Draft", "Reopened"] } })
+      .select("academicTerm").limit(2).lean();
+    if (drafts.length > 1) fail(409, "More than one editable draft exists; provide academicTermId to select the term");
+    term = drafts.length ? await AcademicTerm.findById(drafts[0].academicTerm).lean() : await readTerm(undefined);
+    if (!term) fail(409, "The draft references a missing academic term");
+  }
+  const schedules = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id }).limit(2);
+  if (schedules.length > 1) fail(409, "Multiple schedules exist for this student and term; resolve them first");
+  if (!schedules.length) fail(404, `No advising schedule exists for this student in ${term.season} ${term.year}`);
+  return { term, schedule: schedules[0] };
+}
+
 async function mandatoryCandidates(studentId) {
   const results = await AcademicRecordsService.readResults(studentId);
   const { failedCourses } = AcademicRecordsService.classifyResults(results);
@@ -858,6 +881,7 @@ module.exports = {
   readTerm,
   readEditableSchedule,
   readSelectedDraft,
+  readScheduleToView,
   mandatoryCandidates,
   selectMandatoryCourses,
   listEligibleCourses,
