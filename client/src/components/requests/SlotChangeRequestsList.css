@@ -1,15 +1,163 @@
-/* req 44: slot-change search box (same layout as the extra-hours inbox). Tokens only. */
-.scr-top {
-  gap: 12px;
+.scr-win .tbar .fb {
+  align-items: flex-end;
+}
+
+.scr-srch {
+  position: relative;
+  flex: 1 1 300px;
+  display: flex;
+  min-width: 0;
+}
+
+.scr-srch .ic {
+  position: absolute;
+  left: 10px;
+  top: 14px;
+}
+
+.scr-srchin {
+  flex: 1;
+  padding-left: 36px;
+  min-width: 0;
+}
+
+.scr-dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scr-ddl {
+  font: 400 10px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.scr-sel {
+  width: auto;
+  min-width: 150px;
+  max-width: 260px;
+}
+
+.scr-sel.set {
+  background: var(--tut);
+}
+
+.scr-panel .scr-ph,
+.scr-panel .scr-pf {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scr-panel .scr-ph b {
+  font: 400 10px/1 var(--px);
+  text-transform: uppercase;
+  flex: 1;
+}
+
+.scr-panel .scr-pf {
+  border-top: 2px dashed rgba(27, 26, 46, 0.35);
+  padding-top: 10px;
+}
+
+.scr-chips {
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 19px;
+}
+
+.scr-pend {
+  font-size: 19px;
+}
+
+.th.scr-grid,
+.tr.scr-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 100px minmax(0, 1.4fr) 44px;
+}
+
+.scr-tbl.adv .th.scr-grid,
+.scr-tbl.adv .tr.scr-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 100px minmax(0, 1.4fr) 44px;
+}
+
+.scr-tbl {
+  border: 0;
+}
+
+.scr-row {
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.scr-row:hover .go {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.scr-upd {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.scr-stc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   align-items: flex-start;
 }
 
-/* Level with the search box: below the field's label. */
-.scr-clear {
-  margin-top: 22px;
+.scr-stc .chip {
+  white-space: normal;
 }
 
-/* req 47: "Compare slots →" under a Pending request's slot. */
-.scr-compare {
-  margin-top: 6px;
+.scr-nx {
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+.scr-nx b {
+  font-weight: 400;
+  background: var(--ink);
+  color: var(--amber);
+  padding: 1px 5px;
+}
+
+@media (max-width: 900px) {
+  .scr-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scr-dd {
+    flex: 1 1 100%;
+  }
+
+  .scr-sel {
+    flex: 1;
+    max-width: none;
+  }
+
+  .scr-tbl {
+    overflow-x: visible;
+  }
+
+  .scr-tbl .th.scr-grid {
+    display: none;
+  }
+
+  .scr-tbl .tr.scr-grid,
+  .scr-tbl.adv .tr.scr-grid {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .scr-tbl .tr.scr-grid > :not(.go) {
+    grid-column: 1;
+  }
+
+  .scr-tbl .tr.scr-grid > .go {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }

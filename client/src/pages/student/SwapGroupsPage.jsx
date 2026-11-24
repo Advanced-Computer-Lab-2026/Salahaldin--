@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
-import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
-import SwapTabs from '../../components/swap/SwapTabs.jsx';
+import SwapHead, { SwapBlockStrip, swapBlock, useAcceptCount, useSwapForm } from '../../components/swap/SwapHead.jsx';
+import { Empty } from '../../components/paper/NextBox.jsx';
+import { useCurrentTerm } from '../../state/useCurrentTerm.js';
+import { termName } from '../../utils/academicTerms.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { schedulesApi } from '../../services/schedulesApi.js';
 import { DAYS, SLOT_STYLE, SLOT_TYPES, slotSummary, termLabel } from '../../utils/offerings.js';
@@ -60,6 +62,9 @@ export default function SwapGroupsPage() {
   const detailsRef = useRef(null);
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
+  const form = useSwapForm();
+  const acceptCount = useAcceptCount();
+  const currentTerm = useCurrentTerm();
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -86,6 +91,9 @@ export default function SwapGroupsPage() {
 
   const selectGroup = (g) => setSearchParams(String(g._id) === selectedKey ? {} : { group: String(g._id) });
   const closeDetails = () => setSearchParams({});
+  const block = swapBlock(form);
+  const codesText = myCodes.join(', ');
+  const noScheduleTerm = term ? termLabel(term) : currentTerm ? termName(currentTerm) : 'this term';
 
   // Opening a group moves focus (and the scroll) to its schedule.
   useEffect(() => {
@@ -102,11 +110,7 @@ export default function SwapGroupsPage() {
         { label: 'ELIGIBLE GROUPS', value: view.status === 'ready' ? `${groups.length}` : '–' }
       ]}
     >
-      <PageHead
-        title="Group swap"
-        subtitle={term ? `${termLabel(term)}${myGroup != null ? ` · Your group ${myGroup}` : ''}` : 'Groups you can swap your whole schedule with.'}
-      />
-      <SwapTabs current="groups" />
+      <SwapHead current="groups" form={form} acceptCount={acceptCount} />
 
       {view.status === 'loading' && (
         <Window title="Swap groups" icon="list">
@@ -134,59 +138,51 @@ export default function SwapGroupsPage() {
       )}
 
       {view.status === 'none' && (
-        <Window title="Swap groups" icon="list">
-          <div className="empty">
-            <b className="px">No schedule yet</b>
-            <br />
-            You have no schedule for this term yet, so there is nothing to swap. Once the Coordinator assigns you to a study group, the groups you can
-            swap with show here.
+        <section className="win">
+          <div className="rescap">
+            <b>No groups to swap with</b>
           </div>
-        </Window>
+          <Empty>You have no schedule in {noScheduleTerm} yet, so there is nothing to swap. Your schedule appears here once it is assigned.</Empty>
+        </section>
       )}
 
       {view.status === 'ready' && (
         <>
-          <div className="g3">
-            <div className="kpi">
-              <span>Your group</span>
-              <b>{myGroup != null ? `Group ${myGroup}` : '—'}</b>
-              <small>{termLabel(term)}</small>
-            </div>
-            <div className="kpi">
-              <span>Your subjects</span>
-              <b>{myCodes.length}</b>
-              <small>{myCodes.length === 1 ? 'course' : 'courses'}</small>
-            </div>
-            <div className="kpi">
-              <span>Eligible groups</span>
-              <b>{groups.length}</b>
-              <small>Same subjects, same major</small>
-            </div>
-          </div>
+          <SwapBlockStrip block={groups.length > 0 ? block : null} current="groups" />
 
-          <div className="alert info" role="note">
-            <i className="ic ic-list lg" aria-hidden="true" />
-            <span>
-              Only groups this term with exactly your subjects are shown, with no extra and no missing subject. Your subjects:{' '}
-              <b>{myCodes.length ? myCodes.join(', ') : 'none'}</b>.
-            </span>
-          </div>
-
-          <Window title={`Groups you can swap with · ${termLabel(term)}`} icon="list" bodyClassName="win-b col">
-            <DataTable
-              label="Groups you can swap with"
-              className="sg-table"
-              columns={GROUP_COLUMNS}
-              rows={groups}
-              getRowKey={(g) => String(g._id)}
-              onRowClick={selectGroup}
-              getRowLabel={(g) => `Show the weekly schedule of ${groupTitle(g)}`}
-              selectedKey={selected ? selectedKey : undefined}
-              emptyTitle="No eligible groups"
-              emptyMessage="No other group this term takes exactly your subjects, so there is no group to swap with."
-            />
-            {groups.length > 0 && !selected && <p className="mut">Select a group to see its lectures, tutorials and labs.</p>}
-          </Window>
+          <section className="win" aria-label="Groups you can swap with">
+            <div className="rescap">
+              <b>{groups.length > 0 ? `${groups.length} ${groups.length === 1 ? 'group' : 'groups'} you can swap with` : 'No groups to swap with'}</b>
+              {groups.length > 0 && (
+                <>
+                  <span className="sp" />
+                  <span className="mut">
+                    Only groups with exactly your {myCodes.length} {myCodes.length === 1 ? 'course' : 'courses'}: {codesText}
+                  </span>
+                </>
+              )}
+            </div>
+            {groups.length > 0 ? (
+              <div className="win-b col">
+                <DataTable
+                  label="Groups you can swap with"
+                  className="sg-table"
+                  columns={GROUP_COLUMNS}
+                  rows={groups}
+                  getRowKey={(g) => String(g._id)}
+                  onRowClick={selectGroup}
+                  getRowLabel={(g) => `Show the weekly schedule of ${groupTitle(g)}`}
+                  selectedKey={selected ? selectedKey : undefined}
+                />
+                {!selected && <p className="mut">Select a group to see its lectures, tutorials and labs.</p>}
+              </div>
+            ) : (
+              <Empty>
+                No other group takes exactly your {myCodes.length} {myCodes.length === 1 ? 'course' : 'courses'}
+                {codesText ? ` (${codesText})` : ''} this term, so there is no group to swap with.
+              </Empty>
+            )}
+          </section>
 
           {selected && (
             <Window title={`${groupTitle(selected)} · weekly schedule`} icon="cal" bodyClassName="win-b col sg-details">

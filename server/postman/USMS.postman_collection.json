@@ -1618,6 +1618,78 @@
       "value": "0123456789abcdef01234567"
     },
     {
+      "key": "sw38CompleterId",
+      "value": ""
+    },
+    {
+      "key": "sw38RequesterId",
+      "value": ""
+    },
+    {
+      "key": "sw38RequestId",
+      "value": ""
+    },
+    {
+      "key": "sw38CompleterEmail",
+      "value": "lina.sherif.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw38RequesterEmail",
+      "value": "jana.walid.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw38WithdrawnEmail",
+      "value": "rana.amr.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw38ExpiredEmail",
+      "value": "yara.nabil.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw38NoneEmail",
+      "value": "hamza.samy.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw39StudentId",
+      "value": ""
+    },
+    {
+      "key": "sw39Group",
+      "value": ""
+    },
+    {
+      "key": "sw39RequestId",
+      "value": ""
+    },
+    {
+      "key": "sw39CompletedId",
+      "value": ""
+    },
+    {
+      "key": "sw39ExpiredId",
+      "value": ""
+    },
+    {
+      "key": "sw39Email",
+      "value": "hana.mostafa.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw39CompletedEmail",
+      "value": "jana.walid.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw39CompleterEmail",
+      "value": "lina.sherif.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw39ExpiredEmail",
+      "value": "yara.nabil.test@student.guc.edu.eg"
+    },
+    {
+      "key": "sw39UnknownId",
+      "value": "0123456789abcdef01234567"
+    },
+    {
       "key": "gpStudentId",
       "value": ""
     },
@@ -26110,6 +26182,675 @@
           ]
         },
         {
+          "name": "My swap requests (req 38)",
+          "description": "Normal Student only. GET /api/swapRequests/mine (optional ?status=Open|Completed|Withdrawn|Expired) lists, from every term, the whole-schedule swap requests the student submitted (role \"requester\") and the ones they completed for another student (role \"completer\", req 37), newest first. Each has its status, term, course codes, groupNumberAtSubmission, desiredGroupNumbers, completedGroupNumber, myGroup { before, after } (the student's own side), submittedAt, updatedAt and completedAt. The other student is never named. First, the student's Open requests whose swap deadline has passed become Expired (the schedule shows Swap Expired and the student is notified once). 200 -> { requests, total, counts }. 400 unknown status. Read-only on the seed (Jana Walid / Lina Sherif's completed swap, Rana Amr's withdrawn and Yara Nabil's expired request, Hamza Samy has none).",
+          "item": [
+            {
+              "name": "Login as the student who completed a swap",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('sw38CompleterId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw38CompleterEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Lina Sherif (seed): completed Jana Walid's request and moved from group 2 into group 1."
+              }
+            },
+            {
+              "name": "Login as the requester (to know her id)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('sw38RequesterId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw38RequesterEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Jana Walid (seed): asked to leave group 1 for group 2; Lina completed it."
+              }
+            },
+            {
+              "name": "Her list: the request she submitted, Completed (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('One request', () => { pm.expect(d.total).to.eql(1); pm.expect(d.requests).to.have.length(1); });",
+                      "const r = d.requests[0];",
+                      "pm.collectionVariables.set('sw38RequestId', r.id);",
+                      "pm.test('She submitted it; it is Completed', () => { pm.expect(r.role).to.eql('requester'); pm.expect(r.status).to.eql('Completed'); });",
+                      "pm.test('Group details: she left group 1, asked for 2, moved into 2', () => { pm.expect(r.groupNumberAtSubmission).to.eql(1); pm.expect(r.desiredGroupNumbers).to.eql([2]); pm.expect(r.completedGroupNumber).to.eql(2); pm.expect(r.myGroup).to.eql({ before: 1, after: 2 }); });",
+                      "pm.test('Term, courses and dates', () => { pm.expect(r.academicTerm.label).to.eql('Winter 2026'); pm.expect(r.courseCodeSet).to.be.an('array').that.is.not.empty; pm.expect(r.submittedAt).to.be.a('string'); pm.expect(r.completedAt).to.be.a('string'); });",
+                      "pm.test('Counts per status', () => pm.expect(d.counts).to.eql({ Open: 0, Completed: 1, Withdrawn: 0, Expired: 0 }));",
+                      "pm.test('The other student is not revealed', () => { const text = pm.response.text(); pm.expect(text).to.not.include(pm.collectionVariables.get('sw38CompleterId')); pm.expect(text).to.not.match(/\"requester\":|\"completedWith\":|fullName|gucEmail/); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": "GET /api/swapRequests/mine. Every term; each request with role, group details (myGroup.before -> myGroup.after), status and dates."
+              }
+            },
+            {
+              "name": "Filter ?status=Completed (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Her completed request', () => { const d = pm.response.json().data; pm.expect(d.total).to.eql(1); pm.expect(d.requests[0].status).to.eql('Completed'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine?status=Completed",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Completed"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Filter ?status=Open -> none, counts still for all (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('No open request; counts unchanged', () => { const d = pm.response.json().data; pm.expect(d.total).to.eql(0); pm.expect(d.requests).to.eql([]); pm.expect(d.counts.Completed).to.eql(1); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine?status=Open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Open"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Unknown status -> 400 (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Says which statuses exist', () => pm.expect(pm.response.json().error).to.include('Open, Completed, Withdrawn, Expired'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine?status=open",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "open"
+                    }
+                  ]
+                },
+                "description": "Statuses are case-sensitive: Open, Completed, Withdrawn, Expired."
+              }
+            },
+            {
+              "name": "Login as the student who completed it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw38CompleterEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "His list: the swap he completed for another student (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const r = d.requests.find((x) => x.id === pm.collectionVariables.get('sw38RequestId'));",
+                      "pm.test('The same request, as the one who completed it', () => { pm.expect(r, 'listed').to.be.an('object'); pm.expect(r.role).to.eql('completer'); pm.expect(r.status).to.eql('Completed'); });",
+                      "pm.test('Group details from his side: he left group 2 and moved into group 1', () => pm.expect(r.myGroup).to.eql({ before: 2, after: 1 }));",
+                      "pm.test('When he completed it', () => pm.expect(r.completedAt).to.be.a('string'));",
+                      "pm.test('The other student is not revealed', () => { const text = pm.response.text(); pm.expect(text).to.not.include(pm.collectionVariables.get('sw38RequesterId')); pm.expect(text).to.not.match(/\"requester\":|\"completedWith\":|fullName|gucEmail/); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": "A request completed for another student is listed too, with role \"completer\"; who submitted it is never shown."
+              }
+            },
+            {
+              "name": "Login as a student who withdrew a request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw38WithdrawnEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Rana Amr (seed): withdrew her request."
+              }
+            },
+            {
+              "name": "Withdrawn (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Her withdrawn request; she stayed in her group', () => { const r = d.requests.find((x) => x.status === 'Withdrawn'); pm.expect(r, 'listed').to.be.an('object'); pm.expect(r.role).to.eql('requester'); pm.expect(r.myGroup.after).to.eql(null); pm.expect(r.completedAt).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as a student whose request expired",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw38ExpiredEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Yara Nabil (seed): her Spring 2026 request expired without a match."
+              }
+            },
+            {
+              "name": "Expired, from an earlier term (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Her Spring 2026 request, Expired', () => { const r = d.requests.find((x) => x.status === 'Expired'); pm.expect(r, 'listed').to.be.an('object'); pm.expect(r.academicTerm.label).to.eql('Spring 2026'); pm.expect(r.myGroup).to.eql({ before: 3, after: null }); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": "Every term is listed, not only the current one. An Open request whose swap deadline has passed is marked Expired when the list is read (and by the hourly job)."
+              }
+            },
+            {
+              "name": "Login as a student with no swap requests",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw38NoneEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Hamza Samy (seed): never submitted or completed one."
+              }
+            },
+            {
+              "name": "No requests -> empty list (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Empty', () => { const d = pm.response.json().data; pm.expect(d.requests).to.eql([]); pm.expect(d.total).to.eql(0); pm.expect(d.counts).to.eql({ Open: 0, Completed: 0, Withdrawn: 0, Expired: 0 }); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor -> 403 (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
           "name": "Complete a swap request (req 37)",
           "description": "Normal Student only. POST /api/swapRequests/:id/complete (no body) completes another student's Open whole-schedule swap request and moves the completer into the requester's current group. Immediately before, in one transaction, it checks again: still Open and not their own, the term's swap deadline, the completer's group is one of the desired groups, both have a schedule in that term with exactly the same course codes, the requester is active. Then it exchanges both students' groups and every lecture, tutorial and lab slot, course by course (subjects and seat counts unchanged), marks the request Completed and closes the completer's own Open request; nothing is half-applied and only the first valid completion succeeds. 200 -> { request, myGroup, ownRequestWithdrawn }. 409 a check failed (the message says which), 404 unknown, 400 bad id. CHANGES data (Adam Fady completes Malak Tarek's seeded request): reseed before running it again.",
           "item": [
@@ -26996,6 +27737,815 @@
                     "swapRequests",
                     "{{sw37RequestId}}",
                     "complete"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw a swap request (req 39)",
+          "description": "Normal Student only. DELETE /api/swapRequests/:id (no body) withdraws the student's own Open whole-schedule swap request. Completed, Withdrawn and Expired requests cannot be withdrawn (409, the message says which); an Open request whose swap deadline has passed is marked Expired first, so it is refused as expired. One conditional write, so a completion (req 37) or a second withdrawal at the same moment cannot both succeed. The student's group and slots do not change; the schedule shows Swap Withdrawn, other students stop seeing the request (req 36), she may submit a new one (req 35) and she is notified (req 117). 200 -> the request as GET /mine shows it. 404 unknown or not her own, 400 bad id. Uses Jana Walid (completed), Lina Sherif (completed it), Yara Nabil (expired) and Hana Mostafa, who submits and withdraws a request; can run again without a reseed.",
+          "item": [
+            {
+              "name": "Login as a student with a completed request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw39CompletedEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Jana Walid (seed): her request was completed by Lina Sherif."
+              }
+            },
+            {
+              "name": "Her completed request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().data.requests.find((x) => x.status === 'Completed' && x.role === 'requester');",
+                      "pm.test('Has a Completed request', () => pm.expect(r, 'listed').to.be.an('object'));",
+                      "pm.collectionVariables.set('sw39CompletedId', r.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Completed -> 409 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already completed\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39CompletedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39CompletedId}}"
+                  ]
+                },
+                "description": "A completed request cannot be withdrawn; nothing changes."
+              }
+            },
+            {
+              "name": "Login as the student who completed it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw39CompleterEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Lina Sherif (seed)."
+              }
+            },
+            {
+              "name": "Not her own request -> 404 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39CompletedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39CompletedId}}"
+                  ]
+                },
+                "description": "Only the student who submitted a request can withdraw it; another student's request is not revealed."
+              }
+            },
+            {
+              "name": "Login as a student with an expired request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw39ExpiredEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Yara Nabil (seed): Spring 2026 request expired."
+              }
+            },
+            {
+              "name": "Her expired request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().data.requests.find((x) => x.status === 'Expired' && x.role === 'requester');",
+                      "pm.test('Has a Expired request', () => pm.expect(r, 'listed').to.be.an('object'));",
+                      "pm.collectionVariables.set('sw39ExpiredId', r.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Expired -> 409 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"expired\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39ExpiredId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39ExpiredId}}"
+                  ]
+                },
+                "description": "An expired request cannot be withdrawn. (An Open request whose swap deadline has passed is marked Expired first, so it is refused the same way.)"
+              }
+            },
+            {
+              "name": "Login as a student to submit and withdraw",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('sw39StudentId', pm.response.json().data.userId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{sw39Email}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Hana Mostafa (seed): CS semester 1, group 1, no swap request. This folder leaves her with one more Withdrawn request, so it can run again without a reseed."
+              }
+            },
+            {
+              "name": "Her swap form",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('She can submit (no active request)', () => pm.expect(d.canSubmit, d.reason).to.eql(true));",
+                      "pm.collectionVariables.set('sw39Group', d.eligibleGroups[0]);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/form",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "form"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Submit a swap request (req 35)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('sw39RequestId', pm.response.json().data.id);",
+                      "pm.test('Open', () => pm.expect(pm.response.json().data.status).to.eql('Open'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"desiredGroupNumbers\": [{{sw39Group}}]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Another student's request -> 404 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39CompletedId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39CompletedId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Withdraw it (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().data;",
+                      "pm.test('The same request, now Withdrawn', () => { pm.expect(r.id).to.eql(pm.collectionVariables.get('sw39RequestId')); pm.expect(r.status).to.eql('Withdrawn'); });",
+                      "pm.test('As GET /mine shows it: hers, she stays in her group', () => { pm.expect(r.role).to.eql('requester'); pm.expect(r.myGroup.after).to.eql(null); pm.expect(r.desiredGroupNumbers).to.eql([Number(pm.collectionVariables.get('sw39Group'))]); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39RequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39RequestId}}"
+                  ]
+                },
+                "description": "DELETE /api/swapRequests/:id (no body). Only the student's own Open request. Her group and slots do not change."
+              }
+            },
+            {
+              "name": "Withdraw it again -> 409 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include(\"already withdrawn\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39RequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39RequestId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Her status is Swap Withdrawn",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Swap Withdrawn', () => pm.expect(pm.response.json().data.workflowStatus).to.eql('Swap Withdrawn'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users",
+                    "me"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "She can submit a new one",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('No active request; can submit', () => { pm.expect(d.activeRequest).to.eql(null); pm.expect(d.canSubmit).to.eql(true); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/form",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "form"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Her list shows it Withdrawn (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Withdrawn', () => pm.expect(pm.response.json().data.requests.find((x) => x.id === pm.collectionVariables.get('sw39RequestId')).status).to.eql('Withdrawn'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "She is notified (req 117)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const fresh = pm.response.json().data.filter((n) => n.type === 'SwapWithdrawn' && Date.now() - Date.parse(n.createdAt) < 10 * 60 * 1000);",
+                      "pm.test('Swap withdrawn notification', () => pm.expect(fresh.length).to.be.above(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Unknown request -> 404 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39UnknownId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39UnknownId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Invalid id -> 400 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "not-an-id"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor -> 403 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39RequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39RequestId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Not logged in -> 401 (req 39)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{sw39RequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{sw39RequestId}}"
                   ]
                 },
                 "description": ""

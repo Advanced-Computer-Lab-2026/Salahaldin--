@@ -2,8 +2,36 @@ const SLOT_SHORT = { Lecture: 'LEC', Tutorial: 'TUT', Lab: 'LAB' };
 const SLOT_ORDER = { Lecture: 0, Tutorial: 1, Lab: 2 };
 
 export const EDITABLE = ['Draft', 'Reopened'];
+export const PROCESSABLE = [
+  'Ready for Student Review',
+  'Change Request Pending',
+  'Pending Approval',
+  'Awaiting Payment Choice',
+  'Deferred to Next Installment',
+  'Ready to Process'
+];
 
 const idOf = (value) => (value && typeof value === 'object' ? String(value._id ?? value.id ?? '') : value ? String(value) : '');
+
+function slotParts(entry) {
+  const offeringSlots = Array.isArray(entry.offering?.slots) ? entry.offering.slots : [];
+  const parts = {};
+  (Array.isArray(entry.slots) ? entry.slots : []).forEach((slot) => {
+    const full = slot.groupNumber != null ? slot : offeringSlots.find((item) => idOf(item) === idOf(slot.slotId)) || slot;
+    const type = full.type || slot.type;
+    if (!type || parts[type]) return;
+    parts[type] = {
+      slotId: idOf(slot.slotId ?? full._id),
+      type,
+      groupNumber: full.groupNumber ?? null,
+      day: full.day || null,
+      startTime: full.startTime || null,
+      endTime: full.endTime || null,
+      room: full.room || null
+    };
+  });
+  return parts;
+}
 
 function slotLabels(entry) {
   const offeringSlots = Array.isArray(entry.offering?.slots) ? entry.offering.slots : [];
@@ -30,7 +58,8 @@ function toCourse(entry) {
     hours: Number.isFinite(course.creditHours) ? course.creditHours : null,
     type: course.courseType || (isHumanities(course) ? 'Huma' : null), // "Huma" = humanities (req 60)
     mandatory: entry.isMandatory === true,
-    slots: slotLabels(entry)
+    slots: slotLabels(entry),
+    parts: slotParts(entry)
   };
 }
 
@@ -45,6 +74,9 @@ export function normalizeDraft(data) {
     termId: idOf(term),
     term: term && typeof term === 'object' && term.season ? { season: term.season, year: term.year } : null,
     updatedAt: schedule.updatedAt || null,
+    version: Number.isFinite(schedule.version) ? schedule.version : Number.isFinite(data?.version) ? data.version : null,
+    readyForReviewAt: schedule.readyForReviewAt || data?.readyForReviewAt || null,
+    processedAt: schedule.processedAt || data?.processedAt || null,
     courses,
     hours: courses.reduce((sum, course) => sum + (course.hours || 0), 0),
     // req 60: { included, season } of the bachelor project on this draft

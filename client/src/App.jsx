@@ -34,6 +34,7 @@ import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
 import SwapGroupsPage from './pages/student/SwapGroupsPage.jsx';
+import NewSwapRequestPage from './pages/student/NewSwapRequestPage.jsx';
 import MySwapRequestsPage from './pages/student/MySwapRequestsPage.jsx';
 import RequestsToAcceptPage from './pages/student/RequestsToAcceptPage.jsx';
 import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
@@ -52,7 +53,7 @@ import RemovalRequestPage from './pages/coordinator/RemovalRequestPage.jsx';
 import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
 import SlotChangeInboxPage from './pages/coordinator/SlotChangeInboxPage.jsx';
 import AdvisorSlotChangesPage from './pages/advisor/AdvisorSlotChangesPage.jsx';
-import SlotChangeComparePage from './pages/requests/SlotChangeComparePage.jsx';
+import SlotChangeRequestPage from './pages/requests/SlotChangeRequestPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
 import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
@@ -66,6 +67,10 @@ import GraduationPage from './pages/advising/GraduationPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
+
+function CompareRedirect() {
+  return <Navigate to=".." relative="path" replace />;
+}
 
 function HomeRedirect() {
   const { user, status } = useAuth();
@@ -524,6 +529,14 @@ export default function App() {
       />
       {/* req 38: a normal student's own whole-schedule swap requests and their statuses */}
       <Route
+        path="/student/swap/new"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <NewSwapRequestPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/student/swap/requests"
         element={
           <RequireRole roles={['normalStudent']}>
@@ -705,12 +718,12 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 47: compare a Pending slot-change request's current slot with the alternatives, seats and clashes */}
+      <Route path="/coordinator/inbox/slot-changes/:id/compare" element={<CompareRedirect />} />
       <Route
-        path="/coordinator/inbox/slot-changes/:id/compare"
+        path="/coordinator/inbox/slot-changes/:id"
         element={
           <RequireRole roles={['coordinator']}>
-            <SlotChangeComparePage />
+            <SlotChangeRequestPage />
           </RequireRole>
         }
       />
@@ -739,12 +752,12 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 47: compare a Pending slot-change request's current slot with the alternatives, seats and clashes */}
+      <Route path="/advisor/plans/slot-changes/:id/compare" element={<CompareRedirect />} />
       <Route
-        path="/advisor/plans/slot-changes/:id/compare"
+        path="/advisor/plans/slot-changes/:id"
         element={
           <RequireRole roles={['advisor']}>
-            <SlotChangeComparePage />
+            <SlotChangeRequestPage />
           </RequireRole>
         }
       />
