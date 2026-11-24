@@ -19,6 +19,12 @@ const GraduationPlan = require("../models/GraduationPlan");
 const ExitExamService = require("../services/ExitExamService");
 const GraduationPlanService = require("../services/GraduationPlanService");
 const NotificationService = require("../services/NotificationService");
+const Review = require("../services/RequestReviewService");
+const PlanView = require("../services/GraduationPlanViewService");
+
+const ADVISOR_STATUSES = ["Draft", "Submitted", "Accepted"];
+const COORDINATOR_STATUSES = ["Submitted", "Accepted"]; // a private draft is never shown to a Coordinator (req 106, 110, 111)
+const DECISIONS = ["Accepted", "Rejected"];
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -176,21 +182,137 @@ async function submitPlan(req, res) {
 }
 
 // GET /api/graduationPlans — req 110,111,112 — Advisor sees own; Coordinator sees all submitted; drafts stay private to their creator.
+// The privacy rule is GraduationPlanService.visibleTo, built from the session, never from the request:
+//   Advisor      the plans they created, with their statuses (a draft, including one a Coordinator sent back, is theirs)
+//   Coordinator  every Submitted or Accepted plan; a private draft is never returned, not even through a filter
+// Query (all optional, combined with AND):
+//   status                       Advisor: Draft | Submitted | Accepted · Coordinator: Submitted | Accepted (req 111)
+//   advisor                      the creating Advisor's user id, Coordinator only (req 111)
+//   submittedFrom, submittedTo   YYYY-MM-DD, Cairo calendar days, both inclusive, on the submission date (req 111)
+//   search                       student ID or name; for the Coordinator also the Advisor's name or GUC email (req 112)
+// Answers { plans, total, filtered }: total counts every plan the caller may see, filtered the ones that match.
 async function listPlans(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const isCoordinator = req.user.role === "Coordinator";
+  if (isCoordinator && Review.readText(req.query, "status") === "Draft") {
+    fail(400, "Private drafts are visible only to the Advisor who created them");
+  }
+  const status = Review.readChoice(req.query, "status", isCoordinator ? COORDINATOR_STATUSES : ADVISOR_STATUSES);
+  const advisor = Review.readObjectId(req.query, "advisor");
+  if (advisor && !isCoordinator) fail(400, "Only a Coordinator can filter by Advisor");
+  const submitted = Review.submittedRange(req.query);
+  const search = Review.readText(req.query, "search");
+
+  const scope = GraduationPlanService.visibleTo(req.user);
+  const conditions = [scope];
+  if (status) conditions.push({ status });
+  if (advisor) conditions.push({ createdBy: new mongoose.Types.ObjectId(advisor) });
+  if (submitted) conditions.push({ submittedAt: submitted });
+  if (search) {
+    const [studentIds, advisorIds] = await Promise.all([
+      Review.matchingUserIds(search, ["AdvisingStudent"], ["studentId", "fullName"]),
+      isCoordinator ? Review.matchingUserIds(search, ["Advisor"], ["fullName", "gucEmail"]) : [],
+    ]);
+    conditions.push({ $or: [{ student: { $in: studentIds } }, { createdBy: { $in: advisorIds } }] });
+  }
+
+  const [plans, total] = await Promise.all([
+    PlanView.populatePlan(GraduationPlan.find({ $and: conditions }))
+      .sort({ submittedAt: -1, updatedAt: -1, _id: -1 })
+      .lean(),
+    GraduationPlan.countDocuments(scope),
+  ]);
+  const rows = plans.map(PlanView.planRow);
+  res.json({ success: true, data: { plans: rows, total, filtered: rows.length }, error: null });
+}
+
+// Why a submitted plan cannot be accepted right now, as sentences ([] = it can be). The plan is checked again,
+// strictly, against TODAY's data with the same rules as submission (req 107): the next Winter, Spring and Summer
+// terms may have moved on, a course may have been passed, an exit exam may have changed. Accepting confirms the
+// student can finish within one year (req 113), and the plan terms are the next Winter, Spring and Summer only.
+async function acceptanceProblems(plan) {
+  if (!plan.student || plan.student.role !== "AdvisingStudent") return ["The plan's student is no longer an advising student."];
+  let ctx;
+  try {
+    // The same student read submitPlan uses, so the rules see the same fields (probation, major, semester).
+    const student = await ExitExamService.findAdvisingStudent(String(plan.student._id));
+    ctx = await GraduationPlanService.loadContext(student);
+  } catch (error) {
+    if (error.statusCode) return [error.message];
+    throw error;
+  }
+  if (ctx.terms.length === 0) return ["No upcoming Winter, Spring or Summer term exists, so the plan cannot be checked."];
+  const assignments = (plan.courseAssignments || [])
+    .filter((a) => a.course && a.academicTerm)
+    .map((a) => ({ course: String(a.course._id), academicTerm: String(a.academicTerm._id) }));
+  const missing = (plan.courseAssignments || []).length - assignments.length;
+  const problems = GraduationPlanService.checkPlan(ctx, assignments, plan.exitExamCourse ? String(plan.exitExamCourse._id) : undefined);
+  if (missing > 0) problems.unshift("The plan lists a course or term that no longer exists.");
+  return problems;
+}
+
+// The plan in req.params.id, when the signed-in user may see it (visibleTo); anything else is 404, so a private
+// draft looks like it does not exist.
+async function findVisiblePlan(req) {
+  if (!isId(req.params.id)) fail(400, "A valid plan id is required");
+  const plan = await PlanView.populatePlan(
+    GraduationPlan.findOne({ $and: [{ _id: req.params.id }, GraduationPlanService.visibleTo(req.user)] })
+  ).lean();
+  if (!plan) fail(404, "Graduation plan not found");
+  return plan;
+}
+
+// GET /api/graduationPlans/:id — req 110, 113 — One plan with its courses grouped by term, the Advisor, and the
+// Coordinator's answer. Advisor: only plans they created; Coordinator: only Submitted or Accepted plans.
+// For a Submitted plan it adds acceptanceProblems: what would stop the Coordinator from accepting it (req 113).
+async function getPlan(req, res) {
+  const plan = await findVisiblePlan(req);
+  const data = PlanView.describePlan(plan);
+  data.acceptanceProblems = plan.status === "Submitted" ? await acceptanceProblems(plan) : [];
+  res.json({ success: true, data, error: null });
 }
 
 // POST /api/graduationPlans/:id/decide — req 113 — Accept, or reject — rejection resets status straight back to Draft, no persisted Rejected state.
+// Body: { decision: "Accepted" | "Rejected", responseNote } (the note is required). Only a Submitted plan, only once:
+// the update is atomic, so a second Coordinator gets 409 with the status that stands.
+//   Accepted: confirms the student can complete the remaining requirements within one year. Refused (409) while
+//             acceptanceProblems() finds a reason, so an outdated plan is never accepted. The student can now see it (req 114).
+//   Rejected: the plan goes back to its creating Advisor as a private Draft (submittedAt cleared, note kept) that can
+//             be corrected (req 104) and resubmitted (req 107). The Coordinator and the student no longer see it.
+// The student is notified of the decision (req 117).
 async function decidePlan(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { decision, responseNote } = Review.readDecision(req.body, DECISIONS);
+  if (!isId(req.params.id)) fail(400, "A valid plan id is required");
+
+  if (decision === "Accepted") {
+    const plan = await PlanView.populatePlan(GraduationPlan.findOne({ _id: req.params.id, status: "Submitted" })).lean();
+    if (plan) {
+      const problems = await acceptanceProblems(plan);
+      if (problems.length) fail(409, `This plan cannot be accepted. ${problems.join(" ")}`);
+    }
+  }
+
+  const answer = { responseNote, respondedBy: req.user._id, respondedAt: new Date() };
+  const update =
+    decision === "Accepted"
+      ? { $set: { status: "Accepted", ...answer } }
+      : { $set: { status: "Draft", ...answer }, $unset: { submittedAt: 1 } };
+  // A Draft is private to its Advisor, so a Coordinator must not learn one exists: 404, never "already decided".
+  const existing = await GraduationPlan.findById(req.params.id).select("status").lean();
+  if (!existing || existing.status === "Draft") fail(404, "Graduation plan not found");
+  const decided = await Review.decideOnce(GraduationPlan, req.params.id, "Submitted", update, "Graduation plan");
+
+  const plan = await PlanView.populatePlan(GraduationPlan.findById(decided._id)).lean();
+  if (plan.student?._id) await NotificationService.notifyGraduationPlanDecision(plan.student._id, decision === "Accepted"); // req 117
+  res.json({ success: true, data: PlanView.describePlan(plan), error: null });
 }
 
 // GET /api/graduationPlans/mine — req 114 — Student's own accepted plan.
+// Only an Accepted plan is ever shown to the student (visibleTo); data is null until a Coordinator accepts one.
 async function getMyAcceptedPlan(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const plan = await PlanView.populatePlan(
+    GraduationPlan.findOne(GraduationPlanService.visibleTo(req.user)).sort({ respondedAt: -1, _id: -1 })
+  ).lean();
+  res.json({ success: true, data: plan ? PlanView.describePlan(plan) : null, error: null });
 }
 
 module.exports = {
@@ -200,6 +322,7 @@ module.exports = {
   deletePlan,
   submitPlan,
   listPlans,
+  getPlan,
   decidePlan,
   getMyAcceptedPlan,
 };
