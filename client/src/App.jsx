@@ -57,6 +57,13 @@ import SlotChangeRequestPage from './pages/requests/SlotChangeRequestPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
 import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
+import ExitExamInboxPage from './pages/coordinator/ExitExamInboxPage.jsx';
+import ExitExamRequestPage from './pages/coordinator/ExitExamRequestPage.jsx';
+import PlansInboxPage from './pages/coordinator/PlansInboxPage.jsx';
+import PendingWorkPage from './pages/coordinator/PendingWorkPage.jsx';
+import AdvisorPlansPage from './pages/advisor/AdvisorPlansPage.jsx';
+import GraduationPlanReviewPage from './pages/plans/GraduationPlanReviewPage.jsx';
+import GraduationPage from './pages/advising/GraduationPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
@@ -768,6 +775,75 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <ExtraHoursRequestPage />
+          </RequireRole>
+        }
+      />
+      {/* req 122: the Coordinator's pending-work dashboard (sidebar "Pending work", the Coordinator's home) */}
+      <Route
+        path="/coordinator/pending"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <PendingWorkPage />
+          </RequireRole>
+        }
+      />
+      {/* req 109: exit-exam requests (Requests inbox, Exit exams tab) and one request, where it is approved or rejected */}
+      <Route
+        path="/coordinator/inbox/exit-exams"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExitExamInboxPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/inbox/exit-exams/:requestId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExitExamRequestPage />
+          </RequireRole>
+        }
+      />
+      {/* req 110-112: submitted graduation plans (Requests inbox, Graduation plans tab). req 113: accept or reject one. */}
+      <Route
+        path="/coordinator/inbox/plans"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <PlansInboxPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/inbox/plans/:planId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <GraduationPlanReviewPage />
+          </RequireRole>
+        }
+      />
+      {/* req 110: the graduation plans I made (Plans & requests, Graduation plans tab) and one of them, read-only */}
+      <Route
+        path="/advisor/plans/graduation"
+        element={
+          <RequireRole roles={['advisor']}>
+            <AdvisorPlansPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/plans/graduation/:planId"
+        element={
+          <RequireRole roles={['advisor']}>
+            <GraduationPlanReviewPage />
+          </RequireRole>
+        }
+      />
+      {/* req 114-115: my accepted graduation plan and my exit-exam requests (under Academic history) */}
+      <Route
+        path="/advising/history/graduation"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <GraduationPage />
           </RequireRole>
         }
       />

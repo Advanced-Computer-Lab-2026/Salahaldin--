@@ -20,6 +20,9 @@ const STATUS_CHIP = {
   Pending: 'amber',
   Approved: 'green',
   Rejected: 'red',
+  // Graduation plans (req 110): a submitted plan waits on the Coordinator; an accepted one is done.
+  Submitted: 'amber',
+  Accepted: 'green',
   Paid: 'green',
   Failed: 'red',
   Refunded: 'blue',
