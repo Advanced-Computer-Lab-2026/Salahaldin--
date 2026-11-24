@@ -256,10 +256,17 @@ export default function AcademicHistoryPage() {
         actions={
           isStudent &&
           studentId && (
-            <Link className="btn" to={viewer.transcriptTo(studentId)}>
-              <i className="ic ic-file" aria-hidden="true" />
-              Transcript
-            </Link>
+            <>
+              {/* req 114-115: my accepted graduation plan and my exit-exam requests */}
+              <Link className="btn" to="/advising/history/graduation">
+                <i className="ic ic-grad" aria-hidden="true" />
+                Graduation plan
+              </Link>
+              <Link className="btn" to={viewer.transcriptTo(studentId)}>
+                <i className="ic ic-file" aria-hidden="true" />
+                Transcript
+              </Link>
+            </>
           )
         }
       />
