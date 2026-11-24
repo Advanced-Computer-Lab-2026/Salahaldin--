@@ -13,6 +13,7 @@ const AcademicRecordsService = require("./AcademicRecordsService");
 const CapacityService = require("./CapacityService");
 const CreditHoursService = require("./CreditHoursService");
 const WorkflowStatusService = require("./WorkflowStatusService");
+const FinancialReversalAlertService = require("./FinancialReversalAlertService");
 const { DAYS } = require("./OfferingSlotsService");
 
 function fail(statusCode, message) {
@@ -264,6 +265,7 @@ async function selectMandatoryCourses({ user, studentId, academicTermId, courseI
   if (!capacity.ok) fail(409, "A slot's capacity changed; reload the draft and try again");
 
   // Req 63 says mandatory courses come before the other selected courses.
+  const before = schedule.courses.map((entry) => String(entry.course));
   schedule.courses = [...selected, ...nonMandatory];
   try {
     await schedule.save();
@@ -271,6 +273,9 @@ async function selectMandatoryCourses({ user, studentId, academicTermId, courseI
     await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
     throw error;
   }
+  // req 120: a mandatory course left out of the new selection may be one the student paid extra hours for.
+  const kept = new Set(schedule.courses.map((entry) => String(entry.course)));
+  await FinancialReversalAlertService.afterCoursesRemoved({ studentId: student._id, scheduleIds: [schedule._id], courseIds: before.filter((id) => !kept.has(id)) });
   return schedule;
 }
 
@@ -583,6 +588,8 @@ async function removeNonMandatoryCourse({ user, studentId, academicTermId, cours
     await CapacityService.applySeatChanges(changes.map((change) => ({ ...change, delta: -change.delta })));
     throw error;
   }
+  // req 120: a course the student paid extra hours for left the draft, so a Coordinator must reverse the charge.
+  await FinancialReversalAlertService.afterCoursesRemoved({ studentId: student._id, scheduleIds: [schedule._id], courseIds: [entry.course] });
   return schedule;
 }
 

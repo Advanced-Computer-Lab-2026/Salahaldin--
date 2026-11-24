@@ -219,8 +219,14 @@ function notifyExtraHoursActionRequired(studentName) {
   return notifyCoordinators(TYPES.EXTRA_HOURS_ACTION_REQUIRED, `An extra-hours request for ${studentName} needs your decision.`);
 }
 
-function notifyFinancialReversalActionRequired(studentName) {
-  return notifyCoordinators(TYPES.FINANCIAL_REVERSAL_ACTION_REQUIRED, `A financial reversal for ${studentName} needs your action.`);
+// FinancialReversalAlertService calls it when a course of a paid or deferred extra-hours request leaves the
+// student's draft, so the Coordinator can refund or cancel the charge (req 102).
+// e.g. "A financial reversal for Hassan Wael needs your action: PHYSP 301 left their draft schedule, but its extra
+// hours are still paid (EGP 1000)."
+function notifyFinancialReversalActionRequired(studentName, { courseCodes = [], settlementStatus, amount } = {}) {
+  const what = courseCodes.length ? `: ${courseCodes.join(", ")} left their draft schedule, but ${courseCodes.length === 1 ? "its" : "their"} extra hours are still ${settlementStatus === "Paid" ? "paid" : "deferred to the next installment"}` : "";
+  const money = Number.isFinite(amount) ? ` (EGP ${amount})` : "";
+  return notifyCoordinators(TYPES.FINANCIAL_REVERSAL_ACTION_REQUIRED, `A financial reversal for ${studentName} needs your action${what}${what ? money : ""}.`);
 }
 
 // --- Req 121: Advisors and Coordinators ---
