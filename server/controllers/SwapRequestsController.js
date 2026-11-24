@@ -162,9 +162,47 @@ async function createSwapRequest(req, res) {
 }
 
 // GET /api/swapRequests/mine — req 38 — My submitted/completed requests.
+// Optional query: ?status=Open|Completed|Withdrawn|Expired (default: all).
+// Every term: the whole-schedule swap requests the logged-in Normal Student submitted (role "requester") and the ones
+// they completed for another student (role "completer", req 37), with their group details and status. First, any of
+// the student's Open requests whose swap deadline has passed is marked Expired, so the statuses are up to date.
+// The other student is never named (as in req 36). Newest first: by submission, or for a request they completed, by
+// when they completed it.
+// Each request: the req 35 view (id, status, academicTerm { id, label }, groupNumberAtSubmission, courseCodeSet,
+// desiredGroupNumbers, completedGroupNumber, submittedAt, updatedAt, completedAt) plus
+//   role: "requester" | "completer",
+//   myGroup: { before, after }: the student's group before the swap, and the group they moved into (null unless
+//            Completed). The requester leaves groupNumberAtSubmission for completedGroupNumber; the completer the
+//            other way round.
+// 200 -> { requests, total, counts: { Open, Completed, Withdrawn, Expired } }   (counts ignore ?status)
+// 400 -> unknown status.
+const SWAP_STATUSES = ["Open", "Completed", "Withdrawn", "Expired"];
 async function getMyRequests(req, res) {
-  // TODO: implement — see comment above
-  res.status(501).json({ success: false, data: null, error: "Not implemented" });
+  const { status } = req.query;
+  if (status !== undefined && !SWAP_STATUSES.includes(status)) throw httpError(400, `status must be one of ${SWAP_STATUSES.join(", ")}`);
+
+  await SwapRequestService.expireOverdue({ requester: req.user._id });
+
+  const me = String(req.user._id);
+  const all = await SwapRequest.find({ $or: [{ requester: req.user._id }, { completedWith: req.user._id }] }).lean();
+  const terms = await AcademicTerm.find({ _id: { $in: [...new Set(all.map((r) => String(r.academicTerm)))] } }).lean();
+  const termOf = new Map(terms.map((t) => [String(t._id), t]));
+
+  const rows = all.map((request) => {
+    const role = String(request.requester) === me ? "requester" : "completer";
+    const view = SwapRequestService.requestView(request, termOf.get(String(request.academicTerm)));
+    const completed = request.status === "Completed";
+    const [mineBefore, mineAfter] = role === "requester"
+      ? [view.groupNumberAtSubmission, view.completedGroupNumber]
+      : [view.completedGroupNumber, view.groupNumberAtSubmission];
+    return { ...view, role, myGroup: { before: mineBefore, after: completed ? mineAfter : null } };
+  });
+  const dateOf = (r) => new Date(r.role === "completer" ? r.completedAt : r.submittedAt).getTime() || 0;
+  rows.sort((a, b) => dateOf(b) - dateOf(a) || String(b.id).localeCompare(String(a.id)));
+
+  const counts = Object.fromEntries(SWAP_STATUSES.map((s) => [s, rows.filter((r) => r.status === s).length]));
+  const requests = status ? rows.filter((r) => r.status === status) : rows;
+  res.json({ success: true, data: { requests, total: requests.length, counts }, error: null });
 }
 
 // GET /api/swapRequests/open — req 36 — Open requests I'm eligible to complete (identity hidden).
@@ -365,7 +403,7 @@ async function completeInTransaction(user, id, session) {
   );
   const completed = await SwapRequest.findOneAndUpdate(
     { _id: request._id, status: "Open" },
-    { $set: { status: "Completed", completedWith: user._id, completedGroupNumber: mine.groupNumber } },
+    { $set: { status: "Completed", completedWith: user._id, completedGroupNumber: mine.groupNumber, completedAt: new Date() } },
     { session, returnDocument: "after" }
   );
   if (!completed) throw httpError(409, "This swap request was just completed or withdrawn.");

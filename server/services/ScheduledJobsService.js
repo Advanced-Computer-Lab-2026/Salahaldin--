@@ -8,12 +8,14 @@
 
 const { sendDeadlineReminders } = require("./DeadlineReminderService");
 const { sendProbationWarnings } = require("./ProbationWarningService");
+const { expireOverdue } = require("./SwapRequestService");
 
 const RUN_EVERY_MS = 60 * 60 * 1000;
 
 const JOBS = [
   { name: "deadline reminders", run: sendDeadlineReminders }, // req 121
   { name: "probation warnings", run: sendProbationWarnings }, // req 118
+  { name: "swap request expiry", run: () => expireOverdue() }, // req 38: Open swap requests past their deadline -> Expired
 ];
 
 // A failed job is logged and tried again on the next run, and never stops the server or the other jobs.
