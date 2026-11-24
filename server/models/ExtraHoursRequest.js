@@ -56,6 +56,11 @@ const extraHoursRequestSchema = new Schema(
     // withdrawal puts the schedule back to it. Without it the schedule goes back to Ready for Student Review
     // if it had been marked ready, else Draft.
     scheduleStatusBefore: String,
+    // added — req 95: append-only status history (what happened, who, when, the statuses after it); requests made
+    // before it existed have no invented history.
+    events: [{ _id: false, action: String, actor: { type: Schema.Types.ObjectId, ref: "User" },
+      at: { type: Date, default: Date.now }, coordinatorDecision: String, settlementStatus: String,
+      settlementOption: String, note: String }],
   },
   { timestamps: true }
 );
