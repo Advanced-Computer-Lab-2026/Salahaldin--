@@ -127,7 +127,7 @@ async function listAllHistory(req, res) {
 // an advising student (only advising students have an advising schedule to process or reopen).
 async function findAdvisingStudent(studentId) {
   if (typeof studentId !== "string" || !mongoose.isObjectIdOrHexString(studentId)) fail(400, "A valid student id is required");
-  const student = await User.findById(studentId).select("role fullName studentId").lean();
+  const student = await User.findById(studentId).select("role fullName studentId assignedAdvisor").lean();
   if (!student || student.role !== "AdvisingStudent") fail(404, "Advising student not found");
   return student;
 }
@@ -160,11 +160,16 @@ async function exportHistory(req, res) {
 // 404 when the id is not an advising student (only advising students have an advising schedule to process or reopen).
 // req 124, 125: the same action / from / to / search as the global list apply to this student's entries (on this page the
 // search is mostly for finding what one staff member did).
+// Coordinators and Administrators read any student's; an Advisor only their own assigned students' (e.g. to show who
+// processed a schedule), 403 otherwise. The global list and the export stay Coordinator/Administrator only.
 async function listHistoryForStudent(req, res) {
   const { studentId } = req.params;
   if (!mongoose.isObjectIdOrHexString(studentId)) fail(400, "A valid student id is required");
   const filter = await buildHistoryFilter(req.query);
   const student = await findAdvisingStudent(studentId);
+  if (req.user.role === "Advisor" && String(student.assignedAdvisor) !== String(req.user._id)) {
+    fail(403, "An Advisor may only read the history of their own advising students");
+  }
   const entries = await readEntries({ ...filter, student: student._id });
   res.json({ success: true, data: entries, error: null });
 }

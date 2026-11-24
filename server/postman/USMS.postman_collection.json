@@ -44826,8 +44826,8 @@
                     "exec": [
                       "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
                       "pm.test('Success envelope',()=>{const b=pm.response.json();pm.expect(b.success).to.eql(true);pm.expect(b.error).to.eql(null);});",
-                      "const n = pm.response.json().data.find((x) => x.type === 'DeferredCharge' && !x.isRead && x.message.includes('removed from'));",
-                      "pm.test('A DeferredCharge notification saying it was removed', () => pm.expect(n).to.be.an('object'));",
+                      "const n = pm.response.json().data.find((x) => x.type === 'DeferredChargeCancelled' && !x.isRead && x.message.includes('removed from'));",
+                      "pm.test('A DeferredChargeCancelled notification saying it was removed', () => pm.expect(n).to.be.an('object'));",
                       "pm.test('Names the installment once', () => { pm.expect(n.message).to.include('Spring 2027 installment'); pm.expect(n.message).to.not.include('installment installment'); });"
                     ]
                   }
