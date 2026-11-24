@@ -512,6 +512,20 @@ export default function GraduationPlanPage() {
             </div>
           )}
 
+          {/* req 113: a plan the Coordinator rejected comes back as this draft, with their note. */}
+          {draft && !readOnly && draft.respondedAt && draft.responseNote && (
+            <div className="alert warn" role="status">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">Sent back by the Coordinator</b>
+                <span>
+                  Rejected on {formatDateTime(draft.respondedAt)}. Correct the plan and submit it again. Their note:
+                </span>
+                <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{draft.responseNote}</span>
+              </div>
+            </div>
+          )}
+
           {load.dropped > 0 && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
