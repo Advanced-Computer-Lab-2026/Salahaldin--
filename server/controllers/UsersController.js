@@ -477,6 +477,7 @@ async function addAdvisor(req, res) {
 }
 
 // DELETE /api/users/advisors/:id — req 12 — Remove an advisor; keep their past actions in history.
+// Their advising students are left with no advisor (history kept). 200 -> { advisor, unassignedStudents }.
 async function removeAdvisor(req, res) {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid advisor id");
@@ -493,6 +494,14 @@ async function removeAdvisor(req, res) {
   // assignment/schedule/request/history records remain in the database.
   advisor.inAdvisingSystem = false;
   await advisor.save();
+  // PM decision: the advisor's students now show no advisor (assignedAdvisor null) until a Coordinator assigns a new
+  // one (req 14). Their advisorHistory keeps the entry, closed with unassignedAt = now, as a reassignment does.
+  const now = new Date();
+  const unassigned = await User.updateMany(
+    { role: "AdvisingStudent", assignedAdvisor: advisor._id },
+    { $set: { assignedAdvisor: null, "advisorHistory.$[open].unassignedAt": now } },
+    { arrayFilters: [{ "open.advisor": advisor._id, "open.unassignedAt": null }] }
+  );
   await EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName); // req 13
 
   res.json({
@@ -504,6 +513,7 @@ async function removeAdvisor(req, res) {
         gucEmail: advisor.gucEmail,
         inAdvisingSystem: false,
       },
+      unassignedStudents: unassigned.modifiedCount, // how many students now have no advisor
     },
     error: null,
   });

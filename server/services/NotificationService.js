@@ -34,6 +34,7 @@ const TYPES = Object.freeze({
   PAYMENT_RECEIVED: "PaymentReceived",
   PAYMENT_FAILED: "PaymentFailed",
   DEFERRED_CHARGE: "DeferredCharge",
+  DEFERRED_CHARGE_CANCELLED: "DeferredChargeCancelled", // req 102: an unpaid deferred charge was taken off the installment
   REFUND: "Refund",
   GRADUATION_PLAN_DECISION: "GraduationPlanDecision",
   EXIT_EXAM_DECISION: "ExitExamDecision",
@@ -154,9 +155,10 @@ function notifyDeferredCharge(student, amount, installmentLabel) {
   return notify(student, TYPES.DEFERRED_CHARGE, `EGP ${amount} was added to ${installmentText(installmentLabel)}.`);
 }
 
-// Req 102: an unpaid deferred charge was cancelled, so it no longer goes on the installment (nothing to refund).
+// Req 102: an unpaid deferred charge was cancelled, so it no longer goes on the installment (nothing to refund). Its own
+// type, so the Alerts page can tell it from a new charge without reading the message.
 function notifyDeferredChargeCancelled(student, amount, installmentLabel) {
-  return notify(student, TYPES.DEFERRED_CHARGE, `EGP ${amount} was removed from ${installmentText(installmentLabel)}.`);
+  return notify(student, TYPES.DEFERRED_CHARGE_CANCELLED, `EGP ${amount} was removed from ${installmentText(installmentLabel)}.`);
 }
 
 function notifyRefund(student, amount) {
