@@ -1,0 +1,156 @@
+.modal.bsm-wide {
+  width: min(1060px, 100%);
+}
+
+.bsm-intro {
+  font-size: 20px;
+}
+
+.bsm-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+
+.bsm-sec.off {
+  background: var(--paper-3);
+}
+
+.bsm-sec.shut {
+  gap: 0;
+}
+
+.bsm-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bsm-h .fh {
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.bsm-miss {
+  color: var(--tomato) !important;
+}
+
+.bsm-info {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: var(--muted);
+}
+
+.bsm-info .ic {
+  display: none;
+}
+
+.bsm-rm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 3px solid var(--tomato);
+  background: var(--paper-2);
+  font-size: 20px;
+}
+
+.bsm-rm span {
+  flex: 1 1 300px;
+}
+
+.bsm-list {
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--ink);
+}
+
+.bsm-row {
+  display: grid;
+  grid-template-columns: 22px 110px 190px 90px 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.35);
+  background: var(--paper-3);
+  font: 400 20px/1.1 var(--tx);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bsm-row:last-child {
+  border-bottom: 0;
+}
+
+.bsm-row:hover {
+  background: var(--paper-2);
+}
+
+.bsm-row b {
+  font: 400 10px/1 var(--px);
+  text-transform: uppercase;
+}
+
+.bsm-row[disabled] {
+  background: var(--paper);
+  cursor: not-allowed;
+}
+
+.bsm-row[disabled]:hover {
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.bsm-ses {
+  display: block;
+}
+
+.bsm-seat.full,
+.bsm-seat.low,
+.bsm-state.bad {
+  color: var(--tomato);
+}
+
+.bsm-state {
+  font-size: 18px;
+}
+
+.bsm-state.now {
+  color: var(--blue);
+}
+
+.bsm-go {
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bsm-go .mut,
+.bsm-foot {
+  font-size: 19px;
+}
+
+.bsm-foot {
+  margin-right: auto;
+}
+
+@media (max-width: 860px) {
+  .bsm-row {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+
+  .bsm-row > :nth-child(n + 3) {
+    grid-column: 2 / -1;
+  }
+}

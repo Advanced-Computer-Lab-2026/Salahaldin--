@@ -22,5 +22,10 @@ export const draftSchedulesApi = {
   // with { included, season?, academicTermId? } -> the draft in the same shape as GET /api/advisingSchedules/:studentId,
   // with schedule.bachelorProject = { included, season }. 400/409 when a rule is broken (not eligible, too many courses).
   setBachelorProject: (studentId, termId, body, options) =>
-    api.patch(`/advisingSchedules/${studentId}/bachelor-project`, { ...body, ...termBody(termId) }, options)
+    api.patch(`/advisingSchedules/${studentId}/bachelor-project`, { ...body, ...termBody(termId) }, options),
+  courseSlots: (studentId, termId, courseId, options) =>
+    api.get(`/advisingSchedules/${studentId}/courses/${encodeURIComponent(courseId)}/slots${termQuery(termId)}`, options),
+  slots: (studentId, termId, body, options) => api.patch(`/advisingSchedules/${studentId}/slots`, { ...body, ...termBody(termId) }, options),
+  process: (studentId, termId, options) => api.post(`/advisingSchedules/${studentId}/process`, termBody(termId), options),
+  reopen: (studentId, termId, reason, options) => api.post(`/advisingSchedules/${studentId}/reopen`, { reason, ...termBody(termId) }, options)
 };
