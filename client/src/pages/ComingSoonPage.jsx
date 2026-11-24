@@ -6,18 +6,9 @@ import Floppy from '../components/ui/Floppy.jsx';
 import { useAuth } from '../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../config/navigation.js';
 
-const PAGES = {
-  '/coordinator/pending': {
-    title: 'Pending work',
-    home: true,
-    what: 'Your pending work will collect the requests and schedules that are waiting for you. Until then, start from Schedule templates or People.',
-    links: [
-      { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
-      { label: 'People', to: '/coordinator/people', icon: 'user' }
-    ]
-  }
-  // /coordinator/history and /admin/history are real pages now (ActivityHistoryPage, req 123).
-};
+// Every sidebar page is built now: /coordinator/pending is PendingWorkPage (req 122), /coordinator/history and
+// /admin/history are ActivityHistoryPage (req 123). Add a path here for a page that is not built yet.
+const PAGES = {};
 
 export const COMING_SOON_PATHS = Object.keys(PAGES);
 

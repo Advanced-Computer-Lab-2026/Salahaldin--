@@ -1,0 +1,100 @@
+/* Pending-work dashboard (req 122). Tokens only. */
+.pending-state {
+  min-height: 300px;
+  justify-content: center;
+  align-items: center;
+}
+
+.pending-search {
+  flex: 1 1 300px;
+}
+
+.pending-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 16px;
+}
+
+.pending-filter-grid select {
+  width: 100%;
+  min-width: 0;
+}
+
+.pending-active {
+  gap: 8px;
+  align-items: center;
+}
+
+.pending-group-head {
+  gap: 10px;
+  border-bottom: 3px solid var(--ink);
+}
+
+.pending-counts {
+  gap: 8px;
+}
+
+.pending-count {
+  cursor: pointer;
+  min-height: 44px;
+  font-family: var(--tx);
+}
+
+.pending-count[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pending-email {
+  overflow-wrap: anywhere;
+}
+
+.pending-table {
+  border-width: 0;
+}
+
+.pending-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.tbl.pending-table .tr .chip {
+  white-space: nowrap;
+}
+
+.pending-status {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.6;
+}
+
+.pending-step {
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.pending-requests {
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.pending-request {
+  gap: 6px 8px;
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .pending-active .chip,
+  .tbl.pending-table .tr .chip {
+    white-space: normal;
+    text-align: left;
+    line-height: 1.6;
+  }
+}
+
+.tbl.pending-table .tr .chip.pending-status {
+  white-space: normal;
+}
