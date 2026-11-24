@@ -178,7 +178,14 @@ function buildView(student, schedule, kind) {
     isFinal: kind === "normal" ? true : schedule.status === "Processed",
     ...(kind === "normal"
       ? { groupNumber: schedule.groupNumber ?? null }
-      : { version: schedule.version ?? 0, bachelorProject: schedule.bachelorProject ?? { included: false } }),
+      : {
+          version: schedule.version ?? 0,
+          bachelorProject: schedule.bachelorProject ?? { included: false },
+          // req 80-82: when this version was marked Ready for Student Review and when it was processed (null until
+          // then; a reopen clears both), for "Ready since ..." and "Processed on ...".
+          readyForReviewAt: schedule.readyForReviewAt ?? null,
+          processedAt: schedule.processedAt ?? null,
+        }),
     courses,
     totalCreditHours,
     weekly,
