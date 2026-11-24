@@ -1,0 +1,162 @@
+.nextbox {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+  padding: 6px 10px;
+  font-size: 20px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.nextbox b.yt {
+  font-weight: 400;
+  background: var(--ink);
+  color: var(--amber);
+  padding: 1px 6px;
+  margin-right: 4px;
+}
+
+.emp3 {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 14px;
+  border: 3px dashed var(--ink);
+  padding: 14px;
+  font-size: 20px;
+}
+
+.mdl-f {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mdl-f .sp {
+  flex: 1;
+}
+
+@media (max-width: 860px) {
+  .tk1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tk1 .tk-x {
+    border: 0;
+    border-top: 3px dashed var(--ink);
+    border-bottom: 3px dashed var(--ink);
+    padding: 6px 12px;
+  }
+
+  .stub {
+    flex-direction: column;
+  }
+
+  .stub::before {
+    display: none;
+  }
+
+  .stub > span {
+    border-right: 0;
+    border-bottom: 2px dashed rgba(27, 26, 46, 0.35);
+  }
+
+  .stub > span.end {
+    margin-left: 0;
+  }
+
+  .stub .tx {
+    white-space: normal;
+  }
+
+  .slips,
+  .pcards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rcp .sig {
+    padding-right: 0;
+    padding-bottom: 70px;
+  }
+
+  .rcp .sig .nm2 {
+    white-space: normal;
+  }
+
+  .idc.sm .idc-f,
+  .split2 .idc.sm .idc-f {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pagehead.pagehead-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 24px;
+  align-items: center;
+}
+
+.pagehead-2 .ph-r1l {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pagehead-2 .ph-r1r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.pagehead-2 .ph-r2l {
+  min-width: 0;
+}
+
+.pagehead-2 .ph-r2l .mut {
+  font-size: 21px;
+  color: var(--ink);
+}
+
+.pagehead-2 .ph-r2r {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pagehead-2 .ph-r2r .nextbox {
+  max-width: 440px;
+}
+
+.pagehead-2 .ph-r2r .nextbox.why {
+  max-width: 520px;
+}
+
+@media (max-width: 860px) {
+  .pagehead.pagehead-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pagehead-2 .ph-r1r,
+  .pagehead-2 .ph-r2r {
+    justify-content: flex-start;
+  }
+
+  .pagehead-2 .ph-r2r .nextbox {
+    max-width: none;
+  }
+}
+
+.back {
+  overflow-y: auto;
+  align-items: flex-start;
+}
+
+.back > .modal {
+  margin-block: auto;
+}
