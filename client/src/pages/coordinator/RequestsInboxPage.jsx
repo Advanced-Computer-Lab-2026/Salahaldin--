@@ -33,7 +33,7 @@ export default function RequestsInboxPage() {
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX']}
       showBack={false}
-      navCounts={{ '/coordinator/inbox': counts.removals + counts.extraHours + counts.slotChanges }}
+      navCounts={{ '/coordinator/inbox': counts.removals + counts.extraHours + counts.slotChanges + counts.exitExams + counts.plans }}
       tip="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date. Open a row to see the whole request."
       keybar={[
         { label: 'ROLE', value: 'Coordinator' },
