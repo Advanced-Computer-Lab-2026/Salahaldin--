@@ -1688,6 +1688,22 @@
     {
       "key": "sw39UnknownId",
       "value": "0123456789abcdef01234567"
+    },
+    {
+      "key": "rv120StudentId",
+      "value": ""
+    },
+    {
+      "key": "rv120CourseId",
+      "value": ""
+    },
+    {
+      "key": "rv120SeenIds",
+      "value": ""
+    },
+    {
+      "key": "rv120AdvisorEmail",
+      "value": "tarek.adel.test@guc.edu.eg"
     }
   ],
   "item": [
@@ -44793,6 +44809,483 @@
                   }
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "Req 120 - financial reversal requires action",
+          "description": "Req 120: Coordinators are notified when a financial reversal requires action. No requirement lets anyone ask for one (req 102 is the Coordinator doing it), so it requires action when a course of an approved extra-hours request that is Paid or Deferred to Next Installment leaves the student's unprocessed draft other than through req 102: an Advisor or Coordinator removes a non-mandatory course (req 72), re-selects the mandatory courses without it (req 70), or a mandatory-course removal is approved (req 69). The student paid for (or owes) hours they no longer have. Every active Coordinator gets a FinancialReversalActionRequired notification naming the student, the course(s), paid or deferred, and the amount. Uses Malek Hosny's deferred CSEN 901 and puts the course back at the end, so it can run again without a reseed.",
+          "item": [
+            {
+              "name": "Login as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Reversal alerts so far",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const seen = pm.response.json().data.filter((n) => n.type === 'FinancialReversalActionRequired').map((n) => n._id || n.id);",
+                      "pm.collectionVariables.set('rv120SeenIds', JSON.stringify(seen));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "Remembered, so the next check only counts a new one."
+              }
+            },
+            {
+              "name": "Find Malek Hosny",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '50-11212');",
+                      "pm.test('Found 50-11212', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('rv120StudentId', s._id || s.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=50-11212",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "50-11212"
+                    }
+                  ]
+                },
+                "description": "Malek Hosny (seed): an approved extra-hours request for CSEN 901, deferred to the next installment; CSEN 901 is a non-mandatory course in his Draft."
+              }
+            },
+            {
+              "name": "Login as the student's advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{rv120AdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Tarek Adel (seed), Malek Hosny's advisor."
+              }
+            },
+            {
+              "name": "His draft holds CSEN 901",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const entry = pm.response.json().data.courses.find((x) => x.course.courseCode === 'CSEN 901');",
+                      "pm.test('CSEN 901 is in the draft (reseed if not)', () => pm.expect(entry).to.be.an('object'));",
+                      "pm.collectionVariables.set('rv120CourseId', entry.course._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rv120StudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rv120StudentId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Remove CSEN 901, which he deferred extra hours for (req 72)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('CSEN 901 left the draft', () => pm.expect(pm.response.json().data.courses.map((x) => x.course.courseCode)).to.not.include('CSEN 901'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"removeNonMandatory\",\n  \"courseId\": \"{{rv120CourseId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rv120StudentId}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rv120StudentId}}",
+                    "courses"
+                  ]
+                },
+                "description": "The student still owes EGP 3200 in the next installment for hours he no longer has, so a reversal now requires action."
+              }
+            },
+            {
+              "name": "Login as coordinator again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "The Coordinator is told a reversal needs action (req 120)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const seen = JSON.parse(pm.collectionVariables.get('rv120SeenIds') || '[]');",
+                      "const fresh = pm.response.json().data.filter((n) => n.type === 'FinancialReversalActionRequired' && !seen.includes(n._id || n.id));",
+                      "pm.test('One new financial-reversal alert', () => pm.expect(fresh).to.have.length(1));",
+                      "pm.test('It names the student, the course and why', () => { const m = fresh[0].message; pm.expect(m).to.include('Malek Hosny'); pm.expect(m).to.include('CSEN 901'); pm.expect(m).to.include('deferred to the next installment'); pm.expect(m).to.include('EGP 3200'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": "Type FinancialReversalActionRequired, sent to every active Coordinator. The Coordinator then refunds or cancels the charge with req 102."
+              }
+            },
+            {
+              "name": "Login as the advisor again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{rv120AdvisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Put CSEN 901 back (clean-up)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('CSEN 901 is back', () => pm.expect(pm.response.json().data.courses.map((x) => x.course.courseCode)).to.include('CSEN 901'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"addNonMandatory\",\n  \"courseId\": \"{{rv120CourseId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{rv120StudentId}}/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{rv120StudentId}}",
+                    "courses"
+                  ]
+                },
+                "description": "Restores the seed for the other folders (req 60 relies on it)."
+              }
+            },
+            {
+              "name": "Login as coordinator to check",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Adding a course back is not a reversal",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const seen = JSON.parse(pm.collectionVariables.get('rv120SeenIds') || '[]');",
+                      "pm.test('Still exactly one new alert', () => pm.expect(pm.response.json().data.filter((n) => n.type === 'FinancialReversalActionRequired' && !seen.includes(n._id || n.id))).to.have.length(1));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
             }
           ]
         }

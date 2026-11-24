@@ -25,6 +25,7 @@ const Review = require("../services/RequestReviewService");
 const AcademicRecordsService = require("../services/AcademicRecordsService");
 const CapacityService = require("../services/CapacityService");
 const NotificationService = require("../services/NotificationService");
+const FinancialReversalAlertService = require("../services/FinancialReversalAlertService");
 
 const REASON_MAX = 500;
 const DEFERRAL_HOURS = 157;
@@ -229,11 +230,13 @@ async function decideRequest(req, res) {
   let removedFrom = 0;
   let seatsReleased = 0;
   let decided;
+  let draftIds = [];
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
       removedFrom = 0;
       seatsReleased = 0;
+      draftIds = [];
       decided = await Review.decideOnce(
         MandatoryCourseRemovalRequest,
         req.params.id,
@@ -259,10 +262,15 @@ async function decideRequest(req, res) {
         }
         const result = await AdvisingStudentSchedule.updateMany(filter, { $pull: { courses: { course: decided.course } } }, { session });
         removedFrom = result.modifiedCount;
+        draftIds = schedules.map((schedule) => schedule._id);
       }
     });
   } finally {
     await session.endSession();
+  }
+  // req 120: if the student had paid (or deferred) extra hours for the removed course, a Coordinator must reverse it.
+  if (draftIds.length) {
+    await FinancialReversalAlertService.afterCoursesRemoved({ studentId: decided.student, scheduleIds: draftIds, courseIds: [decided.course] });
   }
 
   const request = await populateRequest(MandatoryCourseRemovalRequest.findById(decided._id)).lean();
