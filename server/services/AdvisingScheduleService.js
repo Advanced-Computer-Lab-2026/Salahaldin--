@@ -847,6 +847,14 @@ async function getCreditHoursSummary({ studentId, academicTermId }) {
   const student = await readStudent(studentId);
   const { term, schedule } = await readSelectedDraft(student, academicTermId);
   const summary = await creditHoursSummary(student, schedule);
+  // Which courses the active (paid or deferred) extra hours cover, and how many hours each: adding a course past the
+  // allowance needs coverage for that very course (addNonMandatoryCourse), so the builder can tell before it asks.
+  const coveredIds = [...summary.activeExtraByCourse.keys()];
+  const coveredCourses = await Course.find({ _id: { $in: coveredIds } }).select("courseCode").lean();
+  const codeOf = new Map(coveredCourses.map((course) => [String(course._id), course.courseCode]));
+  const activeExtraHours = coveredIds
+    .map((id) => ({ course: { _id: id, courseCode: codeOf.get(id) ?? null }, hours: summary.activeExtraByCourse.get(id) }))
+    .sort((a, b) => String(a.course.courseCode).localeCompare(String(b.course.courseCode)));
   return {
     student: {
       _id: student._id,
@@ -860,6 +868,7 @@ async function getCreditHoursSummary({ studentId, academicTermId }) {
     remainingCreditHours: summary.remainingCreditHours,
     maximumCreditHours: summary.maximumCreditHours,
     allowanceRule: summary.allowanceRule,
+    activeExtraHours, // [{ course: { _id, courseCode }, hours }], [] when there are none
   };
 }
 

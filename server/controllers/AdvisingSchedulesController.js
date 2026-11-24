@@ -157,6 +157,8 @@ async function listCourseSlots(req, res) {
 }
 
 // GET /api/advisingSchedules/:studentId/credit-hours — req 73 — Credit-hour totals for the selected editable draft.
+// Also activeExtraHours: [{ course: { _id, courseCode }, hours }] (or []): the courses the student's paid or deferred
+// extra hours cover. A course that takes the draft past the allowance can be added only if it is covered.
 async function getCreditHoursSummary(req, res) {
   const data = await AdvisingScheduleService.getCreditHoursSummary({
     studentId: req.params.studentId,
