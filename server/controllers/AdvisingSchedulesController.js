@@ -254,9 +254,12 @@ async function saveDraft(req, res) {
 }
 
 // GET /api/advisingSchedules/:studentId/validation-issues — req 79 — Computed on read — never stored (missing courses, clashes, capacity, credit-hour limits).
+// Optional query: ?academicTermId=<id>. Read-only, so it works in every status (Draft, Ready for Student Review, ...,
+// Processed): the Process page (req 81) shows what blocks processing before anyone presses Process. Only the editing
+// routes refuse a schedule that is not Draft or Reopened. 404 -> no schedule in that term.
 async function getValidationIssues(req, res) {
   const student = await AdvisingScheduleService.readStudent(req.params.studentId);
-  const { term, schedule } = await AdvisingScheduleService.readSelectedDraft(student, req.query.academicTermId);
+  const { term, schedule } = await AdvisingScheduleService.readScheduleToView(student, req.query.academicTermId);
   const validation = await ScheduleValidationService.validate({ student, term, schedule });
   res.status(200).json({
     success: true,
