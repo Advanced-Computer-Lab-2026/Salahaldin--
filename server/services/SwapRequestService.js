@@ -4,12 +4,16 @@
  * Shared rules for Normal Student whole-schedule swaps (req 34-39):
  *  - which other groups a student may swap with (req 34 lists them, req 35 checks a request against them);
  *  - the swap deadline;
- *  - a swap request as the API returns it.
- * Read-only: the controllers create and change requests.
+ *  - a swap request as the API returns it;
+ *  - expiring Open requests once their term's swap deadline has passed (req 38).
+ * Apart from expiring, the controllers create and change requests.
  */
 
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
+const SwapRequest = require("../models/SwapRequest");
+const AcademicTerm = require("../models/AcademicTerm");
+const NotificationService = require("./NotificationService");
 
 // The sorted, distinct course codes of a schedule or template whose courses[].course is populated.
 const courseCodeSet = (doc) => [...new Set((doc.courses || []).map((c) => c.course?.courseCode).filter(Boolean))].sort();
@@ -60,7 +64,8 @@ function swapDeadline(term) {
 
 const termLabel = (term) => (term ? `${term.season} ${term.year}` : null);
 
-// A swap request as the API returns it (req 35, and later 36-39).
+// A swap request as the API returns it (req 35, and later 36-39). Never who submitted or completed it.
+// completedAt: when the swap happened (req 37 stores it; an older Completed request falls back to its last change).
 function requestView(request, term) {
   return {
     id: request._id,
@@ -72,7 +77,40 @@ function requestView(request, term) {
     completedGroupNumber: request.completedGroupNumber ?? null,
     submittedAt: request.createdAt,
     updatedAt: request.updatedAt,
+    completedAt: request.status === "Completed" ? (request.completedAt ?? request.updatedAt ?? null) : null,
   };
 }
 
-module.exports = { courseCodeSet, sameCodes, eligibleTemplates, matchingStudents, swapDeadline, termLabel, requestView };
+/**
+ * req 38 (status Expired) and req 117 (SwapExpired): an Open request whose term's swap deadline has passed can no
+ * longer be completed (req 37 refuses it, req 36 stops listing it), so it becomes Expired. The requester's schedule
+ * shows "Swap Expired" (if it still showed "Swap Request Open") and the requester is notified once.
+ * `requester` limits it to one student (GET /mine runs it first, so the list is never out of date); without it, it
+ * covers everyone (ScheduledJobsService runs it every hour). Safe to run again: only a request still Open changes,
+ * so a request completed or withdrawn at the same moment is left alone. A term without a deadline never expires.
+ * Returns the requests it expired.
+ */
+async function expireOverdue({ requester } = {}) {
+  const open = await SwapRequest.find({ status: "Open", ...(requester ? { requester } : {}) })
+    .select("requester academicTerm")
+    .lean();
+  if (open.length === 0) return [];
+  const termIds = [...new Set(open.map((r) => String(r.academicTerm)))];
+  const terms = await AcademicTerm.find({ _id: { $in: termIds } }).select("normalSwapDeadline").lean();
+  const overdue = new Set(terms.filter((t) => swapDeadline(t).passed).map((t) => String(t._id)));
+
+  const expired = [];
+  for (const request of open.filter((r) => overdue.has(String(r.academicTerm)))) {
+    const done = await SwapRequest.findOneAndUpdate({ _id: request._id, status: "Open" }, { $set: { status: "Expired" } }, { returnDocument: "after" });
+    if (!done) continue; // completed or withdrawn meanwhile
+    await NormalStudentSchedule.updateOne(
+      { student: request.requester, academicTerm: request.academicTerm, status: "Swap Request Open" },
+      { $set: { status: "Swap Expired" } }
+    );
+    await NotificationService.notifySwapExpired(request.requester);
+    expired.push(done);
+  }
+  return expired;
+}
+
+module.exports = { courseCodeSet, sameCodes, eligibleTemplates, matchingStudents, swapDeadline, termLabel, requestView, expireOverdue };

@@ -22,6 +22,7 @@ const swapRequestSchema = new Schema(
     status: { type: String, enum: ["Open", "Completed", "Withdrawn", "Expired"], default: "Open" },
     completedWith: { type: Schema.Types.ObjectId, ref: "User" },
     completedGroupNumber: Number,
+    completedAt: Date, // added — req 37 sets it when the swap happens; req 38 shows it
   },
   { timestamps: true }
 );
