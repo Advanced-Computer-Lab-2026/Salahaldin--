@@ -46,7 +46,7 @@ export function LoadError({ error, onRetry, backTo, backLabel }) {
 
 export function DecisionResult({ item }) {
   if (!item.respondedAt) return null;
-  const tone = item.status === 'Approved' ? 'green' : '';
+  const tone = item.status === 'Approved' || item.status === 'Accepted' ? 'green' : '';
   return (
     <Window title="Coordinator decision" icon="check">
       <div className="col" style={{ gap: 14 }}>

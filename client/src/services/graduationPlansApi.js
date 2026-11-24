@@ -1,5 +1,15 @@
 import { api } from './api.js';
 
+// Builds ?a=1&b=2 from an object, skipping empty values.
+function toQuery(params = {}) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) search.set(key, String(value));
+  });
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
 /*
  * Graduation plans (req 103-114). Routes are in server/routes/GraduationPlansRoutes.js.
  *
@@ -24,13 +34,32 @@ import { api } from './api.js';
  *   the next Winter, Spring or Summer term, or the only unassigned failed course has an approved exit exam (400
  *   otherwise, naming the rules it breaks). The plan is then read-only (update/delete answer 409) and the
  *   Coordinator is notified. 409 when it is not a draft any more or the student already has a submitted plan.
- *   NOTE: draftFor only returns a Draft, so a submitted plan cannot be reopened yet (listing plans, req 110-112,
- *   is not built).
+ *   draftFor only returns a Draft; a submitted or accepted plan is opened read-only with detail() below.
+ *
+ * GET /api/graduationPlans?status=&advisor=&submittedFrom=&submittedTo=&search=   (req 110-112, Advisor, Coordinator)
+ *   -> { plans: [Row], total, filtered }. Advisor: own plans (drafts too). Coordinator: Submitted and Accepted only.
+ *   Row: { id, student, advisor, status, submittedAt, createdAt, updatedAt, responseNote, respondedBy, respondedAt,
+ *          returnedByCoordinator, courseCount, totalHours, terms: ["Spring 2027", ...], exitExamCourse }
+ *
+ * GET /api/graduationPlans/:id                            (req 110, 113)
+ *   -> Row + { byTerm: [{ academicTerm: { id, label, season, year }, courses: [Course], totalHours }],
+ *              acceptanceProblems: [string] (Submitted plans: what would stop an acceptance) }
+ *
+ * POST /api/graduationPlans/:id/decide                    (req 113, Coordinator)
+ *   body: { decision: "Accepted" | "Rejected", responseNote } -> the plan. Rejected sends it back to the Advisor as a
+ *   private Draft. 409 when it was already decided or cannot be accepted.
+ *
+ * GET /api/graduationPlans/mine                           (req 114, Advising Student)
+ *   -> my Accepted plan (same shape as detail), or null.
  */
 export const graduationPlansApi = {
   create: (body, options) => api.post('/graduationPlans', body, options),
   draftFor: (studentId, options) => api.get(`/graduationPlans/draft/${studentId}`, options),
   update: (id, body, options) => api.patch(`/graduationPlans/${id}`, body, options),
   remove: (id, options) => api.delete(`/graduationPlans/${id}`, options),
-  submit: (id, options) => api.post(`/graduationPlans/${id}/submit`, undefined, options)
+  submit: (id, options) => api.post(`/graduationPlans/${id}/submit`, undefined, options),
+  list: (params, options) => api.get(`/graduationPlans${toQuery(params)}`, options),
+  detail: (id, options) => api.get(`/graduationPlans/${encodeURIComponent(id)}`, options),
+  decide: (id, body, options) => api.post(`/graduationPlans/${encodeURIComponent(id)}/decide`, body, options),
+  mine: (options) => api.get('/graduationPlans/mine', options)
 };
