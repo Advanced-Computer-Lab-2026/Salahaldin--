@@ -96,7 +96,7 @@ async function createDraft(req, res) {
     schedule = await AdvisingStudentSchedule.findOneAndUpdate(
       { _id: schedule._id, status: "Not Started" },
       { $set: { status: "Draft" } },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     ).lean();
     if (!schedule) fail(409, "The schedule changed while the draft was being opened; retry the request");
   } else if (!["Draft", "Reopened"].includes(schedule.status)) {
@@ -292,7 +292,7 @@ async function markReadyForReview(req, res) {
   const updated = await AdvisingStudentSchedule.findOneAndUpdate(
     { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
     { $set: { status: "Ready for Student Review", readyForReviewAt: readyAt } },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
   if (!updated) fail(409, "The draft changed during validation; reload it and try again");
   await NotificationService.notifyScheduleReadyForReview(student, term); // req 117
@@ -424,8 +424,9 @@ const REOPEN_REASON_MAX = 1000; // the same limit as the request response notes 
 // again (req 80); it is then processed again (req 81).
 // 200 -> { schedule, version, reopenedAt }. 400 -> bad ids or no reason. 403 -> not this student's advisor.
 // 404 -> no schedule in that term. 409 -> the schedule is not Processed, or it changed meanwhile.
-// Must also unset readyForReviewAt: req 81 only processes a schedule whose current version the student has reviewed,
-// and it tells that from readyForReviewAt alone.
+// It also clears readyForReviewAt and processedAt: the reopened draft is a new version the student has not reviewed
+// and nobody has processed. req 81 only processes a schedule whose current version the student has reviewed, and it
+// tells that from readyForReviewAt alone; the old dates stay in ScheduleActivityHistory.
 async function reopenSchedule(req, res) {
   const raw = req.body?.reason;
   const reason = typeof raw === "string" ? raw.trim() : "";
@@ -445,7 +446,7 @@ async function reopenSchedule(req, res) {
   const reopenedAt = new Date();
   const updated = await AdvisingStudentSchedule.findOneAndUpdate(
     { _id: schedule._id, status: "Processed", updatedAt: schedule.updatedAt },
-    { $set: { status: "Draft" }, $inc: { version: 1 } },
+    { $set: { status: "Draft" }, $unset: { readyForReviewAt: 1, processedAt: 1 }, $inc: { version: 1 } },
     { returnDocument: "after", runValidators: true }
   );
   if (!updated) fail(409, "The schedule changed while it was being reopened; reload it and try again");
