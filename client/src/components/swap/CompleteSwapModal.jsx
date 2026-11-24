@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import Modal from '../ui/Modal.jsx';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
+import TicketStrip from '../paper/TicketStrip.jsx';
+import WhatHappens from '../paper/WhatHappens.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import './CompleteSwapModal.css';
 
 /*
@@ -34,7 +37,7 @@ export default function CompleteSwapModal({ request, myGroup, onClose, onDone, o
         setState('unavailable');
         return;
       }
-      setError(err.message);
+      setError(cleanMessage(err.message));
       // 404 / 409: the request changed on the server (taken by someone else, withdrawn, expired...). Reload the list.
       if (err.status === 404 || err.status === 409) {
         setState('refused');
@@ -47,24 +50,20 @@ export default function CompleteSwapModal({ request, myGroup, onClose, onDone, o
 
   return (
     <Modal title="Complete this swap?" icon="warn" onClose={onClose} busy={busy}>
-      <dl className="dl">
-        <dt>You leave</dt>
-        <dd>{groupText(myGroup)}</dd>
-        <dt>You move into</dt>
-        <dd>{groupText(request.requesterGroup)}</dd>
-      </dl>
+      <TicketStrip
+        left={{ label: 'You leave', value: groupText(myGroup) }}
+        right={{ label: 'You move into', value: groupText(request.requesterGroup) }}
+      />
 
       {asking && (
-        <div className="alert warn">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col csm-text">
-            <b className="px">What happens</b>
-            <span>
-              You move into {groupText(request.requesterGroup)} with all its lectures, tutorials and labs, and the other student moves into{' '}
-              {groupText(myGroup)}. Your subjects stay the same. This can't be undone.
-            </span>
-          </div>
-        </div>
+        <WhatHappens
+          items={[
+            { kind: 'y', text: `You move into ${groupText(request.requesterGroup)} with all its lectures, tutorials and labs` },
+            { kind: 'y', text: `The other student moves into ${groupText(myGroup)}` },
+            { kind: 'd', text: 'Your courses stay the same' }
+          ]}
+          footnote="Both of you get an alert. This can't be undone."
+        />
       )}
 
       {state === 'unavailable' && (

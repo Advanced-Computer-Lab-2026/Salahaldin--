@@ -75,5 +75,7 @@ export const extraHoursRequestsApi = {
 //   400 bad id. 404 not found, or not this Advisor's student. 409 not Pending, or the slot left the schedule.
 export const slotChangeReviewApi = {
   list: (options) => api.get('/slotChangeRequests', options),
+  get: (id, options) => api.get(`/slotChangeRequests/${encodeURIComponent(id)}`, options),
+  decide: (id, body, options) => api.post(`/slotChangeRequests/${encodeURIComponent(id)}/decide`, body, options),
   alternatives: (id, options) => api.get(`/slotChangeRequests/${encodeURIComponent(id)}/alternatives`, options)
 };

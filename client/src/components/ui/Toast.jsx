@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export default function Toast({ message, onClose, duration = 5000 }) {
+export default function Toast({ message, onClose, duration = 4200 }) {
   useEffect(() => {
     if (!message) return undefined;
     const timer = setTimeout(onClose, duration);
@@ -10,14 +10,14 @@ export default function Toast({ message, onClose, duration = 5000 }) {
   if (!message) return null;
 
   return (
-    <div className="toast win" role="status">
-      <div className="win-b row" style={{ gap: 12 }}>
-        <i className="ic ic-check lg" style={{ color: 'var(--green)' }} aria-hidden="true" />
-        <span>{message}</span>
-        <button type="button" className="btn sm" onClick={onClose} aria-label="Dismiss message">
-          <i className="ic ic-x" aria-hidden="true" />
-        </button>
-      </div>
+    <div className="toast2" role="status" key={message}>
+      <span className="t-disk" aria-hidden="true">
+        <i />
+      </span>
+      <span className="t-msg">{message}</span>
+      <button type="button" className="tg" aria-label="Dismiss message" onClick={onClose}>
+        ×
+      </button>
     </div>
   );
 }

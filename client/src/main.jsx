@@ -1,4 +1,5 @@
 import './theme.css';
+import './components/paper/paper.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';

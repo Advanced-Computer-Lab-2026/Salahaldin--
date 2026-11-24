@@ -7,6 +7,8 @@ import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
 import CalendarSync from '../../components/schedule/CalendarSync.jsx';
+import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests.jsx';
+import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -63,6 +65,7 @@ export default function WeeklySchedulePage() {
   const location = useLocation();
   const { isSelf, studentId, student, schedule, isAdvising, failed, loading, error, reload } = useStudentSchedule(paramId);
   const staff = STAFF[getRoleKey(user)];
+  const currentTerm = useCurrentTerm(isSelf && isAdvising);
 
   const data = schedule.data;
   const term = data ? termLabel(data.academicTerm) : '';
@@ -292,11 +295,21 @@ export default function WeeklySchedulePage() {
             )}
           </Window>
 
-          <RegisteredCourses
-            schedule={data}
-            isAdvising={isAdvising}
-            coursePath={(courseId) => `${location.pathname}/courses/${courseId}`}
-          />
+          <div id="registered-courses">
+            <RegisteredCourses
+              schedule={data}
+              isAdvising={isAdvising}
+              coursePath={(courseId) => `${location.pathname}/courses/${courseId}`}
+            />
+          </div>
+
+          {isSelf && isAdvising && (
+            <MySlotChangeRequests
+              isFinal={Boolean(data.isFinal)}
+              deadline={currentTerm && String(currentTerm._id || currentTerm.id) === String(data.academicTerm?._id) ? currentTerm.advisingDeadline : null}
+              onToast={setToast}
+            />
+          )}
 
           {/* req 116: only on the student's own schedule; syncing needs it processed (isFinal). */}
           {isSelf && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}

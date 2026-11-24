@@ -3,7 +3,6 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
@@ -12,15 +11,20 @@ import BuilderMandatory from './BuilderMandatory.jsx';
 import BuilderEligible from './BuilderEligible.jsx';
 import BuilderValidation from './BuilderValidation.jsx';
 import BachelorProjectWindow from './BachelorProjectWindow.jsx';
+import BuilderCourses, { missingSlots, useOfferingTypes } from './BuilderCourses.jsx';
+import { BeforeProcessing, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
+import Fold from '../../components/paper/Fold.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { preferencesApi } from '../../services/preferencesApi.js';
-import { EDITABLE, keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
+import { EDITABLE, PROCESSABLE, keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 import { termName } from '../../utils/academicTerms.js';
-import { formatDate, formatDateTime } from '../../utils/formatDate.js';
+import { formatDate, formatDateTime, formatTime } from '../../utils/formatDate.js';
+import { dayMonth } from '../../utils/swap.js';
 import { daysOffText, groupText, listText, rangeText, toForm } from '../../utils/preferences.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import './ScheduleBuilderPage.css';
@@ -28,13 +32,24 @@ import './ScheduleBuilderPage.css';
 const VIEWERS = {
   advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'SCHEDULE_BUILDER'],
-    backTo: (id) => `/advisor/students/${id}`
+    backTo: (id) => `/advisor/students/${id}`,
+    slotRequest: (id) => `/advisor/plans/slot-changes/${encodeURIComponent(id)}`,
+    slotList: '/advisor/plans/slot-changes',
+    extraRequest: (id) => `/advisor/plans/extra-hours/${encodeURIComponent(id)}`,
+    history: null
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'SCHEDULE_BUILDER'],
-    backTo: (id) => `/coordinator/people/${id}/advising`
+    backTo: (id) => `/coordinator/people/${id}/advising`,
+    slotRequest: (id) => `/coordinator/inbox/slot-changes/${encodeURIComponent(id)}`,
+    slotList: '/coordinator/inbox/slot-changes',
+    extraRequest: (id) => `/coordinator/inbox/extra-hours/${encodeURIComponent(id)}`,
+    history: (id) => `/coordinator/people/${id}/activity`
   }
 };
+
+const STATUS_LABEL = { 'Ready for Student Review': 'Ready for review' };
+const REVIEW = ['Ready for Student Review', 'Change Request Pending'];
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const firstName = (student) => student?.fullName?.replace(/^Dr\.?\s+/i, '').split(' ')[0] || 'The student';
@@ -141,6 +156,12 @@ export default function ScheduleBuilderPage() {
   const [validation, setValidation] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [readyError, setReadyError] = useState('');
+  const [blockKey, setBlockKey] = useState(0);
+  const [processing, setProcessing] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  const [processedAt, setProcessedAt] = useState(null);
+  const [reopenNote, setReopenNote] = useState(null);
+  const [folds, setFolds] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -156,7 +177,7 @@ export default function ScheduleBuilderPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setDraft({ status: 'loading', data: null, error: '' });
+    setDraft((current) => (current.status === 'ready' ? current : { status: 'loading', data: null, error: '' }));
     draftSchedulesApi
       .get(studentId, undefined, { signal: controller.signal })
       .then((data) => {
@@ -204,6 +225,37 @@ export default function ScheduleBuilderPage() {
   const blockedHelp = !canEdit ? `Only ${name}'s assigned advisor can build this draft.` : '';
   const canChange = editable && canEdit && !busy;
   const canMark = canChange && validation?.isValid === true;
+  const processable = hasDraft && PROCESSABLE.includes(data.status);
+  const processed = hasDraft && data.status === 'Processed';
+  const inReview = hasDraft && REVIEW.includes(data.status);
+  const advisorName = student?.assignedAdvisor?.fullName;
+  const notMine = roleKey === 'advisor' && profile.status === 'ready' && !isMine;
+  const types = useOfferingTypes(studentId, data?.termId, hasDraft ? data.courses : []);
+  const blockers = useProcessBlockers(studentId, hasDraft && isAdvising, `${blockKey}-${changeKey}`);
+  const processedBy = useProcessedBy(studentId, processed, roleKey === 'coordinator', changeKey);
+  const blockReason = processable ? blockerText(blockers, name) : '';
+  const missing = hasDraft ? missingSlots(data.courses, types) : 0;
+  const allKnown = hasDraft && data.courses.every((course) => Array.isArray(types[course.id]));
+  const reloadAll = () => {
+    setDraftKey((key) => key + 1);
+    setChangeKey((key) => key + 1);
+    setBlockKey((key) => key + 1);
+  };
+  const slotChanged = (next, message) => {
+    setToast(message);
+    setSavedAt(new Date().toISOString());
+    reloadAll();
+  };
+  const coursesLine = hasDraft
+    ? `${plural(data.courses.length, 'course', 'courses')} · ${data.hours} hours${allKnown && missing === 0 && data.courses.length > 0 ? ' · every slot assigned' : ''}`
+    : '';
+  const lockedText = processed
+    ? `${name}'s schedule is processed, so slots can't be changed here. Reopen it to change them.`
+    : inReview
+      ? `${name}'s schedule is ready for review, so slots can't be changed here. Approve a slot-change request, or reopen the schedule after it is processed.`
+      : hasDraft
+        ? `The schedule is ${data.status}, so slots can't be changed here.`
+        : '';
 
   const draftChanged = (next, message) => {
     setDraft({ status: 'ready', data: next, error: '' });
@@ -278,76 +330,6 @@ export default function ScheduleBuilderPage() {
     }
   };
 
-  const columns = [
-    {
-      key: 'course',
-      header: 'Course',
-      width: 'minmax(0, 1fr)',
-      render: (course) => (
-        <>
-          <b style={{ fontWeight: 400 }}>{course.code}</b>
-          <span className="sub">{course.name}</span>
-        </>
-      )
-    },
-    { key: 'hours', header: 'Hours', width: '90px', render: (course) => course.hours ?? '—' },
-    {
-      key: 'type',
-      header: 'Type',
-      width: '150px',
-      render: (course) => (
-        <span className="row wrap" style={{ gap: 6 }}>
-          {course.mandatory && <span className="chip red">Mandatory</span>}
-          {/* req 60: humanities count separately with the bachelor project */}
-          {course.type === 'Huma' && <span className="chip violet">Humanities</span>}
-        </span>
-      )
-    },
-    {
-      key: 'slots',
-      header: 'Slots',
-      width: '230px',
-      render: (course) =>
-        course.slots.length > 0 ? (
-          <span className="row sb-slots">
-            {course.slots.map((slot) => (
-              <span key={slot} className="tag">
-                {slot}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span className="mut">No slots yet</span>
-        )
-    },
-    {
-      key: 'action',
-      header: '',
-      width: '140px',
-      render: (course) =>
-        course.mandatory ? (
-          <span className="row sb-stays">
-            <i className="ic ic-lock" aria-hidden="true" />
-            Stays
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="btn sm"
-            disabled={!editable || !canEdit || Boolean(busy)}
-            onClick={() => {
-              setRemoveError('');
-              setRemoving(course);
-            }}
-            aria-label={`Remove ${course.code} from the draft`}
-          >
-            <i className="ic ic-x" aria-hidden="true" />
-            Remove
-          </button>
-        )
-    }
-  ];
-
   const blockingCount = validation?.blocking ?? 0;
   const barNote =
     blockedHelp ||
@@ -365,7 +347,7 @@ export default function ScheduleBuilderPage() {
     <Shell
       path={viewer.path}
       backTo={openedDirectly ? viewer.backTo(studentId) : undefined}
-      tip="Every change is kept as you make it. Save draft when you stop for now."
+      tip={editable || !hasDraft ? "Every change is kept as you make it. Save draft when you stop for now." : "This schedule is past the draft stage, so it is read-only here."}
       keybar={[
         { label: 'ROLE', value: ROLE_LABELS[roleKey] },
         { label: 'STUDENT', value: student ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
@@ -377,7 +359,66 @@ export default function ScheduleBuilderPage() {
     >
       <PageHead
         title="Schedule builder"
-        subtitle={student ? [student.fullName, student.studentId, termLabel].filter(Boolean).join(' · ') : "Build an advising student's draft schedule."}
+        chip={hasDraft ? <span className={statusChipClass(data.status)}>{STATUS_LABEL[data.status] || data.status}</span> : null}
+        subtitle={
+          student
+            ? [student.fullName, student.studentId, termLabel, hasDraft && data.version != null ? `version ${data.version}` : null].filter(Boolean).join(' · ')
+            : "Build an advising student's draft schedule."
+        }
+        actions={
+          processable && !notMine ? (
+            <>
+              {inReview && (
+                <Link className="btn" to={`${viewer.slotList}${student?.studentId ? `?search=${encodeURIComponent(student.studentId)}` : ''}`}>
+                  {name}'s slot-change requests →
+                </Link>
+              )}
+              <button
+                type="button"
+                className="btn pri"
+                aria-haspopup="dialog"
+                onClick={() => setProcessing(true)}
+                disabled={Boolean(blockReason) || blockers.status !== 'ready'}
+              >
+                Process schedule…
+              </button>
+            </>
+          ) : processed && !notMine ? (
+            <>
+              {viewer.history && (
+                <Link className="btn" to={viewer.history(studentId)}>
+                  Schedule history →
+                </Link>
+              )}
+              <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => setReopening(true)}>
+                Reopen schedule…
+              </button>
+            </>
+          ) : null
+        }
+        box={
+          !hasDraft ? null : notMine && (processable || processed) ? (
+            <NextBox warn>
+              Only {name}'s assigned advisor{advisorName ? `, ${advisorName},` : ''} or a coordinator can process or reopen it.
+            </NextBox>
+          ) : processed ? (
+            <NextBox turn={false}>Done. The schedule is final.</NextBox>
+          ) : processable ? (
+            blockReason ? (
+              <NextBox>{blockReason}</NextBox>
+            ) : (
+              <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
+            )
+          ) : editable && canEdit ? (
+            missing > 0 ? (
+              <NextBox>
+                give every course its lecture, tutorial and lab. Mark ready needs {plural(missing, 'missing slot', 'missing slots')}.
+              </NextBox>
+            ) : (
+              <NextBox>finish the changes and mark it ready for review.</NextBox>
+            )
+          ) : null
+        }
       />
       {isAdvising && <StudentRecordTabs studentId={studentId} current="builder" isAdvising />}
 
@@ -414,7 +455,36 @@ export default function ScheduleBuilderPage() {
             )}
           </div>
 
-          {locked && (
+          {inReview && (
+            <div className="rvband" role="status">
+              <span className="rv-eye" aria-hidden="true">
+                ◉
+              </span>
+              <span>
+                <b>
+                  With {name} for review{data.readyForReviewAt ? ` since ${dayMonth(data.readyForReviewAt)}, ${formatTime(data.readyForReviewAt)}` : ''}
+                </b>
+                {name} sees this schedule read-only and can ask to change a slot
+                {currentTerm?.advisingDeadline ? ` until ${dayMonth(currentTerm.advisingDeadline)}` : ' until the advising deadline'}. Slots are locked
+                here; a change happens by approving a slot-change request.
+              </span>
+            </div>
+          )}
+
+          {editable && (reopenNote || data.status === 'Reopened') && (
+            <div className="alert info" role="status">
+              <i className="ic ic-clock lg" aria-hidden="true" />
+              <div className="col" style={{ gap: 6 }}>
+                <b className="px">Reopened{data.version != null ? ` · version ${data.version}` : ''}</b>
+                <span>
+                  {name} can't see the schedule until you mark it ready for review again. The courses, slots and seats were kept.
+                  {reopenNote?.reason ? ` Reason: "${reopenNote.reason}"` : ''}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {locked && data.status === 'Pending Approval' && (
             <div className="alert warn" role="status">
               <i className="ic ic-lock lg" aria-hidden="true" />
               <div className="col" style={{ gap: 6 }}>
@@ -477,30 +547,82 @@ export default function ScheduleBuilderPage() {
                 <BuilderHours studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={(hours) => setRemaining(hours.remaining)} />
               )}
 
-              {hasDraft && (
-                <Window
-                  title="DRAFT_COURSES.DB"
-                  icon="cal"
-                  footer={
-                    <>
-                      <span aria-live="polite">
-                        {plural(data.courses.length, 'course', 'courses')} · {data.hours} credit hours
-                      </span>
-                      <span className="sp" />
-                      <span className="mut">Mandatory courses can't be removed here: request a removal on Advising details.</span>
-                    </>
-                  }
-                >
-                  <DataTable
-                    label="Courses in this draft"
-                    className="sb-table"
-                    columns={columns}
-                    rows={data.courses}
-                    getRowKey={(course) => course.id || course.code}
-                    emptyTitle="No courses yet"
-                    emptyMessage="Choose the mandatory courses below first, then add other eligible courses."
-                  />
+              {editable && (
+                <BuilderCourses
+                  studentId={studentId}
+                  draft={data}
+                  types={types}
+                  name={name}
+                  editable={editable}
+                  canEdit={canEdit}
+                  busy={busy}
+                  lockedText={lockedText}
+                  pending={blockers.pendingSlots}
+                  requestPath={viewer.slotRequest}
+                  onRemove={(course) => {
+                    setRemoveError('');
+                    setRemoving(course);
+                  }}
+                  onChanged={slotChanged}
+                  onReloadDraft={reloadAll}
+                />
+              )}
+
+              {processable && (
+                <section className="win sbp-win">
+                  <div className="sect">
+                    <Fold
+                      title="Before processing"
+                      summary={
+                        blockers.status !== 'ready'
+                          ? 'Checking'
+                          : blockReason
+                            ? '1 thing still blocks it'
+                            : 'All 4 settled · validation is checked when you process'
+                      }
+                      open={folds.chk ?? Boolean(blockReason)}
+                      onToggle={() => setFolds((f) => ({ ...f, chk: !(f.chk ?? Boolean(blockReason)) }))}
+                    >
+                      <BeforeProcessing draft={data} blockers={blockers} name={name} slotPath={viewer.slotRequest} extraPath={viewer.extraRequest} />
+                    </Fold>
+                  </div>
+                </section>
+              )}
+
+              {processed && (
+                <Window title="SCHEDULE.PROCESSED" icon="check">
+                  <ProcessedPanel draft={data} student={student} name={name} entry={processedBy} processedAt={processedAt} coursesLine={coursesLine} />
                 </Window>
+              )}
+
+              {locked && (
+                <section className="win sbp-win">
+                  <div className="sect">
+                    <Fold
+                      title="Courses"
+                      summary={coursesLine}
+                      open={folds.crs ?? false}
+                      onToggle={() => setFolds((f) => ({ ...f, crs: !(f.crs ?? false) }))}
+                    >
+                      <BuilderCourses
+                        bare
+                        studentId={studentId}
+                        draft={data}
+                        types={types}
+                        name={name}
+                        editable={false}
+                        canEdit={canEdit}
+                        busy={busy}
+                        lockedText={lockedText}
+                        pending={blockers.pendingSlots}
+                        requestPath={viewer.slotRequest}
+                        onRemove={() => {}}
+                        onChanged={slotChanged}
+                        onReloadDraft={reloadAll}
+                      />
+                    </Fold>
+                  </div>
+                </section>
               )}
 
               {/* req 60: add the bachelor project and choose Winter or Spring */}
@@ -549,7 +671,7 @@ export default function ScheduleBuilderPage() {
             <PreferencesWindow prefs={prefs} student={student} termLabel={termLabel} onRetry={() => setPrefsKey((key) => key + 1)} />
           </div>
 
-          {hasDraft && (
+          {editable && (
             <div className="row sb-bar">
               <span className="sb-note" aria-live="polite">{barNote}</span>
               <button type="button" className="btn" onClick={save} disabled={!editable || !canEdit || Boolean(busy)}>
@@ -667,6 +789,43 @@ export default function ScheduleBuilderPage() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {processing && processable && (
+        <ProcessModal
+          studentId={studentId}
+          draft={data}
+          name={name}
+          onClose={() => setProcessing(false)}
+          onReload={reloadAll}
+          onDone={(result) => {
+            setProcessing(false);
+            setProcessedAt(result?.processedAt || new Date().toISOString());
+            setToast(`Processed. ${name} got an alert and can download it.`);
+            reloadAll();
+          }}
+        />
+      )}
+
+      {reopening && processed && (
+        <ReopenModal
+          studentId={studentId}
+          draft={data}
+          name={name}
+          onClose={() => setReopening(false)}
+          onAlready={() => {
+            setReopening(false);
+            setToast('It was already reopened. The page now shows the draft.');
+            reloadAll();
+          }}
+          onDone={(result, reason) => {
+            setReopening(false);
+            setReopenNote({ reason });
+            setProcessedAt(null);
+            setToast(`Reopened as version ${result?.version ?? (data.version ?? 0) + 1}. ${name} was told why.`);
+            reloadAll();
+          }}
+        />
       )}
 
       <Toast message={toast} onClose={closeToast} />

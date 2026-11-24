@@ -1,10 +1,11 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, data = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -31,7 +32,7 @@ export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
   }
 
   if (!response.ok || !payload || payload.success === false) {
-    throw new ApiError(payload?.error || `The request failed (error ${response.status}). Try again.`, response.status);
+    throw new ApiError(payload?.error || `The request failed (error ${response.status}). Try again.`, response.status, payload?.data ?? null);
   }
   return payload.data;
 }

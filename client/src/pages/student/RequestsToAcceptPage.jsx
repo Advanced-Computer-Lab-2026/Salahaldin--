@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
-import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
-import SwapTabs from '../../components/swap/SwapTabs.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import { Empty } from '../../components/paper/NextBox.jsx';
+import SwapHead, { useSwapForm } from '../../components/swap/SwapHead.jsx';
+import { closedSentence } from '../../utils/swap.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import CompleteSwapModal from '../../components/swap/CompleteSwapModal.jsx';
 import { dateCell } from '../../components/requests/requestCells.jsx';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { DAYS, SLOT_STYLE, SLOT_TYPES } from '../../utils/offerings.js';
 import { hoursLabel } from '../../utils/courses.js';
-import { formatDate, formatDateTime } from '../../utils/formatDate.js';
+import { formatDateTime } from '../../utils/formatDate.js';
 import './RequestsToAcceptPage.css';
 
 /*
@@ -187,9 +190,11 @@ export default function RequestsToAcceptPage() {
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [loadKey, setLoadKey] = useState(0);
   const [completing, setCompleting] = useState(null); // the request in the confirm window (req 37)
-  const [done, setDone] = useState(null); // { from, to } after a completed swap
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  const [formKey, setFormKey] = useState(0);
+  const form = useSwapForm(formKey);
   const headingRef = useRef(null);
-  const doneRef = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -209,18 +214,12 @@ export default function RequestsToAcceptPage() {
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const rows = useMemo(() => oldestFirst(Array.isArray(data?.requests) ? data.requests : []), [data]);
   const myGroup = data?.myGroup ?? null;
-  const termText = data?.academicTerm?.label || '';
-  const deadlineText = data?.deadline?.date ? formatDate(data.deadline.date) : '';
   const opened = ready ? rows.find((r) => String(r.id) === openId) || null : null;
 
   // Opening a request moves focus (and the scroll) to its details.
   useEffect(() => {
     if (opened) headingRef.current?.focus();
   }, [openId, Boolean(opened)]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (done) doneRef.current?.focus();
-  }, [done]);
 
   const retry = () => setLoadKey((k) => k + 1);
   const setOpen = (id, push = true) => setSearchParams(id ? { request: id } : {}, { replace: !push });
@@ -229,8 +228,9 @@ export default function RequestsToAcceptPage() {
   // req 37: the swap is done. Close the request, say where the student is now, and reload: the list depends on the group.
   const onCompleted = (result) => {
     const to = result?.myGroup ?? completing.requesterGroup;
-    setDone({ from: myGroup, to });
+    setToast(`Swap completed. You are now in ${groupText(to) || 'the new group'}.`);
     setCompleting(null);
+    setFormKey((key) => key + 1);
     setOpen('', false);
     retry();
   };
@@ -241,37 +241,24 @@ export default function RequestsToAcceptPage() {
     retry();
   };
 
-  const subtitle = termText
-    ? `${termText}${myGroup != null ? ` · Your group ${myGroup}` : ''}${deadlineText ? ` · Swap deadline ${deadlineText}` : ''}`
-    : 'Other students’ open swap requests you can complete.';
+  const acceptCount = ready && !data?.reason ? rows.length : 0;
+  const emptyText =
+    view.status === 'none'
+      ? cleanMessage(view.error, 'You have no schedule this term yet, so there is nothing to swap.')
+      : data?.reason
+        ? closedSentence(data.reason)
+        : `No other student has an open request to move into ${groupText(myGroup) || 'your group'} right now.`;
+  const showEmpty = view.status === 'none' || (ready && (Boolean(data?.reason) || rows.length === 0));
+  const caption =
+    view.status === 'none'
+      ? 'No schedule yet'
+      : data?.reason
+        ? 'Swaps are closed'
+        : 'No requests to accept';
 
   return (
     <Shell path={['NORMAL_STUDENT', 'GROUP_SWAP', 'REQUESTS_TO_ACCEPT']}>
-      <PageHead title="Group swap" subtitle={subtitle} />
-      <SwapTabs current="accept" />
-
-      {done && (
-        <div className="alert ok" role="status" tabIndex={-1} ref={doneRef}>
-          <i className="ic ic-check lg" aria-hidden="true" />
-          <div className="col rta-alert-text">
-            <b className="px">Swap completed</b>
-            <span>
-              You are now in {groupText(done.to) || 'the new group'}
-              {done.from != null ? `, and the other student is in ${groupText(done.from)}` : ''}. Your lectures, tutorials and labs changed
-              with it.
-            </span>
-            <div className="row wrap rta-done-actions">
-              <Link className="btn sm" to="/student/schedule">
-                My schedule →
-              </Link>
-              <button type="button" className="btn sm" onClick={() => setDone(null)}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Dismiss
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SwapHead current="accept" form={form} acceptCount={acceptCount} />
 
       {view.status === 'loading' && (
         <Window title="Requests to accept" icon="inbox">
@@ -300,35 +287,23 @@ export default function RequestsToAcceptPage() {
         </div>
       )}
 
-      {view.status === 'none' && (
-        <Window title="Requests to accept" icon="inbox">
-          <div className="empty">
-            <b className="px">No schedule yet</b>
-            <br />
-            {view.error || 'You have no schedule this term yet, so there is no swap you could complete.'}
+      {showEmpty && (
+        <section className="win" aria-label="Requests to accept">
+          <div className="rescap">
+            <b>{caption}</b>
           </div>
-        </Window>
+          <Empty>{emptyText}</Empty>
+        </section>
       )}
 
-      {ready && data?.reason && (
-        <Window title="Requests to accept" icon="inbox">
-          <div className="empty">
-            <b className="px">Swaps are closed</b>
-            <br />
-            {data.reason} No swap can be completed.
-          </div>
-        </Window>
-      )}
-
-      {ready && !data?.reason && (
+      {ready && !data?.reason && rows.length > 0 && (
         <>
           <Window title="Requests to accept" icon="inbox" bodyClassName={null}>
-            {rows.length > 0 && (
-              <div className="rescap" aria-live="polite">
-                <b>{view.status === 'refreshing' ? 'Loading…' : plural(rows.length, 'request you can complete', 'requests you can complete')}</b>
-                <span className="mut">Students in other groups who want to move into {groupText(myGroup) || 'your group'}</span>
-              </div>
-            )}
+            <div className="rescap" aria-live="polite">
+              <b>{view.status === 'refreshing' ? 'Loading…' : plural(rows.length, 'request you can complete', 'requests you can complete')}</b>
+              <span className="sp" />
+              <span className="mut">Students in other groups who want to move into {groupText(myGroup) || 'your group'} · oldest first</span>
+            </div>
 
             <DataTable
               label="Requests you can complete"
@@ -340,17 +315,6 @@ export default function RequestsToAcceptPage() {
               getRowLabel={(r) => `Swap details: move into ${groupText(r.requesterGroup) || 'their group'}`}
               selectedKey={opened ? openId : undefined}
               loading={view.status === 'refreshing'}
-              emptyTitle="No requests to accept"
-              emptyMessage={
-                <>
-                  No other student has an open request to move into {groupText(myGroup) || 'your group'} right now.
-                  <span className="rta-empty-action">
-                    <Link className="btn sm" to="/student/swap">
-                      Swap groups →
-                    </Link>
-                  </span>
-                </>
-              }
             />
           </Window>
 
@@ -365,6 +329,8 @@ export default function RequestsToAcceptPage() {
           )}
         </>
       )}
+
+      <Toast message={toast} onClose={closeToast} />
 
       {completing && (
         <CompleteSwapModal
