@@ -53,7 +53,7 @@ async function settle(user,id,method) {
     const reference=crypto.randomUUID();
     let wallet=null;
     if(method==="Wallet") {
-      wallet=await User.findOneAndUpdate({_id:user._id,isActive:true,walletBalance:{$gte:request.totalCost}},{$inc:{walletBalance:-request.totalCost}}, {new:true,session});
+      wallet=await User.findOneAndUpdate({_id:user._id,isActive:true,walletBalance:{$gte:request.totalCost}},{$inc:{walletBalance:-request.totalCost}}, {returnDocument:"after",session});
       if(!wallet) throw httpError(409,"Insufficient wallet balance");
     }
     const [settlement]=await Settlement.create([{request:request._id,student:request.student,method,amount:request.totalCost,
