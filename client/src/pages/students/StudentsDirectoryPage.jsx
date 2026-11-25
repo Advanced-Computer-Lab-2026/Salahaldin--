@@ -5,7 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatRelative } from '../../utils/formatDate.js';
@@ -35,7 +35,7 @@ const TABLE_COLUMNS = [
     header: 'Type',
     width: '124px',
     render: (s) => (
-      <span className={`chip plain ${s.studentType === 'Normal' ? 'blue' : 'amber'}`} style={{ whiteSpace: 'nowrap' }}>
+      <span className={`chip plain students-type ${s.studentType === 'Normal' ? 'blue' : 'amber'}`}>
         {s.studentType}
       </span>
     )
@@ -80,25 +80,6 @@ const EMPTY_FILTERS = {
   blockingStep: '',
   accountStatus: ''
 };
-
-const FILTER_LABELS = {
-  studentType: 'Type',
-  advisor: 'Advisor',
-  major: 'Major',
-  semester: 'Semester',
-  standing: 'Standing',
-  status: 'Status',
-  blockingStep: 'Blocking step',
-  accountStatus: 'Account'
-};
-
-function SelectField({ id, label, value, onChange, children }) {
-  return (
-    <Field id={id} label={label} as="select" value={value} onChange={(event) => onChange(event.target.value)}>
-      {children}
-    </Field>
-  );
-}
 
 export default function StudentsDirectoryPage() {
   const { user } = useAuth();
@@ -194,22 +175,43 @@ export default function StudentsDirectoryPage() {
     navigate(`${basePath}/${student.id}`);
   };
 
-  const activeFilters = useMemo(() => {
-    const chips = Object.keys(FILTER_LABELS)
-      .filter((key) => filters[key] !== '')
-      .map((key) => {
-        let shown = filters[key];
-        if (key === 'studentType') shown = filters[key] === 'NormalStudent' ? 'Normal' : 'Advising';
-        if (key === 'advisor') shown = filters[key] === 'unassigned' ? 'Unassigned' : options?.advisors.find((a) => a.id === filters[key])?.fullName || 'Selected';
-        if (key === 'accountStatus') shown = filters[key] === 'active' ? 'Active' : 'Deactivated';
-        if (key === 'semester') shown = `Semester ${filters[key]}`;
-        return { key, text: `${FILTER_LABELS[key]}: ${shown}` };
-      });
-    if (filters.search.trim()) chips.unshift({ key: 'search', text: `Search: ${filters.search.trim()}` });
-    return chips;
-  }, [filters, options]);
+  const filterDefs = useMemo(() => {
+    const list = (values, label = (v) => v) => (values || []).map((v) => ({ value: String(v), label: label(v) }));
+    return [
+      { key: 'studentType', label: 'Student type', inline: true, options: (options?.studentTypes || []).map((t) => ({ value: t.value, label: t.label })) },
+      {
+        key: 'status',
+        label: 'Workflow status',
+        inline: true,
+        options: [
+          ...(options?.normalStatuses || []).map((v) => ({ value: v, label: v, group: 'Normal students' })),
+          ...(options?.advisingStatuses || []).map((v) => ({ value: v, label: v, group: 'Advising students' }))
+        ]
+      },
+      {
+        key: 'advisor',
+        label: 'Assigned advisor',
+        options: [
+          { value: 'unassigned', label: 'No advisor assigned' },
+          ...(options?.advisors || []).map((a) => ({ value: a.id, label: a.inAdvisingSystem ? a.fullName : `${a.fullName} (not in the system)` }))
+        ]
+      },
+      { key: 'major', label: 'Major', options: list(options?.majors) },
+      { key: 'semester', label: 'Current semester', options: list(options?.semesters, (v) => `Semester ${v}`) },
+      { key: 'standing', label: 'Academic standing', options: list(options?.standings) },
+      { key: 'blockingStep', label: 'Blocking step', options: list(options?.blockingSteps) },
+      {
+        key: 'accountStatus',
+        label: 'Account status',
+        options: [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Deactivated' }
+        ]
+      }
+    ].map((def) => ({ ...def, value: filters[def.key] === '' ? '' : String(filters[def.key]), onChange: (value) => setFilter(def.key, value) }));
+  }, [filters, options, setFilter]);
 
-  const hasFilters = activeFilters.length > 0;
+  const hasFilters = Object.keys(EMPTY_FILTERS).some((key) => String(filters[key] ?? '').trim() !== '');
   const students = list.data?.students || [];
   const total = list.data?.total ?? 0;
   const totalPages = list.data?.totalPages ?? 1;
@@ -226,112 +228,10 @@ export default function StudentsDirectoryPage() {
       />
       <PeopleTabs />
 
-      <Window title="Search and filters" icon="search">
-        <form
-          className="col"
-          onSubmit={(event) => event.preventDefault()}
-          role="search"
-          aria-label="Search and filter students"
-        >
-          <div className="row wrap students-filters">
-            <Field
-              id="student-search"
-              label="Search"
-              type="search"
-              value={filters.search}
-              onChange={(event) => setFilter('search', event.target.value)}
-              placeholder="Student ID (64-12345), name or GUC email"
-              autoComplete="off"
-              className="students-search"
-            />
-            <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={clearFilters} disabled={!hasFilters}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
-          </div>
-
-          <div className="g4 students-filter-grid">
-            <SelectField id="f-type" label="Student type" value={filters.studentType} onChange={(v) => setFilter('studentType', v)}>
-              <option value="">All types</option>
-              {(options?.studentTypes || []).map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField id="f-advisor" label="Assigned advisor" value={filters.advisor} onChange={(v) => setFilter('advisor', v)}>
-              <option value="">Any advisor</option>
-              <option value="unassigned">No advisor assigned</option>
-              {(options?.advisors || []).map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.fullName}
-                  {a.inAdvisingSystem ? '' : ' (not in the system)'}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField id="f-major" label="Major" value={filters.major} onChange={(v) => setFilter('major', v)}>
-              <option value="">All majors</option>
-              {(options?.majors || []).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField id="f-sem" label="Current semester" value={filters.semester} onChange={(v) => setFilter('semester', v)}>
-              <option value="">Any semester</option>
-              {(options?.semesters || []).map((s) => (
-                <option key={s} value={s}>
-                  Semester {s}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField id="f-standing" label="Academic standing" value={filters.standing} onChange={(v) => setFilter('standing', v)}>
-              <option value="">Any standing</option>
-              {(options?.standings || []).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField id="f-status" label="Workflow status" value={filters.status} onChange={(v) => setFilter('status', v)}>
-              <option value="">Any status</option>
-              <optgroup label="Normal students">
-                {(options?.normalStatuses || []).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Advising students">
-                {(options?.advisingStatuses || []).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </optgroup>
-            </SelectField>
-            <SelectField id="f-block" label="Blocking step" value={filters.blockingStep} onChange={(v) => setFilter('blockingStep', v)}>
-              <option value="">Any step</option>
-              {(options?.blockingSteps || []).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField id="f-account" label="Account status" value={filters.accountStatus} onChange={(v) => setFilter('accountStatus', v)}>
-              <option value="">Active and deactivated</option>
-              <option value="active">Active</option>
-              <option value="inactive">Deactivated</option>
-            </SelectField>
-          </div>
-          {!options && <span className="help">The filter lists could not be loaded. Reload the page to try again.</span>}
-        </form>
-      </Window>
-
       {list.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load students</b>
             <span>{list.error}</span>
             <div>
@@ -345,53 +245,62 @@ export default function StudentsDirectoryPage() {
       )}
 
       <Window
-        title="Student list"
-        icon="user"
-        bodyClassName="win-b col"
+        label="Students"
+        bodyClassName={null}
         footer={
-          <>
-            <span className="mut" aria-live="polite">
-              {isLoading ? 'Loading…' : `${total} ${total === 1 ? 'student' : 'students'}`}
-              {list.status === 'ready' && total > 0 && ` · page ${list.data.page} of ${totalPages}`}
-            </span>
-            <span className="sp" />
-            <button type="button" className="btn sm" disabled={page <= 1 || isLoading} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-              <i className="ic ic-left" aria-hidden="true" />
-              Previous
-            </button>
-            <button type="button" className="btn sm" disabled={page >= totalPages || isLoading} onClick={() => setPage((p) => p + 1)}>
-              Next
-              <i className="ic ic-left students-flip" aria-hidden="true" />
-            </button>
-          </>
+          totalPages > 1 ? (
+            <>
+              <span className="sp" />
+              <button type="button" className="btn sm" disabled={page <= 1 || isLoading} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                <i className="ic ic-left" aria-hidden="true" />
+                Previous
+              </button>
+              <button type="button" className="btn sm" disabled={page >= totalPages || isLoading} onClick={() => setPage((p) => p + 1)}>
+                Next
+                <i className="ic ic-left students-flip" aria-hidden="true" />
+              </button>
+            </>
+          ) : null
         }
       >
-        {hasFilters && (
-          <div className="row wrap" aria-label="Active filters">
-            {activeFilters.map((chip) => (
-              <span key={chip.key} className="chip blue plain">
-                {chip.text}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <DataTable
-          label="Students"
-          className="students-table"
-          columns={TABLE_COLUMNS}
-          rows={students}
-          getRowKey={(student) => student.id}
-          onRowClick={openStudent}
-          getRowLabel={(student) => `Open details for ${student.fullName}`}
-          sort={sort}
-          onSort={toggleSort}
-          loading={isLoading}
-          emptyTitle="No matches"
-          emptyMessage={
-            hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'There are no students in the system yet.'
-          }
+        <FilterBar
+          id="students"
+          search={{
+            label: 'Search by student ID, full name or GUC email',
+            placeholder: 'Search by student ID, full name or GUC email',
+            value: filters.search,
+            onChange: (value) => setFilter('search', value)
+          }}
+          filters={filterDefs}
+          onClearAll={clearFilters}
+          matchText={list.status === 'ready' ? `${total} ${total === 1 ? 'student matches' : 'students match'}` : null}
         />
+        {!options && <p className="help students-opts">The filter lists could not be loaded. Reload the page to try again.</p>}
+        <ResultCaption
+          loading={isLoading}
+          shown={total}
+          noun={total === 1 ? 'student' : 'students'}
+          extra={list.status === 'ready' && totalPages > 1 ? `Page ${list.data.page} of ${totalPages}` : null}
+        />
+        {list.status === 'ready' && students.length === 0 && hasFilters ? (
+          <NoMatch onClearAll={clearFilters} text="No student matches these filters." />
+        ) : (
+          <DataTable
+            label="Students"
+            className="students-table"
+            columns={TABLE_COLUMNS}
+            rows={students}
+            getRowKey={(student) => student.id}
+            onRowClick={openStudent}
+            getRowLabel={(student) => `Open details for ${student.fullName}`}
+            isRowOff={(student) => student.isActive === false}
+            sort={sort}
+            onSort={toggleSort}
+            loading={isLoading}
+            emptyTitle="No students yet"
+            emptyMessage="There are no students in the system yet."
+          />
+        )}
       </Window>
     </Shell>
   );

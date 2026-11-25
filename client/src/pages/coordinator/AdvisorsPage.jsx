@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
@@ -48,7 +49,7 @@ const COLUMNS = [
       const [user, domain] = splitEmail(advisor.gucEmail);
       return (
         <>
-          <b style={{ fontWeight: 400 }}>{advisor.fullName}</b>
+          <b className="u-fw-400">{advisor.fullName}</b>
           <span className="sub">
             {user}
             <wbr />
@@ -100,7 +101,7 @@ function LookupResult({ result }) {
     return (
       <div className="alert" role="alert">
         <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 6 }}>
+        <div className="col u-gap-6">
           <b className="px">Not a staff email</b>
           <span>{result.message}</span>
         </div>
@@ -111,7 +112,7 @@ function LookupResult({ result }) {
     return (
       <div className="alert" role="alert">
         <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 6 }}>
+        <div className="col u-gap-6">
           <b className="px">Not an advisor account</b>
           <span>This email belongs to another kind of GUC account, for example a coordinator or an administrator. Only advisor accounts can be added.</span>
         </div>
@@ -122,7 +123,7 @@ function LookupResult({ result }) {
     return (
       <div className="alert info">
         <i className="ic ic-search lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 6 }}>
+        <div className="col u-gap-6">
           <b className="px">No advisor found</b>
           <span>No advisor account uses this email. Check the spelling, or ask the administrator to create the account.</span>
         </div>
@@ -133,7 +134,7 @@ function LookupResult({ result }) {
     return (
       <div className="alert" role="alert">
         <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 8, minWidth: 0 }}>
+        <div className="col u-gap-8 u-minw-0">
           <b className="px">Account deactivated</b>
           <span className="advisors-name">{result.advisor.fullName}</span>
           <span>Ask the administrator to activate this account before adding it.</span>
@@ -145,7 +146,7 @@ function LookupResult({ result }) {
     return (
       <div className="alert warn">
         <i className="ic ic-user lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 8, minWidth: 0 }}>
+        <div className="col u-gap-8 u-minw-0">
           <b className="px">In the advising system</b>
           <span className="advisors-name">{result.advisor.fullName}</span>
           <span>
@@ -160,7 +161,7 @@ function LookupResult({ result }) {
   return (
     <div className="alert ok">
       <i className="ic ic-check lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8, minWidth: 0 }}>
+      <div className="col u-gap-8 u-minw-0">
         <b className="px">Advisor found</b>
         <span className="advisors-name">{result.advisor.fullName}</span>
         <span className="mut">{result.advisor.gucEmail} · Active account</span>
@@ -332,48 +333,34 @@ export default function AdvisorsPage() {
       <PeopleTabs />
 
       <div className="advisors-layout">
-        <Window
-          title="ADVISORS.DB"
-          icon="list"
-          bodyClassName="win-b col"
-          footer={
-            <>
-              <span aria-live="polite">
-                {list.status === 'loading' ? 'Loading…' : isReady ? `Showing ${shown.length} of ${advisors.length} advisors` : 'Not loaded'}
-              </span>
-              <span className="sp" />
-              {isReady && <span className="mut">{inSystemCount} in the advising system</span>}
-            </>
-          }
-        >
-          <div className="advisors-filters" role="search" aria-label="Search and filter advisors">
-            <Field
-              id="advisor-search"
-              label="Search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name or GUC email"
-              autoComplete="off"
-            />
-            <Field
-              id="advisor-system"
-              label="Advising system"
-              as="select"
-              value={systemFilter}
-              onChange={(event) => setSystemFilter(event.target.value)}
-            >
-              <option value="all">All advisors</option>
-              <option value="in">In the system</option>
-              <option value="out">Not in the system</option>
-            </Field>
-          </div>
-
+        <Window label="Advisors" bodyClassName={null}>
+          <FilterBar
+            id="advisors"
+            search={{ label: 'Search by name or GUC email', placeholder: 'Search by name or GUC email', value: search, onChange: setSearch }}
+            filters={[
+              {
+                key: 'system',
+                label: 'Advising system',
+                inline: true,
+                value: systemFilter === 'all' ? '' : systemFilter,
+                options: [
+                  { value: 'in', label: 'In the system' },
+                  { value: 'out', label: 'Not in the system' }
+                ],
+                onChange: (value) => setSystemFilter(value || 'all')
+              }
+            ]}
+            onClearAll={() => {
+              setSearch('');
+              setSystemFilter('all');
+            }}
+          />
+          {isReady && <ResultCaption shown={shown.length} total={advisors.length} noun={advisors.length === 1 ? 'advisor' : 'advisors'} extra={inSystemCount ? `${inSystemCount} in the advising system` : null} />}
           {list.status === 'error' ? (
-            <div className="col advisors-state">
+            <div className="col advisors-state win-b">
               <div className="alert" role="alert">
                 <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col" style={{ gap: 6 }}>
+                <div className="col u-gap-6">
                   <b className="px">Could not load advisors</b>
                   <span>{list.error}</span>
                 </div>
@@ -408,9 +395,9 @@ export default function AdvisorsPage() {
           )}
         </Window>
 
-        <Window title="MANAGE_ADVISOR.EXE" icon="user" bodyClassName="win-b">
+        <Window title="Add or remove an advisor" icon="user" bodyClassName="win-b">
           <form className="col advisors-form" onSubmit={addAdvisor} noValidate>
-            <p style={{ margin: 0 }}>Add or remove an advisor using their GUC email. Type it, or pick the advisor from the list.</p>
+            <p className="u-m-0">Add or remove an advisor using their GUC email. Type it, or pick the advisor from the list.</p>
             <Field
               id="advisor-email"
               label="Advisor's GUC email"
@@ -432,7 +419,7 @@ export default function AdvisorsPage() {
             {addError && (
               <div className="alert" role="alert">
                 <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col" style={{ gap: 6 }}>
+                <div className="col u-gap-6">
                   <b className="px">Could not add the advisor</b>
                   <span>{addError}</span>
                 </div>
@@ -444,7 +431,7 @@ export default function AdvisorsPage() {
                 Clear
               </button>
               <span className="sp" />
-              <button type="button" className="btn dan" onClick={askRemove} disabled={result.kind !== 'inSystem' || busy}>
+              <button type="button" className="btn out-dan" onClick={askRemove} disabled={result.kind !== 'inSystem' || busy}>
                 <i className="ic ic-x" aria-hidden="true" />
                 Remove
               </button>
@@ -467,7 +454,7 @@ export default function AdvisorsPage() {
           </dl>
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>
                 {confirming.fullName} will no longer be in the advising system and can't sign in until they are added back. Their
@@ -478,7 +465,7 @@ export default function AdvisorsPage() {
           {removeError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not remove the advisor</b>
                 <span>{removeError}</span>
                 <span>Nothing was changed.</span>

@@ -1,11 +1,5 @@
-/* Course offerings list (req 23). Only theme tokens and existing theme classes. */
-.offerings-filters {
-  gap: 12px 16px;
-  align-items: flex-start;
-}
-
-.offerings-search {
-  flex: 1 1 280px;
+.offerings-note {
+  margin: 8px 14px 0;
 }
 
 @media (max-width: 1100px) {
@@ -19,15 +13,14 @@
   }
 }
 
-/* Status and type chips stay on one line ("UNPUBLISHED" must not break). */
 .offerings-table .tr .chip {
   white-space: nowrap;
 }
 
-/* req 27: the publish / unpublish buttons. */
 .offerings-bulk {
   gap: 8px;
 }
+
 .offerings-part {
   white-space: nowrap;
 }

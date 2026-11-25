@@ -4,7 +4,8 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import Dropdown from '../../components/ui/Dropdown.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import Modal from '../../components/ui/Modal.jsx';
@@ -76,7 +77,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {onRetry && (
@@ -307,72 +308,16 @@ export default function OfferingsPage() {
         <ErrorAlert title="Could not load terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
 
-      <Window title="Term and filters" icon="search">
-        <form className="col" onSubmit={(event) => event.preventDefault()} role="search" aria-label="Filter offerings">
-          <div className="row wrap offerings-filters">
-            <Field
-              id="offering-term"
-              label="Term"
-              as="select"
-              value={termId}
-              onChange={(event) => chooseTerm(event.target.value)}
-              disabled={terms.status !== 'ready' || terms.data.length === 0}
-              help={terms.status === 'ready' && terms.data.length === 0 ? 'No terms exist yet. Create one under Academic terms first.' : undefined}
-            >
-              {terms.status === 'loading' && <option value="">Loading terms…</option>}
-              {terms.status === 'ready' && terms.data.length === 0 && <option value="">No terms</option>}
-              {terms.data.map((term) => (
-                <option key={term._id} value={term._id}>
-                  {termLabel(term)}
-                </option>
-              ))}
-            </Field>
-            <Field
-              id="offering-search"
-              label="Search"
-              type="search"
-              value={filters.search}
-              onChange={(event) => setFilter('search', event.target.value)}
-              placeholder="Course code (CSEN 501), name or instructor"
-              autoComplete="off"
-              className="offerings-search"
-            />
-            <Field id="offering-status" label="Status" as="select" value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
-              <option value="">All statuses</option>
-              <option value="Published">Published</option>
-              <option value="Unpublished">Unpublished</option>
-            </Field>
-            <Field id="offering-major" label="Eligible major" as="select" value={filters.major} onChange={(event) => setFilter('major', event.target.value)}>
-              <option value="">All majors</option>
-              {majors.map((major) => (
-                <option key={major} value={major}>
-                  {major}
-                </option>
-              ))}
-            </Field>
-            <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={clearFilters} disabled={!hasFilters}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
-          </div>
-        </form>
-      </Window>
-
       {list.status === 'error' && (
         <ErrorAlert title="Could not load offerings" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
 
       <Window
-        title={`Offerings · ${termLabel(currentTerm)}`}
-        icon="cal"
-        bodyClassName="win-b col"
+        label={`Offerings · ${termLabel(currentTerm)}`}
+        bodyClassName={null}
         footer={
           <>
-            <span className="mut offerings-count" aria-live="polite">
-              {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'offering' : 'offerings'}`}
-              {hasFilters && !isLoading && !loadFailed && ` (of ${offerings.length})`}
-              {selecting && ` · ${picked.size} ticked`}
-            </span>
+            {selecting && <span className="mut offerings-count">{`${picked.size} ticked`}</span>}
             <span className="sp" />
             {selecting ? (
               <div className="row wrap offerings-bulk">
@@ -405,10 +350,36 @@ export default function OfferingsPage() {
           </>
         }
       >
-        {bulk.result && (
+        <FilterBar
+          id="offerings"
+          search={{
+            label: 'Search by course code, name or instructor',
+            placeholder: 'Search by course code (CSEN 501), name or instructor',
+            value: filters.search,
+            onChange: (value) => setFilter('search', value)
+          }}
+          filters={[
+            { key: 'status', label: 'Status', inline: true, value: filters.status, options: [{ value: 'Published', label: 'Published' }, { value: 'Unpublished', label: 'Unpublished' }], onChange: (value) => setFilter('status', value) },
+            { key: 'major', label: 'Eligible major', inline: true, value: filters.major, options: majors.map((m) => ({ value: m, label: m })), onChange: (value) => setFilter('major', value) }
+          ]}
+          onClearAll={clearFilters}
+        >
+          <Dropdown
+            id="offering-term"
+            label="Term"
+            value={termId}
+            prefix
+            anyLabel={null}
+            options={terms.data.map((term) => ({ value: term._id, label: termLabel(term) }))}
+            onChange={chooseTerm}
+            disabled={terms.status !== 'ready' || terms.data.length === 0}
+          />
+        </FilterBar>
+        {terms.status === 'ready' && terms.data.length === 0 && <p className="help offerings-note">No terms exist yet. Create one under Academic terms first.</p>}
+        {bulk.result && <div className="win-b">
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">
                 {bulk.result.changed} {bulk.result.verb}, {bulk.result.failed.length} refused
               </b>
@@ -419,21 +390,10 @@ export default function OfferingsPage() {
               ))}
               <span>The refused offerings were not changed and are still ticked.</span>
             </div>
-          </div>
-        )}
-
-        {hasFilters && (
-          <div className="row wrap" aria-label="Active filters">
-            {activeFilters.map((text) => (
-              <span key={text} className="chip blue plain">
-                {text}
-              </span>
-            ))}
-          </div>
-        )}
-
+          </div></div>}
+        {!loadFailed && <ResultCaption loading={isLoading} shown={shown.length} total={offerings.length} noun={offerings.length === 1 ? 'offering' : 'offerings'} extra={publishedCount ? `${publishedCount} published` : null} />}
         {loadFailed ? (
-          <p className="mut" role="status">
+          <p className="mut win-b" role="status">
             The offerings list is not available right now.
           </p>
         ) : (
@@ -483,12 +443,12 @@ export default function OfferingsPage() {
           )}
           <div className={`alert ${bulkTo === 'Published' ? 'info' : 'warn'}`}>
             <i className={`ic ic-${bulkTo === 'Published' ? 'check' : 'warn'} lg`} aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>{PUBLICATION_EFFECT[bulkTo].replace(/^It /, 'Each one ')}</span>
             </div>
           </div>
-          <div className="row wrap offerings-bulk" style={{ width: '100%' }}>
+          <div className="row wrap offerings-bulk u-w-100">
             <button type="button" className="btn" onClick={() => setBulkTo(null)} disabled={bulk.running} data-autofocus>
               Cancel
             </button>

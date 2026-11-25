@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
 import AccountStatusPanel from '../../components/AccountStatusPanel.jsx';
@@ -75,7 +75,7 @@ export default function StaffAccountsPage() {
       sortKey: 'name',
       render: (m) => (
         <>
-          <span className="row" style={{ gap: 8 }}>
+          <span className="row u-gap-8">
             {m.fullName}
             {isMe(m) && <span className="chip ink">You</span>}
           </span>
@@ -106,7 +106,7 @@ export default function StaffAccountsPage() {
       header: 'Account',
       width: '160px',
       sortKey: 'account',
-      render: (m) => <span className={`chip ${m.isActive ? 'green' : 'red'}`}>{m.isActive ? 'Active' : 'Deactivated'}</span>
+      render: (m) => <span className={`chip ${m.isActive ? 'green' : 'off'}`}>{m.isActive ? 'Active' : 'Deactivated'}</span>
     }
   ];
 
@@ -136,43 +136,10 @@ export default function StaffAccountsPage() {
       />
       <PeopleTabs />
 
-      <Window title="Search and filters" icon="search">
-        <form className="row wrap" style={{ alignItems: 'flex-end' }} onSubmit={(event) => event.preventDefault()} role="search" aria-label="Search and filter staff">
-          <div style={{ flex: '1 1 280px' }}>
-            <Field
-              id="staff-search"
-              label="Search"
-              type="search"
-              value={filters.search}
-              onChange={(event) => setFilter('search', event.target.value)}
-              placeholder="Name or GUC email"
-              autoComplete="off"
-            />
-          </div>
-          <Field id="staff-role" label="Role" as="select" value={filters.role} onChange={(event) => setFilter('role', event.target.value)}>
-            <option value="">All staff</option>
-            {ROLES.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </Field>
-          <Field id="staff-account" label="Account" as="select" value={filters.account} onChange={(event) => setFilter('account', event.target.value)}>
-            <option value="">Active and deactivated</option>
-            <option value="active">Active</option>
-            <option value="inactive">Deactivated</option>
-          </Field>
-          <button type="button" className="btn" onClick={() => setFilters(EMPTY_FILTERS)} disabled={!hasFilters}>
-            <i className="ic ic-x" aria-hidden="true" />
-            Clear filters
-          </button>
-        </form>
-      </Window>
-
       {list.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the staff</b>
             <span>{list.error}</span>
             <div>
@@ -185,17 +152,27 @@ export default function StaffAccountsPage() {
         </div>
       )}
 
-      <Window
-        title="STAFF.DB"
-        icon="user"
-        bodyClassName="win-b col"
-        footer={
-          <span className="mut" aria-live="polite">
-            {isLoading ? 'Loading…' : `${shown.length} staff`}
-            {hasFilters && !isLoading && ` (of ${staff.length})`}
-          </span>
-        }
-      >
+      <Window label="Staff" bodyClassName={null}>
+        <FilterBar
+          id="staff"
+          search={{ label: 'Search by name or GUC email', placeholder: 'Search by name or GUC email', value: filters.search, onChange: (value) => setFilter('search', value) }}
+          filters={[
+            { key: 'role', label: 'Role', inline: true, value: filters.role, options: ROLES.map((r) => ({ value: r.value, label: r.label })), onChange: (value) => setFilter('role', value) },
+            {
+              key: 'account',
+              label: 'Account',
+              inline: true,
+              value: filters.account,
+              options: [
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Deactivated' }
+              ],
+              onChange: (value) => setFilter('account', value)
+            }
+          ]}
+          onClearAll={() => setFilters(EMPTY_FILTERS)}
+        />
+        <ResultCaption loading={isLoading} shown={shown.length} total={staff.length} noun="staff" extra={deactivated ? `${deactivated} deactivated` : null} />
         <DataTable
           label="Staff accounts"
           className="staff-table"
@@ -205,6 +182,7 @@ export default function StaffAccountsPage() {
           onRowClick={(m) => setSelectedId(String(m.id))}
           getRowLabel={(m) => `Open ${m.fullName}'s account`}
           selectedKey={selectedId ? String(selectedId) : undefined}
+          isRowOff={(m) => !m.isActive}
           sort={sort}
           onSort={toggleSort}
           loading={isLoading}
@@ -219,7 +197,7 @@ export default function StaffAccountsPage() {
         list.status === 'ready' &&
         staff.length > 0 && (
           <Window title="Account" icon="lock">
-            <p className="mut" style={{ margin: 0 }}>
+            <p className="mut u-m-0">
               Select a staff member in the list to activate or deactivate their account.
             </p>
           </Window>

@@ -2,17 +2,10 @@
   align-items: start;
 }
 
-/* req 117: the All / Unread switch and the Type filter sit on one line, aligned at the bottom. */
-.alerts-filters {
-  align-items: flex-end;
-  gap: 16px;
-}
-
 .alerts-actions {
   gap: 8px;
 }
 
-/* The pixel "left" arrow, flipped to point forward on Open. */
 .alerts-next {
   transform: scaleX(-1);
 }

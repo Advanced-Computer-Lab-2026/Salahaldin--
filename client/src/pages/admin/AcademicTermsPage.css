@@ -1,12 +1,3 @@
-/* Academic terms list (req 16). Only theme tokens and existing theme classes. */
-.terms-filters {
-  align-items: flex-end;
-}
-
-.terms-search {
-  flex: 1 1 280px;
-}
-
 .terms-deadline {
   display: flex;
   flex-wrap: wrap;

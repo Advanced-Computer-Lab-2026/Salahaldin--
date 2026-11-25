@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { formatDate } from '../../utils/formatDate.js';
@@ -65,7 +65,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         <div>
@@ -125,12 +125,7 @@ export default function AcademicTermsPage() {
   const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
   const clearFilters = () => setFilters({ search: '', season: '', status: '' });
 
-  const activeFilters = [
-    filters.search.trim() && `Search: ${filters.search.trim()}`,
-    filters.season && `Season: ${filters.season}`,
-    filters.status && `Status: ${filters.status}`
-  ].filter(Boolean);
-  const hasFilters = activeFilters.length > 0;
+  const hasFilters = Boolean(filters.search.trim() || filters.season || filters.status);
   const isLoading = list.status === 'loading';
   const loadFailed = list.status === 'error';
   const current = terms.find((t) => termStatus(t).label === 'Current');
@@ -154,66 +149,21 @@ export default function AcademicTermsPage() {
         }
       />
 
-      <Window title="Search and filters" icon="search">
-        <form className="row wrap terms-filters" onSubmit={(event) => event.preventDefault()} role="search" aria-label="Search and filter terms">
-          <Field
-            id="term-search"
-            label="Search"
-            type="search"
-            value={filters.search}
-            onChange={(event) => setFilter('search', event.target.value)}
-            placeholder="Year or season, e.g. 2027 or Winter"
-            autoComplete="off"
-            className="terms-search"
-          />
-          <Field id="term-season" label="Season" as="select" value={filters.season} onChange={(event) => setFilter('season', event.target.value)}>
-            <option value="">All seasons</option>
-            {SEASONS.map((season) => (
-              <option key={season} value={season}>
-                {season}
-              </option>
-            ))}
-          </Field>
-          <Field id="term-status" label="Status" as="select" value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
-            <option value="">Any status</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </Field>
-          <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={clearFilters} disabled={!hasFilters}>
-            <i className="ic ic-x" aria-hidden="true" />
-            Clear filters
-          </button>
-        </form>
-      </Window>
-
       {loadFailed && <ErrorAlert title="Could not load the terms" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      <Window
-        title="TERMS.DB"
-        icon="clock"
-        bodyClassName="win-b col"
-        footer={
-          <span className="mut" aria-live="polite">
-            {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'term' : 'terms'}`}
-            {hasFilters && !isLoading && !loadFailed && ` (of ${terms.length})`}
-          </span>
-        }
-      >
-        {hasFilters && (
-          <div className="row wrap" aria-label="Active filters">
-            {activeFilters.map((text) => (
-              <span key={text} className="chip blue plain">
-                {text}
-              </span>
-            ))}
-          </div>
-        )}
-
+      <Window label="Academic terms" bodyClassName={null}>
+        <FilterBar
+          id="terms"
+          search={{ label: 'Search by year or season', placeholder: 'Search by year or season, e.g. 2027 or Winter', value: filters.search, onChange: (value) => setFilter('search', value) }}
+          filters={[
+            { key: 'season', label: 'Season', inline: true, value: filters.season, options: SEASONS.map((x) => ({ value: x, label: x })), onChange: (value) => setFilter('season', value) },
+            { key: 'status', label: 'Status', inline: true, value: filters.status, options: STATUSES.map((x) => ({ value: x, label: x })), onChange: (value) => setFilter('status', value) }
+          ]}
+          onClearAll={clearFilters}
+        />
+        {!loadFailed && <ResultCaption loading={isLoading} shown={shown.length} total={terms.length} noun={terms.length === 1 ? 'term' : 'terms'} extra={current ? `Current: ${termName(current)}` : null} />}
         {loadFailed ? (
-          <p className="mut" role="status">
+          <p className="mut win-b" role="status">
             The academic terms are not available right now.
           </p>
         ) : (

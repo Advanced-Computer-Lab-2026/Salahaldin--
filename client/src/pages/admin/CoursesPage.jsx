@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { coursesApi } from '../../services/coursesApi.js';
 import { COURSE_TYPES, MAJORS, SEASONS, SEMESTERS, TYPE_STYLE, readCatalogueView, saveCatalogueView } from '../../utils/courses.js';
@@ -55,7 +55,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {onRetry && (
@@ -150,17 +150,13 @@ export default function CoursesPage() {
       });
   }, [courses, searchParams]);
 
-  const activeFilters = [
-    filters.search.trim() && `Search: ${filters.search.trim()}`,
-    filters.type && `Type: ${filters.type}`,
-    filters.major && `Major: ${filters.major}`,
-    filters.semester && `Semester ${filters.semester}`,
-    filters.season && `Offered in: ${filters.season}`
-  ].filter(Boolean);
-  const hasFilters = activeFilters.length > 0;
+  const hasFilters = FILTER_KEYS.some((key) => String(filters[key] || '').trim() !== '');
   const isLoading = list.status === 'loading';
   const loadFailed = list.status === 'error';
-  const typeCounts = COURSE_TYPES.map((type) => `${courses.filter((c) => c.courseType === type).length} ${type.toLowerCase()}`).join(' · ');
+  const typeCounts = COURSE_TYPES.map((type) => [courses.filter((c) => c.courseType === type).length, type.toLowerCase()])
+    .filter(([n]) => n > 0)
+    .map(([n, type]) => `${n} ${type}`)
+    .join(' · ');
 
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -186,90 +182,29 @@ export default function CoursesPage() {
         }
       />
 
-      <Window title="Search and filters" icon="search">
-        <form className="col" onSubmit={(event) => event.preventDefault()} role="search" aria-label="Search and filter courses">
-          <div className="row wrap courses-filters">
-            <Field
-              id="course-search"
-              label="Search"
-              type="search"
-              value={filters.search}
-              onChange={(event) => setFilter('search', event.target.value)}
-              placeholder="Course code (CSEN 501) or name"
-              autoComplete="off"
-              className="courses-search"
-            />
-            <Field id="course-type" label="Type" as="select" value={filters.type} onChange={(event) => setFilter('type', event.target.value)}>
-              <option value="">All types</option>
-              {COURSE_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {TYPE_STYLE[type].label}
-                </option>
-              ))}
-            </Field>
-            <Field id="course-major" label="Major" as="select" value={filters.major} onChange={(event) => setFilter('major', event.target.value)}>
-              <option value="">All majors</option>
-              {MAJORS.map((major) => (
-                <option key={major} value={major}>
-                  {major}
-                </option>
-              ))}
-            </Field>
-            <Field
-              id="course-semester"
-              label="Semester"
-              as="select"
-              value={filters.semester}
-              onChange={(event) => setFilter('semester', event.target.value)}
-            >
-              <option value="">Any semester</option>
-              {SEMESTERS.map((semester) => (
-                <option key={semester} value={String(semester)}>
-                  Semester {semester}
-                </option>
-              ))}
-            </Field>
-            <Field id="course-season" label="Offered in" as="select" value={filters.season} onChange={(event) => setFilter('season', event.target.value)}>
-              <option value="">Any season</option>
-              {SEASONS.map((season) => (
-                <option key={season} value={season}>
-                  {season}
-                </option>
-              ))}
-            </Field>
-            <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={clearFilters} disabled={!hasFilters}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
-          </div>
-        </form>
-      </Window>
-
       {loadFailed && <ErrorAlert title="Could not load the catalogue" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      <Window
-        title="COURSES.DB"
-        icon="book"
-        bodyClassName="win-b col"
-        footer={
-          <span className="mut" aria-live="polite">
-            {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'course' : 'courses'}`}
-            {hasFilters && !isLoading && !loadFailed && ` (of ${courses.length})`}
-          </span>
-        }
-      >
-        {hasFilters && (
-          <div className="row wrap" aria-label="Active filters">
-            {activeFilters.map((text) => (
-              <span key={text} className="chip blue plain">
-                {text}
-              </span>
-            ))}
-          </div>
-        )}
-
+      <Window label="Course catalogue" bodyClassName={null}>
+        <FilterBar
+          id="courses"
+          search={{ label: 'Search by course code or name', placeholder: 'Search by course code (CSEN 501) or name', value: filters.search, onChange: (value) => setFilter('search', value) }}
+          filters={[
+            { key: 'type', label: 'Type', inline: true, value: filters.type, options: COURSE_TYPES.map((t) => ({ value: t, label: TYPE_STYLE[t].label })), onChange: (value) => setFilter('type', value) },
+            { key: 'major', label: 'Major', inline: true, value: filters.major, options: MAJORS.map((m) => ({ value: m, label: m })), onChange: (value) => setFilter('major', value) },
+            {
+              key: 'semester',
+              label: 'Semester',
+              value: filters.semester,
+              options: SEMESTERS.map((n) => ({ value: String(n), label: `Semester ${n}` })),
+              onChange: (value) => setFilter('semester', value)
+            },
+            { key: 'season', label: 'Offered in', value: filters.season, options: SEASONS.map((x) => ({ value: x, label: x })), onChange: (value) => setFilter('season', value) }
+          ]}
+          onClearAll={clearFilters}
+        />
+        {!loadFailed && <ResultCaption loading={isLoading} shown={shown.length} total={courses.length} noun={courses.length === 1 ? 'course' : 'courses'} extra={courses.length ? typeCounts : null} />}
         {loadFailed ? (
-          <p className="mut" role="status">
+          <p className="mut win-b" role="status">
             The course catalogue is not available right now.
           </p>
         ) : (

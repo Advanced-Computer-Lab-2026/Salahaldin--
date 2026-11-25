@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import Dropdown from '../../components/ui/Dropdown.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { saveFile } from '../../utils/saveFile.js';
@@ -81,7 +83,7 @@ function columns(requestTo, showRequest, openTo) {
       header: 'Request',
       width: '140px',
       render: (r) => (
-        <div className="col" style={{ gap: 6, alignItems: 'flex-start' }}>
+        <div className="col u-gap-6 u-ai-flex-start">
           {r.requestId && requestTo ? (
             <Link to={requestTo(r.requestId)} aria-label={`Open extra-hours request ${shortId(r.requestId)}`}>
               {shortId(r.requestId)}
@@ -150,16 +152,6 @@ function columns(requestTo, showRequest, openTo) {
 }
 
 const STATUS_ORDER = ['Pending', 'Paid', 'Deferred', 'Failed', 'Cancelled', 'Refunded'];
-function matchingText(applied, searching, filters) {
-  const parts = [];
-  if (searching) parts.push(SEARCH_BY[applied.by].describe(applied.value));
-  if (filters.settlementOption) parts.push(filters.settlementOption);
-  if (filters.status) parts.push(filters.status.toLowerCase());
-  if (filters.dateFrom) parts.push(`from ${formatDate(filters.dateFrom)}`);
-  if (filters.dateTo) parts.push(`to ${formatDate(filters.dateTo)}`);
-  return parts.length ? `Matching ${parts.join(', ')}: ` : '';
-}
-
 function summary(records) {
   const counts = STATUS_ORDER.map((status) => [status, records.filter((r) => r.status === status).length]).filter(([, n]) => n > 0);
   const total = `${records.length} ${records.length === 1 ? 'record' : 'records'}`;
@@ -216,7 +208,6 @@ export default function FinancialRecordsPage() {
     setParams(noSearch);
   };
   const showRequest = (requestId) => setParams({ ...noSearch, requestId });
-  const clearFilters = () => setParams(noFilters);
 
   const { dateFrom, dateTo, settlementOption, status } = filters;
   useEffect(() => {
@@ -235,7 +226,6 @@ export default function FinancialRecordsPage() {
 
   const records = dateError ? [] : list.data;
   const ready = list.status === 'ready' && !dateError;
-  const count = (status) => records.filter((r) => r.status === status).length;
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
@@ -277,12 +267,12 @@ export default function FinancialRecordsPage() {
         subtitle="The extra-hours payments, deferred charges, refunds and cancellations of every advising student."
         actions={
           list.status !== 'unavailable' && (
-            <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}>
-              <button type="button" className="btn pri" onClick={exportPdf} disabled={!canExport}>
+            <div className="col u-gap-6 u-ai-flex-end">
+              <button type="button" className="btn pri" onClick={exportPdf} aria-describedby="financialrecords-why-0" disabled={!canExport}>
                 <i className="ic ic-down" aria-hidden="true" />
                 {exporting ? 'Preparing PDF…' : searching || filtering ? 'Export shown records' : 'Export PDF'}
               </button>
-              {exportBlocked && <span className="help">{exportBlocked}</span>}
+              {exportBlocked && <ReasonBox id="financialrecords-why-0">{exportBlocked}</ReasonBox>}
             </div>
           )
         }
@@ -292,7 +282,7 @@ export default function FinancialRecordsPage() {
       {exportError && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not export the records</b>
             <span>{exportError}</span>
             <span>The list below is still correct.</span>
@@ -300,108 +290,10 @@ export default function FinancialRecordsPage() {
         </div>
       )}
 
-      {list.status !== 'unavailable' && (
-        <Window title="Search and filters" icon="search" bodyClassName="win-b col">
-          <form className="fin-search" role="search" aria-label="Search the financial records" onSubmit={search} noValidate>
-            <Field
-              id="fin-search-by"
-              label="Search by"
-              as="select"
-              value={by}
-              onChange={(event) => {
-                setBy(event.target.value);
-                setSearchError('');
-              }}
-            >
-              {SEARCH_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {SEARCH_BY[key].label}
-                </option>
-              ))}
-            </Field>
-            <Field
-              id="fin-search-text"
-              label={SEARCH_BY[by].label}
-              type="search"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && (text || searching)) {
-                  event.preventDefault();
-                  clearSearch();
-                }
-              }}
-              placeholder={SEARCH_BY[by].placeholder}
-              help={`${SEARCH_BY[by].help} Enter searches, Esc clears.`}
-              error={searchError}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <div className="row" style={{ gap: 8 }}>
-              <button type="submit" className="btn pri">
-                <i className="ic ic-search" aria-hidden="true" />
-                Search
-              </button>
-              <button type="button" className="btn" onClick={clearSearch} disabled={!searching && !text}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Clear search
-              </button>
-            </div>
-          </form>
-
-          <div className="fin-filters" role="group" aria-label="Filter the financial records">
-            <Field
-              id="fin-filter-option"
-              label="Settlement option"
-              as="select"
-              value={settlementOption}
-              onChange={(event) => setParams({ settlementOption: event.target.value })}
-            >
-              <option value="">All options</option>
-              {SETTLEMENT_OPTIONS.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </Field>
-            <Field id="fin-filter-status" label="Status" as="select" value={status} onChange={(event) => setParams({ status: event.target.value })}>
-              <option value="">All statuses</option>
-              {RECORD_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </Field>
-            <Field
-              id="fin-filter-from"
-              label="From"
-              type="date"
-              value={dateFrom}
-              max={dateTo || undefined}
-              onChange={(event) => setParams({ dateFrom: event.target.value })}
-              error={dateError}
-            />
-            <Field
-              id="fin-filter-to"
-              label="To"
-              type="date"
-              value={dateTo}
-              min={dateFrom || undefined}
-              onChange={(event) => setParams({ dateTo: event.target.value })}
-              help="Both days are included."
-            />
-            <button type="button" className="btn" onClick={clearFilters} disabled={!filtering}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
-          </div>
-        </Window>
-      )}
-
       {list.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the financial records</b>
             <span>{list.error}</span>
             <div>
@@ -422,22 +314,83 @@ export default function FinancialRecordsPage() {
       )}
 
       {list.status !== 'error' && (
-        <Window
-          title="FINANCIAL_RECORDS.DB"
-          icon="coin"
-          bodyClassName="win-b col"
-          footer={
-            <span className="mut" aria-live="polite">
-              {dateError
-                ? 'No results until the dates are fixed'
-                : list.status === 'loading'
-                  ? 'Loading…'
-                  : ready
-                    ? `${matchingText(applied, searching, filters)}${summary(records)}`
-                    : 'Not available yet'}
-            </span>
-          }
-        >
+        <Window label="Extra-hours financial records" bodyClassName={null}>
+          {list.status !== 'unavailable' && (
+            <FilterBar
+              id="finance"
+              lead={
+                <form className="fin-search" role="search" aria-label="Search the financial records" onSubmit={search} noValidate>
+                  <Dropdown
+                    id="fin-search-by"
+                    label="Search by"
+                    prefix
+                    anyLabel={null}
+                    value={by}
+                    options={SEARCH_KEYS.map((key) => ({ value: key, label: SEARCH_BY[key].label }))}
+                    onChange={(value) => {
+                      setBy(value);
+                      setSearchError('');
+                    }}
+                  />
+                  <span className="srchw">
+                    <i className="ic ic-search" aria-hidden="true" />
+                    <input
+                      className="srchin"
+                      type="search"
+                      aria-label={SEARCH_BY[by].label}
+                      aria-describedby="fin-search-help"
+                      aria-invalid={Boolean(searchError)}
+                      value={text}
+                      onChange={(event) => setText(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && (text || searching)) {
+                          event.preventDefault();
+                          clearSearch();
+                        }
+                      }}
+                      placeholder={SEARCH_BY[by].placeholder}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </span>
+                  <button type="submit" className="btn">
+                    Search
+                  </button>
+                  <span id="fin-search-help" className={searchError ? 'msg-err fin-help' : 'help fin-help'}>
+                    {searchError || `${SEARCH_BY[by].help} Enter searches, Esc clears.`}
+                  </span>
+                </form>
+              }
+              filters={[
+                {
+                  key: 'settlementOption',
+                  label: 'Settlement option',
+                  inline: true,
+                  value: settlementOption,
+                  options: SETTLEMENT_OPTIONS.map((o) => ({ value: o, label: o })),
+                  onChange: (value) => setParams({ settlementOption: value })
+                },
+                { key: 'status', label: 'Status', inline: true, value: status, options: RECORD_STATUSES.map((x) => ({ value: x, label: x })), onChange: (value) => setParams({ status: value }) },
+                { key: 'dateFrom', label: 'From', type: 'date', value: dateFrom, max: dateTo || undefined, onChange: (value) => setParams({ dateFrom: value }) },
+                { key: 'dateTo', label: 'To (included)', type: 'date', value: dateTo, min: dateFrom || undefined, onChange: (value) => setParams({ dateTo: value }) }
+              ]}
+              extraChips={searching ? [{ key: 'search', label: `Search: ${SEARCH_BY[applied.by].describe(applied.value)}`, onRemove: clearSearch }] : []}
+              onClearAll={() => {
+                setText('');
+                setSearchError('');
+                setParams({ ...noSearch, ...noFilters });
+              }}
+            />
+          )}
+          {dateError && (
+            <div className="win-b">
+              <div className="alert warn" role="status">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <span>{dateError} Fix the dates to see results.</span>
+              </div>
+            </div>
+          )}
+          {ready && <ResultCaption shown={records.length} noun={records.length === 1 ? 'record' : 'records'} extra={records.length ? summary(records).split(' · ').slice(1).join(' · ') : null} />}
           <DataTable
             label="Extra-hours financial records"
             className="fin-table"
@@ -455,9 +408,9 @@ export default function FinancialRecordsPage() {
                 : dateError
                   ? 'Fix the dates above to see the matching records.'
                   : filtering
-                    ? `No record ${searching ? `with ${SEARCH_BY[applied.by].describe(applied.value)} ` : ''}matches these filters. Change them, or choose Clear filters.`
+                    ? `No record ${searching ? `with ${SEARCH_BY[applied.by].describe(applied.value)} ` : ''}matches these filters. Change them, or choose Clear all.`
                     : searching
-                      ? `No record has ${SEARCH_BY[applied.by].describe(applied.value)}. The search needs the whole value, not part of it. Check it, or choose Clear search.`
+                      ? `No record has ${SEARCH_BY[applied.by].describe(applied.value)}. The search needs the whole value, not part of it. Check it, or remove the search.`
                       : 'A record appears here when an advising student pays for extra hours or adds them to an installment.'
             }
           />

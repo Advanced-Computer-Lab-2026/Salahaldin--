@@ -1,71 +1,17 @@
-.scr-win .tbar .fb {
-  align-items: flex-end;
-}
-
-.scr-srch {
-  position: relative;
-  flex: 1 1 300px;
-  display: flex;
-  min-width: 0;
-}
-
-.scr-srch .ic {
-  position: absolute;
-  left: 10px;
-  top: 14px;
-}
-
-.scr-srchin {
-  flex: 1;
-  padding-left: 36px;
-  min-width: 0;
-}
-
-.scr-dd {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.scr-ddl {
-  font: 400 10px/1.5 var(--px);
-  text-transform: uppercase;
-}
-
-.scr-sel {
-  width: auto;
-  min-width: 150px;
-  max-width: 260px;
-}
-
-.scr-sel.set {
-  background: var(--tut);
-}
-
-.scr-panel .scr-ph,
-.scr-panel .scr-pf {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.scr-panel .scr-ph b {
-  font: 400 10px/1 var(--px);
-  text-transform: uppercase;
-  flex: 1;
-}
-
-.scr-panel .scr-pf {
-  border-top: 2px dashed rgba(27, 26, 46, 0.35);
-  padding-top: 10px;
-}
-
-.scr-chips {
-  gap: 8px;
+.scr-cap {
   flex-wrap: wrap;
-  align-items: center;
-  font-size: 19px;
+}
+
+.scr-date-err {
+  margin: 8px 14px 0;
+}
+
+.scr-err {
+  gap: 12px;
+}
+
+.scr-err-t {
+  gap: 6px;
 }
 
 .scr-pend {
@@ -125,19 +71,6 @@
 }
 
 @media (max-width: 900px) {
-  .scr-panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .scr-dd {
-    flex: 1 1 100%;
-  }
-
-  .scr-sel {
-    flex: 1;
-    max-width: none;
-  }
-
   .scr-tbl {
     overflow-x: visible;
   }

@@ -146,4 +146,19 @@ async function finish() {
   process.exitCode = failed.length ? 1 : 0;
 }
 
-module.exports = { ok, fail, NET, USERS, Mock, open, test, both, one, expect, seen, notSeen, noSideScroll, finish };
+function dd(page, label) {
+  return page.locator(`button.dd[aria-label^="${label}:"], .field:has(> label:text-is("${label}")) button.dd`).first();
+}
+
+async function pick(page, label, option) {
+  await dd(page, label).click();
+  const options = page.locator('.ddm button[role="option"]');
+  await options.first().waitFor();
+  const n = await options.count();
+  for (let i = 0; i < n; i += 1) {
+    if ((await options.nth(i).textContent()).trim() === option) return options.nth(i).click();
+  }
+  throw new Error(`No "${option}" in the ${label} dropdown`);
+}
+
+module.exports = { ok, fail, NET, USERS, Mock, open, test, both, one, expect, seen, notSeen, noSideScroll, finish, dd, pick };
