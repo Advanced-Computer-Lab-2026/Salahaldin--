@@ -112,7 +112,7 @@ export default function SwapGroupsPage() {
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the swap groups</b>
             <span>{view.error}</span>
             <div>
@@ -190,6 +190,7 @@ export default function SwapGroupsPage() {
                 <dd>{hoursLabel(selected.totalCreditHours)}</dd>
               </dl>
               <WeeklyCalendar
+                compact
                 label={`Weekly schedule of ${groupTitle(selected)}`}
                 sessions={sessions.map((s) => ({
                   key: sessionKey(s),

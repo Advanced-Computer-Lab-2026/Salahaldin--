@@ -123,6 +123,7 @@ function RequestDetails({ request, myGroup, onClose, onComplete, headingRef }) {
       <h3 className="h2 rta-sub">Weekly schedule of {theirGroup}</h3>
       <p className="mut rta-note">This is the schedule you get if you complete the swap. Your subjects stay the same.</p>
       <WeeklyCalendar
+                compact
         label={`Weekly schedule of ${theirGroup}`}
         sessions={sessions.map((s) => ({
           key: sessionKey(s),

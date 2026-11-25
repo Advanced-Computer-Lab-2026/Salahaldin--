@@ -1,83 +1,124 @@
-import { Fragment } from 'react';
 import { DAYS, PERIODS } from '../../utils/offerings.js';
 import './WeeklyCalendar.css';
 
-const KIND = { Lecture: 'lec', Tutorial: 'tut', Lab: 'lab' };
-const TAG = { Lecture: 'LEC', Tutorial: 'TUT', Lab: 'LAB' };
+const STEP = 15;
+const KIND = { Lecture: 'c', Tutorial: 't', Lab: 'l' };
+const SHORT = { Saturday: 'Sat', Sunday: 'Sun', Monday: 'Mon', Tuesday: 'Tue', Wednesday: 'Wed', Thursday: 'Thu' };
+const MAX_UNITS = 56;
 
-/*
- * Shared weekly timetable (THEME.md 7.13): Saturday to Thursday, one row per GUC period.
- *
- * <WeeklyCalendar label="Weekly preview" sessions={[
- *      { key, type: 'Lecture', code: 'CSEN 501', name: 'Database I', room: 'H13', day: 'Sunday', startTime: '08:15', endTime: '09:45', clash: false }
- * ]} />
- *
- * A day with no sessions is marked as a day off. Two sessions in one cell are both shown, marked as a clash
- * when `clash` is set. Sessions that start outside the five periods are listed under the grid.
- */
-export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [] }) {
-  const periodOf = (s) => PERIODS.findIndex((p) => p.startTime === s.startTime);
-  const inGrid = sessions.filter((s) => DAYS.includes(s.day) && periodOf(s) !== -1);
-  const outside = sessions.filter((s) => !inGrid.includes(s));
-  const isOff = (day) => !sessions.some((s) => s.day === day);
+const minutes = (time) => {
+  const [h, m] = String(time || '').split(':').map(Number);
+  return Number.isFinite(h) ? h * 60 + (Number.isFinite(m) ? m : 0) : null;
+};
+
+function groupText(s) {
+  if (s.groupNumber == null || s.groupNumber === '') return s.type;
+  return s.type === 'Lecture' ? `Lecture · Group ${s.groupNumber}` : `${s.type} ${s.groupNumber}`;
+}
+
+function clusters(list) {
+  const sorted = [...list].sort((a, b) => a.start - b.start || a.end - b.end);
+  const out = [];
+  sorted.forEach((s) => {
+    const last = out[out.length - 1];
+    if (last && s.start < last.end) {
+      last.items.push(s);
+      last.end = Math.max(last.end, s.end);
+    } else {
+      out.push({ start: s.start, end: s.end, items: [s] });
+    }
+  });
+  return out;
+}
+
+export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [], compact = false }) {
+  const periods = PERIODS.map((p) => ({ ...p, start: minutes(p.startTime), end: minutes(p.endTime) }));
+  const timed = sessions
+    .map((s) => ({ ...s, start: minutes(s.startTime), end: minutes(s.endTime) }))
+    .filter((s) => DAYS.includes(s.day) && s.start != null && s.end != null && s.end > s.start);
+  const undated = sessions.filter((s) => !timed.some((t) => t.key === s.key));
+
+  const first = Math.floor(Math.min(periods[0].start, ...timed.map((s) => s.start)) / STEP) * STEP;
+  let last = Math.ceil(Math.max(periods[periods.length - 1].end, ...timed.map((s) => s.end)) / STEP) * STEP;
+  if ((last - first) / STEP > MAX_UNITS) last = first + MAX_UNITS * STEP;
+  const units = (last - first) / STEP;
+  const col = (time, edge) => {
+    const unit = Math.round((Math.min(Math.max(time, first), last) - first) / STEP);
+    return edge === 'end' ? `wkb-${unit + 2}` : `wka-${unit + 2}`;
+  };
+  const place = (start, end, row) => `${col(start)} ${col(end, 'end')} wkr-${row}`;
+  const dayName = (day) => (compact ? SHORT[day] : day);
 
   return (
-    <div className="col" style={{ gap: 12 }}>
-      <div className="row wrap" aria-label="Slot type legend" style={{ gap: 8 }}>
-        <span className="chip blue">Lecture</span>
-        <span className="chip amber">Tutorial</span>
-        <span className="chip green">Lab</span>
-      </div>
-      <div className="cal" role="group" aria-label={label}>
-        <div className="h">Time</div>
-        {DAYS.map((day) => (
-          <div className="h" key={day}>
-            {day}
-            {isOff(day) && <span className="chip amber plain">Day off</span>}
-          </div>
+    <div className="wk-scroll">
+      <div className={`wk wkt wku-${units} ${compact ? 'sm' : 'full'}`} role="table" aria-label={label}>
+        <span className="h wka-1 wkr-1" role="columnheader">
+          Day
+        </span>
+        {periods.map((p) => (
+          <span key={p.label} className={`h ${place(p.start, p.end, 1)}`} role="columnheader">
+            {p.label}
+            {!compact && <small>{`${p.startTime}–${p.endTime}`}</small>}
+          </span>
         ))}
-        {PERIODS.map((period, index) => (
-          <Fragment key={period.label}>
-            <div className="tm">
-              <b>{period.label}</b>
-              {period.startTime}–{period.endTime}
-            </div>
-            {DAYS.map((day) => {
-              const here = inGrid.filter((s) => s.day === day && periodOf(s) === index);
+        {DAYS.map((day, index) => {
+          const row = index + 2;
+          const mine = timed.filter((s) => s.day === day);
+          if (mine.length === 0) {
+            return [
+              <span key={`${day}-h`} className={`h d wka-1 wkr-${row}`} role="rowheader">
+                {dayName(day)}
+              </span>,
+              <span key={`${day}-off`} className={`off wka-2 wkb-${units + 2} wkr-${row}`} role="cell">
+                Day off
+              </span>
+            ];
+          }
+          const groups = clusters(mine);
+          const free = periods.filter((p) => !groups.some((g) => g.start < p.end && g.end > p.start));
+          const cells = [
+            ...free.map((p) => ({ kind: 'free', start: p.start, end: p.end, key: `${day}-f-${p.label}` })),
+            ...groups.map((g) => ({ kind: 'busy', start: g.start, end: g.end, items: g.items, key: `${day}-${g.items.map((s) => s.key).join('-')}` }))
+          ].sort((a, b) => a.start - b.start);
+          return [
+            <span key={`${day}-h`} className={`h d wka-1 wkr-${row}`} role="rowheader">
+              {dayName(day)}
+            </span>,
+            ...cells.map((cell) => {
+              if (cell.kind === 'free') {
+                return (
+                  <span key={cell.key} className={`f ${place(cell.start, cell.end, row)}`} role="cell">
+                    Free
+                  </span>
+                );
+              }
+              const clash = cell.items.length > 1 || cell.items.some((s) => s.clash);
+              const tone = clash ? 'x' : KIND[cell.items[0].type] || '';
               return (
-                <div
-                  key={day}
-                  className={['c', here.length > 1 && 'col', isOff(day) && 'off'].filter(Boolean).join(' ')}
-                  style={here.length > 1 ? { gap: 6 } : undefined}
-                >
-                  {here.map((s) => (
-                    <div
-                      key={s.key}
-                      className={`ev ${KIND[s.type] || ''} ${s.clash ? 'clash' : ''}`.trim()}
-                      style={{ cursor: 'default', ...(here.length > 1 ? { height: 'auto', minHeight: 0 } : {}) }}
-                    >
-                      <span className="ty">
-                        {TAG[s.type]}
-                        {s.clash ? ' · CLASH' : ''}
+                <span key={cell.key} className={`${tone} ${place(cell.start, cell.end, row)}`.trim()} role="cell">
+                  {cell.items.map((s) => {
+                    const offPeriod = !periods.some((p) => p.start === s.start && p.end === s.end);
+                    return (
+                      <span key={s.key} className="wk-s">
+                        <b>
+                          {s.code}
+                          {clash ? ' · Clash' : ''}
+                        </b>
+                        {!compact && s.name && <span className="wk-n">{s.name}</span>}
+                        <span className="wk-m">{[groupText(s), s.room].filter(Boolean).join(' · ')}</span>
+                        {offPeriod && <span className="wk-t">{`${s.startTime}–${s.endTime}`}</span>}
                       </span>
-                      <b>{s.code}</b>
-                      {s.name && <span className="ev-name">{s.name}</span>}
-                      <span>
-                        {s.type === 'Lecture' ? `Group ${s.groupNumber}` : `${s.type} ${s.groupNumber}`}
-                        {s.room ? ` · ${s.room}` : ''}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                    );
+                  })}
+                </span>
               );
-            })}
-          </Fragment>
-        ))}
+            })
+          ];
+        })}
       </div>
-      {outside.length > 0 && (
-        <p className="mut">
-          Outside the usual periods:{' '}
-          {outside.map((s) => `${s.code} ${s.type.toLowerCase()} ${s.groupNumber} (${s.day} ${s.startTime}–${s.endTime})`).join(', ')}
+      {undated.length > 0 && (
+        <p className="mut wk-out">
+          Without a time: {undated.map((s) => [s.code, groupText(s), s.day].filter(Boolean).join(' ')).join(', ')}
         </p>
       )}
     </div>
