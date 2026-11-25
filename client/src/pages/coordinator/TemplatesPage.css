@@ -1,7 +1,5 @@
-/* Schedule templates list (req 28). Only theme tokens and existing theme classes. */
-.templates-filters {
-  gap: 12px 16px;
-  align-items: flex-start;
+.templates-note {
+  margin: 8px 14px 0;
 }
 
 .templates-students {

@@ -87,7 +87,7 @@ export default function PlansRequestsPage() {
             Open
           </button>
           {WITHDRAWABLE(r) && (
-            <button type="button" className="btn sm dan" onClick={() => setWithdrawing(r)}>
+            <button type="button" className="btn sm out-dan" onClick={() => setWithdrawing(r)}>
               <i className="ic ic-x" aria-hidden="true" />
               Withdraw
             </button>
@@ -106,7 +106,7 @@ export default function PlansRequestsPage() {
       <PlansTabs current="extraHours" counts={{ extraHours: pending, slotChanges: tabCounts.slotChanges }} />
 
       <Window
-        title="MY_EXTRA_HOURS_REQUESTS.DB"
+        title="My extra hours requests"
         icon="list"
         bodyClassName={null}
         footer={
@@ -130,9 +130,9 @@ export default function PlansRequestsPage() {
       >
         {view.status === 'loading' && (
           <div className="win-b col prq-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         )}
@@ -140,7 +140,7 @@ export default function PlansRequestsPage() {
           <div className="win-b col prq-state">
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not load your requests</b>
                 <span>{view.error}</span>
               </div>

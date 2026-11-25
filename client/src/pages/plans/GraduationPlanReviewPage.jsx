@@ -12,6 +12,7 @@ import { getRoleKey } from '../../config/navigation.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+import './GraduationPlanReviewPage.css';
 
 const VIEWERS = {
   coordinator: { path: ['COORDINATOR', 'REQUESTS_INBOX', 'GRADUATION_PLAN'], back: '/coordinator/inbox/plans', backLabel: 'Requests inbox' },
@@ -98,7 +99,7 @@ export default function GraduationPlanReviewPage() {
         subtitle={plan ? [plan.student?.studentId, plan.student?.major, plan.advisor ? `by ${plan.advisor.fullName}` : null].filter(Boolean).join(' · ') : 'A graduation plan.'}
       />
 
-      {view.status === 'loading' && <LoadingWindow title="GRADUATION_PLAN.DB" text="Loading the plan" />}
+      {view.status === 'loading' && <LoadingWindow title="Graduation plan" text="Loading the plan" />}
       {view.status === 'error' && (
         <LoadError error={view.error} onRetry={() => setReloadKey((k) => k + 1)} backTo={viewer.back} backLabel={viewer.backLabel} />
       )}
@@ -112,27 +113,27 @@ export default function GraduationPlanReviewPage() {
             {plan.submittedAt && <span className="mut">Submitted {formatDateTime(plan.submittedAt)}</span>}
           </div>
 
-          <div className="g4">
-            <div className="kpi">
-              <span>Courses</span>
-              <b>{plan.courseCount}</b>
-              <small>Placed in the plan</small>
-            </div>
-            <div className="kpi">
-              <span>Credit hours</span>
-              <b>{plan.totalHours}</b>
-              <small>All terms together</small>
-            </div>
-            <div className="kpi">
-              <span>Terms</span>
-              <b>{plan.byTerm.length}</b>
-              <small>{plan.terms.join(', ') || 'None'}</small>
-            </div>
-            <div className="kpi">
-              <span>Exit exam</span>
-              <b>{plan.exitExamCourse ? plan.exitExamCourse.courseCode : 'None'}</b>
-              <small>{plan.exitExamCourse ? 'Replaces the failed course' : 'Not used'}</small>
-            </div>
+          <div className="facts n4">
+            <span>
+              <span className="k">Courses</span>
+              <b className="v big">{plan.courseCount}</b>
+              <small className="sm">Placed in the plan</small>
+            </span>
+            <span>
+              <span className="k">Credit hours</span>
+              <b className="v big">{plan.totalHours}</b>
+              <small className="sm">All terms together</small>
+            </span>
+            <span>
+              <span className="k">Terms</span>
+              <b className="v big">{plan.byTerm.length}</b>
+              <small className="sm">{plan.terms.join(', ') || 'None'}</small>
+            </span>
+            <span>
+              <span className="k">Exit exam</span>
+              <b className="v big">{plan.exitExamCourse ? plan.exitExamCourse.courseCode : 'None'}</b>
+              <small className="sm">{plan.exitExamCourse ? 'Replaces the failed course' : 'Not used'}</small>
+            </span>
           </div>
 
           <PlanTerms plan={plan} />
@@ -155,11 +156,11 @@ export default function GraduationPlanReviewPage() {
             </dl>
             {plan.student && (
               <div className="row wrap request-actions">
-                <Link className="btn sm" to={`${studentBase}/${plan.student.id}${isCoordinator ? '/advising' : ''}`}>
+                <Link className="btn sm" to={`${studentBase}/${plan.student.id}`}>
                   <i className="ic ic-user" aria-hidden="true" />
-                  Advising details
+                  Student record
                 </Link>
-                <Link className="btn sm" to={`${studentBase}/${plan.student.id}/history`}>
+                <Link className="btn sm" to={`${studentBase}/${plan.student.id}/records`}>
                   <i className="ic ic-book" aria-hidden="true" />
                   Academic history
                 </Link>
@@ -177,10 +178,10 @@ export default function GraduationPlanReviewPage() {
           {plan.status === 'Submitted' && isCoordinator && problems.length > 0 && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Cannot be accepted as it is</b>
                 <span>Checked against today's terms and records. Reject it with a note so the advisor can fix:</span>
-                <ul style={{ margin: 0, paddingLeft: 18 }}>
+                <ul className="gpr-problems">
                   {problems.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}
@@ -229,7 +230,7 @@ export default function GraduationPlanReviewPage() {
                   : 'Private draft. Only you can see it until you submit it.'}
               </span>
               {!isCoordinator && plan.student && (
-                <Link className="btn sm" to={`/advisor/students/${plan.student.id}/graduation-plan`}>
+                <Link className="btn sm" to={`/advisor/students/${plan.student.id}/graduation`}>
                   <i className="ic ic-file" aria-hidden="true" />
                   Edit the draft
                 </Link>

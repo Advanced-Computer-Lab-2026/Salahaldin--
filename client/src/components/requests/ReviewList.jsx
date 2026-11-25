@@ -2,41 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
-import Field from '../ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../ui/FilterBar.jsx';
 import { advisorsApi } from '../../services/advisorsApi.js';
 import { formatTime } from '../../utils/formatDate.js';
 import './ReviewList.css';
 
-/*
- * A searchable, filterable list of requests (THEME.md 7.9, 7.10), used by the Coordinator's Requests inbox
- * (req 65 list, 66 search, 67 filter, 68 open a request from the results). The search and filters live in the URL (?search=&status=&advisor=
- * &submittedFrom=&submittedTo=), so a reload or Back shows the same results.
- * Searching and filtering happen on the server; this component only sends the query.
- *
- * Props:
- *   idPrefix          unique per list, used for field ids
- *   label, title      table label and window title
- *   noun              ['request', 'requests'] for the result count
- *   load(params, { signal }) -> { [rowsKey]: [...], total, filtered }
- *   rowsKey           'requests'
- *   statuses          the status filter's options
- *   showAdvisorFilter adds the Advisor filter
- *   searchLabel, searchPlaceholder, dateLabel
- *   columns, onOpen(row), getRowLabel(row)   the whole row opens the request's details (req 68)
- *   emptyAll          { title, text } when nothing exists at all
- *   onRefresh()       optional, called when the Coordinator presses Refresh (the list itself reloads too)
- */
-
 const KEYS = ['search', 'status', 'advisor', 'submittedFrom', 'submittedTo'];
 const SEARCH_DELAY = 300;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// "2026-09-22" -> "22 Sep 2026", for the active-filter chips.
-function formatDay(text) {
-  const [year, month, day] = text.split('-').map(Number);
-  return `${day} ${MONTHS[month - 1]} ${year}`;
-}
-
 export default function ReviewList({
   idPrefix,
   label,
@@ -87,8 +59,6 @@ export default function ReviewList({
     return () => controller.abort();
   }, [filters, load, rowsKey, showAdvisorFilter, dateError, retryKey]);
 
-  // The Advisor filter lists every advisor, including ones no longer in the advising system,
-  // because their old requests are still in the list.
   useEffect(() => {
     if (!showAdvisorFilter) return undefined;
     const controller = new AbortController();
@@ -101,7 +71,6 @@ export default function ReviewList({
     return () => controller.abort();
   }, [showAdvisorFilter]);
 
-  // One URL update for any number of keys, so two changes in a row never overwrite each other.
   const setParams = useCallback(
     (changes) => {
       setSearchParams(
@@ -119,7 +88,6 @@ export default function ReviewList({
     [setSearchParams]
   );
 
-  // Search a moment after the last key press, not on every letter.
   useEffect(() => {
     const typed = searchText.trim();
     if (typed === search) return undefined;
@@ -127,20 +95,13 @@ export default function ReviewList({
     return () => clearTimeout(timer);
   }, [searchText, search, setParams]);
 
-  // Keep the box in step when the URL changes from outside (Back, Clear search, Clear filters).
   useEffect(() => {
     setSearchText((typed) => (typed.trim() === search ? typed : search));
   }, [search]);
 
-  // Load the list again, for requests sent since the page opened.
   const refresh = () => {
     setRetryKey((key) => key + 1);
     onRefresh?.();
-  };
-
-  const clearSearch = () => {
-    setSearchText('');
-    setParams({ search: '' });
   };
 
   const clearFilters = () => {
@@ -148,43 +109,36 @@ export default function ReviewList({
     setParams(Object.fromEntries(KEYS.map((key) => [key, ''])));
   };
 
-  // Enter searches straight away instead of waiting for the typing pause.
-  const searchNow = (event) => {
-    event.preventDefault();
-    setParams({ search: searchText.trim() });
-  };
-
-  // Escape empties the box and searches again at once.
-  const onSearchKey = (event) => {
-    if (event.key !== 'Escape' || (!searchText && !search)) return;
-    event.preventDefault();
-    clearSearch();
-  };
-
-  const advisorName = (id) => advisors.list.find((advisor) => advisor.id === id)?.fullName || 'Selected advisor';
-  const chips = [];
-  if (filters.search) chips.push(`Search: ${filters.search}`);
-  if (filters.status) chips.push(`Status: ${filters.status}`);
-  if (showAdvisorFilter && filters.advisor) chips.push(`Advisor: ${advisorName(filters.advisor)}`);
-  if (filters.submittedFrom) chips.push(`${dateLabel} from ${formatDay(filters.submittedFrom)}`);
-  if (filters.submittedTo) chips.push(`${dateLabel} to ${formatDay(filters.submittedTo)}`);
+  const advisorOptions = [
+    ...(filters.advisor && !advisors.list.some((advisor) => advisor.id === filters.advisor) ? [{ value: filters.advisor, label: 'Selected advisor' }] : []),
+    ...advisors.list.map((advisor) => ({ value: advisor.id, label: advisor.inAdvisingSystem === false ? `${advisor.fullName} (not in advising)` : advisor.fullName }))
+  ];
+  const filterDefs = [
+    { key: 'status', label: 'Status', inline: true, value: filters.status, options: statuses.map((x) => ({ value: x, label: x })), onChange: (value) => setParams({ status: value }) },
+    ...(showAdvisorFilter ? [{ key: 'advisor', label: 'Advisor', inline: true, value: filters.advisor, options: advisorOptions, onChange: (value) => setParams({ advisor: value }) }] : []),
+    {
+      key: 'submittedFrom',
+      label: `${dateLabel} from`,
+      type: 'date',
+      value: filters.submittedFrom,
+      max: filters.submittedTo || undefined,
+      onChange: (value) => setParams({ submittedFrom: value })
+    },
+    {
+      key: 'submittedTo',
+      label: `${dateLabel} to`,
+      type: 'date',
+      value: filters.submittedTo,
+      min: filters.submittedFrom || undefined,
+      onChange: (value) => setParams({ submittedTo: value })
+    }
+  ];
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const nothingAtAll = ready && view.total === 0;
-  const plural = (count) => `${count} ${count === 1 ? noun[0] : noun[1]}`;
   const footer = (
     <>
-      <span aria-live="polite">
-        {dateError
-          ? 'No results until the dates are fixed'
-          : view.status === 'loading' || view.status === 'refreshing'
-            ? 'Loading…'
-            : ready
-              ? `Showing ${view.rows.length} of ${plural(view.total)}`
-              : `Showing 0 ${noun[1]}`}
-      </span>
       <span className="sp" />
-      {!dateError && ready && view.rows.length > 0 && <span className="mut">Newest first</span>}
       {!dateError && view.loadedAt && <span className="mut">Updated {formatTime(view.loadedAt)}</span>}
       <button
         type="button"
@@ -200,95 +154,22 @@ export default function ReviewList({
 
   return (
     <div className="col review-list">
-      <Window title="Search and filters" icon="search">
-        <form className="col" role="search" aria-label={`Search and filter ${label.toLowerCase()}`} onSubmit={searchNow}>
-          <div className="row wrap">
-            <Field
-              id={`${idPrefix}-search`}
-              label={searchLabel}
-              type="search"
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-              onKeyDown={onSearchKey}
-              placeholder={searchPlaceholder}
-              help="Results update as you type. Enter searches now, Esc clears."
-              autoComplete="off"
-              className="review-search"
-            />
-            <button
-              type="button"
-              className="btn"
-              style={{ alignSelf: 'flex-start', marginTop: 22 }}
-              onClick={clearFilters}
-              disabled={!hasFilters && !searchText}
-            >
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
-          </div>
-          <div className="review-filter-grid">
-            <Field
-              id={`${idPrefix}-status`}
-              label="Status"
-              as="select"
-              value={filters.status}
-              onChange={(event) => setParams({ status: event.target.value })}
-            >
-              <option value="">All statuses</option>
-              {statuses.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </Field>
-            {showAdvisorFilter && (
-              <Field
-                id={`${idPrefix}-advisor`}
-                label="Advisor"
-                as="select"
-                value={filters.advisor}
-                onChange={(event) => setParams({ advisor: event.target.value })}
-                help={advisors.status === 'error' ? 'The advisor list could not be loaded. Reload the page to try again.' : undefined}
-              >
-                <option value="">All advisors</option>
-                {filters.advisor && !advisors.list.some((advisor) => advisor.id === filters.advisor) && (
-                  <option value={filters.advisor}>Selected advisor</option>
-                )}
-                {advisors.list.map((advisor) => (
-                  <option key={advisor.id} value={advisor.id}>
-                    {advisor.fullName}
-                    {advisor.inAdvisingSystem === false ? ' (not in advising)' : ''}
-                  </option>
-                ))}
-              </Field>
-            )}
-            <Field
-              id={`${idPrefix}-from`}
-              label={`${dateLabel} from`}
-              type="date"
-              value={filters.submittedFrom}
-              max={filters.submittedTo || undefined}
-              onChange={(event) => setParams({ submittedFrom: event.target.value })}
-              error={dateError}
-            />
-            <Field
-              id={`${idPrefix}-to`}
-              label={`${dateLabel} to`}
-              type="date"
-              value={filters.submittedTo}
-              min={filters.submittedFrom || undefined}
-              onChange={(event) => setParams({ submittedTo: event.target.value })}
-            />
-          </div>
-        </form>
-      </Window>
-
-      <Window title={title} icon="list" bodyClassName={null} footer={footer}>
+      <Window label={title} bodyClassName={null} footer={footer}>
+        <FilterBar
+          id={`review-${idPrefix}`}
+          search={{ label: searchLabel, placeholder: searchPlaceholder, value: searchText, onChange: setSearchText }}
+          filters={filterDefs}
+          onClearAll={clearFilters}
+        />
+        {showAdvisorFilter && advisors.status === 'error' && <p className="help review-note">The advisor list could not be loaded. Reload the page to try again.</p>}
+        {ready && !dateError && (
+          <ResultCaption shown={view.rows.length} total={view.total} noun={view.total === 1 ? noun[0] : noun[1]} extra={view.rows.length > 0 ? 'Newest first' : null} />
+        )}
         {view.status === 'loading' && !dateError && (
           <div className="win-b col review-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         )}
@@ -297,7 +178,7 @@ export default function ReviewList({
           <div className="win-b col review-state">
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not load the list</b>
                 <span>{view.error}</span>
               </div>
@@ -309,8 +190,7 @@ export default function ReviewList({
               </button>
               {hasFilters && (
                 <button type="button" className="btn" onClick={clearFilters}>
-                  <i className="ic ic-x" aria-hidden="true" />
-                  Clear filters
+                  Clear all
                 </button>
               )}
             </div>
@@ -328,16 +208,6 @@ export default function ReviewList({
 
         {ready && !dateError && (
           <>
-            {chips.length > 0 && (
-              <div className="row wrap review-active" aria-label="Active search and filters">
-                <span className="lbl">Active:</span>
-                {chips.map((chip) => (
-                  <span key={chip} className="chip blue plain">
-                    {chip}
-                  </span>
-                ))}
-              </div>
-            )}
             <DataTable
               label={label}
               className="review-table"
@@ -353,11 +223,10 @@ export default function ReviewList({
                   emptyAll.text
                 ) : (
                   <>
-                    Nothing matches this search and these filters. Try clearing a filter or checking the spelling.
+                    Nothing matches this search and these filters.
                     <span className="review-empty-action">
                       <button type="button" className="btn sm" onClick={clearFilters}>
-                        <i className="ic ic-x" aria-hidden="true" />
-                        Clear filters
+                        Clear all
                       </button>
                     </span>
                   </>

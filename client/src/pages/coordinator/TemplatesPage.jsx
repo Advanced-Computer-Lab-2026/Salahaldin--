@@ -4,7 +4,8 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import Dropdown from '../../components/ui/Dropdown.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { termsApi } from '../../services/offeringsApi.js';
 import { templatesApi } from '../../services/templatesApi.js';
@@ -76,7 +77,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {onRetry && (
@@ -161,8 +162,7 @@ export default function TemplatesPage() {
   const toggleSort = (key) =>
     setSort((prev) => ({ sortBy: key, sortDir: prev.sortBy === key && prev.sortDir === 'asc' ? 'desc' : 'asc' }));
 
-  const activeFilters = [filters.major && `Major: ${filters.major}`, filters.semester && `Semester: ${filters.semester}`].filter(Boolean);
-  const hasFilters = activeFilters.length > 0;
+  const hasFilters = Boolean(filters.major || filters.semester);
   const currentTerm = terms.data.find((t) => t._id === termId);
   const isLoading = list.status === 'loading';
   const loadFailed = list.status === 'error' || (terms.status === 'error' && !termId);
@@ -186,81 +186,47 @@ export default function TemplatesPage() {
 
       {terms.status === 'error' && <ErrorAlert title="Could not load terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      <Window title="Term and filters" icon="search">
-        <form className="col" onSubmit={(event) => event.preventDefault()} role="search" aria-label="Filter templates">
-          <div className="row wrap templates-filters">
-            <Field
-              id="template-term"
-              label="Term"
-              as="select"
-              value={termId}
-              onChange={(event) => chooseTerm(event.target.value)}
-              disabled={terms.status !== 'ready' || terms.data.length === 0}
-              help={terms.status === 'ready' && terms.data.length === 0 ? 'No terms exist yet. The Administrator creates them.' : undefined}
-            >
-              {terms.status === 'loading' && <option value="">Loading terms…</option>}
-              {terms.status === 'ready' && terms.data.length === 0 && <option value="">No terms</option>}
-              {terms.data.map((term) => (
-                <option key={term._id} value={term._id}>
-                  {termLabel(term)}
-                </option>
-              ))}
-            </Field>
-            <Field id="template-major" label="Major" as="select" value={filters.major} onChange={(event) => setFilter('major', event.target.value)}>
-              <option value="">All majors</option>
-              {MAJORS.map((major) => (
-                <option key={major} value={major}>
-                  {major}
-                </option>
-              ))}
-            </Field>
-            <Field
-              id="template-semester"
-              label="Semester"
-              as="select"
-              value={filters.semester}
-              onChange={(event) => setFilter('semester', event.target.value)}
-            >
-              <option value="">All semesters</option>
-              {SEMESTERS.map((semester) => (
-                <option key={semester} value={semester}>
-                  Semester {semester}
-                </option>
-              ))}
-            </Field>
-            <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => setFilters(EMPTY_FILTERS)} disabled={!hasFilters}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
-          </div>
-        </form>
-      </Window>
-
       {list.status === 'error' && <ErrorAlert title="Could not load templates" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      <Window
-        title={`Templates · ${termLabel(currentTerm)}`}
-        icon="cal"
-        bodyClassName="win-b col"
-        footer={
-          <span className="mut" aria-live="polite">
-            {isLoading ? 'Loading…' : loadFailed ? 'Not loaded' : `${shown.length} ${shown.length === 1 ? 'template' : 'templates'}`}
-            {hasFilters && !isLoading && !loadFailed && ` (of ${templates.length})`}
-          </span>
-        }
-      >
-        {hasFilters && (
-          <div className="row wrap" aria-label="Active filters">
-            {activeFilters.map((text) => (
-              <span key={text} className="chip blue plain">
-                {text}
-              </span>
-            ))}
-          </div>
+      <Window label={`Templates · ${termLabel(currentTerm)}`} bodyClassName={null}>
+        <FilterBar
+          id="templates"
+          filters={[
+            { key: 'major', label: 'Major', inline: true, value: filters.major, options: MAJORS.map((m) => ({ value: m, label: m })), onChange: (value) => setFilter('major', value) },
+            {
+              key: 'semester',
+              label: 'Semester',
+              inline: true,
+              value: filters.semester,
+              options: SEMESTERS.map((n) => ({ value: String(n), label: `Semester ${n}` })),
+              onChange: (value) => setFilter('semester', value)
+            }
+          ]}
+          onClearAll={() => setFilters(EMPTY_FILTERS)}
+        >
+          <Dropdown
+            id="template-term"
+            label="Term"
+            value={termId}
+            prefix
+            anyLabel={null}
+            options={terms.data.map((term) => ({ value: term._id, label: termLabel(term) }))}
+            onChange={chooseTerm}
+            disabled={terms.status !== 'ready' || terms.data.length === 0}
+          />
+        </FilterBar>
+        {terms.status === 'ready' && terms.data.length === 0 && <p className="help templates-note">No terms exist yet. The Administrator creates them.</p>}
+        {!loadFailed && (
+          <ResultCaption
+            loading={isLoading}
+            shown={shown.length}
+            total={templates.length}
+            noun={templates.length === 1 ? 'template' : 'templates'}
+            extra={assignedTotal ? `Assigned now ${assignedTotal}` : null}
+          />
         )}
-
         {loadFailed ? (
-          <p className="mut" role="status">
+          <p className="mut win-b" role="status">
             The templates list is not available right now.
           </p>
         ) : (

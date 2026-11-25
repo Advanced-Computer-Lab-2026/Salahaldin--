@@ -37,7 +37,7 @@ export default function WithdrawExtraHoursModal({ request, onClose, onDone, onRe
       </dl>
       <div className="alert warn">
         <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 6 }}>
+        <div className="col u-gap-6">
           <b className="px">What happens</b>
           <span>
             The coordinator won't see it any more. {name}'s schedule goes back to the status it had before you asked, and the builder opens again. This
@@ -48,14 +48,14 @@ export default function WithdrawExtraHoursModal({ request, onClose, onDone, onRe
       {error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">Could not withdraw it</b>
             <span>{error}</span>
             <span>Nothing was withdrawn. The request now shows its latest status.</span>
           </div>
         </div>
       )}
-      <div className="row" style={{ gap: 12 }}>
+      <div className="row u-gap-12">
         <button type="button" className="btn" onClick={onClose} disabled={busy} data-autofocus>
           {error ? 'Close' : 'Keep it'}
         </button>

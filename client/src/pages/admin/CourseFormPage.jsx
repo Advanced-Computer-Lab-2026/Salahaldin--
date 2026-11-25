@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -112,7 +113,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {onRetry && (
@@ -310,7 +311,7 @@ export default function CourseFormPage() {
       )}
 
       {isEdit && saved.status === 'error' ? (
-        <div className="col" style={{ gap: 16 }}>
+        <div className="col u-gap-16">
           <ErrorAlert title="Could not open this course" message={saved.error} onRetry={() => setReloadKey((k) => k + 1)} />
           <div>
             <Link className="btn" to={listPath}>
@@ -331,7 +332,7 @@ export default function CourseFormPage() {
           <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
 
           <Window title="Course" icon="book">
-            <div className="col" style={{ gap: 16 }}>
+            <div className="col u-gap-16">
               <div className="g2 cf-grid">
                 <Field
                   id="cf-code"
@@ -519,9 +520,9 @@ export default function CourseFormPage() {
               Cancel
             </Link>
             <span className="sp" />
-            {blocked && <span className="help">{blockedReason}</span>}
-            {!blocked && unchanged && <span className="help">No changes to save yet.</span>}
-            <button type="submit" className="btn pri" disabled={blocked || submitting || unchanged}>
+            {blocked && <ReasonBox id="courseform-why-0">{blockedReason}</ReasonBox>}
+            {!blocked && unchanged && <ReasonBox id="courseform-why-1">No changes to save yet.</ReasonBox>}
+            <button type="submit" className="btn pri" aria-describedby="courseform-why-0 courseform-why-1" disabled={blocked || submitting || unchanged}>
               <i className="ic ic-check" aria-hidden="true" />
               {isEdit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create course'}
             </button>

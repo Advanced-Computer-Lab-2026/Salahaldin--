@@ -75,7 +75,7 @@ export default function ExtraHoursRequestFormPage() {
   const summaryRef = useRef(null);
   const serverRef = useRef(null);
   const unsaved = useUnsavedChanges(picked, 'this request');
-  const builderPath = `/advisor/students/${studentId}/builder`;
+  const builderPath = `/advisor/students/${studentId}/schedule`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -249,7 +249,7 @@ export default function ExtraHoursRequestFormPage() {
       width: 'minmax(0, 1fr)',
       render: (course) => (
         <>
-          <b style={{ fontWeight: 400 }}>{course.code}</b>
+          <b className="u-fw-400">{course.code}</b>
           <span className="sub">{course.name}</span>
         </>
       )
@@ -277,10 +277,10 @@ export default function ExtraHoursRequestFormPage() {
       />
 
       {view.status === 'loading' && (
-        <Window title="EXTRA_HOURS_REQUEST" icon="clock">
-          <p className="px" role="status" style={{ margin: 0, fontSize: 13 }}>
+        <Window title="Extra hours request" icon="clock">
+          <p className="px u-m-0 u-fs-13" role="status">
             Checking the student's record
-            <span className="cur" style={{ marginLeft: 8 }} />
+            <span className="cur u-ml-8" />
           </p>
         </Window>
       )}
@@ -288,7 +288,7 @@ export default function ExtraHoursRequestFormPage() {
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not check the student's record</b>
             <span>{view.error}</span>
             <div>
@@ -325,7 +325,7 @@ export default function ExtraHoursRequestFormPage() {
                       Open
                     </Link>
                     {WITHDRAWABLE(request) && (
-                      <button type="button" className="btn sm dan" onClick={() => setWithdrawing(request)}>
+                      <button type="button" className="btn sm out-dan" onClick={() => setWithdrawing(request)}>
                         <i className="ic ic-x" aria-hidden="true" />
                         Withdraw
                       </button>
@@ -349,7 +349,7 @@ export default function ExtraHoursRequestFormPage() {
           <ErrorSummary ref={summaryRef} fieldErrors={fieldError ? [{ id: 'ehf-courses', text: fieldError }] : []} />
 
           <div className="g2 ehf-grid">
-            <Window title="ELIGIBILITY" icon="check" footer={
+            <Window title="Eligibility" icon="check" footer={
               <>
                 <span>Checked from {first}'s record</span>
                 <span className="sp" />
@@ -401,7 +401,7 @@ export default function ExtraHoursRequestFormPage() {
               </ul>
             </Window>
 
-            <Window title="HOURS_AFTER_REQUEST" icon="clock">
+            <Window title="Hours after request" icon="clock">
               <div className="col ehf-meter">
                 <div className="row ehf-meter-head">
                   <b className="px">
@@ -441,7 +441,7 @@ export default function ExtraHoursRequestFormPage() {
           </div>
 
           <Window
-            title="COURSES_THAT_NEED_EXTRA_HOURS"
+            title="Courses that need extra hours"
             icon="book"
             bodyClassName="win-b col ehf-courses"
             footer={
@@ -476,7 +476,7 @@ export default function ExtraHoursRequestFormPage() {
 
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>
                 The coordinator decides. Until then {first}'s schedule is Pending Approval and the builder is locked; you can withdraw the request from Plans
@@ -488,7 +488,7 @@ export default function ExtraHoursRequestFormPage() {
           {serverError && (
             <div className="alert" role="alert" tabIndex={-1} ref={serverRef}>
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not send the request</b>
                 <span>{serverError}</span>
                 <span>Nothing was sent. Your ticks are kept, so you can try again.</span>

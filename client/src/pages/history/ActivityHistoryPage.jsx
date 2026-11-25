@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import Field from '../../components/ui/Field.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { SEARCH_MAX, activityHistoryApi } from '../../services/activityHistoryApi.js';
-import { studentsApi } from '../../services/studentsApi.js';
 import { saveFile } from '../../utils/saveFile.js';
 import './ActivityHistoryPage.css';
 
@@ -33,20 +32,14 @@ const readFilters = (params) => {
 const newestFirst = (entries) => [...entries].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
 
 const VIEWERS = {
-  coordinator: { segment: 'COORDINATOR', base: '/coordinator/history', peopleTo: (id) => `/coordinator/people/${id}/advising` },
-  administrator: { segment: 'ADMINISTRATOR', base: '/admin/history', peopleTo: (id) => `/admin/people/${id}/advising` }
+  coordinator: { segment: 'COORDINATOR', base: '/coordinator/history' },
+  administrator: { segment: 'ADMINISTRATOR', base: '/admin/history' }
 };
 
-export default function ActivityHistoryPage() {
-  const { user } = useAuth();
-  const { studentId } = useParams();
-  const viewer = VIEWERS[getRoleKey(user)] || VIEWERS.coordinator;
+export function useScheduleHistory(studentId, studentCode) {
   const isStudentView = Boolean(studentId);
-
   const [history, setHistory] = useState({ status: 'loading', data: [], error: '' });
-  const [student, setStudent] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
-
   const [searchParams, setSearchParams] = useSearchParams();
   const { search, action, from, to } = readFilters(searchParams);
   const filtered = Boolean(search || action || from || to);
@@ -82,27 +75,6 @@ export default function ActivityHistoryPage() {
     setSearchText((typed) => (typed.trim() === search ? typed : search));
   }, [search]);
 
-  const searchNow = (event) => {
-    event.preventDefault();
-    setFilters({ search: searchText.trim() });
-  };
-  const onSearchKey = (event) => {
-    if (event.key !== 'Escape' || (!searchText && !search)) return;
-    event.preventDefault();
-    setSearchText('');
-    setFilters({ search: '' });
-  };
-
-  useEffect(() => {
-    if (!isStudentView) return undefined;
-    const controller = new AbortController();
-    studentsApi
-      .detail(studentId, { signal: controller.signal })
-      .then(setStudent)
-      .catch(() => setStudent(null));
-    return () => controller.abort();
-  }, [isStudentView, studentId]);
-
   useEffect(() => {
     if (dateError) return undefined;
     const controller = new AbortController();
@@ -129,13 +101,7 @@ export default function ActivityHistoryPage() {
   const closeToast = useCallback(() => setToast(''), []);
   useEffect(() => setExportError(''), [search, action, from, to]);
   const searchPending = searchText.trim() !== search;
-  const exportBlocked = !ready
-    ? ''
-    : entries.length === 0
-      ? 'Nothing to export: no entries are shown.'
-      : searchPending
-        ? 'Wait for the search to finish.'
-        : '';
+  const exportBlocked = !ready ? '' : entries.length === 0 ? 'Nothing to export: no entries are shown' : searchPending ? 'Wait for the search to finish' : '';
   const canExport = ready && !exportBlocked && !exporting;
 
   const exportPdf = async () => {
@@ -144,7 +110,7 @@ export default function ActivityHistoryPage() {
     try {
       const blob = await activityHistoryApi.exportPdf({ search, action, from, to }, isStudentView ? studentId : undefined);
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
-      const who = isStudentView && student?.studentId ? `-${student.studentId}` : '';
+      const who = isStudentView && studentCode ? `-${studentCode}` : '';
       saveFile(blob, `schedule-activity-history${who}-${today}.pdf`);
       setToast(`The ${filtered ? 'filtered ' : ''}history was exported as a PDF (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}).`);
     } catch (err) {
@@ -154,56 +120,75 @@ export default function ActivityHistoryPage() {
     }
   };
 
-  return (
-    <Shell
-      path={isStudentView ? [viewer.segment, 'PEOPLE', 'SCHEDULE_HISTORY'] : [viewer.segment, 'HISTORY']}
-      backTo={isStudentView ? viewer.peopleTo(studentId) : undefined}
-      help={
-        isStudentView
-          ? 'Every time this student’s schedule was processed or reopened, with who did it and why.'
-          : 'Every processing and reopening of an advising schedule, recorded automatically, newest first.'
-      }
-    >
-      <PageHead
-        title={isStudentView ? 'Schedule history' : 'History & finance'}
-        subtitle={
-          isStudentView
-            ? [student?.fullName, student?.studentId, 'processing and reopening of this schedule'].filter(Boolean).join(' · ')
-            : 'The automatically recorded processing and reopening of every advising student’s schedule.'
-        }
-        actions={
-          history.status !== 'unavailable' && (
-            <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}>
-              <button type="button" className="btn pri" onClick={exportPdf} disabled={!canExport}>
-                <i className="ic ic-down" aria-hidden="true" />
-                {exporting ? 'Preparing PDF…' : filtered ? 'Export shown entries' : 'Export PDF'}
-              </button>
-              {exportBlocked && <span className="help">{exportBlocked}</span>}
-            </div>
-          )
-        }
-      />
-      {isStudentView ? <StudentRecordTabs studentId={studentId} current="activity" isAdvising /> : <HistoryTabs base={viewer.base} current="schedule" />}
+  const summary = ready ? [processed ? `${processed} processed` : null, reopened ? `${reopened} reopened` : null].filter(Boolean).join(' · ') : '';
 
-      {exportError && (
+  return {
+    isStudentView,
+    history,
+    entries,
+    ready,
+    filtered,
+    dateError,
+    summary,
+    searchText,
+    setSearchText,
+    action,
+    from,
+    to,
+    setFilters,
+    clearFilters,
+    retry: () => setReloadKey((k) => k + 1),
+    exportPdf,
+    exporting,
+    exportBlocked,
+    canExport,
+    exportError,
+    toast,
+    closeToast
+  };
+}
+
+export function ExportHistoryButton({ h, main = true }) {
+  if (h.history.status === 'unavailable') return null;
+  return (
+    <>
+      {h.exportBlocked && <ReasonBox id="history-export-why">{h.exportBlocked}</ReasonBox>}
+      <button
+        type="button"
+        className={main ? 'btn pri' : 'btn'}
+        onClick={h.exportPdf}
+        disabled={!h.canExport}
+        aria-describedby={h.exportBlocked ? 'history-export-why' : undefined}
+      >
+        <i className="ic ic-down" aria-hidden="true" />
+        {h.exporting ? 'Preparing PDF…' : h.filtered ? 'Export shown entries' : 'Export PDF'}
+      </button>
+    </>
+  );
+}
+
+export function ScheduleHistoryWindow({ h }) {
+  return (
+    <>
+      {h.exportError && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col activity-alert">
             <b className="px">Could not export the history</b>
-            <span>{exportError}</span>
+            <span>{h.exportError}</span>
             <span>The list below is still correct.</span>
           </div>
         </div>
       )}
 
-      {history.status === 'error' && (
+      {h.history.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col activity-alert">
             <b className="px">Could not load the history</b>
-            <span>{history.error}</span>
+            <span>{h.history.error}</span>
             <div>
-              <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
+              <button type="button" className="btn sm" onClick={h.retry}>
                 <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
@@ -212,102 +197,93 @@ export default function ActivityHistoryPage() {
         </div>
       )}
 
-      {history.status === 'unavailable' && (
+      {h.history.status === 'unavailable' && (
         <div className="alert info" role="status">
           <i className="ic ic-clock lg" aria-hidden="true" />
           <div>The schedule history is not available yet: the server cannot list it yet. It will appear here once it can.</div>
         </div>
       )}
 
-      {history.status !== 'unavailable' && (
-        <Window title="Search and filters" icon="search">
-          <form className="col" role="search" aria-label="Search and filter the schedule history" onSubmit={searchNow}>
-            <Field
-              id="history-search"
-              label="Search"
-              type="search"
-              value={searchText}
-              maxLength={SEARCH_MAX}
-              onChange={(event) => setSearchText(event.target.value)}
-              onKeyDown={onSearchKey}
-              placeholder={isStudentView ? 'Staff name or GUC email' : 'Student ID, or staff name or GUC email'}
-              help="Part of it is enough. Results update as you type. Enter searches now, Esc clears."
-              autoComplete="off"
-            />
-            <div className="activity-filters">
-              <Field id="history-action" label="Action" as="select" value={action} onChange={(event) => setFilters({ action: event.target.value })}>
-                <option value="">All actions</option>
-                {ACTIONS.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </Field>
-              <Field
-                id="history-from"
-                label="From"
-                type="date"
-                value={from}
-                max={to || undefined}
-                onChange={(event) => setFilters({ from: event.target.value })}
-                error={dateError}
-              />
-              <Field
-                id="history-to"
-                label="To"
-                type="date"
-                value={to}
-                min={from || undefined}
-                onChange={(event) => setFilters({ to: event.target.value })}
-                help="Both days are included."
-              />
-              <button type="button" className="btn" onClick={clearFilters} disabled={!filtered}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Clear filters
-              </button>
+      {h.history.status !== 'error' && h.history.status !== 'unavailable' && (
+        <Window label={h.isStudentView ? 'Schedule history' : 'All schedule history'} bodyClassName={null}>
+          <FilterBar
+            id={h.isStudentView ? 'history-student' : 'history-all'}
+            search={{
+              label: h.isStudentView ? 'Search by staff name or GUC email' : 'Search by student ID, or staff name or GUC email',
+              placeholder: h.isStudentView ? 'Search by staff name or GUC email (part is enough)' : 'Search by student ID, or staff name or GUC email',
+              value: h.searchText,
+              onChange: (value) => h.setSearchText(value.slice(0, SEARCH_MAX))
+            }}
+            filters={[
+              {
+                key: 'action',
+                label: 'Action',
+                inline: true,
+                value: h.action,
+                options: ACTIONS.map((a) => ({ value: a, label: a })),
+                onChange: (value) => h.setFilters({ action: value })
+              },
+              { key: 'from', label: 'From', type: 'date', value: h.from, max: h.to || undefined, onChange: (value) => h.setFilters({ from: value }) },
+              { key: 'to', label: 'To (included)', type: 'date', value: h.to, min: h.from || undefined, onChange: (value) => h.setFilters({ to: value }) }
+            ]}
+            onClearAll={h.clearFilters}
+          />
+          {h.dateError && (
+            <div className="win-b">
+              <div className="alert warn" role="status">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <span>{h.dateError} Fix the dates to see results.</span>
+              </div>
             </div>
-          </form>
-        </Window>
-      )}
-
-      {history.status !== 'error' && (
-        <Window
-          title={isStudentView ? 'SCHEDULE_HISTORY.DB' : 'ALL_SCHEDULE_HISTORY.DB'}
-          icon="file"
-          bodyClassName="win-b col"
-          footer={
-            <span className="mut" aria-live="polite">
-              {dateError
-                ? 'No results until the dates are fixed'
-                : history.status === 'loading'
-                  ? 'Loading…'
-                  : history.status === 'ready'
-                    ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${filtered ? (entries.length === 1 ? ' matches' : ' match') : ''} · ${processed} processed · ${reopened} reopened`
-                    : 'Not available yet'}
-            </span>
-          }
-        >
+          )}
+          {h.ready && <ResultCaption shown={h.entries.length} noun={h.entries.length === 1 ? 'entry' : 'entries'} extra={h.summary || null} />}
           <ActivityHistoryTable
-            entries={entries}
-            showStudent={!isStudentView}
-            loading={history.status === 'loading' && !dateError}
-            emptyTitle={dateError ? 'Check the dates' : filtered ? 'No matches' : 'No history yet'}
+            entries={h.entries}
+            showStudent={!h.isStudentView}
+            loading={h.history.status === 'loading' && !h.dateError}
+            emptyTitle={h.dateError ? 'Check the dates' : h.filtered ? 'No matches' : 'No history yet'}
             emptyMessage={
-              history.status === 'unavailable'
-                ? 'Nothing to show until the server can list the history.'
-                : dateError
-                  ? 'Fix the dates above to see the matching entries.'
-                  : filtered
-                    ? 'No entries match these filters. Change them, or choose Clear filters to see the whole history.'
-                    : isStudentView
-                      ? 'This student’s schedule has not been processed or reopened yet.'
-                      : 'No advising schedule has been processed or reopened yet.'
+              h.dateError
+                ? 'Fix the dates above to see the matching entries.'
+                : h.filtered
+                  ? 'No entries match these filters. Change them, or choose Clear all to see the whole history.'
+                  : h.isStudentView
+                    ? 'This student’s schedule has not been processed or reopened yet.'
+                    : 'No advising schedule has been processed or reopened yet.'
             }
           />
         </Window>
       )}
+    </>
+  );
+}
 
-      <Toast message={toast} onClose={closeToast} />
+export function ScheduleHistorySection({ studentId, studentCode }) {
+  const h = useScheduleHistory(studentId, studentCode);
+  return (
+    <>
+      <PageHead actions={<ExportHistoryButton h={h} main={false} />} />
+      <ScheduleHistoryWindow h={h} />
+      <Toast message={h.toast} onClose={h.closeToast} />
+    </>
+  );
+}
+
+export default function ActivityHistoryPage() {
+  const { user } = useAuth();
+  const viewer = VIEWERS[getRoleKey(user)] || VIEWERS.coordinator;
+  const h = useScheduleHistory(null);
+
+  return (
+    <Shell path={[viewer.segment, 'HISTORY']} help="Every processing and reopening of an advising schedule, recorded automatically, newest first.">
+      <PageHead
+        title="History & finance"
+        subtitle="The automatically recorded processing and reopening of every advising student’s schedule."
+        actions={<ExportHistoryButton h={h} />}
+      />
+      <HistoryTabs base={viewer.base} current="schedule" />
+      <ScheduleHistoryWindow h={h} />
+      <Toast message={h.toast} onClose={h.closeToast} />
     </Shell>
   );
 }

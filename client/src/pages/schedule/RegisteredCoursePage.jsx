@@ -5,7 +5,6 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { DAYS, SLOT_STYLE, SLOT_TYPES, termLabel } from '../../utils/offerings.js';
@@ -147,12 +146,11 @@ export default function RegisteredCoursePage() {
               : 'This course could not be opened.'
         }
       />
-      {!isSelf && student.status === 'ready' && <StudentRecordTabs studentId={paramId} current="schedule" isAdvising={isAdvising} />}
 
       {failed && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the course</b>
             <span>{error}</span>
             <div>
@@ -181,7 +179,7 @@ export default function RegisteredCoursePage() {
             <br />
             This course is not on {isSelf ? 'your' : 'this student’s'} schedule this term.
           </div>
-          <div style={{ marginTop: 12 }}>
+          <div className="u-mt-12">
             <Link className="btn" to={schedulePath}>
               <i className="ic ic-left" aria-hidden="true" />
               Back to the schedule
@@ -259,7 +257,7 @@ function SlotChangeNotice({ status, reviewing, requests, deadline, deadlineText,
     return (
       <div className="alert" role="alert">
         <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 8 }}>
+        <div className="col u-gap-8">
           <b className="px">Could not check slot-change requests</b>
           <span>{requests.error}</span>
           <div>

@@ -11,7 +11,6 @@ import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { transcriptApi } from '../../services/transcriptApi.js';
 import { attendedYearsOf, normalizeTranscript, readYearParam, yearLabel } from '../../utils/transcript.js';
 import { saveFile } from '../../utils/saveFile.js';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import './TranscriptPage.css';
 
 const VIEWERS = {
@@ -21,11 +20,11 @@ const VIEWERS = {
   },
   advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'TRANSCRIPT'],
-    backTo: (id) => `/advisor/students/${id}`
+    backTo: (id) => `/advisor/students/${id}/records`
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'TRANSCRIPT'],
-    backTo: (id) => `/coordinator/people/${id}`
+    backTo: (id) => `/coordinator/people/${id}/records`
   }
 };
 
@@ -36,7 +35,7 @@ const COLUMNS = [
     width: 'minmax(0, 1.6fr)',
     render: (row) => (
       <>
-        <b style={{ fontWeight: 400 }}>{row.code}</b>
+        <b className="u-fw-400">{row.code}</b>
         <span className="sub">{row.name}</span>
       </>
     )
@@ -141,7 +140,7 @@ export default function TranscriptPage() {
   return (
     <Shell
       path={viewer.path}
-      backTo={openedDirectly ? viewer.backTo(studentId) : undefined}
+      backTo={openedDirectly || !isStudent ? viewer.backTo(studentId) : undefined}
       help="Pick a year to see its results. The PDF is always the year on screen."
     >
       <PageHead
@@ -156,12 +155,11 @@ export default function TranscriptPage() {
           )
         }
       />
-      {!isStudent && <StudentRecordTabs studentId={studentId} current="transcript" isAdvising />}
 
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the transcript</b>
             <span>{view.error}</span>
             <div>
@@ -177,7 +175,7 @@ export default function TranscriptPage() {
       {download.error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not download the PDF</b>
             <span>{download.error}</span>
             <span>The transcript below is still correct.</span>
@@ -186,11 +184,11 @@ export default function TranscriptPage() {
       )}
 
       {view.status === 'empty' && (
-        <Window title="TRANSCRIPT.DB" icon="file">
+        <Window title="Transcript" icon="file">
           <div className="col transcript-state">
             <Floppy size={96} />
-            <b className="px" style={{ fontSize: 13 }}>No transcript yet</b>
-            <span style={{ maxWidth: 520 }}>
+            <b className="px u-fs-13">No transcript yet</b>
+            <span className="u-maxw-520">
               {isStudent
                 ? 'No results are recorded for you yet. Your transcript appears once your grades are entered.'
                 : 'No results are recorded for this student yet. Transcripts appear once grades are entered.'}
@@ -201,27 +199,27 @@ export default function TranscriptPage() {
 
       {(isReady || (view.status === 'loading' && years.length > 0)) && (
         <>
-          <div className="g4">
-            <div className="kpi">
-              <span>Academic year</span>
-              <b>{label || '–'}</b>
-              <small>{isReady ? data.sections.map((section) => section.season).join(' · ') : ''}</small>
-            </div>
-            <div className="kpi">
-              <span>Results</span>
-              <b>{show(totals?.results)}</b>
-              <small>Courses and makeups this year</small>
-            </div>
-            <div className="kpi">
-              <span>Credit hours passed</span>
-              <b>{show(totals?.hoursPassed)}</b>
-              <small>{isReady ? `${totals.passed} of ${totals.results} results passed` : ''}</small>
-            </div>
-            <div className="kpi">
-              <span>Not passed</span>
-              <b>{show(isReady ? totals.failed + totals.unattended : 0)}</b>
-              <small>{isReady ? `${totals.failed} failed · ${totals.unattended} unattended` : ''}</small>
-            </div>
+          <div className="facts n4">
+            <span>
+              <span className="k">Academic year</span>
+              <b className="v big">{label || '–'}</b>
+              <small className="sm">{isReady ? data.sections.map((section) => section.season).join(' · ') : ''}</small>
+            </span>
+            <span>
+              <span className="k">Results</span>
+              <b className="v big">{show(totals?.results)}</b>
+              <small className="sm">Courses and makeups this year</small>
+            </span>
+            <span>
+              <span className="k">Credit hours passed</span>
+              <b className="v big">{show(totals?.hoursPassed)}</b>
+              <small className="sm">{isReady ? `${totals.passed} of ${totals.results} results passed` : ''}</small>
+            </span>
+            <span>
+              <span className="k">Not passed</span>
+              <b className="v big">{show(isReady ? totals.failed + totals.unattended : 0)}</b>
+              <small className="sm">{isReady ? `${totals.failed} failed · ${totals.unattended} unattended` : ''}</small>
+            </span>
           </div>
 
           <div className="tabs transcript-tabs" role="tablist" aria-label="Attended academic years">
@@ -246,11 +244,11 @@ export default function TranscriptPage() {
       )}
 
       {view.status === 'loading' && (
-        <Window title="TRANSCRIPT.DB" icon="file">
+        <Window title="Transcript" icon="file">
           <div className="col transcript-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading the transcript
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         </Window>
@@ -258,7 +256,7 @@ export default function TranscriptPage() {
 
       {isReady && (
         <Window
-          title={`TRANSCRIPT_${fileYear(data.year)}.DB`}
+          title={`Transcript ${yearLabel(data.year)}`}
           icon="file"
           bodyClassName="win-b col transcript-sections"
           footer={

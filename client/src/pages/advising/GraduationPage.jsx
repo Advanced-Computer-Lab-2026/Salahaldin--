@@ -23,7 +23,7 @@ const EXIT_COLUMNS = [
     render: (r) =>
       r.respondedAt ? (
         <>
-          <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.responseNote || 'No note'}</span>
+          <span className="u-ws-pre-wrap u-ow-anywhere">{r.responseNote || 'No note'}</span>
           <span className="sub">
             {r.respondedBy?.fullName || 'Coordinator'} · {formatDate(r.respondedAt)}
           </span>
@@ -57,7 +57,7 @@ function Failed({ title, error, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{error}</span>
         <div>
@@ -87,22 +87,22 @@ export default function GraduationPage() {
       <PageHead title="Graduation plan" subtitle="Your accepted plan to finish the remaining graduation requirements, and your exit-exam requests." />
 
       {plan.status === 'loading' && (
-        <Window title="MY_GRADUATION_PLAN.DB" icon="grad">
-          <p className="px" role="status" style={{ margin: 0, fontSize: 13 }}>
+        <Window title="My graduation plan" icon="grad">
+          <p className="px u-m-0 u-fs-13" role="status">
             Loading your plan
-            <span className="cur" style={{ marginLeft: 8 }} />
+            <span className="cur u-ml-8" />
           </p>
         </Window>
       )}
       {plan.status === 'error' && <Failed title="Could not load your graduation plan" error={plan.error} onRetry={reloadPlan} />}
       {plan.status === 'ready' && !accepted && (
-        <Window title="MY_GRADUATION_PLAN.DB" icon="grad">
-          <div className="col" style={{ minHeight: 220, justifyContent: 'center', alignItems: 'center', textAlign: 'center', gap: 14 }}>
+        <Window title="My graduation plan" icon="grad">
+          <div className="col u-minh-220 u-jc-center u-ai-center u-ta-center u-gap-14">
             <Floppy size={96} />
-            <b className="px" style={{ fontSize: 13 }}>
+            <b className="px u-fs-13">
               No accepted plan yet
             </b>
-            <span style={{ maxWidth: 520 }}>
+            <span className="u-maxw-520">
               Your advisor prepares your graduation plan and the Coordinator reviews it. It shows here as soon as the Coordinator accepts it.
             </span>
           </div>
@@ -110,37 +110,37 @@ export default function GraduationPage() {
       )}
       {accepted && (
         <>
-          <div className="row wrap" style={{ gap: 14 }}>
+          <div className="row wrap u-gap-14">
             <span className="stamp green">Accepted</span>
             <span className="mut">
               Accepted by {accepted.respondedBy?.fullName || 'the Coordinator'} on {formatDateTime(accepted.respondedAt)} · prepared by{' '}
               {accepted.advisor?.fullName || 'your advisor'}
             </span>
           </div>
-          <div className="g3">
-            <div className="kpi">
-              <span>Courses left</span>
-              <b>{accepted.courseCount}</b>
-              <small>{accepted.totalHours} credit hours</small>
-            </div>
-            <div className="kpi">
-              <span>Terms</span>
-              <b>{accepted.byTerm.length}</b>
-              <small>{accepted.terms.join(', ') || 'None'}</small>
-            </div>
-            <div className="kpi">
-              <span>Exit exam</span>
-              <b>{accepted.exitExamCourse ? accepted.exitExamCourse.courseCode : 'None'}</b>
-              <small>{accepted.exitExamCourse ? 'Instead of repeating it' : 'Not part of the plan'}</small>
-            </div>
+          <div className="facts n3">
+            <span>
+              <span className="k">Courses left</span>
+              <b className="v big">{accepted.courseCount}</b>
+              <small className="sm">{accepted.totalHours} credit hours</small>
+            </span>
+            <span>
+              <span className="k">Terms</span>
+              <b className="v big">{accepted.byTerm.length}</b>
+              <small className="sm">{accepted.terms.join(', ') || 'None'}</small>
+            </span>
+            <span>
+              <span className="k">Exit exam</span>
+              <b className="v big">{accepted.exitExamCourse ? accepted.exitExamCourse.courseCode : 'None'}</b>
+              <small className="sm">{accepted.exitExamCourse ? 'Instead of repeating it' : 'Not part of the plan'}</small>
+            </span>
           </div>
           <PlanTerms plan={accepted} />
           {accepted.responseNote && (
             <div className="alert ok" role="status">
               <i className="ic ic-check lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Coordinator note</b>
-                <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{accepted.responseNote}</span>
+                <span className="u-ws-pre-wrap u-ow-anywhere">{accepted.responseNote}</span>
               </div>
             </div>
           )}
@@ -150,7 +150,7 @@ export default function GraduationPage() {
       {exits.status === 'error' && <Failed title="Could not load your exit-exam requests" error={exits.error} onRetry={reloadExits} />}
       {exits.status !== 'error' && (
         <Window
-          title="MY_EXIT_EXAM_REQUESTS.DB"
+          title="My exit exam requests"
           icon="file"
           bodyClassName={null}
           footer={

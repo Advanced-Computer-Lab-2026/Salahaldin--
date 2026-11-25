@@ -138,7 +138,7 @@ export default function NewSwapRequestPage() {
       {form.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the swap form</b>
             <span>{form.error}</span>
             <div>
@@ -154,7 +154,7 @@ export default function NewSwapRequestPage() {
       {(form.status === 'none' || (form.status === 'ready' && !canSubmit)) && (
         <div className="why nsr-cant" role="note">
           <i className="ic ic-warn" aria-hidden="true" />
-          <span style={{ flex: 1 }}>
+          <span className="u-f-1">
             {form.status === 'none'
               ? form.error
               : data.activeRequest
@@ -172,11 +172,11 @@ export default function NewSwapRequestPage() {
           {error && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 8 }}>
+              <div className="col u-gap-8">
                 <b className="px">Could not send the request</b>
                 <span>{error.message}</span>
                 {(error.retry || error.mine) && (
-                  <div className="row" style={{ gap: 10 }}>
+                  <div className="row u-gap-10">
                     {error.retry && (
                       <button type="button" className="btn sm" onClick={send} disabled={sending}>
                         Try again
@@ -229,7 +229,7 @@ export default function NewSwapRequestPage() {
                 <h2 id="nsr-week-h">Your week now</h2>
                 <span className="mut">This is what the other student gets</span>
               </div>
-              <WeeklyCalendar label="Your week now" sessions={sessions} />
+              <WeeklyCalendar compact label="Your week now" sessions={sessions} />
             </section>
 
             <section className="nsr-pane" aria-labelledby="nsr-want-h">

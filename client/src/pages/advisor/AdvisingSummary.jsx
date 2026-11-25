@@ -5,7 +5,6 @@ import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import './AdvisingSummary.css';
 
-// What each advising reason means, in the Requirements sheet's words.
 const REASON_TEXT = {
   Probation: 'On probation (GPA 3.70 or above on the GUC scale).',
   'More Than Two Failed Courses': 'Failed more than two courses in one season.',
@@ -14,7 +13,6 @@ const REASON_TEXT = {
   Transfer: 'Transferred from another major or university.'
 };
 
-// The standard allowance table from the sheet. Semesters 1-2 have no figure in the sheet; the server uses 34, like 3-4.
 const ALLOWANCE_ROWS = [
   { key: '1-4', label: 'Semesters 1–4', from: 1, to: 4, hours: 34 },
   { key: '5-6', label: 'Semesters 5–6', from: 5, to: 6, hours: 30 },
@@ -33,7 +31,7 @@ const UNFINISHED_COLUMNS = [
     width: 'minmax(0, 1fr)',
     render: (c) => (
       <>
-        <b style={{ fontWeight: 400 }}>{c.courseCode}</b>
+        <b className="u-fw-400">{c.courseCode}</b>
         <span className="sub">{c.courseName}</span>
       </>
     )
@@ -42,9 +40,6 @@ const UNFINISHED_COLUMNS = [
   { key: 'status', header: 'Status', width: '150px', render: (c) => <span className={courseChip(c.status)}>{c.status}</span> }
 ];
 
-// req 59: an advising student's advising reason, system-calculated credit-hour allowance, schedule status and
-// bachelor-project eligibility (GET /api/users/:id/advising-summary). Everything is calculated by the server
-// from the student's record and transcript when the page opens; nobody types these values in.
 export default function AdvisingSummary({ studentId }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -76,7 +71,7 @@ export default function AdvisingSummary({ studentId }) {
     return (
       <div className="alert" role="alert">
         <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col" style={{ gap: 8 }}>
+        <div className="col u-gap-8">
           <b className="px">Could not load the advising summary</b>
           <span>{view.error}</span>
           <div>
@@ -95,41 +90,41 @@ export default function AdvisingSummary({ studentId }) {
 
   return (
     <section className="col as-wrap" aria-label="Advising summary">
-      <div className="g4">
-        <div className="kpi">
-          <span>Advising reason</span>
-          <b className="as-kpi-text">{advisingReason || 'Not recorded'}</b>
-          <small>{REASON_TEXT[advisingReason] || 'No advising reason is recorded for this student.'}</small>
-        </div>
-        <div className="kpi">
-          <span>Credit-hour allowance</span>
-          <b>{allowance.allowedHours ?? '—'}</b>
-          <small>
+      <div className="facts n4">
+        <span>
+          <span className="k">Advising reason</span>
+          <b className="v as-kpi-text">{advisingReason || 'Not recorded'}</b>
+          <small className="sm">{REASON_TEXT[advisingReason] || 'No advising reason is recorded for this student.'}</small>
+        </span>
+        <span>
+          <span className="k">Credit-hour allowance</span>
+          <b className="v big">{allowance.allowedHours ?? '—'}</b>
+          <small className="sm">
             {allowance.allowedHours == null
               ? 'Semester not recorded'
               : allowance.onProbation
                 ? `${allowance.standardHours} standard − ${allowance.reductionHours} for probation`
                 : `Standard for semester ${allowance.semester}`}
           </small>
-        </div>
-        <div className="kpi">
-          <span>Schedule status</span>
-          <div>
+        </span>
+        <span>
+          <span className="k">Schedule status</span>
+          <span>
             <span className={statusChipClass(workflow.status)}>{workflow.status}</span>
-          </div>
-          <small>{workflow.academicTerm || 'No current term'}</small>
-        </div>
-        <div className="kpi">
-          <span>Bachelor project</span>
-          <div>
+          </span>
+          <small className="sm">{workflow.academicTerm || 'No current term'}</small>
+        </span>
+        <span>
+          <span className="k">Bachelor project</span>
+          <span>
             {bp ? (
               <span className={`chip ${bp.eligible ? 'green' : 'red'}`}>{bp.eligible ? 'Eligible' : 'Not eligible'}</span>
             ) : (
               <span className="chip">Cannot check</span>
             )}
-          </div>
-          <small>{bp ? 'Calculated from the transcript' : 'No CS or DMET major yet'}</small>
-        </div>
+          </span>
+          <small className="sm">{bp ? 'Calculated from the transcript' : 'No CS or DMET major yet'}</small>
+        </span>
       </div>
 
       <div className="g2">

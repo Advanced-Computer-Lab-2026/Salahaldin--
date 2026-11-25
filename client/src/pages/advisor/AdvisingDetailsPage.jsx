@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
-import { useStudentVisit } from '../../state/RecentStudents.jsx';
+import RecordTabs from '../../components/RecordTabs.jsx';
+import { useRecordSection } from '../../state/recordSection.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { BLOCKER_TONES, splitBlockingStep } from '../../config/advisingWorkflow.js';
@@ -38,7 +38,7 @@ const VIEWERS = {
 
 const courseCell = (course) => (
   <>
-    <b style={{ fontWeight: 400 }}>{course.code}</b>
+    <b className="u-fw-400">{course.code}</b>
     <span className="sub">{course.name}</span>
   </>
 );
@@ -139,8 +139,7 @@ function describeStudentError(error) {
 export default function AdvisingDetailsPage() {
   const { user } = useAuth();
   const { studentId } = useParams();
-  const location = useLocation();
-  const [openedDirectly] = useState(location.key === 'default');
+  const embedded = Boolean(useRecordSection());
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisor;
   const myId = user?.id ?? user?._id;
@@ -182,7 +181,6 @@ export default function AdvisingDetailsPage() {
   }, [studentId, mandatoryKey, showMandatory]);
 
   const student = profile.data;
-  useStudentVisit(studentId, profile.status === 'ready' ? student : null, profile.code);
   const isAdvising = student?.role === 'AdvisingStudent';
   const isReady = profile.status === 'ready' && isAdvising;
   const isMine = roleKey === 'advisor' && Boolean(myId) && student?.assignedAdvisor?.id === myId;
@@ -225,8 +223,8 @@ export default function AdvisingDetailsPage() {
 
   return (
     <Shell
-      path={viewer.path}
-      backTo={openedDirectly ? viewer.backTo : undefined}
+      path={[...viewer.path.slice(0, -1), isReady ? student.fullName : 'STUDENT']}
+      backTo={viewer.backTo}
       help={
         isAdvisor
           ? 'A mandatory course can only leave the list when a coordinator approves your removal request.'
@@ -235,22 +233,15 @@ export default function AdvisingDetailsPage() {
             : 'The allowance, schedule status and bachelor-project eligibility are calculated by the system.'
       }
     >
-      <PageHead
-        title={isReady ? student.fullName : 'Advising details'}
-        subtitle={
-          isReady
-            ? [student.studentId, student.gucEmail].filter(Boolean).join(' · ')
-            : 'Academic and advising information of an advising student.'
-        }
-      />
-      {isReady && <StudentRecordTabs studentId={student.id} current="advising" isAdvising />}
-      
+      <PageHead title={isReady ? student.fullName : 'Overview'} subtitle={isReady ? undefined : 'Academic and advising information of an advising student.'} />
+      <RecordTabs studentId={studentId} current="overview" isAdvising student={isReady ? student : null} failedStatus={profile.code} />
+
       {profile.status === 'loading' && (
-        <Window title="ADVISING_DETAILS.DB" icon="user">
+        <Window title="Advising details" icon="user">
           <div className="col details-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading advising details
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         </Window>
@@ -259,7 +250,7 @@ export default function AdvisingDetailsPage() {
       {profile.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">{profile.error.title}</b>
             <span>{profile.error.text}</span>
             {profile.error.canRetry && (
@@ -277,7 +268,7 @@ export default function AdvisingDetailsPage() {
       {profile.status === 'ready' && !isAdvising && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Not an advising student</b>
             <span>{student.fullName} is a normal student. Advising details exist for advising students only.</span>
           </div>
@@ -286,87 +277,89 @@ export default function AdvisingDetailsPage() {
 
       {isReady && (
         <>
-          <div className="row wrap details-chips">
-            <span className="chip plain amber">Advising student</span>
-            <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
-            {isMine && <span className="chip ink">Your student</span>}
-          </div>
+          {!embedded && (
+            <div className="row wrap details-chips">
+              <span className="chip plain amber">Advising student</span>
+              <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
+              {isMine && <span className="chip ink">Your student</span>}
+            </div>
+          )}
 
           <AdvisingSummary studentId={student.id} />
 
-          <div className="g2">
-            <Window title="Profile" icon="user">
-              <dl className="dl">
-                <dt>Student ID</dt>
-                <dd>{student.studentId || '—'}</dd>
-                <dt>GUC email</dt>
-                <dd className="details-email">{student.gucEmail}</dd>
-                <dt>Faculty</dt>
-                <dd>{student.faculty || '—'}</dd>
-                <dt>Major</dt>
-                <dd>{student.major || '—'}</dd>
-                <dt>Semester</dt>
-                <dd>{student.currentSemester ?? '—'}</dd>
-                <dt>Standing</dt>
-                <dd>
-                  <span className={`chip ${student.academicStanding === 'Probation' ? 'red' : 'green'}`}>
-                    {student.academicStanding || '—'}
-                  </span>
-                </dd>
-                <dt>GPA</dt>
-                <dd>{Number.isFinite(student.gpa) ? student.gpa.toFixed(2) : '—'}</dd>
-                <dt>Completed</dt>
-                <dd>{Number.isFinite(student.completedHours) ? `${student.completedHours} credit hours` : '—'}</dd>
-              </dl>
-            </Window>
+          {!embedded && (
+            <div className="g2">
+              <Window title="Profile" icon="user">
+                <dl className="dl">
+                  <dt>Student ID</dt>
+                  <dd>{student.studentId || '—'}</dd>
+                  <dt>GUC email</dt>
+                  <dd className="details-email">{student.gucEmail}</dd>
+                  <dt>Faculty</dt>
+                  <dd>{student.faculty || '—'}</dd>
+                  <dt>Major</dt>
+                  <dd>{student.major || '—'}</dd>
+                  <dt>Semester</dt>
+                  <dd>{student.currentSemester ?? '—'}</dd>
+                  <dt>Standing</dt>
+                  <dd>
+                    <span className={`chip ${student.academicStanding === 'Probation' ? 'red' : 'green'}`}>{student.academicStanding || '—'}</span>
+                  </dd>
+                  <dt>GPA</dt>
+                  <dd>{Number.isFinite(student.gpa) ? student.gpa.toFixed(2) : '—'}</dd>
+                  <dt>Completed</dt>
+                  <dd>{Number.isFinite(student.completedHours) ? `${student.completedHours} credit hours` : '—'}</dd>
+                </dl>
+              </Window>
 
-            <Window title="Scheduling workflow" icon="cal">
-              <dl className="dl">
-                <dt>Term</dt>
-                <dd>{student.academicTerm || '—'}</dd>
-                <dt>Status</dt>
-                <dd>
-                  <span className={statusChipClass(student.workflowStatus)}>{student.workflowStatus}</span>
-                </dd>
-                <dt>Blocking step</dt>
-                <dd>
-                  <span className="row details-block">
-                    {step.who && <span className={`chip plain ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
-                    <span className={`details-step ${step.who ? '' : 'mut'}`}>{step.action}</span>
-                  </span>
-                </dd>
-                <dt>Last update</dt>
-                <dd>{student.lastUpdate ? formatDateTime(student.lastUpdate) : 'No activity yet'}</dd>
-                <dt>Advisor</dt>
-                <dd>
-                  <div className="row wrap details-advisor">
-                    <span>
-                      {student.assignedAdvisor ? (
-                        <>
-                          {student.assignedAdvisor.fullName}
-                          <span className="sub mut details-email" style={{ display: 'block' }}>
-                            {student.assignedAdvisor.gucEmail}
-                          </span>
-                        </>
-                      ) : (
-                        'No advisor assigned yet'
-                      )}
+              <Window title="Scheduling workflow" icon="cal">
+                <dl className="dl">
+                  <dt>Term</dt>
+                  <dd>{student.academicTerm || '—'}</dd>
+                  <dt>Status</dt>
+                  <dd>
+                    <span className={statusChipClass(student.workflowStatus)}>{student.workflowStatus}</span>
+                  </dd>
+                  <dt>Blocking step</dt>
+                  <dd>
+                    <span className="row details-block">
+                      {step.who && <span className={`chip plain ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
+                      <span className={`details-step ${step.who ? '' : 'mut'}`}>{step.action}</span>
                     </span>
-                    {viewer.assignTo && (
-                      <Link className="btn sm" to={viewer.assignTo(student.id)}>
-                        <i className="ic ic-user" aria-hidden="true" />
-                        {student.assignedAdvisor ? 'Change advisor' : 'Assign advisor'}
-                      </Link>
-                    )}
-                  </div>
-                </dd>
-              </dl>
-            </Window>
-          </div>
+                  </dd>
+                  <dt>Last update</dt>
+                  <dd>{student.lastUpdate ? formatDateTime(student.lastUpdate) : 'No activity yet'}</dd>
+                  <dt>Advisor</dt>
+                  <dd>
+                    <div className="row wrap details-advisor">
+                      <span>
+                        {student.assignedAdvisor ? (
+                          <>
+                            {student.assignedAdvisor.fullName}
+                            <span className="sub mut details-email u-d-block">
+                              {student.assignedAdvisor.gucEmail}
+                            </span>
+                          </>
+                        ) : (
+                          'No advisor assigned yet'
+                        )}
+                      </span>
+                      {viewer.assignTo && (
+                        <Link className="btn sm" to={viewer.assignTo(student.id)}>
+                          <i className="ic ic-user" aria-hidden="true" />
+                          {student.assignedAdvisor ? 'Change advisor' : 'Assign advisor'}
+                        </Link>
+                      )}
+                    </div>
+                  </dd>
+                </dl>
+              </Window>
+            </div>
+          )}
 
           {showMandatory && (
             <Window
-              title="MANDATORY_COURSES.DB"
+              title="Mandatory courses"
               icon="warn"
               bodyClassName="win-b col details-mandatory"
               footer={
@@ -392,9 +385,9 @@ export default function AdvisingDetailsPage() {
 
               {mandatory.status === 'loading' && (
                 <div className="col details-state" role="status">
-                  <p className="px" style={{ margin: 0, fontSize: 13 }}>
+                  <p className="px u-m-0 u-fs-13">
                     Loading mandatory courses
-                    <span className="cur" style={{ marginLeft: 8 }} />
+                    <span className="cur u-ml-8" />
                   </p>
                 </div>
               )}
@@ -402,7 +395,7 @@ export default function AdvisingDetailsPage() {
               {mandatory.status === 'error' && (
                 <div className="alert" role="alert">
                   <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col" style={{ gap: 8 }}>
+                  <div className="col u-gap-8">
                     <b className="px">Could not load the mandatory courses</b>
                     <span>{mandatory.error} The student's details above are still correct.</span>
                     <div>

@@ -75,7 +75,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {onRetry && (
@@ -208,7 +208,7 @@ export default function OfferingDetailsPage() {
         return (
           <button
             type="button"
-            className="btn sm dan"
+            className="btn sm out-dan"
             onClick={() => askDelete({ kind: 'slot', slot })}
             disabled={Boolean(block)}
             title={block || undefined}
@@ -243,7 +243,7 @@ export default function OfferingDetailsPage() {
                   Publish
                 </button>
               )}
-              <button type="button" className="btn dan" onClick={() => askDelete({ kind: 'offering' })}>
+              <button type="button" className="btn out-dan" onClick={() => askDelete({ kind: 'offering' })}>
                 <i className="ic ic-x" aria-hidden="true" />
                 Delete offering
               </button>
@@ -267,20 +267,20 @@ export default function OfferingDetailsPage() {
       {notices.length > 0 && (
         <div className="alert warn" role="status">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">Still to do</b>
             {notices.map((text) => (
               <span key={text}>{text}</span>
             ))}
           </div>
-          <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => setNotices([])} aria-label="Dismiss these notes">
+          <button type="button" className="btn sm u-ml-auto" onClick={() => setNotices([])} aria-label="Dismiss these notes">
             <i className="ic ic-x" aria-hidden="true" />
           </button>
         </div>
       )}
 
       {detail.status === 'error' && (
-        <div className="col" style={{ gap: 16 }}>
+        <div className="col u-gap-16">
           <ErrorAlert title="Could not open this offering" message={detail.error} onRetry={() => setReloadKey((k) => k + 1)} />
           <div>
             <Link className="btn" to={listPath}>
@@ -303,8 +303,8 @@ export default function OfferingDetailsPage() {
       {detail.status === 'ready' && (
         <>
           <Window title="Offering details" icon="book">
-            <div className="col" style={{ gap: 16 }}>
-              <div className="row wrap" style={{ gap: 12 }}>
+            <div className="col u-gap-16">
+              <div className="row wrap u-gap-12">
                 <h2 className="h2">{offering.course?.courseCode || 'Course'}</h2>
                 <span className={statusChip(offering.publicationStatus)}>{offering.publicationStatus || 'Unpublished'}</span>
               </div>
@@ -321,7 +321,7 @@ export default function OfferingDetailsPage() {
                 <dt>Eligible groups</dt>
                 <dd>
                   {groups.length ? (
-                    <span className="row wrap" style={{ gap: 8 }}>
+                    <span className="row wrap u-gap-8">
                       {groups.map((group) => (
                         <span key={`${group.major}-${group.semester}`} className="tag">
                           {groupLabel(group)}
@@ -339,7 +339,7 @@ export default function OfferingDetailsPage() {
           </Window>
 
           <Window title={`Slots (${slots.length})`} icon="cal" bodyClassName="win-b col">
-            <div className="row wrap" aria-label="Slot type legend" style={{ gap: 8 }}>
+            <div className="row wrap u-gap-8" aria-label="Slot type legend">
               <span className="chip blue">LEC · Lecture</span>
               <span className="chip amber">TUT · Tutorial</span>
               <span className="chip green">LAB · Lab session</span>
@@ -390,7 +390,7 @@ export default function OfferingDetailsPage() {
           {confirming.kind === 'offering' && assignedTotal > 0 ? (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Students are assigned</b>
                 <span>
                   {assignedTotal} seat(s) in this offering are taken. Move or remove those students first; then the offering can be deleted.
@@ -400,7 +400,7 @@ export default function OfferingDetailsPage() {
           ) : (
             <div className="alert warn">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">What happens</b>
                 <span>
                   {confirming.kind === 'offering'
@@ -414,7 +414,7 @@ export default function OfferingDetailsPage() {
           {deleteError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not delete</b>
                 <span className="od-break">{deleteError}</span>
                 <span>Nothing was changed.</span>
@@ -451,7 +451,7 @@ export default function OfferingDetailsPage() {
           </dl>
           <div className={`alert ${publishTo === 'Published' ? 'info' : 'warn'}`}>
             <i className={`ic ic-${publishTo === 'Published' ? 'check' : 'warn'} lg`} aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>{PUBLICATION_EFFECT[publishTo]}</span>
             </div>
@@ -459,7 +459,7 @@ export default function OfferingDetailsPage() {
           {publishError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">{publishTo === 'Published' ? 'Could not publish' : 'Could not unpublish'}</b>
                 <span className="od-break">{publishError}</span>
                 <span>Nothing was changed.</span>

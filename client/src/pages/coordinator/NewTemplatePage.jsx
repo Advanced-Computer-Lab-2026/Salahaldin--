@@ -373,12 +373,12 @@ export default function NewTemplatePage() {
           isEdit &&
           saved.status === 'ready' && (
             <Link
-              className="btn blue"
+              className="btn"
               to={`/coordinator/templates/${templateId}/students`}
               onClick={unsaved.guardLink(() => navigate(`/coordinator/templates/${templateId}/students`))}
             >
               <i className="ic ic-user" aria-hidden="true" />
-              Assign students
+              Assign students →
             </Link>
           )
         }
@@ -389,7 +389,7 @@ export default function NewTemplatePage() {
       {loadError && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">{saved.status === 'error' ? 'Could not load the template' : 'Could not load the term'}</b>
             <span>
               {saved.error || terms.error || offerings.error || existing.error} The template cannot be {isEdit ? 'saved' : 'created'} until this
@@ -596,6 +596,7 @@ export default function NewTemplatePage() {
             }
           >
             <WeeklyCalendar
+                compact
               label="Weekly preview of the template"
               sessions={items.map(({ slot, code, name }) => ({ ...slot, key: String(slot._id), code, name, clash: clashing.has(String(slot._id)) }))}
             />

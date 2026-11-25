@@ -14,7 +14,7 @@ export function Empty({ children, action }) {
   return (
     <div className="emp3">
       <i className="ic ic-file lg" aria-hidden="true" />
-      <span style={{ flex: 1 }}>{children}</span>
+      <span className="u-f-1">{children}</span>
       {action}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -228,11 +229,11 @@ export default function PreferencesPage() {
       />
 
       {page.status === 'loading' && (
-        <Window title="PREFERENCES.DB" icon="list">
+        <Window title="Preferences" icon="list">
           <div className="col prefs-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading your preferences
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         </Window>
@@ -241,7 +242,7 @@ export default function PreferencesPage() {
       {page.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load your preferences</b>
             <span>{page.error}</span>
             <div>
@@ -257,7 +258,7 @@ export default function PreferencesPage() {
       {page.status === 'noTerm' && (
         <div className="alert info" role="status">
           <i className="ic ic-cal lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">No academic term yet</b>
             <span>Preferences open once the administrator sets up the term. Check again later.</span>
           </div>
@@ -267,7 +268,7 @@ export default function PreferencesPage() {
       {isReady && !locked && (
         <div className="alert info" role="status">
           <i className="ic ic-clock lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">Open until the advising deadline · {deadlineText}</b>
             <span>
               {saved
@@ -281,7 +282,7 @@ export default function PreferencesPage() {
       {isReady && locked && (
         <div className="alert warn" role="status">
           <i className="ic ic-lock lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">
               {deadline === 'missing'
                 ? 'No advising deadline is set for this term'
@@ -304,7 +305,7 @@ export default function PreferencesPage() {
         <div className={`prefs-layout ${locked ? 'one' : ''}`.trim()}>
           {!locked && (
             <div className="col prefs-form">
-              <Window title="DAYS" icon="cal" bodyClassName="win-b col prefs-section">
+              <Window title="Days" icon="cal" bodyClassName="win-b col prefs-section">
                 <span className="help">
                   The GUC week runs Saturday to Thursday. Mark the days you would like classes on, and the days you would rather keep free.
                 </span>
@@ -356,7 +357,7 @@ export default function PreferencesPage() {
                 </div>
               </Window>
 
-              <Window title="TIMES" icon="clock" bodyClassName="win-b col prefs-section">
+              <Window title="Times" icon="clock" bodyClassName="win-b col prefs-section">
                 <span className="help">Times follow the GUC periods: 1st 08:15 to 5th 17:15. A range can cover several periods.</span>
                 <div className="prefs-pair">
                   <div className="col prefs-list">
@@ -437,7 +438,7 @@ export default function PreferencesPage() {
                 )}
               </Window>
 
-              <Window title="GROUPS_AND_DAYS_OFF" icon="user" bodyClassName="win-b prefs-pair">
+              <Window title="Groups and days off" icon="user" bodyClassName="win-b prefs-pair">
                 <div className="col prefs-list">
                   <span className="lbl">Preferred groups, most important first</span>
                   <RankedList
@@ -502,7 +503,7 @@ export default function PreferencesPage() {
                 </Field>
               </Window>
 
-              <Window title="NOTE" icon="file">
+              <Window title="Note" icon="file">
                 <Field
                   id="prefs-note"
                   label="Note for your advisor (optional)"
@@ -516,7 +517,7 @@ export default function PreferencesPage() {
           )}
 
           <Window
-            title="WHAT_YOUR_ADVISOR_SEES"
+            title="What your advisor sees"
             icon="user"
             bodyClassName="win-b col prefs-summary"
             footer={
@@ -547,7 +548,7 @@ export default function PreferencesPage() {
             )}
             <div className="alert warn" role="note">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Not guaranteed</b>
                 <span>
                   Your advisor follows your preferences when they can. They cannot override mandatory courses, prerequisites, published
@@ -558,7 +559,7 @@ export default function PreferencesPage() {
             {saveError && !lockedByServer && (
               <div className="alert" role="alert">
                 <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col" style={{ gap: 6 }}>
+                <div className="col u-gap-6">
                   <b className="px">Your preferences were not saved</b>
                   <span>{saveError}</span>
                 </div>
@@ -572,12 +573,12 @@ export default function PreferencesPage() {
                 </span>
                 <div className="row">
                   <span className="sp" />
-                  <button type="button" className="btn pri" onClick={save} disabled={!canSave}>
+                  <button type="button" className="btn pri" onClick={save} aria-describedby="preferences-why-1" disabled={!canSave}>
                     <i className="ic ic-check" aria-hidden="true" />
                     {saving ? 'Saving…' : saved ? 'Save changes' : 'Submit preferences'}
                   </button>
                 </div>
-                {saved && !dirty && <span className="help">Nothing has changed since you last saved.</span>}
+                {saved && !dirty && <ReasonBox id="preferences-why-1">Nothing has changed since you last saved.</ReasonBox>}
               </div>
             )}
           </Window>

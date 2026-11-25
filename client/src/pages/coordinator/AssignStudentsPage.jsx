@@ -303,10 +303,10 @@ export default function AssignStudentsPage() {
       {template.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the template</b>
             <span>{template.error}</span>
-            <div className="row" style={{ gap: 8 }}>
+            <div className="row u-gap-8">
               <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
                 <i className="ic ic-clock" aria-hidden="true" />
                 Try again
@@ -420,8 +420,7 @@ export default function AssignStudentsPage() {
               />
               <button
                 type="button"
-                className="btn"
-                style={{ alignSelf: 'flex-start', marginTop: 26 }}
+                className="btn u-as-flex-start u-mt-26"
                 onClick={addPasted}
                 disabled={students.status !== 'ready'}
               >
@@ -486,7 +485,7 @@ export default function AssignStudentsPage() {
             <dd>{termLabel(t.academicTerm)}</dd>
           </dl>
           {showStatus ? (
-            <ul style={{ margin: 0, paddingLeft: 22 }}>
+            <ul className="u-m-0 u-pl-22">
               {joining.length > 0 && <li>{plural(joining.length, 'student joins', 'students join')} a group for the first time.</li>}
               {moving.length > 0 && (
                 <li>
@@ -504,7 +503,7 @@ export default function AssignStudentsPage() {
               )}
             </ul>
           ) : (
-            <p style={{ margin: 0 }}>Every ticked student gets this group&apos;s schedule. Students already in another group this term are moved, and their old seats are freed.</p>
+            <p className="u-m-0">Every ticked student gets this group&apos;s schedule. Students already in another group this term are moved, and their old seats are freed.</p>
           )}
           {fewest !== null && count > fewest && (
             <div className="alert warn" role="status">

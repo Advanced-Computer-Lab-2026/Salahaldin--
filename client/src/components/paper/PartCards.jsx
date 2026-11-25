@@ -1,8 +1,8 @@
 const KIND = { Lecture: 'lec', Tutorial: 'tut', Lab: 'lab' };
 
-export default function PartCards({ parts, style }) {
+export default function PartCards({ parts, className }) {
   return (
-    <div className="pcards" style={style}>
+    <div className={className ? `pcards ${className}` : 'pcards'}>
       {parts.map((part) => (
         <div key={`${part.type}-${part.group}`} className={['pcard', KIND[part.type], part.tone].filter(Boolean).join(' ')}>
           <div className="pc-t">

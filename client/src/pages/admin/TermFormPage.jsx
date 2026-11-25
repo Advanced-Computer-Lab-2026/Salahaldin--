@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -47,7 +48,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         <div>
@@ -195,10 +196,10 @@ export default function TermFormPage() {
       {terms.status === 'error' && <ErrorAlert title="Could not load the terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       {notFound ? (
-        <div className="col" style={{ gap: 16 }}>
+        <div className="col u-gap-16">
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 8 }}>
+            <div className="col u-gap-8">
               <b className="px">Term not found</b>
               <span>This term does not exist anymore. Go back to the list and pick another one.</span>
             </div>
@@ -262,7 +263,7 @@ export default function TermFormPage() {
 
           {GROUPS.map((group) => (
             <Window key={group.title} title={group.title} icon={group.icon}>
-              <div className="col" style={{ gap: 12 }}>
+              <div className="col u-gap-12">
                 <span className="help">{group.help}</span>
                 <div className="g2 tf-grid">
                   {group.keys.map((key) => (
@@ -287,8 +288,8 @@ export default function TermFormPage() {
               Cancel
             </Link>
             <span className="sp" />
-            {unchanged && <span className="help">No changes to save yet.</span>}
-            <button type="submit" className="btn pri" disabled={submitting || unchanged}>
+            {unchanged && <ReasonBox id="termform-why-0">No changes to save yet.</ReasonBox>}
+            <button type="submit" className="btn pri" aria-describedby="termform-why-0" disabled={submitting || unchanged}>
               <i className="ic ic-check" aria-hidden="true" />
               {isEdit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create term'}
             </button>

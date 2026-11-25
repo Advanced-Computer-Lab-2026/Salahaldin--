@@ -70,11 +70,11 @@ export default function Modal({ title, icon, onClose, busy = false, className = 
             {icon && <i className={`ic ic-${icon}`} aria-hidden="true" />}
             {title}
           </span>
-          <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={onClose} disabled={busy} aria-label="Close">
+          <button type="button" className="btn sm u-ml-auto" onClick={onClose} disabled={busy} aria-label="Close">
             <i className="ic ic-x" aria-hidden="true" />
           </button>
         </div>
-        <div className="win-b col" style={{ gap: 18, padding: 22 }}>
+        <div className="win-b col u-gap-18 u-p-22">
           {children}
         </div>
       </div>

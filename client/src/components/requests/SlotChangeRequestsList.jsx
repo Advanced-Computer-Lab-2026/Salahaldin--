@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import FilterBar from '../ui/FilterBar.jsx';
 import { Empty } from '../paper/NextBox.jsx';
 import { slotChangeReviewApi } from '../../services/requestsApi.js';
 import { errorText } from '../../utils/cleanMessage.js';
@@ -50,8 +51,6 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
   const [searchText, setSearchText] = useState(search);
   const [view, setView] = useState({ status: 'loading', rows: [], error: '' });
   const [loadKey, setLoadKey] = useState(0);
-  const [panel, setPanel] = useState(false);
-  const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,7 +67,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
         setView({ status: 'error', rows: [], error: errorText(err) });
       });
     return () => controller.abort();
-  }, [loadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadKey]);
 
   const advisors = useMemo(() => {
     const seen = new Map();
@@ -144,29 +143,6 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
     setSearchText('');
     setParams({ search: '', status: '', advisor: '', course: '', from: '', to: '' });
   };
-  const onSearchKey = (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      setParams({ search: searchText.trim() });
-    }
-    if (event.key === 'Escape' && (searchText || search)) {
-      event.preventDefault();
-      setSearchText('');
-      setParams({ search: '' });
-    }
-  };
-
-  const advisorLabel = advisors.find((a) => a.value === advisor)?.label;
-  const chips = [
-    status && { key: 'status', label: `Status: ${status}`, drop: { status: '' } },
-    advisor && { key: 'advisor', label: `Advisor: ${advisorLabel || 'Unknown advisor'}`, drop: { advisor: '' } },
-    course && { key: 'course', label: `Course: ${course}`, drop: { course: '' } },
-    from && !reversed && { key: 'from', label: `Submitted from ${dayLabel(from)}`, drop: { from: '' } },
-    to && !reversed && { key: 'to', label: `Submitted to ${dayLabel(to)}`, drop: { to: '' } },
-    search && { key: 'search', label: `Search: ${search}`, drop: { search: '' } }
-  ].filter(Boolean);
-  const moreCount = [course, from, to].filter(Boolean).length;
-  const anything = chips.length > 0 || reversed;
   const retry = () => setLoadKey((k) => k + 1);
   const pendingCount = view.rows.filter((r) => r.status === 'Pending').length;
 
@@ -182,10 +158,10 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
       )}
 
       {view.status === 'error' && (
-        <div className="win-b col" style={{ gap: 12 }}>
+        <div className="win-b col scr-err">
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col scr-err-t">
               <b className="px">Could not load the slot-change requests</b>
               <span>{view.error}</span>
             </div>
@@ -207,139 +183,25 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
 
       {ready && view.rows.length > 0 && (
         <>
-          <div className="tbar">
-            {!hidden && (
-              <>
-                <div className="fb" role="search" aria-label="Search and filter slot-change requests">
-                  <span className="scr-srch">
-                    <i className="ic ic-search" aria-hidden="true" />
-                    <input
-                      className="scr-srchin"
-                      type="search"
-                      aria-label="Search by student ID, name or course code"
-                      placeholder="Search by student ID, name or course code"
-                      value={searchText}
-                      onChange={(event) => setSearchText(event.target.value)}
-                      onKeyDown={onSearchKey}
-                      autoComplete="off"
-                    />
-                  </span>
-                  <label className="scr-dd">
-                    <span className="scr-ddl">Status</span>
-                    <select className={`scr-sel ${status ? 'set' : ''}`.trim()} value={status} onChange={(e) => setParams({ status: e.target.value })}>
-                      <option value="">Any</option>
-                      {STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {showAdvisor && (
-                    <label className="scr-dd">
-                      <span className="scr-ddl">Advisor</span>
-                      <select className={`scr-sel ${advisor ? 'set' : ''}`.trim()} value={advisor} onChange={(e) => setParams({ advisor: e.target.value })}>
-                        <option value="">Any</option>
-                        {advisors.map((a) => (
-                          <option key={a.value} value={a.value}>
-                            {a.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <button type="button" className="btn sm" aria-expanded={panel} onClick={() => setPanel((open) => !open)}>
-                    More filters{moreCount ? ` (${moreCount})` : ''}…
-                  </button>
-                </div>
-                {panel && (
-                  <div className="fpanel scr-panel" role="group" aria-label="More filters">
-                    <div className="scr-ph">
-                      <b>More filters</b>
-                      <button type="button" className="tg" onClick={() => setPanel(false)}>
-                        × Close
-                      </button>
-                    </div>
-                    <div className={`field ${course ? 'set' : ''}`.trim()}>
-                      <label htmlFor="scr-course">Course</label>
-                      <select id="scr-course" className="inp" value={course} onChange={(e) => setParams({ course: e.target.value })}>
-                        <option value="">Any</option>
-                        {courses.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className={`field ${reversed ? 'err' : ''}`.trim()}>
-                      <label htmlFor="scr-from">Submitted from</label>
-                      <input
-                        id="scr-from"
-                        className="inp"
-                        type="date"
-                        value={from}
-                        onChange={(e) => setParams({ from: e.target.value })}
-                        aria-invalid={reversed}
-                        aria-describedby={reversed ? 'scr-date-err' : undefined}
-                      />
-                    </div>
-                    <div className={`field ${reversed ? 'err' : ''}`.trim()}>
-                      <label htmlFor="scr-to">Submitted to</label>
-                      <input
-                        id="scr-to"
-                        className="inp"
-                        type="date"
-                        value={to}
-                        onChange={(e) => setParams({ to: e.target.value })}
-                        aria-invalid={reversed}
-                        aria-describedby={reversed ? 'scr-date-err' : undefined}
-                      />
-                      {reversed && (
-                        <span className="msg-err" id="scr-date-err" role="alert">
-                          The from date must be on or before the to date.
-                        </span>
-                      )}
-                    </div>
-                    <div className="scr-pf">
-                      <span className="sp" />
-                      <button type="button" className="btn" onClick={() => setPanel(false)}>
-                        Done
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-            <div className="row scr-chips" aria-label="Active filters">
-              {chips.map((chip) => (
-                <span key={chip.key} className="chipx">
-                  {chip.label}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${chip.label}`}
-                    onClick={() => {
-                      if (chip.key === 'search') setSearchText('');
-                      setParams(chip.drop);
-                    }}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              {anything && (
-                <button type="button" className="btn sm" onClick={clearAll}>
-                  Clear all
-                </button>
-              )}
-              <span className="sp" />
-              <button type="button" className="disc" aria-expanded={!hidden} onClick={() => setHidden((h) => !h)}>
-                <span className="bx">{hidden ? '+' : '−'}</span>
-                {hidden ? `Show filters${chips.length ? ` (${chips.length} active)` : ''}` : 'Hide filters'}
-              </button>
-            </div>
-          </div>
+          <FilterBar
+            id="slot-changes"
+            search={{ label: 'Search by student ID, name or course code', placeholder: 'Search by student ID, name or course code', value: searchText, onChange: setSearchText }}
+            filters={[
+              { key: 'status', label: 'Status', inline: true, value: status, options: STATUSES.map((x) => ({ value: x, label: x })), onChange: (value) => setParams({ status: value }) },
+              ...(showAdvisor ? [{ key: 'advisor', label: 'Advisor', inline: true, value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }] : []),
+              { key: 'course', label: 'Course', value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
+              { key: 'from', label: 'Submitted from', type: 'date', value: from, chip: () => dayLabel(from), onChange: (value) => setParams({ from: value }) },
+              { key: 'to', label: 'Submitted to', type: 'date', value: to, chip: () => dayLabel(to), onChange: (value) => setParams({ to: value }) }
+            ]}
+            onClearAll={clearAll}
+          />
+          {reversed && (
+            <p className="msg-err scr-date-err" role="alert">
+              The from date must be on or before the to date.
+            </p>
+          )}
 
-          <div className="rescap" aria-live="polite">
+          <div className="rescap scr-cap" aria-live="polite">
             <b>
               {view.status === 'refreshing' ? 'Loading…' : `${shown.length} of ${view.rows.length} ${view.rows.length === 1 ? 'request' : 'requests'}`}
             </b>

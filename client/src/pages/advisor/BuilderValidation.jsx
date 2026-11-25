@@ -47,7 +47,7 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
         if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: err.message, checkedAt: null });
       });
     return () => controller.abort();
-  }, [studentId, termId, refreshKey, retryKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [studentId, termId, refreshKey, retryKey]);
 
   const result = view.data;
   const refreshing = view.status === 'refreshing';
@@ -69,15 +69,15 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
       }
     >
       {view.status === 'loading' && (
-        <p className="px" role="status" style={{ margin: 0, fontSize: 13 }}>
+        <p className="px u-m-0 u-fs-13" role="status">
           Checking the draft
-          <span className="cur" style={{ marginLeft: 8 }} />
+          <span className="cur u-ml-8" />
         </p>
       )}
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not check the draft</b>
             <span>{view.error}</span>
             <span>The schedule can't be marked ready until the check works.</span>

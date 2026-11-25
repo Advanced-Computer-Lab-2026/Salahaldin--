@@ -1,27 +1,6 @@
-/* Pending-work dashboard (req 122). Tokens only. */
 .pending-state {
   min-height: 300px;
   justify-content: center;
-  align-items: center;
-}
-
-.pending-search {
-  flex: 1 1 300px;
-}
-
-.pending-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px 16px;
-}
-
-.pending-filter-grid select {
-  width: 100%;
-  min-width: 0;
-}
-
-.pending-active {
-  gap: 8px;
   align-items: center;
 }
 
@@ -87,7 +66,6 @@
 }
 
 @media (max-width: 600px) {
-  .pending-active .chip,
   .tbl.pending-table .tr .chip {
     white-space: normal;
     text-align: left;
@@ -97,4 +75,22 @@
 
 .tbl.pending-table .tr .chip.pending-status {
   white-space: normal;
+}
+
+.pending-facts {
+  --n: 4;
+}
+
+.pending-loading {
+  margin: 0;
+}
+
+.pending-group-row {
+  gap: 10px;
+}
+
+.pending-group-t {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
 }

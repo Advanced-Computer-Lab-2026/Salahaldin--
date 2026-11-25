@@ -163,7 +163,7 @@ export default function ImportCoursesPage() {
       {catalogue.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the course catalogue</b>
             <span>{catalogue.error} Your file is checked against the catalogue, so it cannot be checked until it loads.</span>
             <div>

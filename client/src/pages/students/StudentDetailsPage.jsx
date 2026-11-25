@@ -5,11 +5,11 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import AccountStatusPanel from '../../components/AccountStatusPanel.jsx';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import RecordTabs, { RecordSection } from '../../components/RecordTabs.jsx';
+import AdvisingDetailsPage from '../advisor/AdvisingDetailsPage.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
-import { useStudentVisit } from '../../state/RecentStudents.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 
 export default function StudentDetailsPage() {
@@ -42,32 +42,22 @@ export default function StudentDetailsPage() {
   }, [studentId, reloadKey]);
 
   const student = detail.data;
-  useStudentVisit(isAdmin ? null : studentId, detail.status === 'ready' ? student : null, detail.code);
-  const canOpenHistory = user?.role === 'Coordinator' && student?.role === 'AdvisingStudent';
+  const isAdvising = student?.role === 'AdvisingStudent';
+  const canOpenHistory = user?.role === 'Coordinator' && isAdvising;
 
   return (
-    <Shell
-      path={[roleSegment, 'STUDENTS', 'STUDENT_DETAILS']}
-      backTo={listPath}
-      help="Back returns to the student list as you left it."
-    >
+    <Shell path={[roleSegment, 'STUDENTS', student?.fullName || 'STUDENT_DETAILS']} backTo={listPath} help="Back returns to the student list as you left it.">
       <PageHead
         title={student?.fullName || 'Student details'}
-        subtitle={
-          student
-            ? [student.studentId, student.gucEmail].filter(Boolean).join(' · ')
-            : detail.status === 'error'
-              ? 'This student could not be opened.'
-              : 'Loading the student…'
-        }
+        subtitle={student ? undefined : detail.status === 'error' ? 'This student could not be opened.' : 'Loading the student…'}
       />
-      {student && <StudentRecordTabs studentId={student.id} current="details" isAdvising={student.role === 'AdvisingStudent'} />}
+      <RecordTabs studentId={studentId} current="overview" isAdvising={isAdvising} student={student} failedStatus={detail.code} />
 
       {detail.status === 'error' && (
-        <div className="col" style={{ gap: 16 }}>
+        <div className="col u-gap-16">
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 8 }}>
+            <div className="col u-gap-8">
               <b className="px">Could not open this student</b>
               <span>{detail.error}</span>
               <div>
@@ -110,6 +100,12 @@ export default function StudentDetailsPage() {
         />
       )}
 
+      {isAdvising && detail.status === 'ready' && (
+        <RecordSection title="Advising" id="advising">
+          <AdvisingDetailsPage />
+        </RecordSection>
+      )}
+
       <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
@@ -117,8 +113,8 @@ export default function StudentDetailsPage() {
 
 function StudentDetail({ student, assignTo }) {
   return (
-    <div className="col" style={{ gap: 16 }}>
-      <div className="row wrap" style={{ gap: 12 }}>
+    <div className="col u-gap-16">
+      <div className="row wrap u-gap-12">
         <h2 className="h2">{student.fullName}</h2>
         <span className={`chip plain ${student.studentType === 'Normal' ? 'blue' : 'amber'}`}>{student.studentType} student</span>
         <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
@@ -165,15 +161,15 @@ function StudentDetail({ student, assignTo }) {
             <dt>Blocking step</dt>
             <dd>{student.blockingStep === 'None' ? 'Nothing is waiting' : student.blockingStep}</dd>
             <dt>Last update</dt>
-            <dd>{formatDateTime(student.lastUpdate)}</dd>
+            <dd>{student.lastUpdate ? formatDateTime(student.lastUpdate) : 'No activity yet'}</dd>
             <dt>Advisor</dt>
             <dd>
-              <div className="row wrap" style={{ gap: '8px 16px', alignItems: 'flex-start', marginBottom: 6 }}>
+              <div className="row wrap u-gap-8px-16px u-ai-flex-start u-mb-6">
                 <span>
                   {student.assignedAdvisor ? (
                     <>
                       {student.assignedAdvisor.fullName}
-                      <span className="sub mut" style={{ display: 'block' }}>
+                      <span className="sub mut u-d-block">
                         {student.assignedAdvisor.gucEmail}
                       </span>
                     </>

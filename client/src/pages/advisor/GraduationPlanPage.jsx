@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -8,7 +8,8 @@ import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { formatDateTime } from '../../utils/formatDate.js';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import RecordTabs, { RecordSection } from '../../components/RecordTabs.jsx';
+import ExitExamPage from './ExitExamPage.jsx';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
@@ -27,7 +28,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         <div>
@@ -48,9 +49,7 @@ const sameAssignments = (a, b) => {
 
 export default function GraduationPlanPage() {
   const { studentId } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
-  const [openedDirectly] = useState(location.key === 'default');
   const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], exitExams: [], dropped: 0, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [assignments, setAssignments] = useState({});
@@ -115,14 +114,14 @@ export default function GraduationPlanPage() {
       .catch((err) => {
         if (err.name === 'AbortError') return;
         const notAdvising =
-          (err.status === 404 && /advising student not found/i.test(err.message)) ||
-          (err.status === 400 && /advising students only/i.test(err.message));
+          (err.status === 404 && /advising student not found/i.test(err.message)) || (err.status === 400 && /advising students only/i.test(err.message));
         setLoad({
           status: notAdvising ? 'not-advising' : 'error',
           history: null,
           summary: null,
           terms: [],
           exitExams: [],
+          code: err.status,
           error: notAdvising ? 'Graduation plans are for advising students. This student is a normal student, so there is nothing to plan.' : err.message
         });
       });
@@ -157,10 +156,7 @@ export default function GraduationPlanPage() {
   const toFinish = Object.entries(allErrors)
     .filter(([id]) => !errors[id] && !(id.startsWith('gp-course-') && !assignments[id.slice('gp-course-'.length)]))
     .map(([, text]) => text);
-  const summaryItems = [
-    ...terms.map((t) => termField(t._id)),
-    ...remaining.map((c) => courseField(c.id))
-  ]
+  const summaryItems = [...terms.map((t) => termField(t._id)), ...remaining.map((c) => courseField(c.id))]
     .filter((id) => errors[id])
     .map((id) => ({ id, text: errors[id] }));
 
@@ -254,9 +250,7 @@ export default function GraduationPlanPage() {
         ...(exitExamCourseId ? { exitExamCourse: exitExamCourseId } : {}),
         ...(complete ? {} : { unfinished: true })
       };
-      const result = draft
-        ? await graduationPlansApi.update(draft._id, plan)
-        : await graduationPlansApi.create({ student: studentId, ...plan });
+      const result = draft ? await graduationPlansApi.update(draft._id, plan) : await graduationPlansApi.create({ student: studentId, ...plan });
       setDraft(result || { _id: draft?._id, status: 'Draft' });
       setSavedAssignments({ ...assignments });
       setLoad((prev) => ({ ...prev, dropped: 0 }));
@@ -365,8 +359,8 @@ export default function GraduationPlanPage() {
 
   return (
     <Shell
-      path={['ADVISOR', 'ADVISING_STUDENTS', 'GRADUATION_PLAN']}
-      backTo={openedDirectly ? `/advisor/students/${studentId}` : undefined}
+      path={['ADVISOR', 'ADVISING_STUDENTS', student.fullName || 'GRADUATION']}
+      backTo="/advisor/students"
       onBack={unsaved.guard}
       help={
         readOnly
@@ -375,14 +369,15 @@ export default function GraduationPlanPage() {
       }
     >
       <PageHead
-        title={readOnly ? 'Submitted graduation plan' : draft ? 'Edit graduation plan' : 'New graduation plan'}
-        subtitle={
-          student.fullName
-            ? [student.fullName, student.studentId, student.major].filter(Boolean).join(' · ')
-            : 'Assign every remaining course to an upcoming term.'
+        title={student.fullName || 'Graduation'}
+        chip={
+          load.status === 'ready' ? (
+            <span className={readOnly ? 'chip blue' : 'chip plain'}>{readOnly ? 'Plan submitted' : draft ? 'Plan draft' : 'New plan'}</span>
+          ) : null
         }
+        subtitle={student.fullName ? [student.studentId, student.major].filter(Boolean).join(' · ') : 'Assign every remaining course to an upcoming term.'}
       />
-      <StudentRecordTabs studentId={studentId} current="plan" isAdvising />
+      <RecordTabs studentId={studentId} current="graduation" isAdvising student={student.fullName ? student : null} failedStatus={load.code} />
 
       {load.status === 'error' && <ErrorAlert title="Could not load the plan data" message={load.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
@@ -412,11 +407,11 @@ export default function GraduationPlanPage() {
           {submittedPlan && (
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="row wrap" style={{ gap: 12 }}>
+              <div className="row wrap u-gap-12">
                 <span className="stamp blue">Submitted</span>
                 <span>
-                  Submitted to the Coordinator{submittedPlan.submittedAt ? ` on ${formatDateTime(submittedPlan.submittedAt)}` : ''}. The plan is
-                  read-only while it waits for their decision.
+                  Submitted to the Coordinator{submittedPlan.submittedAt ? ` on ${formatDateTime(submittedPlan.submittedAt)}` : ''}. The plan is read-only while
+                  it waits for their decision.
                 </span>
               </div>
             </div>
@@ -425,11 +420,11 @@ export default function GraduationPlanPage() {
           {lockedByExisting && (
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Already submitted</b>
                 <span>
-                  {lockedByExisting.replace(/\.$/, '')}. A submitted plan is read-only while it waits for the Coordinator’s decision, so
-                  nothing here can be changed or deleted.
+                  {lockedByExisting.replace(/\.$/, '')}. A submitted plan is read-only while it waits for the Coordinator’s decision, so nothing here can be
+                  changed or deleted.
                 </span>
               </div>
             </div>
@@ -438,7 +433,7 @@ export default function GraduationPlanPage() {
           {draft && !readOnly && (
             <div className="alert ok" role="status">
               <i className="ic ic-check lg" aria-hidden="true" />
-              <div className="row wrap" style={{ gap: 12 }}>
+              <div className="row wrap u-gap-12">
                 <span className="stamp green">Draft</span>
                 <span>
                   {!isClean
@@ -454,12 +449,10 @@ export default function GraduationPlanPage() {
           {draft && !readOnly && draft.respondedAt && draft.responseNote && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Sent back by the Coordinator</b>
-                <span>
-                  Rejected on {formatDateTime(draft.respondedAt)}. Correct the plan and submit it again. Their note:
-                </span>
-                <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{draft.responseNote}</span>
+                <span>Rejected on {formatDateTime(draft.respondedAt)}. Correct the plan and submit it again. Their note:</span>
+                <span className="u-ws-pre-wrap u-ow-anywhere">{draft.responseNote}</span>
               </div>
             </div>
           )}
@@ -468,35 +461,35 @@ export default function GraduationPlanPage() {
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div>
-                {load.dropped === 1 ? 'One course' : `${load.dropped} courses`} in the saved draft no longer fit: the course is no longer
-                remaining or its term is no longer one of the next terms. Choose a term for {load.dropped === 1 ? 'it' : 'them'} again.
+                {load.dropped === 1 ? 'One course' : `${load.dropped} courses`} in the saved draft no longer fit: the course is no longer remaining or its term
+                is no longer one of the next terms. Choose a term for {load.dropped === 1 ? 'it' : 'them'} again.
               </div>
             </div>
           )}
 
-          <div className="g4">
-            <div className="kpi">
-              <span>Remaining courses</span>
-              <b>{remaining.length}</b>
-              <small>{remainingHours} credit hours</small>
-            </div>
-            <div className="kpi">
-              <span>Assigned</span>
-              <b>
+          <div className="facts n4">
+            <span>
+              <span className="k">Remaining courses</span>
+              <b className="v big">{remaining.length}</b>
+              <small className="sm">{remainingHours} credit hours</small>
+            </span>
+            <span>
+              <span className="k">Assigned</span>
+              <b className="v big">
                 {assignedCount}/{toPlaceCount}
               </b>
-              <small>{assignedCount === toPlaceCount ?'Every course has a term' : 'Courses still to place'}</small>
-            </div>
-            <div className="kpi">
-              <span>Allowance</span>
-              <b>{Number.isFinite(limit) ? limit : '—'}</b>
-              <small>{load.summary?.allowance?.rule || 'Credit hours per term'}</small>
-            </div>
-            <div className="kpi">
-              <span>Plan terms</span>
-              <b>{terms.length}</b>
-              <small>{terms.length ? terms.map(termName).join(', ') : 'None created yet'}</small>
-            </div>
+              <small className="sm">{assignedCount === toPlaceCount ? 'Every course has a term' : 'Courses still to place'}</small>
+            </span>
+            <span>
+              <span className="k">Allowance</span>
+              <b className="v big">{Number.isFinite(limit) ? limit : '—'}</b>
+              <small className="sm">{load.summary?.allowance?.rule || 'Credit hours per term'}</small>
+            </span>
+            <span>
+              <span className="k">Plan terms</span>
+              <b className="v big">{terms.length}</b>
+              <small className="sm">{terms.length ? terms.map(termName).join(', ') : 'None created yet'}</small>
+            </span>
           </div>
 
           {terms.length === 0 && (
@@ -518,8 +511,8 @@ export default function GraduationPlanPage() {
                     <div className="win-t">
                       <span className="t">{termName(t)}</span>
                     </div>
-                    <div className="win-b col" style={{ gap: 10 }}>
-                      <div className="row" style={{ gap: 8 }}>
+                    <div className="win-b col u-gap-10">
+                      <div className="row u-gap-8">
                         <b className="px">
                           {hours}
                           {Number.isFinite(limit) ? ` / ${limit}` : ''} hrs
@@ -538,7 +531,7 @@ export default function GraduationPlanPage() {
                         </span>
                       )}
                       {courses.length ? (
-                        <div className="row wrap" style={{ gap: 6 }}>
+                        <div className="row wrap u-gap-6">
                           {courses.map((c) => (
                             <span key={c.id} className="tag">
                               {c.code}
@@ -574,30 +567,25 @@ export default function GraduationPlanPage() {
 
           <Window title="Exit exam" icon="file">
             {approvedExitExam ? (
-              <p style={{ margin: 0 }}>
+              <p className="u-m-0">
                 The approved exit exam replaces <b>{remaining.find((c) => c.id === exitExamCourseId)?.code}</b>, so that course needs no term.
               </p>
             ) : (
-              <p className="mut" style={{ margin: 0 }}>
-                No approved exit exam for this student. With one, it would replace the single failed course it covers, and that
-                course would need no term.
+              <p className="mut u-m-0">
+                No approved exit exam for this student. With one, it would replace the single failed course it covers, and that course would need no term.
               </p>
             )}
           </Window>
 
           <div className="win">
             <div className="win-b row wrap gp-actions">
-              <Link
-                className="btn"
-                to={`/advisor/students/${studentId}`}
-                onClick={unsaved.guardLink(() => navigate(`/advisor/students/${studentId}`))}
-              >
+              <Link className="btn" to={`/advisor/students/${studentId}`} onClick={unsaved.guardLink(() => navigate(`/advisor/students/${studentId}`))}>
                 Cancel
               </Link>
               {draft && !readOnly && (
                 <button
                   type="button"
-                  className="btn dan"
+                  className="btn out-dan"
                   onClick={() => {
                     setDeleteError('');
                     setConfirmDelete(true);
@@ -614,7 +602,7 @@ export default function GraduationPlanPage() {
               ) : (
                 <>
                   {blockedReason && <span className="help">{blockedReason}</span>}
-                  <button type="button" className="btn pri" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
+                  <button type="button" className="btn" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
                     <i className="ic ic-disk" aria-hidden="true" />
                     {saving ? 'Saving…' : draft ? (isClean ? 'Saved' : 'Save changes') : 'Save draft'}
                   </button>
@@ -627,8 +615,9 @@ export default function GraduationPlanPage() {
                   {submitBlockedReason || 'The plan is saved and complete. Submitting sends it to the Coordinator.'}
                   {draft && isClean && Object.keys(errors).length === 0 && toFinish.length > 0 && (
                     <>
-                      {' '}Also to finish:
-                      <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+                      {' '}
+                      Also to finish:
+                      <ul className="u-m-4px-0-0 u-pl-20">
                         {toFinish.map((text) => (
                           <li key={text}>{text}</li>
                         ))}
@@ -639,7 +628,8 @@ export default function GraduationPlanPage() {
                 <span className="sp" />
                 <button
                   type="button"
-                  className="btn ok"
+                  className="btn pri"
+                  aria-haspopup="dialog"
                   onClick={() => {
                     setSubmitError('');
                     setConfirmSubmit(true);
@@ -647,7 +637,7 @@ export default function GraduationPlanPage() {
                   disabled={Boolean(submitBlockedReason) || saving}
                 >
                   <i className="ic ic-up" aria-hidden="true" />
-                  Submit to Coordinator
+                  Submit to Coordinator…
                 </button>
               </div>
             )}
@@ -659,10 +649,10 @@ export default function GraduationPlanPage() {
 
       {confirmSubmit && (
         <Modal title="Submit graduation plan" icon="up" onClose={() => !submitting && setConfirmSubmit(false)} busy={submitting}>
-          <p style={{ margin: 0 }}>
+          <p className="u-m-0">
             Submit the graduation plan for <b>{student.fullName || 'this student'}</b> to the Coordinator?
           </p>
-          <ul style={{ margin: 0, paddingLeft: 22 }}>
+          <ul className="u-m-0 u-pl-22">
             <li>The Coordinator is notified and decides whether to accept it.</li>
             <li>The plan becomes read-only: you cannot change or delete it while it waits for that decision.</li>
           </ul>
@@ -681,7 +671,7 @@ export default function GraduationPlanPage() {
               Cancel
             </button>
             <span className="sp" />
-            <button type="button" className="btn ok" onClick={submitPlan} disabled={submitting}>
+            <button type="button" className="btn pri" onClick={submitPlan} disabled={submitting}>
               <i className="ic ic-up" aria-hidden="true" />
               {submitting ? 'Submitting…' : 'Submit'}
             </button>
@@ -691,10 +681,10 @@ export default function GraduationPlanPage() {
 
       {confirmDelete && draft && (
         <Modal title="Delete draft graduation plan" icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
-          <p style={{ margin: 0 }}>
+          <p className="u-m-0">
             Delete your draft graduation plan for <b>{student.fullName || 'this student'}</b>?
           </p>
-          <ul style={{ margin: 0, paddingLeft: 22 }}>
+          <ul className="u-m-0 u-pl-22">
             <li>The saved terms for every course are removed. This cannot be undone.</li>
             <li>Drafts are private to you, so nobody else loses anything. You can start a new plan straight away.</li>
           </ul>
@@ -719,6 +709,12 @@ export default function GraduationPlanPage() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {load.status === 'ready' && (
+        <RecordSection title="Exit exam" id="exit-exam">
+          <ExitExamPage />
+        </RecordSection>
       )}
 
       <Toast message={toast} onClose={closeToast} />

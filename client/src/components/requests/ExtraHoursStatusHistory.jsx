@@ -8,28 +8,14 @@ import { formatMoney } from '../../utils/extraHours.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import './ExtraHoursStatusHistory.css';
 
-// req 95 (Advising Student, Advisor, Coordinator): the status and decision history of one extra-hours request.
-// Shown on the student's request page and on the Advisor's and Coordinator's. Two parts, from the reply of
-// GET /api/extraHoursRequests/:id/status (shape in services/requestsApi.js):
-//   Steps     the request's recorded events: the request, the Coordinator's decision or a withdrawal, the payment choice…
-//   Payments  every payment attempt and deferred charge: Paid, Deferred, Failed, Cancelled or Refunded, with its
-//             amount, method and reference.
-// When historyComplete is false, a line says the history is incomplete, so a partial list is never passed off as
-// the whole one.
-//
-// <ExtraHoursStatusHistory requestId={id} refreshKey={reloadKey} />   refreshKey reloads it after a change on the page.
-
-// Actions that change the Coordinator's decision; every other action is a settlement step.
 const DECISION_ACTIONS = ['Submitted', 'Approved', 'Rejected', 'Withdrawn'];
 
-// The status an event left the request in, for its chip.
 function eventStatus(e) {
   if (e.action === 'Submitted') return 'Pending';
   if (DECISION_ACTIONS.includes(e.action)) return e.coordinatorDecision || e.action;
   return e.settlementStatus || e.coordinatorDecision || '';
 }
 
-// What happened, in words. An action the page does not know yet is shown as the server wrote it.
 function describeEvent(e) {
   switch (e.action) {
     case 'Submitted':
@@ -51,7 +37,6 @@ function describeEvent(e) {
   }
 }
 
-// The person who did it, when the server sends them (a bare id has no name to show).
 function Actor({ actor }) {
   if (!actor || typeof actor !== 'object' || !actor.fullName) return <span className="mut">—</span>;
   return (
@@ -124,8 +109,6 @@ const PAYMENT_COLUMNS = [
   }
 ];
 
-// Oldest first, as a history reads. Rows at the same moment keep the server's order (the sort is stable); each gets
-// a key from its place in the server's list, since two can share a time.
 const oldestFirst = (rows, dateKey, prefix) =>
   rows.map((row, i) => ({ ...row, key: `${prefix}-${i}` })).sort((a, b) => (Date.parse(a[dateKey]) || 0) - (Date.parse(b[dateKey]) || 0));
 
@@ -154,7 +137,6 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        // 501: the endpoint is not built yet. Say so instead of offering a retry that cannot help.
         setHistory({ status: err.status === 501 ? 'unavailable' : 'error', data: null, error: err.message });
       });
     return () => controller.abort();
@@ -165,7 +147,7 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
 
   return (
     <Window
-      title="STATUS_HISTORY"
+      title="Status history"
       icon="clock"
       bodyClassName="win-b col"
       footer={
@@ -186,7 +168,7 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
       {history.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the status history</b>
             <span>{history.error}</span>
             <div>
@@ -199,7 +181,7 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
         </div>
       )}
       {history.status === 'loading' && (
-        <p className="px" role="status" style={{ margin: 0 }}>
+        <p className="px u-m-0" role="status">
           Loading
           <span className="cur" />
         </p>
@@ -217,7 +199,7 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
             </div>
           )}
 
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <span className="lbl">Steps</span>
             <DataTable
               label="Decision and status steps"
@@ -230,7 +212,7 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
             />
           </div>
 
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <span className="lbl">Payments</span>
             <DataTable
               label="Payment attempts and deferred charges"

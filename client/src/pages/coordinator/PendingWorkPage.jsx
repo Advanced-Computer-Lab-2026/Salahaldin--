@@ -4,8 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
-import Checkbox from '../../components/ui/Checkbox.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { pendingWorkApi } from '../../services/pendingWorkApi.js';
 import { BLOCKER_TONES, splitBlockingStep } from '../../config/advisingWorkflow.js';
@@ -68,7 +67,7 @@ const STUDENT_COLUMNS = [
     width: 'minmax(0, 1.1fr)',
     render: (s) => (
       <>
-        <b style={{ fontWeight: 400 }}>{s.fullName}</b>
+        <b className="u-fw-400">{s.fullName}</b>
         <span className="sub">
           {[s.studentId, s.major, s.currentSemester ? `Semester ${s.currentSemester}` : null].filter(Boolean).join(' · ')}
         </span>
@@ -88,7 +87,7 @@ const STUDENT_COLUMNS = [
     header: 'Workflow status · blocking step',
     width: 'minmax(0, 1.3fr)',
     render: (s) => (
-      <span className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
+      <span className="col u-gap-8 u-ai-flex-start">
         <span className={`${statusChipClass(s.workflowStatus)} pending-status`}>{s.workflowStatus}</span>
         {stepCell(s)}
       </span>
@@ -218,7 +217,6 @@ export default function PendingWorkPage() {
     if (grouping === 'type') {
       return data.groups.byStudentType.map((g) => ({
         key: g.studentType,
-        title: `${g.studentType.toUpperCase()}_STUDENTS`,
         heading: `${g.studentType} students`,
         summary: `${g.students} students · ${g.blocked} blocked · ${g.pendingRequests} open requests${
           g.studentType === 'Normal' ? swapLine(data.groups.swaps) : ''
@@ -230,7 +228,6 @@ export default function PendingWorkPage() {
     if (grouping === 'request') {
       return data.groups.byRequestType.map((g) => ({
         key: g.type,
-        title: g.type.toUpperCase().replace(/ /g, '_'),
         heading: g.type,
         waitingOn: g.waitingOn,
         summary: `${g.count} open · waits on ${g.waitingOn.toLowerCase()}${g.oldestSince ? ` · oldest since ${formatDate(g.oldestSince)}` : ''}`,
@@ -240,7 +237,6 @@ export default function PendingWorkPage() {
     }
     return data.groups.byAdvisor.map((g) => ({
       key: g.advisor ? String(g.advisor.id) : NO_ADVISOR,
-      title: g.advisor ? g.advisor.fullName.toUpperCase().replace(/ /g, '_') : 'NO_ADVISOR',
       heading: g.advisor ? g.advisor.fullName : 'No advisor assigned',
       subheading: g.advisor?.gucEmail,
       summary: `${g.students} advising students · ${g.blocked} blocked · ${g.waitingOnAdvisor} waiting on the advisor · ${g.pendingRequests} open requests`,
@@ -250,16 +246,7 @@ export default function PendingWorkPage() {
     }));
   }, [data, grouping, visible]);
 
-  const chips = [];
-  if (filters.search) chips.push(`Search: ${filters.search}`);
-  if (filters.studentType) chips.push(`Type: ${filters.studentType}`);
-  if (filters.status) chips.push(`Status: ${filters.status}`);
-  if (filters.requestType) chips.push(`Request: ${filters.requestType}`);
-  if (filters.advisor) chips.push(`Advisor: ${filters.advisor === NO_ADVISOR ? 'No advisor assigned' : advisors.find((a) => String(a.id) === filters.advisor)?.fullName || 'Selected advisor'}`);
-  if (filters.waiting) chips.push('Only students with something waiting');
-
   const ready = view.status === 'ready';
-  const show = (value) => (ready ? value : '–');
   const closeToast = useCallback(() => setToast(''), []);
 
   return (
@@ -282,37 +269,39 @@ export default function PendingWorkPage() {
         }
       />
 
-      <div className="g4">
-        <div className="kpi">
-          <span>Students</span>
-          <b>{show(kpis.students)}</b>
-          <small>Normal and advising</small>
+      {ready && (
+        <div className="facts pending-facts">
+          <span>
+            <span className="k">Students</span>
+            {kpis.students ? `${kpis.students} normal and advising` : 'None yet'}
+          </span>
+          <span>
+            <span className="k">Blocked</span>
+            {kpis.blocked ? `${kpis.blocked} must wait for someone` : 'Nobody is blocked'}
+          </span>
+          <span>
+            <span className="k">Open requests</span>
+            {kpis.requests ? `${kpis.requests} awaiting an action` : 'None waiting'}
+          </span>
+          <span>
+            <span className="k">Waiting on you</span>
+            {kpis.mine ? (
+              <Link className="btn sm" to="/coordinator/inbox">
+                {kpis.mine} in the requests inbox →
+              </Link>
+            ) : (
+              'Nothing'
+            )}
+          </span>
         </div>
-        <div className="kpi">
-          <span>Blocked</span>
-          <b>{show(kpis.blocked)}</b>
-          <small>Someone must act next</small>
-        </div>
-        <div className="kpi">
-          <span>Open requests</span>
-          <b>{show(kpis.requests)}</b>
-          <small>Awaiting an action</small>
-        </div>
-        <div className="kpi">
-          <span>Waiting on you</span>
-          <b>{show(kpis.mine)}</b>
-          <small>
-            <Link to="/coordinator/inbox">Open the requests inbox</Link>
-          </small>
-        </div>
-      </div>
+      )}
 
       {view.status === 'loading' && (
-        <Window title="PENDING_WORK.DB" icon="grid">
+        <Window label="Pending work">
           <div className="col pending-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px pending-loading">
               Loading pending work
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur" />
             </p>
           </div>
         </Window>
@@ -321,7 +310,7 @@ export default function PendingWorkPage() {
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load pending work</b>
             <span>{view.error}</span>
             <div>
@@ -343,91 +332,61 @@ export default function PendingWorkPage() {
 
       {ready && (
         <>
-          <Window title="Group and filter" icon="search">
-            <form className="col" role="search" aria-label="Search and filter pending work" onSubmit={(e) => e.preventDefault()}>
-              <div className="row wrap">
-                <div className="col" style={{ gap: 6 }}>
-                  <span className="lbl" id="pending-group-label">Group by</span>
-                  <div className="seg" role="group" aria-labelledby="pending-group-label">
-                    {GROUPINGS.map((g) => (
-                      <button key={g.key} type="button" className={grouping === g.key ? 'on' : ''} aria-pressed={grouping === g.key} onClick={() => setParam('group', g.key === 'type' ? '' : g.key)}>
-                        {g.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <Field
-                  id="pending-search"
-                  label="Search"
-                  type="search"
-                  value={searchText}
-                  onChange={(event) => setSearchText(event.target.value)}
-                  placeholder="Student ID (64-12345), name or GUC email"
-                  autoComplete="off"
-                  className="pending-search"
-                />
-                <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={clearFilters} disabled={!hasFilters && !searchText}>
-                  <i className="ic ic-x" aria-hidden="true" />
-                  Clear filters
-                </button>
-              </div>
-              <div className="pending-filter-grid">
-                <Field id="pending-type" label="Student type" as="select" value={filters.studentType} onChange={(e) => setParams({ studentType: e.target.value, status: '' })}>
-                  <option value="">All students</option>
-                  <option value="Normal">Normal students</option>
-                  <option value="Advising">Advising students</option>
-                </Field>
-                <Field id="pending-status" label="Workflow status" as="select" value={filters.status} onChange={(e) => setParam('status', e.target.value)}>
-                  <option value="">All statuses</option>
-                  {statusOptions.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Field>
-                <Field id="pending-request" label="Request awaiting action" as="select" value={filters.requestType} onChange={(e) => setParam('requestType', e.target.value)}>
-                  <option value="">Any or none</option>
-                  {data.requestTypes.map((r) => (
-                    <option key={r.type} value={r.type}>
-                      {r.type}
-                    </option>
-                  ))}
-                </Field>
-                <Field id="pending-advisor" label="Advisor" as="select" value={filters.advisor} onChange={(e) => setParam('advisor', e.target.value)}>
-                  <option value="">All advisors</option>
-                  <option value={NO_ADVISOR}>No advisor assigned</option>
-                  {advisors.map((a) => (
-                    <option key={a.id} value={String(a.id)}>
-                      {a.fullName}
-                    </option>
-                  ))}
-                </Field>
-              </div>
-              <Checkbox checked={Boolean(filters.waiting)} onChange={(e) => setParam('waiting', e.target.checked ? '1' : '')}>
-                Only students who are blocked or have a request waiting
-              </Checkbox>
-            </form>
+          <Window label="Group and filter" bodyClassName={null}>
+            <FilterBar
+              id="pending-work"
+              views={{
+                label: 'Group by',
+                value: grouping,
+                options: GROUPINGS.map((g) => ({ value: g.key, label: `By ${g.label.toLowerCase()}` })),
+                onChange: (key) => setParam('group', key === 'type' ? '' : key)
+              }}
+              search={{ label: 'Search by student ID, name or GUC email', placeholder: 'Search by student ID (64-12345), name or GUC email', value: searchText, onChange: setSearchText }}
+              filters={[
+                { key: 'status', label: 'Workflow status', inline: true, value: filters.status, options: statusOptions.map((x) => ({ value: x, label: x })), onChange: (value) => setParam('status', value) },
+                {
+                  key: 'advisor',
+                  label: 'Advisor',
+                  inline: true,
+                  value: filters.advisor,
+                  options: [{ value: NO_ADVISOR, label: 'No advisor assigned' }, ...advisors.map((a) => ({ value: String(a.id), label: a.fullName }))],
+                  onChange: (value) => setParam('advisor', value)
+                },
+                {
+                  key: 'requestType',
+                  label: 'Request awaiting action',
+                  value: filters.requestType,
+                  options: data.requestTypes.map((r) => ({ value: r.type, label: r.type })),
+                  onChange: (value) => setParam('requestType', value)
+                },
+                {
+                  key: 'studentType',
+                  label: 'Student type',
+                  value: filters.studentType,
+                  options: [
+                    { value: 'Normal', label: 'Normal students' },
+                    { value: 'Advising', label: 'Advising students' }
+                  ],
+                  onChange: (value) => setParams({ studentType: value, status: '' })
+                },
+                {
+                  key: 'waiting',
+                  label: 'Something waiting',
+                  value: filters.waiting ? '1' : '',
+                  options: [{ value: '1', label: 'Only blocked or with a request waiting' }],
+                  chip: () => 'only blocked or with a request',
+                  onChange: (value) => setParam('waiting', value)
+                }
+              ]}
+              onClearAll={clearFilters}
+            />
+            <ResultCaption shown={visible.length} total={students.length} noun={students.length === 1 ? 'student' : 'students'} />
           </Window>
-
-          {chips.length > 0 && (
-            <div className="row wrap pending-active" aria-label="Active filters">
-              <span className="lbl">Active:</span>
-              {chips.map((chip) => (
-                <span key={chip} className="chip blue plain">
-                  {chip}
-                </span>
-              ))}
-              <span className="mut" aria-live="polite">
-                {visible.length} of {students.length} students match
-              </span>
-            </div>
-          )}
 
           {groups.map((group) => (
             <Window
               key={group.key}
-              title={`${group.title}.DB`}
-              icon={grouping === 'advisor' ? 'user' : grouping === 'request' ? 'inbox' : 'list'}
+              label={group.heading}
               bodyClassName={null}
               footer={
                 <>
@@ -440,8 +399,8 @@ export default function PendingWorkPage() {
               }
             >
               <div className="win-b col pending-group-head">
-                <div className="row wrap" style={{ gap: 10 }}>
-                  <b className="px" style={{ fontSize: 12 }}>{group.heading.toUpperCase()}</b>
+                <div className="row wrap pending-group-row">
+                  <h2 className="px pending-group-t">{group.heading}</h2>
                   {group.subheading && <span className="mut pending-email">{group.subheading}</span>}
                   {group.waitingOn && <span className={`chip plain ${WAITING_TONES[group.waitingOn] || ''}`.trim()}>Waits on {group.waitingOn.toLowerCase()}</span>}
                 </div>

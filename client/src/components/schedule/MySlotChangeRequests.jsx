@@ -139,7 +139,7 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
         {state.status === 'error' && (
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 8 }}>
+            <div className="col u-gap-8">
               <b className="px">Could not load your requests</b>
               <span>{state.error === 'The server did not respond. Check your connection and try again.' ? 'The server did not respond. Your schedule above is still correct.' : `${state.error} Your schedule above is still correct.`}</span>
               <div>

@@ -31,7 +31,7 @@ const COLUMNS = [
     width: 'minmax(0, 1fr)',
     render: (r) => (
       <>
-        <b style={{ fontWeight: 400 }}>{r.courses.map((c) => c.code).join(', ') || 'No courses'}</b>
+        <b className="u-fw-400">{r.courses.map((c) => c.code).join(', ') || 'No courses'}</b>
         <span className="sub">
           {r.courses.length === 1 ? r.courses[0].name : plural(r.courses.length, 'course', 'courses')} · request #{requestNumber(r.id)}
         </span>
@@ -104,7 +104,7 @@ export default function ExtraHoursListPage() {
       {first && (
         <div className="alert warn" role="status">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">{plural(needing.length, 'request needs', 'requests need')} your choice</b>
             <span>
               {first.courses.map((c) => c.code).join(', ')} · {formatMoney(first.total)}. The hours and courses are added to your schedule only after you pay or add
@@ -120,7 +120,7 @@ export default function ExtraHoursListPage() {
       )}
 
       <Window
-        title="EXTRA_HOURS.DB"
+        title="Extra hours"
         icon="list"
         bodyClassName={null}
         footer={
@@ -139,9 +139,9 @@ export default function ExtraHoursListPage() {
       >
         {view.status === 'loading' && (
           <div className="win-b" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         )}
@@ -149,7 +149,7 @@ export default function ExtraHoursListPage() {
           <div className="win-b col ehp-state">
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">This list is not available yet</b>
                 <span>The server can't list your extra-hours requests yet. When the Coordinator approves one, its alert tells you to come here.</span>
               </div>
@@ -166,7 +166,7 @@ export default function ExtraHoursListPage() {
           <div className="win-b col ehp-state">
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not load your extra-hours requests</b>
                 <span>{view.error}</span>
               </div>
@@ -191,7 +191,7 @@ export default function ExtraHoursListPage() {
           />
         )}
       </Window>
-      <p className="help" style={{ margin: 0 }}>
+      <p className="help u-m-0">
         Requests still waiting for the Coordinator, and rejected ones, don't show here; your advisor follows those. Payments from your wallet also show on the Wallet tab.
       </p>
     </Shell>

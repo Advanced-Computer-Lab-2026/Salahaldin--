@@ -35,7 +35,7 @@ export default function ExitExamInboxPage() {
       <ReviewList
         idPrefix="inbox-exit-exams"
         label="Exit-exam requests"
-        title="EXIT_EXAM_REQUESTS.DB"
+        title="Exit exam requests"
         noun={['request', 'requests']}
         load={load}
         rowsKey="requests"

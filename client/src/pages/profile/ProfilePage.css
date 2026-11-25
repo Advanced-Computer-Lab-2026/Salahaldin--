@@ -1,9 +1,24 @@
 .prof-disp {
   gap: 14px;
-  align-items: center;
 }
 
 .prof-disp-t {
-  flex: 1 1 320px;
   max-width: 75ch;
+}
+
+.prof-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.prof-acts {
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .prof-modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

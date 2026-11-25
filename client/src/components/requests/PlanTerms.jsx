@@ -3,8 +3,6 @@ import DataTable from '../ui/DataTable.jsx';
 import { courseCell } from './requestCells.jsx';
 import './ReviewList.css';
 
-// A graduation plan's courses, one table per term in calendar order (req 110, 113, 114).
-
 const COLUMNS = [
   { key: 'course', header: 'Course', width: 'minmax(0, 1fr)', render: courseCell },
   { key: 'hours', header: 'Credit hours', width: '140px', render: (c) => c.creditHours ?? '—' },
@@ -14,7 +12,7 @@ const COLUMNS = [
     width: '200px',
     render: (c) =>
       c.offeringSeason.length ? (
-        <span className="row wrap" style={{ gap: 6 }}>
+        <span className="row wrap u-gap-6">
           {c.offeringSeason.map((season) => (
             <span key={season} className="tag">
               {season}
@@ -29,7 +27,7 @@ const COLUMNS = [
 
 export default function PlanTerms({ plan }) {
   return (
-    <Window title="PLAN_BY_TERM.DB" icon="cal" bodyClassName="win-b col" footer={
+    <Window title="Plan by term" icon="cal" bodyClassName="win-b col" footer={
       <>
         <span>
           {plan.courseCount} {plan.courseCount === 1 ? 'course' : 'courses'} · {plan.totalHours} credit hours
@@ -46,9 +44,9 @@ export default function PlanTerms({ plan }) {
         </div>
       )}
       {plan.byTerm.map((group) => (
-        <section key={group.academicTerm.id} className="col" style={{ gap: 8 }} aria-label={group.academicTerm.label}>
-          <div className="row wrap" style={{ gap: 10 }}>
-            <b className="px" style={{ fontSize: 12 }}>
+        <section key={group.academicTerm.id} className="col u-gap-8" aria-label={group.academicTerm.label}>
+          <div className="row wrap u-gap-10">
+            <b className="px u-fs-12">
               {group.academicTerm.label.toUpperCase()}
             </b>
             <span className="chip plain">{group.totalHours} hrs</span>

@@ -1,16 +1,7 @@
-/* Students directory (req 6-9). Only theme tokens and existing theme classes. */
 .students-flip {
   transform: scaleX(-1);
 }
 
-.students-filter-grid {
-  gap: 12px 16px;
-}
-
-.students-table .tr .chip {
-  white-space: normal;
-}
-
-.students-search {
-  flex: 1 1 320px;
+.students-opts {
+  margin: 8px 14px 0;
 }

@@ -64,7 +64,7 @@ export default function WithdrawSlotChangeModal({ request, deadline, onClose, on
       {error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">{error.title}</b>
             <span>{error.text}</span>
           </div>

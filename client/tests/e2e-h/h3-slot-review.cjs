@@ -1,4 +1,4 @@
-const { ok, fail, NET, USERS, Mock, both, one, expect, seen, notSeen, finish } = require('./harness.cjs');
+const { ok, fail, NET, USERS, Mock, both, one, expect, seen, notSeen, finish, dd, pick } = require('./harness.cjs');
 const { slot } = require('./fixtures.cjs');
 
 const advisors = { karim: { id: 'a-karim', fullName: 'Karim Fawzy' }, mona: { id: 'u-mona', fullName: 'Mona Saleh' } };
@@ -114,10 +114,10 @@ const LIST_URL = '/coordinator/inbox/slot-changes';
 (async () => {
   await both('H3 filters: status, advisor, chips, caption', () => base(), LIST_URL, async (page) => {
     await seen(page, '5 of 5 requests');
-    await page.getByLabel('Status').first().selectOption('Pending');
+    await pick(page, 'Status', 'Pending');
     await seen(page, '2 of 5 requests');
     await seen(page, 'Status: Pending');
-    await page.locator('label.scr-dd', { hasText: 'Advisor' }).locator('select').selectOption({ label: 'Karim Fawzy' });
+    await pick(page, 'Advisor', 'Karim Fawzy');
     await seen(page, '1 of 5 requests');
     await seen(page, 'Advisor: Karim Fawzy');
     expect(/status=Pending/.test(page.url()) && /advisor=a-karim/.test(page.url()), 'filters in the URL');
@@ -129,13 +129,13 @@ const LIST_URL = '/coordinator/inbox/slot-changes';
 
   await one('H3 advisor filter hidden for an Advisor', () => base(USERS.advisor), '/advisor/plans/slot-changes', async (page) => {
     await seen(page, '5 of 5 requests');
-    expect((await page.locator('label.scr-dd', { hasText: 'Advisor' }).count()) === 0, 'no advisor filter for an Advisor');
+    expect((await dd(page, 'Advisor').count()) === 0, 'no advisor filter for an Advisor');
   });
 
   await one('H3 more filters: course, dates, reversed range, junk ignored', () => base(), `${LIST_URL}?status=Nope&advisor=zzz&course=XYZ&from=bad`, async (page) => {
     await seen(page, '5 of 5 requests');
     await page.getByRole('button', { name: /More filters/ }).click();
-    await page.getByLabel('Course', { exact: true }).selectOption('CSEN 501');
+    await pick(page, 'Course', 'CSEN 501');
     await seen(page, '2 of 5 requests');
     await page.getByLabel('Submitted from', { exact: true }).fill('2026-11-10');
     await seen(page, '1 of 5 requests');
@@ -144,7 +144,7 @@ const LIST_URL = '/coordinator/inbox/slot-changes';
     await seen(page, '2 of 5 requests');
     await page.getByLabel('Submitted to', { exact: true }).fill('2026-11-20');
     await seen(page, '1 of 5 requests');
-    await page.getByLabel('Course', { exact: true }).selectOption('DMET 502');
+    await pick(page, 'Course', 'DMET 502');
     await page.getByLabel('Submitted from', { exact: true }).fill('2026-11-13');
     await seen(page, 'No slot-change request matches these filters.');
     await page.locator('.emp3').getByRole('button', { name: 'Clear all' }).click();

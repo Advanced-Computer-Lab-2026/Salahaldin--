@@ -44,7 +44,7 @@ export default function AdvisorPlansPage() {
       <ReviewList
         idPrefix="advisor-plans"
         label="My graduation plans"
-        title="MY_GRADUATION_PLANS.DB"
+        title="My graduation plans"
         noun={['plan', 'plans']}
         load={load}
         rowsKey="plans"
@@ -53,7 +53,7 @@ export default function AdvisorPlansPage() {
         columns={COLUMNS}
         onOpen={(p) =>
           p.status === 'Draft'
-            ? navigate(`/advisor/students/${p.student?.id}/graduation-plan`)
+            ? navigate(`/advisor/students/${p.student?.id}/graduation`)
             : navigate(`/advisor/plans/graduation/${p.id}`)
         }
         getRowLabel={(p) => `Open the graduation plan of ${p.student?.fullName}`}

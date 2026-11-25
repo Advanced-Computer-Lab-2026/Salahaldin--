@@ -3,12 +3,6 @@ import { ROLE_CHIPS, ROLE_LABELS, getRoleKey } from '../config/navigation.js';
 import { statusChipClass } from '../utils/statusChips.js';
 import { formatDateTime } from '../utils/formatDate.js';
 
-// req 123: the processing and reopening history of advising schedules. Used by the global history page
-// (every advising student) and a student's "Schedule history" tab (that student only, without the student column).
-//
-// <ActivityHistoryTable entries={entries} showStudent loading={...} emptyTitle="..." emptyMessage="..." />
-// entries: GET /api/activityHistory or /api/activityHistory/:studentId (see services/activityHistoryApi.js)
-
 const STUDENT_COLUMN = {
   key: 'student',
   header: 'Student',
@@ -26,7 +20,6 @@ const COLUMNS = [
     key: 'action',
     header: 'Action',
     width: '140px',
-    // The shared THEME 8 colours: Processed green, Reopened blue.
     render: (e) => <span className={statusChipClass(e.action)}>{e.action}</span>
   },
   { key: 'version', header: 'Version', width: '90px', render: (e) => (e.scheduleVersion ?? '—') },
@@ -37,11 +30,11 @@ const COLUMNS = [
     render: (e) => {
       const roleKey = getRoleKey(e.performedBy);
       return (
-        <span className="col" style={{ gap: 4 }}>
+        <span className="col u-gap-4">
           <span>{e.performedBy?.fullName || 'Unknown staff member'}</span>
           {e.performedBy?.gucEmail && <span className="sub">{e.performedBy.gucEmail}</span>}
           {roleKey && (
-            <span className={`chip plain ${ROLE_CHIPS[roleKey] || ''}`.trim()} style={{ alignSelf: 'flex-start' }}>
+            <span className="u-as-flex-start" className={`chip plain ${ROLE_CHIPS[roleKey] || ''}`.trim()}>
               {ROLE_LABELS[roleKey]}
             </span>
           )}
@@ -54,7 +47,6 @@ const COLUMNS = [
     key: 'reason',
     header: 'Reopening reason',
     width: 'minmax(0,1.4fr)',
-    // Only a reopening has a reason (ScheduleActivityHistory.reopeningReason).
     render: (e) => (e.action === 'Reopened' ? e.reopeningReason || <span className="mut">No reason recorded</span> : <span className="mut">—</span>)
   }
 ];

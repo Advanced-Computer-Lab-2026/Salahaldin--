@@ -9,7 +9,8 @@ import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { MAJOR_NAMES, normalizeHistory } from '../../utils/academicHistory.js';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import RecordTabs, { RecordSection, recordTo } from '../../components/RecordTabs.jsx';
+import { ScheduleHistorySection } from './ActivityHistoryPage.jsx';
 import './AcademicHistoryPage.css';
 
 const VIEWERS = {
@@ -32,9 +33,9 @@ const VIEWERS = {
 };
 
 const TABS = [
-  { key: 'completed', label: 'Completed', icon: 'check', title: 'COMPLETED_COURSES.DB' },
-  { key: 'current', label: 'Current', icon: 'clock', title: 'CURRENT_COURSES.DB' },
-  { key: 'remaining', label: 'Remaining', icon: 'list', title: 'REMAINING_COURSES.DB' }
+  { key: 'completed', label: 'Completed', icon: 'check', title: 'Completed courses' },
+  { key: 'current', label: 'Current', icon: 'clock', title: 'Current courses' },
+  { key: 'remaining', label: 'Remaining', icon: 'list', title: 'Remaining courses' }
 ];
 
 const DEFAULT_SORT = {
@@ -66,7 +67,7 @@ function CourseCell({ course, tag }) {
   return (
     <span className="col history-course">
       <span>
-        <b style={{ fontWeight: 400 }}>{course.code || '—'}</b>
+        <b className="u-fw-400">{course.code || '—'}</b>
         <span className="sub">{course.name}</span>
       </span>
       {tag && <span className="chip red history-note">{tag}</span>}
@@ -154,7 +155,7 @@ export default function AcademicHistoryPage() {
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisingStudent;
   const isStudent = roleKey === 'advisingStudent';
-  const studentId = isStudent ? user?.id ?? user?._id : params.studentId;
+  const studentId = isStudent ? (user?.id ?? user?._id) : params.studentId;
 
   const requested = searchParams.get('view');
   const tab = TABS.some((item) => item.key === requested) ? requested : 'completed';
@@ -178,7 +179,7 @@ export default function AcademicHistoryPage() {
       .then((data) => setHistory({ status: 'ready', data: normalizeHistory(data), error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setHistory({ status: 'error', data: null, error: err.message });
+        setHistory({ status: 'error', data: null, error: err.message, code: err.status });
       });
     return () => controller.abort();
   }, [studentId, reloadKey]);
@@ -187,10 +188,7 @@ export default function AcademicHistoryPage() {
   const isLoading = history.status === 'loading';
   const data = history.data;
   const student = data?.student;
-  const groups = useMemo(
-    () => ({ completed: data?.completed || [], current: data?.current || [], remaining: data?.remaining || [] }),
-    [data]
-  );
+  const groups = useMemo(() => ({ completed: data?.completed || [], current: data?.current || [], remaining: data?.remaining || [] }), [data]);
 
   const shown = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -212,14 +210,20 @@ export default function AcademicHistoryPage() {
     setSearch('');
     setSeason('');
     setSort(DEFAULT_SORT[key]);
-    setSearchParams(key === 'completed' ? {} : { view: key }, { replace: true });
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (key === 'completed') next.delete('view');
+        else next.set('view', key);
+        return next;
+      },
+      { replace: true }
+    );
   };
 
   const changeSort = (key) =>
     setSort((current) =>
-      current.sortBy === key
-        ? { sortBy: key, sortDir: current.sortDir === 'asc' ? 'desc' : 'asc' }
-        : { sortBy: key, sortDir: key === 'taken' ? 'desc' : 'asc' }
+      current.sortBy === key ? { sortBy: key, sortDir: current.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'taken' ? 'desc' : 'asc' }
     );
 
   const show = (value) => (isReady ? value : '–');
@@ -227,44 +231,49 @@ export default function AcademicHistoryPage() {
   const total = groups[tab].length;
   const groupName = tabInfo.label.toLowerCase();
 
-  const title = !isStudent && student?.fullName ? `Academic history · ${student.fullName}` : 'Academic history';
+  const title = isStudent ? 'Academic history' : student?.fullName || 'Records';
+  const transcriptTo = isStudent ? null : `${recordTo(roleKey, studentId)}/transcript`;
+  const crumbs = isStudent ? viewer.path : [...viewer.path.slice(0, -1), student?.fullName || 'RECORDS'];
   const subtitle = isStudent
     ? 'Your completed, current and remaining courses.'
     : student
       ? [student.studentId, student.gucEmail].filter(Boolean).join(' · ')
       : 'Completed, current and remaining courses of an advising student.';
+  const staffActions = transcriptTo && (
+    <Link className="btn" to={transcriptTo}>
+      <i className="ic ic-file" aria-hidden="true" />
+      Open transcript →
+    </Link>
+  );
 
   return (
-    <Shell
-      path={viewer.path}
-      backTo={openedDirectly ? viewer.backTo : undefined}
-      help={viewer.tip}
-    >
+    <Shell path={crumbs} backTo={isStudent ? (openedDirectly ? viewer.backTo : undefined) : viewer.backTo} help={viewer.tip}>
       <PageHead
         title={title}
         subtitle={subtitle}
         actions={
-          isStudent &&
-          studentId && (
-            <>
-              <Link className="btn" to="/advising/history/graduation">
-                <i className="ic ic-grad" aria-hidden="true" />
-                Graduation plan
-              </Link>
-              <Link className="btn" to={viewer.transcriptTo(studentId)}>
-                <i className="ic ic-file" aria-hidden="true" />
-                Transcript
-              </Link>
-            </>
-          )
+          isStudent
+            ? studentId && (
+                <>
+                  <Link className="btn" to="/advising/history/graduation">
+                    <i className="ic ic-grad" aria-hidden="true" />
+                    Graduation plan
+                  </Link>
+                  <Link className="btn" to={viewer.transcriptTo(studentId)}>
+                    <i className="ic ic-file" aria-hidden="true" />
+                    Transcript
+                  </Link>
+                </>
+              )
+            : staffActions
         }
       />
-      {!isStudent && <StudentRecordTabs studentId={studentId} current="history" isAdvising />}
-      
+      {!isStudent && <RecordTabs studentId={studentId} current="records" isAdvising student={student} failedStatus={history.code} />}
+
       {history.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the academic history</b>
             <span>{history.error}</span>
             <div>
@@ -277,32 +286,32 @@ export default function AcademicHistoryPage() {
         </div>
       )}
 
-      <div className="history-facts">
-        <div className="kpi history-advisor">
-          <span>Advisor</span>
-          <b className="history-long">{show(student?.advisor?.fullName || 'Not assigned')}</b>
-          <small>{isReady ? student?.advisor?.gucEmail : ''}</small>
-        </div>
-        <div className="kpi">
-          <span>Major</span>
-          <b>{show(student?.major || '—')}</b>
-          <small>{isReady ? MAJOR_NAMES[student?.major] || '' : ''}</small>
-        </div>
-        <div className="kpi">
-          <span>GPA</span>
-          <b>{show(student?.gpa != null ? student.gpa.toFixed(2) : '—')}</b>
-          <small>GUC scale, lower is better</small>
-        </div>
-        <div className="kpi">
-          <span>Completed hours</span>
-          <b>{show(student?.completedHours ?? '—')}</b>
-          <small>Credit hours passed</small>
-        </div>
-        <div className="kpi">
-          <span>Current semester</span>
-          <b>{show(student?.currentSemester ?? '—')}</b>
-          <small>{isReady ? data.currentTerm : ''}</small>
-        </div>
+      <div className="facts n5 history-facts">
+        <span className="history-advisor">
+          <span className="k">Advisor</span>
+          <b className="v history-long">{show(student?.advisor?.fullName || 'Not assigned')}</b>
+          <small className="sm">{isReady ? student?.advisor?.gucEmail : ''}</small>
+        </span>
+        <span>
+          <span className="k">Major</span>
+          <b className="v big">{show(student?.major || '—')}</b>
+          <small className="sm">{isReady ? MAJOR_NAMES[student?.major] || '' : ''}</small>
+        </span>
+        <span>
+          <span className="k">GPA</span>
+          <b className="v big">{show(student?.gpa != null ? student.gpa.toFixed(2) : '—')}</b>
+          <small className="sm">GUC scale, lower is better</small>
+        </span>
+        <span>
+          <span className="k">Completed hours</span>
+          <b className="v big">{show(student?.completedHours ?? '—')}</b>
+          <small className="sm">Credit hours passed</small>
+        </span>
+        <span>
+          <span className="k">Current semester</span>
+          <b className="v big">{show(student?.currentSemester ?? '—')}</b>
+          <small className="sm">{isReady ? data.currentTerm : ''}</small>
+        </span>
       </div>
 
       <div className="tabs history-tabs" role="tablist" aria-label="Course groups">
@@ -329,9 +338,7 @@ export default function AcademicHistoryPage() {
         icon="book"
         footer={
           <>
-            <span aria-live="polite">
-              {isLoading ? 'Loading…' : isReady ? `Showing ${shown.length} of ${total} ${groupName} courses` : 'Not loaded'}
-            </span>
+            <span aria-live="polite">{isLoading ? 'Loading…' : isReady ? `Showing ${shown.length} of ${total} ${groupName} courses` : 'Not loaded'}</span>
             <span className="sp" />
             {isReady && <span className="mut">{sumHours(groups[tab])} credit hours in this group</span>}
           </>
@@ -389,6 +396,11 @@ export default function AcademicHistoryPage() {
           )}
         </div>
       </Window>
+      {roleKey === 'coordinator' && studentId && (
+        <RecordSection title="Schedule history" id="schedule-history">
+          <ScheduleHistorySection studentId={studentId} studentCode={student?.studentId} />
+        </RecordSection>
+      )}
     </Shell>
   );
 }

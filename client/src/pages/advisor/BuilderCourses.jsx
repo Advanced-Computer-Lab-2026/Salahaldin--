@@ -83,7 +83,7 @@ export default function BuilderCourses({
   onRemove,
   onChanged,
   onReloadDraft,
-  title = 'DRAFT_COURSES.DB',
+  title = 'Draft courses',
   bare = false
 }) {
   const [slotsFor, setSlotsFor] = useState(null);
@@ -162,7 +162,7 @@ export default function BuilderCourses({
                 {plural(draft.courses.length, 'course', 'courses')} · {draft.hours} credit hours
               </span>
               <span className="sp" />
-              {canChange && <span className="mut">Mandatory courses can't be removed here: request a removal on Advising details.</span>}
+              {canChange && <span className="mut">Mandatory courses can't be removed here: request a removal on the Overview tab.</span>}
             </>
           }
         >

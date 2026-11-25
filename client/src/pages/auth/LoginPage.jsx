@@ -34,7 +34,6 @@ function messageFor(err) {
   if (err instanceof ApiError && err.status === 401) {
     return 'The email or password is wrong. Check both and try again.';
   }
-  // An advisor removed from the advising system (req 12) is refused too; the server says so in its message.
   if (err instanceof ApiError && err.status === 403 && /advising system/i.test(err.message)) {
     return "This advisor account is no longer in the advising system, so it can't sign in. Ask the Coordinator to add it back.";
   }
@@ -50,7 +49,6 @@ export default function LoginPage() {
   const location = useLocation();
   const summaryRef = useRef(null);
 
-  // After a password reset (req 2) the reset page passes the email along, so only the new password is left to type.
   const [form, setForm] = useState({ email: location.state?.email || '', password: '' });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -115,7 +113,7 @@ export default function LoginPage() {
 
       <main className="main login-main">
         <div className="col login-intro">
-          <div className="row" style={{ gap: 20, alignItems: 'flex-end' }}>
+          <div className="row u-gap-20 u-ai-flex-end">
             <Floppy size={96} />
             <div className="bubble">Hi, I&apos;m Floppy! Sign in with your GUC email to see your schedule.</div>
           </div>
@@ -152,7 +150,7 @@ export default function LoginPage() {
           </div>
           <form className="win-b col login-form" onSubmit={handleSubmit} noValidate>
             <h2 className="h2" id="login-title">Sign in</h2>
-            <p className="mut" style={{ margin: 0 }}>
+            <p className="mut u-m-0">
               Use the GUC email and password the university gave you.
             </p>
 
@@ -190,7 +188,7 @@ export default function LoginPage() {
               }
             />
 
-            <div className="row" style={{ marginTop: 4 }}>
+            <div className="row u-mt-4">
               <Link to="/reset-password">Forgot password?</Link>
               <span className="sp" />
               <button type="submit" className="btn pri" disabled={submitting}>
@@ -198,7 +196,7 @@ export default function LoginPage() {
                 <i className="ic ic-left login-next" aria-hidden="true" />
               </button>
             </div>
-            <p className="help" style={{ margin: 0 }}>
+            <p className="help u-m-0">
               Only active accounts can sign in.
             </p>
           </form>

@@ -35,7 +35,7 @@ export default function RequestsInboxPage() {
       <ReviewList
         idPrefix="inbox-removals"
         label="Mandatory-course removal requests"
-        title="REMOVAL_REQUESTS.DB"
+        title="Removal requests"
         noun={['request', 'requests']}
         load={load}
         rowsKey="requests"

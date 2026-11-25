@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import Floppy from '../../components/ui/Floppy.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -166,23 +166,30 @@ export default function AdvisingStudentsPage() {
     advisorValue === ADVISOR_NONE ||
     otherAdvisors.some((advisor) => advisor.id === advisorValue);
 
-  const activeFilters = useMemo(() => {
-    const chips = [];
-    if (filters.search) chips.push({ key: 'search', text: `Search: ${filters.search}` });
-    if (advisorValue) {
-      const name =
-        advisorValue === ADVISOR_ME
-          ? 'My assigned students'
-          : advisorValue === ADVISOR_NONE
-            ? 'No advisor assigned'
-            : otherAdvisors.find((advisor) => advisor.id === advisorValue)?.fullName || 'Selected advisor';
-      chips.push({ key: 'advisor', text: `Advisor: ${name}` });
-    }
-    ADVISING_FILTER_FIELDS.forEach((field) => {
-      if (filters[field.key]) chips.push({ key: field.key, text: `${field.chip}: ${filters[field.key]}` });
+  const filterDefs = useMemo(() => {
+    const advisorOptions = [
+      { value: ADVISOR_ME, label: 'My assigned students' },
+      { value: ADVISOR_NONE, label: 'No advisor assigned' },
+      ...(!advisorIsListed ? [{ value: advisorValue, label: 'Selected advisor' }] : []),
+      ...otherAdvisors.map((advisor) => ({ value: advisor.id, label: advisor.inAdvisingSystem ? advisor.fullName : `${advisor.fullName} (not in the system)` }))
+    ];
+    const byKey = Object.fromEntries(ADVISING_FILTER_FIELDS.map((field) => [field.key, field]));
+    const field = (key, inline) => ({
+      key,
+      label: byKey[key].label,
+      inline,
+      value: filters[key],
+      options: byKey[key].options.map((option) => ({ value: option, label: option })),
+      onChange: (value) => updateFilter(key, value)
     });
-    return chips;
-  }, [filters, advisorValue, otherAdvisors]);
+    return [
+      { key: 'advisor', label: 'Advisor', inline: true, value: advisorValue, options: advisorOptions, chip: () => advisorOptions.find((o) => o.value === advisorValue)?.label || 'Selected advisor', onChange: (value) => updateFilter('advisor', value) },
+      field('scheduleStatus', true),
+      field('major', false),
+      field('advisingReason', false),
+      field('pendingRequestType', false)
+    ];
+  }, [filters, advisorValue, advisorIsListed, otherAdvisors, updateFilter]);
 
   const visibleStudents = hasFilters ? matches.students : students;
 
@@ -228,7 +235,7 @@ export default function AdvisingStudentsPage() {
           const [emailUser, emailDomain] = splitEmail(student.gucEmail);
           return (
             <>
-              <b style={{ fontWeight: 400 }}>{student.fullName}</b>
+              <b className="u-fw-400">{student.fullName}</b>
               <span className="sub">{student.studentId}</span>
               <span className="sub">
                 {emailUser}
@@ -256,7 +263,7 @@ export default function AdvisingStudentsPage() {
         width: '170px',
         sortKey: 'advisor',
         render: (student) => (
-          <span className="col" style={{ gap: 6, alignItems: 'flex-start' }}>
+          <span className="col u-gap-6 u-ai-flex-start">
             {student.assignedAdvisor?.fullName || <span className="mut">Not assigned</span>}
             {Boolean(myId) && student.assignedAdvisor?.id === myId && <span className="chip ink">You</span>}
           </span>
@@ -272,9 +279,9 @@ export default function AdvisingStudentsPage() {
           const step = splitBlockingStep(student.blockingStep);
           const pending = [...new Set(Array.isArray(student.pendingRequestTypes) ? student.pendingRequestTypes : [])];
           return (
-            <span className="col" style={{ gap: 8, alignItems: 'flex-start' }}>
+            <span className="col u-gap-8 u-ai-flex-start">
               <span className={`${statusChipClass(student.workflowStatus)} advising-status`}>{student.workflowStatus}</span>
-              <span className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+              <span className="row u-gap-8 u-ai-flex-start">
                 {step.who && <span className={`chip plain advising-who ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
                 <span className={`advising-step ${step.who ? '' : 'mut'}`}>{step.action}</span>
               </span>
@@ -356,112 +363,62 @@ export default function AdvisingStudentsPage() {
         }
       />
 
-      <div className="g4">
-        <div className="kpi">
-          <span>Advising students</span>
-          <b>{show(counts.total)}</b>
-          <small>This term</small>
-        </div>
-        <div className="kpi">
-          <span>Assigned to you</span>
-          <b>{show(counts.mine)}</b>
-          <small>{user?.fullName}</small>
-        </div>
-        <div className="kpi">
-          <span>Waiting on an advisor</span>
-          <b>{show(counts.waitingOnAdvisor)}</b>
-          <small>Blocking step is an advisor action</small>
-        </div>
-        <div className="kpi">
-          <span>Processed</span>
-          <b>{show(counts.processed)}</b>
-          <small>Schedule is final</small>
-        </div>
+      <div className="facts n4">
+        <span>
+          <span className="k">Advising students</span>
+          <b className="v big">{show(counts.total)}</b>
+          <small className="sm">This term</small>
+        </span>
+        <span>
+          <span className="k">Assigned to you</span>
+          <b className="v big">{show(counts.mine)}</b>
+          <small className="sm">{user?.fullName}</small>
+        </span>
+        <span>
+          <span className="k">Waiting on an advisor</span>
+          <b className="v big">{show(counts.waitingOnAdvisor)}</b>
+          <small className="sm">Blocking step is an advisor action</small>
+        </span>
+        <span>
+          <span className="k">Processed</span>
+          <b className="v big">{show(counts.processed)}</b>
+          <small className="sm">Schedule is final</small>
+        </span>
       </div>
 
       {isReady && error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">Could not refresh the list</b>
             <span>{error} The list below is from {formatRelative(lastLoaded).toLowerCase()}.</span>
           </div>
         </div>
       )}
 
-      <Window title="Search and filters" icon="search">
-        <form
-          className="col"
-          onSubmit={(event) => event.preventDefault()}
-          role="search"
-          aria-label="Search and filter advising students"
-        >
-          <div className="row wrap">
-            <Field
-              id="advising-search"
-              label="Search"
-              type="search"
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Student ID (64-12345), name or GUC email"
-              autoComplete="off"
-              className="advising-search"
+      <Window label="Advising students" bodyClassName={null} footer={footer}>
+        {hasStudents && (
+          <>
+            <FilterBar
+              id="advising-students"
+              search={{
+                label: 'Search by student ID, full name or GUC email',
+                placeholder: 'Search by student ID, full name or GUC email',
+                value: searchText,
+                onChange: setSearchText
+              }}
+              filters={filterDefs}
+              onClearAll={clearFilters}
             />
-            <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={clearFilters} disabled={!hasFilters && !searchText}>
-              <i className="ic ic-x" aria-hidden="true" />
-              Clear filters
-            </button>
-          </div>
-
-          <div className="advising-filter-grid">
-            <Field
-              id="advising-filter-advisor"
-              label="Assigned advisor"
-              as="select"
-              value={advisorValue}
-              onChange={(event) => updateFilter('advisor', event.target.value)}
-            >
-              <option value="">All advisors</option>
-              <option value={ADVISOR_ME}>My assigned students</option>
-              <option value={ADVISOR_NONE}>No advisor assigned</option>
-              {!advisorIsListed && <option value={advisorValue}>Selected advisor</option>}
-              {otherAdvisors.map((advisor) => (
-                <option key={advisor.id} value={advisor.id}>
-                  {advisor.fullName}
-                  {advisor.inAdvisingSystem ? '' : ' (not in the system)'}
-                </option>
-              ))}
-            </Field>
-            {ADVISING_FILTER_FIELDS.map((field) => (
-              <Field
-                key={field.key}
-                id={`advising-filter-${field.key}`}
-                label={field.label}
-                as="select"
-                value={filters[field.key]}
-                onChange={(event) => updateFilter(field.key, event.target.value)}
-              >
-                <option value="">{field.all}</option>
-                {field.options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </Field>
-            ))}
-          </div>
-          {advisors.status === 'error' && (
-            <span className="help">The advisor list could not be loaded. Reload the page to pick another advisor.</span>
-          )}
-        </form>
-      </Window>
-
-      <Window title="ADVISING_STUDENTS.DB" icon="list" bodyClassName={null} footer={footer}>
+            {advisors.status === 'error' && <p className="help advising-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}
+            {showTable && <ResultCaption loading={matchesLoading} shown={sortedStudents.length} total={students.length} noun="students" />}
+          </>
+        )}
         {status === 'loading' && (
-          <div className="win-b col advising-state" style={{ alignItems: 'center' }} role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+          <div className="win-b col advising-state u-ai-center" role="status">
+            <p className="px u-m-0 u-fs-13">
               Loading advising students
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
             <span className="mut">Reading this term's advising records.</span>
           </div>
@@ -471,7 +428,7 @@ export default function AdvisingStudentsPage() {
           <div className="win-b col advising-state">
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not load advising students</b>
                 <span>{error}</span>
               </div>
@@ -486,23 +443,12 @@ export default function AdvisingStudentsPage() {
         )}
 
         {isReady && students.length === 0 && (
-          <div className="win-b col advising-state" style={{ alignItems: 'center', textAlign: 'center' }}>
+          <div className="win-b col advising-state u-ai-center u-ta-center">
             <Floppy size={96} />
-            <b className="px" style={{ fontSize: 13 }}>No advising students yet</b>
-            <span style={{ maxWidth: 520 }}>
+            <b className="px u-fs-13">No advising students yet</b>
+            <span className="u-maxw-520">
               No students are marked as advising students this term. Once the coordinator assigns them, they will appear here.
             </span>
-          </div>
-        )}
-
-        {hasStudents && hasFilters && (
-          <div className="row wrap advising-active" aria-label="Active filters">
-            <span className="lbl">Active:</span>
-            {activeFilters.map((chip) => (
-              <span key={chip.key} className="chip blue plain">
-                {chip.text}
-              </span>
-            ))}
           </div>
         )}
 
@@ -510,7 +456,7 @@ export default function AdvisingStudentsPage() {
           <div className="win-b col advising-state">
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not load the results</b>
                 <span>{matches.error}</span>
               </div>
@@ -543,12 +489,10 @@ export default function AdvisingStudentsPage() {
             emptyTitle="No matches"
             emptyMessage={
               <>
-                No advising student matches this search and these filters. Try clearing a filter or checking the spelling of your
-                search.
+                No advising student matches this search and these filters.
                 <span className="advising-empty-action">
                   <button type="button" className="btn sm" onClick={clearFilters}>
-                    <i className="ic ic-x" aria-hidden="true" />
-                    Clear filters
+                    Clear all
                   </button>
                 </span>
               </>

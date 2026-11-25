@@ -6,11 +6,18 @@ import Toast from '../../components/ui/Toast.jsx';
 import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import './ProfilePage.css';
 import { useRecentStudents } from '../../state/RecentStudents.jsx';
+import { readFoldMode, resetRememberedFolds, saveFoldMode } from '../../state/folds.js';
 import { api } from '../../services/api.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_CHIPS, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+
+const MODES = [
+  { key: 'remember', title: 'Remember my choices', text: 'Each section stays open or collapsed the way you last left it.' },
+  { key: 'open', title: 'Always expanded', text: 'Every section opens expanded; your clicks last until you leave the page.' },
+  { key: 'closed', title: 'Always collapsed', text: 'Only section titles and their one-line summaries show at first.' }
+];
 
 function RoleChip({ roleKey }) {
   return <span className={`chip ${ROLE_CHIPS[roleKey] || ''}`.trim()}>{ROLE_LABELS[roleKey] || 'Unknown role'}</span>;
@@ -42,7 +49,7 @@ function StudentDetails({ profile }) {
                 {profile.assignedAdvisor ? (
                   <>
                     {profile.assignedAdvisor.fullName}
-                    <span className="sub mut" style={{ display: 'block' }}>
+                    <span className="sub mut u-d-block">
                       <a href={`mailto:${profile.assignedAdvisor.gucEmail}`}>{profile.assignedAdvisor.gucEmail}</a>
                     </span>
                   </>
@@ -94,6 +101,7 @@ export default function ProfilePage() {
   const recents = useRecentStudents();
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
+  const [foldMode, setFoldMode] = useState(readFoldMode);
   const isStudent = roleKey === 'normalStudent' || roleKey === 'advisingStudent';
 
   return (
@@ -106,7 +114,7 @@ export default function ProfilePage() {
       {profile.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load your profile</b>
             <span>{profile.error}</span>
             <div>
@@ -147,26 +155,64 @@ export default function ProfilePage() {
         </>
       )}
 
-      {recents.enabled && (
-        <Window title="Display" icon="list">
-          <div className="row wrap prof-disp">
-            <span className="prof-disp-t">The menu lists the last 3 students whose record you opened. Only you see this list, on this browser.</span>
-            {recents.students.length === 0 && <ReasonBox id="prof-rec-why">The list is empty</ReasonBox>}
+      <Window title="Display" icon="list">
+        <div className="col prof-disp">
+          <span className="prof-disp-t">How sections open on every page, on this browser.</span>
+          <div className="prof-modes" role="radiogroup" aria-label="How sections open">
+            {MODES.map((mode) => (
+              <button
+                key={mode.key}
+                type="button"
+                className={`radio ${foldMode === mode.key ? 'on' : ''}`.trim()}
+                role="radio"
+                aria-checked={foldMode === mode.key}
+                onClick={() => {
+                  if (foldMode === mode.key) return;
+                  saveFoldMode(mode.key);
+                  setFoldMode(mode.key);
+                  setToast(`Sections: ${mode.title.toLowerCase()}.`);
+                }}
+              >
+                <span className="dot" aria-hidden="true" />
+                <span>
+                  <b>{mode.title}</b>
+                  {mode.text}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="row wrap prof-acts">
             <button
               type="button"
-              className="btn"
-              disabled={recents.students.length === 0}
-              aria-describedby={recents.students.length === 0 ? 'prof-rec-why' : undefined}
+              className="btn sm"
               onClick={() => {
-                recents.clear();
-                setToast('Recent students cleared.');
+                resetRememberedFolds();
+                setToast('Sections are back to their defaults.');
               }}
             >
-              Clear recent students
+              Reset remembered sections
             </button>
+            {recents.enabled && (
+              <>
+                {recents.students.length === 0 && <ReasonBox id="prof-rec-why">The recent students list is empty</ReasonBox>}
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={recents.students.length === 0}
+                  aria-describedby={recents.students.length === 0 ? 'prof-rec-why' : undefined}
+                  onClick={() => {
+                    recents.clear();
+                    setToast('Recent students cleared.');
+                  }}
+                >
+                  Clear recent students
+                </button>
+              </>
+            )}
           </div>
-        </Window>
-      )}
+          {recents.enabled && <span className="mut">The menu lists the last 3 students whose record you opened. Only you see this list, on this browser.</span>}
+        </div>
+      </Window>
       <Toast message={toast} onClose={closeToast} />
     </Shell>
   );

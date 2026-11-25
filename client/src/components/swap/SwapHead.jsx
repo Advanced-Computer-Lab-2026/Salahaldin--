@@ -72,7 +72,7 @@ export function SwapBlockStrip({ block, current }) {
   return (
     <div className="why" role="note">
       <i className="ic ic-warn" aria-hidden="true" />
-      <span style={{ flex: 1 }}>{block.text}</span>
+      <span className="u-f-1">{block.text}</span>
       {block.mine && current !== 'requests' && (
         <Link className="btn sm" to="/student/swap/requests">
           My swap requests →

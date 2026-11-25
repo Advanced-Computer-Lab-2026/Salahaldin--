@@ -83,7 +83,7 @@ function builder({ user = USERS.advisor, status = 'Draft', held = { 'c-csen601':
   return extra(m);
 }
 
-const URL = '/advisor/students/st1/builder';
+const URL = '/advisor/students/st1/schedule';
 const slotsFor = async (page, code) => {
   await page.locator('.sbc-grid', { hasText: code }).getByRole('button', { name: /Slots…/ }).click();
   return page.getByRole('dialog');
@@ -165,7 +165,7 @@ const slotsFor = async (page, code) => {
 
   await both('H4 locked schedule: band, View slots, read-only window', () => builder({ status: 'Ready for Student Review', held: { 'c-csen601': ['L2', 'T5', 'B3'], 'c-huma701': ['H1', 'HT1'] } }), URL, async (page) => {
     await seen(page, 'With Farah for review');
-    await page.locator('.ph .chip', { hasText: 'Ready for review' }).waitFor();
+    await page.locator('#builder .rec-shd .chip', { hasText: 'Ready for review' }).waitFor();
     await notSeen(page, 'Save draft');
     await page.getByRole('link', { name: "Farah's slot-change requests →" }).waitFor();
     await page.getByRole('button', { name: /Courses/ }).click();
@@ -221,7 +221,7 @@ const slotsFor = async (page, code) => {
   }
 
   const processedEntry = ok({ entries: [{ _id: 'h1', action: 'Processed', scheduleVersion: 2, performedBy: { fullName: 'Karim Fawzy', role: 'Advisor' }, date: '2026-11-18T10:10:00Z' }] });
-  await both('H5 processed view with history signature (coordinator)', () => builder({ user: USERS.coordinator, status: 'Processed', held: ready.held, extra: (m) => m.on('GET', /^\/activityHistory\/st1/, processedEntry) }), '/coordinator/people/st1/builder', async (page) => {
+  await both('H5 processed view with history signature (coordinator)', () => builder({ user: USERS.coordinator, status: 'Processed', held: ready.held, extra: (m) => m.on('GET', /^\/activityHistory\/st1/, processedEntry) }), '/coordinator/people/st1/schedule', async (page) => {
     await seen(page, 'Schedule processed');
     await seen(page, 'Karim Fawzy');
     await seen(page, 'What Farah sees now');
@@ -265,7 +265,7 @@ const slotsFor = async (page, code) => {
     expect((await page.getByRole('button', { name: 'Process schedule…' }).count()) === 0, 'no process button');
   });
 
-  await one('H5 coordinator sees the buttons', () => builder({ ...ready, user: USERS.coordinator }), '/coordinator/people/st1/builder', async (page) => {
+  await one('H5 coordinator sees the buttons', () => builder({ ...ready, user: USERS.coordinator }), '/coordinator/people/st1/schedule', async (page) => {
     await page.getByRole('button', { name: 'Process schedule…' }).waitFor();
   });
 
