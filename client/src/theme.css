@@ -658,7 +658,7 @@ a.tr:hover .go,button.tr:hover .go,.tr.lk:hover .go{background:var(--ink);color:
 .nav a.subi:hover{background-color:var(--paper-2)}
 .nav a.subi .n{font:400 18px/1 var(--tx);padding:1px 6px}
 .nav a.subi.on{background-color:var(--paper-2);color:var(--ink);border-color:transparent;box-shadow:inset 4px 0 0 var(--ink)}
-.nav .rec{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;font:400 20px/1.1 var(--tx);color:var(--ink);text-decoration:none;border:3px solid transparent}
+.nav .rec{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;font:400 20px/1.1 var(--tx);color:var(--ink);text-decoration:none;border:3px solid transparent;text-transform:none}
 .nav .rec:hover{border-color:var(--ink);background:var(--paper-2)}
 .nav .rec .ic{width:16px;height:16px}
 .termc{border:3px solid var(--ink);background:var(--paper-3);box-shadow:4px 4px 0 var(--ink);padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:20px}
@@ -712,7 +712,7 @@ a.tr:hover .nm,button.tr:hover .nm{text-decoration:underline;text-underline-offs
 .rail .side-t{justify-content:center}
 .nav a .lb{flex:1;min-width:0}
 .nav .rec .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav .rec.cur,.nav .rec.cur:hover{background:var(--paper-2);border-color:var(--ink);color:var(--ink)}
+.nav .rec.on,.nav .rec.on:hover{background:var(--paper-2);border-color:var(--ink);color:var(--ink)}
 .bc b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .flop .lb{flex:1}
 .flop-tip .btn{align-self:flex-start}

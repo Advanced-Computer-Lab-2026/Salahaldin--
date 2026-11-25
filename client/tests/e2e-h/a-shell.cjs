@@ -116,7 +116,19 @@ const crumb = (page) => page.getByRole('navigation', { name: 'You are here' });
     }
     const names = async () => (await menu.locator('a.rec').allTextContents()).map((t) => t.trim());
     expect((await names()).join() === 'Hassan Wael,Tamer Hossam,Nada Khaled', `oldest dropped: ${await names()}`);
-    expect((await menu.locator('a.rec.cur[aria-current="page"]').textContent()).trim() === 'Hassan Wael', 'current marked');
+    const current = menu.locator('a.rec.on[aria-current="page"]');
+    expect((await current.count()) === 1, 'current marked');
+    const name = current.locator('.nm');
+    await name.waitFor({ state: 'visible' });
+    expect((await name.innerText()).trim() === 'Hassan Wael', `current name readable as typed: ${await name.innerText()}`);
+    const look = await current.evaluate((a) => {
+      const st = getComputedStyle(a);
+      return { width: a.getBoundingClientRect().width, color: st.color, bg: st.backgroundColor, anim: st.animationName };
+    });
+    expect(look.width > 60, `current name has room: ${look.width}px`);
+    expect(look.color !== look.bg, 'current name contrasts with its background');
+    expect(look.anim === 'none', 'current entry does not blink');
+    expect((await menu.locator('a.rec').nth(1).locator('.nm').innerText()).trim() === 'Tamer Hossam', 'other names not in capitals');
     expect((await menu.locator('a.rec').first().getAttribute('aria-label')) === 'Hassan Wael · 54-10004', 'name · ID');
     await page.goto(`${BASE}/advisor/students/s2`);
     await page.locator('.ph h1', { hasText: 'Nada Khaled' }).waitFor();

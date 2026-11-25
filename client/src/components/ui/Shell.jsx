@@ -131,7 +131,7 @@ function Menu({ roleKey, counts, railed }) {
                 const here = location.pathname === to || location.pathname.startsWith(`${to}/`);
                 const name = s.studentId ? `${s.name} · ${s.studentId}` : s.name;
                 return (
-                  <Link key={s.id} className={`rec ${here ? 'cur' : ''}`.trim()} to={to} title={name} aria-label={name} aria-current={here ? 'page' : undefined}>
+                  <Link key={s.id} className={`rec ${here ? 'on' : ''}`.trim()} to={to} title={name} aria-label={name} aria-current={here ? 'page' : undefined}>
                     <i className="ic ic-user" aria-hidden="true" />
                     <span className="nm">{s.name}</span>
                   </Link>
