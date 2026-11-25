@@ -319,53 +319,72 @@ async function updateCourse(req, res) {
 
 // Every place another record points at a course. A course that is still used by any of them can't be
 // deleted (req 21): transcripts, schedules, offerings or requests would be left pointing at a course that
-// no longer exists. [label, model, filter]
+// no longer exists. [usage key, label, model, filter]; the key is the count GET /:id/usage adds it to.
 const COURSE_REFERENCES = [
-  ["course offering(s)", CourseOffering, (id) => ({ course: id })],
-  ["schedule template(s)", StandardScheduleTemplate, (id) => ({ "courses.course": id })],
-  ["normal student schedule(s)", NormalStudentSchedule, (id) => ({ "courses.course": id })],
-  ["advising student schedule(s)", AdvisingStudentSchedule, (id) => ({ "courses.course": id })],
-  ["transcript entr(ies)", TranscriptEntry, (id) => ({ course: id })],
-  ["slot-change request(s)", SlotChangeRequest, (id) => ({ course: id })],
-  ["mandatory-course removal request(s)", MandatoryCourseRemovalRequest, (id) => ({ course: id })],
-  ["exit-exam request(s)", ExitExamRequest, (id) => ({ course: id })],
-  ["extra-hours request(s)", ExtraHoursRequest, (id) => ({ $or: [{ "courses.course": id }, { "itemizedCost.course": id }] })],
-  ["graduation plan(s)", GraduationPlan, (id) => ({ $or: [{ "courseAssignments.course": id }, { exitExamCourse: id }] })],
+  ["offerings", "course offering(s)", CourseOffering, (id) => ({ course: id })],
+  ["schedules", "schedule template(s)", StandardScheduleTemplate, (id) => ({ "courses.course": id })],
+  ["schedules", "normal student schedule(s)", NormalStudentSchedule, (id) => ({ "courses.course": id })],
+  ["schedules", "advising student schedule(s)", AdvisingStudentSchedule, (id) => ({ "courses.course": id })],
+  ["transcripts", "transcript entr(ies)", TranscriptEntry, (id) => ({ course: id })],
+  ["requests", "slot-change request(s)", SlotChangeRequest, (id) => ({ course: id })],
+  ["requests", "mandatory-course removal request(s)", MandatoryCourseRemovalRequest, (id) => ({ course: id })],
+  ["requests", "exit-exam request(s)", ExitExamRequest, (id) => ({ course: id })],
+  ["requests", "extra-hours request(s)", ExtraHoursRequest, (id) => ({ $or: [{ "courses.course": id }, { "itemizedCost.course": id }] })],
+  ["graduationPlans", "graduation plan(s)", GraduationPlan, (id) => ({ $or: [{ "courseAssignments.course": id }, { exitExamCourse: id }] })],
 ];
 
-// Lists everything that still uses the course, e.g. ["prerequisite of CSEN 401, CSEN 503", "2 course offering(s)"].
-async function findCourseUsage(courseId) {
+// Everything that uses the course, read once for both DELETE and GET /:id/usage so the two can never disagree:
+// { prerequisiteOf: ["CSEN 401", ...], counts: [number per COURSE_REFERENCES row] }.
+async function readCourseUsage(courseId) {
   const [dependents, ...counts] = await Promise.all([
     Course.find({ prerequisites: courseId }).select("courseCode").sort({ courseCode: 1 }).lean(),
-    ...COURSE_REFERENCES.map(([, Model, filter]) => Model.countDocuments(filter(courseId))),
+    ...COURSE_REFERENCES.map(([, , Model, filter]) => Model.countDocuments(filter(courseId))),
   ]);
+  return { prerequisiteOf: dependents.map((c) => c.courseCode), counts };
+}
+
+// Why the course can't be deleted, e.g. "... still in use: prerequisite of CSEN 401; 2 course offering(s). ...";
+// null when nothing uses it.
+function deleteRefusal(course, { prerequisiteOf, counts }) {
   const uses = [];
-  if (dependents.length > 0) uses.push(`prerequisite of ${dependents.map((c) => c.courseCode).join(", ")}`);
-  COURSE_REFERENCES.forEach(([label], i) => {
+  if (prerequisiteOf.length > 0) uses.push(`prerequisite of ${prerequisiteOf.join(", ")}`);
+  COURSE_REFERENCES.forEach(([, label], i) => {
     if (counts[i] > 0) uses.push(`${counts[i]} ${label}`);
   });
-  return uses;
+  if (uses.length === 0) return null;
+  const prerequisiteHint = prerequisiteOf.length > 0
+    ? " For a prerequisite, edit that course and remove this one from its prerequisites."
+    : "";
+  return `${course.courseCode} can't be deleted because it is still in use: ${uses.join("; ")}. Remove those uses first.${prerequisiteHint}`;
+}
+
+async function findCourse(id) {
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid course id");
+  const course = await Course.findById(id).select("courseCode courseName").lean();
+  if (!course) throw httpError(404, "Course not found");
+  return course;
+}
+
+// GET /api/courses/:id/usage — req 21 — What still uses the course, so the page can disable Delete and say why up front.
+// { offerings, schedules, transcripts, requests, graduationPlans, prerequisiteOf: [course codes], canDelete, reason }.
+// schedules counts schedule templates and student schedules; requests counts slot-change, mandatory-course removal,
+// exit-exam and extra-hours requests. reason is the same text DELETE answers with, or null when canDelete is true.
+// These are exactly the checks DELETE runs; DELETE still runs them again, as something may change in between.
+async function getCourseUsage(req, res) {
+  const course = await findCourse(req.params.id);
+  const usage = await readCourseUsage(course._id);
+  const totals = { offerings: 0, schedules: 0, transcripts: 0, requests: 0, graduationPlans: 0 };
+  COURSE_REFERENCES.forEach(([key], i) => { totals[key] += usage.counts[i]; });
+  const reason = deleteRefusal(course, usage);
+  res.json({ success: true, data: { ...totals, prerequisiteOf: usage.prerequisiteOf, canDelete: reason === null, reason }, error: null });
 }
 
 // DELETE /api/courses/:id — req 21 — Delete a catalogue course.
 // Only a course that nothing uses can be deleted; otherwise 409 says exactly where it is still used.
 async function deleteCourse(req, res) {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) throw httpError(400, "Invalid course id");
-
-  const course = await Course.findById(id).select("courseCode courseName").lean();
-  if (!course) throw httpError(404, "Course not found");
-
-  const uses = await findCourseUsage(course._id);
-  if (uses.length > 0) {
-    const prerequisiteHint = uses[0].startsWith("prerequisite of")
-      ? " For a prerequisite, edit that course and remove this one from its prerequisites."
-      : "";
-    throw httpError(
-      409,
-      `${course.courseCode} can't be deleted because it is still in use: ${uses.join("; ")}. Remove those uses first.${prerequisiteHint}`
-    );
-  }
+  const course = await findCourse(req.params.id);
+  const reason = deleteRefusal(course, await readCourseUsage(course._id));
+  if (reason) throw httpError(409, reason);
 
   await Course.deleteOne({ _id: course._id });
   res.json({ success: true, data: { id: course._id, courseCode: course.courseCode, courseName: course.courseName }, error: null });
@@ -672,5 +691,6 @@ module.exports = {
   getCourse,
   updateCourse,
   deleteCourse,
+  getCourseUsage,
   importCoursesCsv,
 };
