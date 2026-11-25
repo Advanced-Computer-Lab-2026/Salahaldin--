@@ -1,5 +1,5 @@
 /** Requirement 83: an Advisor requests extra credit hours for an advising student. */
-const { Request, Schedule, User, Eligibility, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
+const { Request, Schedule, User, Eligibility, Notifications, httpError, requireObjectId, transaction, event } = require("./ExtraHoursWorkflowCommonService");
 const { allowanceFor } = require("./CreditHoursService");
 
 async function submit(user, body) {
@@ -25,6 +25,7 @@ async function submit(user, body) {
     const request = new Request({ student: student._id, requestedBy: user._id, academicTerm: selected.term._id,
       schedule: schedule._id, scheduleStatusBefore: schedule.status, courses: calculated.courses,
       itemizedCost: calculated.itemizedCost, totalCost: calculated.totalCost, eligibilityChecks: calculated.eligibilityChecks });
+    request.events.push(event("Submitted", user, request)); // req 95: the first entry of the status history
     await request.save({ session });
     schedule.status = "Pending Approval"; await schedule.save({ session });
     return request;

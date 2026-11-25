@@ -6,7 +6,7 @@
  * Rejection puts the draft back to the status it had before the request. The student is told either way; on a
  * rejection the Advisor who sent the request is told too, with the Coordinator's note.
  */
-const { Request, Schedule, User, Eligibility, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
+const { Request, Schedule, User, Eligibility, Notifications, httpError, requireObjectId, transaction, event } = require("./ExtraHoursWorkflowCommonService");
 const { readDecision } = require("./RequestReviewService");
 const Term = require("../models/AcademicTerm");
 
@@ -41,6 +41,7 @@ async function decide(user, id, body) {
     } else schedule.status = request.scheduleStatusBefore || (schedule.readyForReviewAt ? "Ready for Student Review" : "Draft");
     request.coordinatorDecision = decision; request.responseNote = responseNote;
     request.respondedBy = user._id; request.respondedAt = new Date();
+    request.events.push(event(decision, user, request, responseNote)); // req 95: "Approved" or "Rejected", with the note
     await request.save({ session }); await schedule.save({ session });
     return request;
   });

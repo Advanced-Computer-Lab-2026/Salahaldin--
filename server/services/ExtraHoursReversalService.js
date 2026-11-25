@@ -15,7 +15,7 @@
  *
  * Everything runs in one transaction; the student is notified after it commits.
  */
-const { Request, Schedule, User, Notifications, httpError, requireObjectId, transaction } = require("./ExtraHoursWorkflowCommonService");
+const { Request, Schedule, User, Notifications, httpError, requireObjectId, transaction, event } = require("./ExtraHoursWorkflowCommonService");
 const Settlement = require("../models/ExtraHoursSettlement");
 const WalletTransaction = require("../models/WalletTransaction");
 const { releaseSeats } = require("./CapacityService");
@@ -76,6 +76,7 @@ async function refund(settlement, request, user, session) {
   );
 
   request.settlementStatus = "Refunded";
+  request.events.push(event("Payment refunded", user, request)); // req 95
   await request.save({ session });
   const removedCourseIds = await removeUnappliedAdditions(request, session);
   return { kind: "refund", student: student._id, amount: settlement.amount, removedCourseIds };
@@ -91,6 +92,7 @@ async function cancelDeferredCharge(settlement, request, user, session) {
   if (!cancelled) throw httpError(409, "This deferred charge was already cancelled");
 
   request.settlementStatus = "Cancelled";
+  request.events.push(event("Deferred charge cancelled", user, request)); // req 95
   await request.save({ session });
   const removedCourseIds = await removeUnappliedAdditions(request, session);
   return { kind: "cancel", student: settlement.student, amount: settlement.amount, installmentLabel: settlement.installmentLabel, removedCourseIds };
