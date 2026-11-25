@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useShellBack } from './Shell.jsx';
+import { useRecordSection } from '../../state/recordSection.js';
 
 const SHRINK_AT = 80;
 const GROW_AT = 24;
@@ -28,7 +29,26 @@ function useCompact() {
   return compact;
 }
 
-export default function PageHead({ title, subtitle, actions, chip, box }) {
+function SectionHead({ title, actions, chip, box }) {
+  return (
+    <>
+      <div className="shd rec-shd">
+        <h2>{title}</h2>
+        {chip && <span className="ph-chip">{chip}</span>}
+        {actions && <div className="rec-acts">{actions}</div>}
+      </div>
+      {box && <div className="rec-box">{box}</div>}
+    </>
+  );
+}
+
+export default function PageHead(props) {
+  const section = useRecordSection();
+  if (section) return <SectionHead {...props} title={section.title} />;
+  return <FullHead {...props} />;
+}
+
+function FullHead({ title, subtitle, actions, chip, box }) {
   const back = useShellBack();
   const compact = useCompact();
   return (

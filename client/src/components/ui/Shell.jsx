@@ -9,6 +9,7 @@ import { useRecentStudents } from '../../state/RecentStudents.jsx';
 import { daysLeftText, daysUntil, termName } from '../../utils/academicTerms.js';
 import { formatDate } from '../../utils/formatDate.js';
 import Floppy from './Floppy.jsx';
+import { useRecordSection } from '../../state/recordSection.js';
 
 const RAIL_KEY = 'campusos-rail';
 const PHONE = '(max-width: 860px)';
@@ -174,7 +175,13 @@ function Menu({ roleKey, counts, railed }) {
   );
 }
 
-export default function Shell({ path = [], showBack = true, backTo, onBack, help, children }) {
+export default function Shell(props) {
+  const section = useRecordSection();
+  if (section) return props.children;
+  return <ShellFrame {...props} />;
+}
+
+function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children }) {
   const { user, logout } = useAuth();
   const unread = useUnreadNotifications(Boolean(user));
   const { counts } = useMenuCounts();
@@ -268,7 +275,13 @@ export default function Shell({ path = [], showBack = true, backTo, onBack, help
                   × Close
                 </button>
               ) : (
-                <button type="button" className="tg" aria-expanded={!railed} aria-label={railed ? 'Show the full menu' : 'Hide the menu labels'} onClick={toggleRail}>
+                <button
+                  type="button"
+                  className="tg"
+                  aria-expanded={!railed}
+                  aria-label={railed ? 'Show the full menu' : 'Hide the menu labels'}
+                  onClick={toggleRail}
+                >
                   {railed ? '»' : '« Hide'}
                 </button>
               )}

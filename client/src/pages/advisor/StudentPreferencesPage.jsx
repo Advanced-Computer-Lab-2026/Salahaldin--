@@ -15,7 +15,6 @@ import { preferencesApi } from '../../services/preferencesApi.js';
 import { termName } from '../../utils/academicTerms.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import { daysOffText, groupText, pickAdvisingTerm, rangeText, toForm } from '../../utils/preferences.js';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import './StudentPreferencesPage.css';
 
 const VIEWERS = {
@@ -179,14 +178,13 @@ export default function StudentPreferencesPage() {
           )
         }
       />
-      <StudentRecordTabs studentId={studentId} current="preferences" isAdvising />
 
       {base.status === 'loading' && (
-        <Window title="PREFERENCES.DB" icon="list">
+        <Window title="Preferences" icon="list">
           <div className="col spv-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading the preferences
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         </Window>
@@ -195,7 +193,7 @@ export default function StudentPreferencesPage() {
       {base.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">{base.error.title}</b>
             <span>{base.error.text}</span>
             {base.error.canRetry && (
@@ -213,7 +211,7 @@ export default function StudentPreferencesPage() {
       {base.status === 'ready' && !isAdvising && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Not an advising student</b>
             <span>{student.fullName} is a normal student. Scheduling preferences exist for advising students only.</span>
           </div>
@@ -223,7 +221,7 @@ export default function StudentPreferencesPage() {
       {isReady && !term && (
         <div className="alert info" role="status">
           <i className="ic ic-cal lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">No academic term yet</b>
             <span>Preferences are submitted for a term. They appear here once the administrator sets up a term.</span>
           </div>
@@ -231,11 +229,11 @@ export default function StudentPreferencesPage() {
       )}
 
       {isReady && term && prefs.status === 'loading' && (
-        <Window title="PREFERENCES.DB" icon="list">
+        <Window title="Preferences" icon="list">
           <div className="col spv-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading {termName(term)} preferences
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         </Window>
@@ -244,7 +242,7 @@ export default function StudentPreferencesPage() {
       {isReady && term && prefs.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the preferences</b>
             <span>{prefs.error}</span>
             <div>
@@ -258,10 +256,10 @@ export default function StudentPreferencesPage() {
       )}
 
       {isReady && term && prefs.status === 'ready' && !saved && (
-        <Window title="PREFERENCES.DB" icon="list">
+        <Window title="Preferences" icon="list">
           <div className="col spv-state">
             <Floppy size={96} />
-            <b className="px" style={{ fontSize: 13 }}>
+            <b className="px u-fs-13">
               No preferences for {termName(term)}
             </b>
             <span className="spv-state-text">
@@ -275,7 +273,7 @@ export default function StudentPreferencesPage() {
         <>
           <div className="alert info" role="status">
             <i className="ic ic-clock lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">Latest version · submitted {formatDateTime(saved.updatedAt)}</b>
               <span>
                 Follow these preferences when you can. Mandatory courses, prerequisites, published offerings, capacity, timetable clashes,
@@ -285,11 +283,11 @@ export default function StudentPreferencesPage() {
           </div>
 
           <div className="spv-grid">
-            <Window title="DAYS" icon="cal">
+            <Window title="Days" icon="cal">
               <RankedPair label="days" preferred={form.preferredDays} avoided={form.avoidedDays} />
             </Window>
 
-            <Window title="TIMES" icon="clock">
+            <Window title="Times" icon="clock">
               <RankedPair
                 label="times"
                 preferred={form.preferredTimeRanges}
@@ -299,7 +297,7 @@ export default function StudentPreferencesPage() {
               />
             </Window>
 
-            <Window title="GROUPS_AND_DAYS_OFF" icon="user">
+            <Window title="Groups and days off" icon="user">
               <div className="spv-pair">
                 <div className="col spv-list">
                   <span className="lbl">Preferred groups</span>
@@ -312,7 +310,7 @@ export default function StudentPreferencesPage() {
               </div>
             </Window>
 
-            <Window title="NOTE" icon="file">
+            <Window title="Note" icon="file">
               {form.note.trim() ? <p className="spv-note">{form.note}</p> : <span className="mut">No note</span>}
             </Window>
           </div>

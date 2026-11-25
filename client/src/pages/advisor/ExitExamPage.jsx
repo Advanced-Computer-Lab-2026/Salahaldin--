@@ -6,7 +6,6 @@ import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
@@ -107,13 +106,11 @@ export default function ExitExamPage() {
         }
       />
 
-      <StudentRecordTabs studentId={studentId} current="exam" isAdvising />
-
       {view.status === 'loading' && (
-        <Window title="EXIT_EXAM.DB" icon="file">
-          <p className="px" role="status" style={{ margin: 0, fontSize: 13 }}>
+        <Window title="Exit exam" icon="file">
+          <p className="px u-m-0 u-fs-13" role="status">
             Checking the student&apos;s failed courses
-            <span className="cur" style={{ marginLeft: 8 }} />
+            <span className="cur u-ml-8" />
           </p>
         </Window>
       )}
@@ -121,7 +118,7 @@ export default function ExitExamPage() {
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 10 }}>
+          <div className="col u-gap-10">
             <span>{view.error}</span>
             <div className="row">
               <button type="button" className="btn sm" onClick={() => setReloadKey((key) => key + 1)}>
@@ -136,16 +133,16 @@ export default function ExitExamPage() {
       {view.status === 'ready' && (
         <>
           <Window title="Remaining failed courses" icon="book">
-            <div className="col" style={{ gap: 12 }}>
+            <div className="col u-gap-12">
               {data.failedCourses.length === 0 ? (
                 <span className="mut">No remaining failed course: every failed or unattended course was passed later or removed.</span>
               ) : (
-                <ul className="col" style={{ margin: 0, paddingLeft: 22, gap: 8 }}>
+                <ul className="col u-m-0 u-pl-22 u-gap-8">
                   {data.failedCourses.map((c) => (
                     <li key={c.id}>
-                      <b style={{ fontWeight: 400 }}>{c.courseCode}</b> · {c.courseName} · {c.creditHours ?? '—'} credit hours ·{' '}
+                      <b className="u-fw-400">{c.courseCode}</b> · {c.courseName} · {c.creditHours ?? '—'} credit hours ·{' '}
                       {c.reasons.join(' and ').toLowerCase()} · offered in {c.offeringSeason.join(', ') || 'no season'}
-                      <span className="mut" style={{ display: 'block' }}>
+                      <span className="mut u-d-block">
                         Attempts: {c.attempts.map(attemptText).join('; ')}
                       </span>
                     </li>
@@ -156,7 +153,7 @@ export default function ExitExamPage() {
                 <div className="alert ok" role="status">
                   <i className="ic ic-check lg" aria-hidden="true" />
                   <span>
-                    The exit exam would be for <b style={{ fontWeight: 400 }}>{course.courseCode}</b>, the student&apos;s only remaining
+                    The exit exam would be for <b className="u-fw-400">{course.courseCode}</b>, the student&apos;s only remaining
                     failed course.
                   </span>
                 </div>
@@ -185,7 +182,7 @@ export default function ExitExamPage() {
                   </>
                 }
               >
-                <div className="col" style={{ gap: 12 }}>
+                <div className="col u-gap-12">
                   <ErrorSummary
                     ref={summaryRef}
                     fieldErrors={fieldError ? [{ id: FIELD_ID, text: fieldError }] : []}
@@ -237,19 +234,19 @@ export default function ExitExamPage() {
             {data.requests.length === 0 ? (
               <span className="mut">No exit-exam request has been sent for this student.</span>
             ) : (
-              <div className="col" style={{ gap: 18 }}>
+              <div className="col u-gap-18">
                 {data.requests.map((request) => (
-                  <div key={request.id} className="col" style={{ gap: 8 }}>
-                    <div className="row wrap" style={{ gap: 10 }}>
+                  <div key={request.id} className="col u-gap-8">
+                    <div className="row wrap u-gap-10">
                       <span className={statusChipClass(request.status)}>{request.status}</span>
-                      <b style={{ fontWeight: 400 }}>{request.course?.courseCode || 'Deleted course'}</b>
+                      <b className="u-fw-400">{request.course?.courseCode || 'Deleted course'}</b>
                       <span className="mut">
                         Sent {formatDateTime(request.submittedAt)} by {request.advisor?.fullName || 'an advisor'}
                       </span>
                     </div>
                     <dl className="dl">
                       <dt>Explanation</dt>
-                      <dd style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{request.justification}</dd>
+                      <dd className="u-ws-pre-wrap u-ow-anywhere">{request.justification}</dd>
                       {request.status !== 'Pending' && (
                         <>
                           <dt>Coordinator</dt>
@@ -258,7 +255,7 @@ export default function ExitExamPage() {
                             {request.respondedAt ? ` · ${formatDateTime(request.respondedAt)}` : ''}
                           </dd>
                           <dt>Response note</dt>
-                          <dd style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{request.responseNote || '—'}</dd>
+                          <dd className="u-ws-pre-wrap u-ow-anywhere">{request.responseNote || '—'}</dd>
                         </>
                       )}
                     </dl>

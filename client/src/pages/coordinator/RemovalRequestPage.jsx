@@ -89,7 +89,7 @@ export default function RemovalRequestPage() {
         }
       />
 
-      {view.status === 'loading' && <LoadingWindow title="REMOVAL_REQUEST.DB" text="Loading the request" />}
+      {view.status === 'loading' && <LoadingWindow title="Removal request" text="Loading the request" />}
       {view.status === 'error' && (
         <LoadError error={view.error} onRetry={() => setReloadKey((k) => k + 1)} backTo="/coordinator/inbox" backLabel="Requests inbox" />
       )}
@@ -140,11 +140,11 @@ export default function RemovalRequestPage() {
                 <dd>{request.studentAdvising?.assignedAdvisor?.fullName || 'No advisor assigned'}</dd>
               </dl>
               <div className="row wrap request-actions">
-                <Link className="btn sm" to={`/coordinator/people/${request.student.id}/advising`}>
+                <Link className="btn sm" to={`/coordinator/people/${request.student.id}`}>
                   <i className="ic ic-user" aria-hidden="true" />
-                  Advising details
+                  Student record
                 </Link>
-                <Link className="btn sm" to={`/coordinator/people/${request.student.id}/history`}>
+                <Link className="btn sm" to={`/coordinator/people/${request.student.id}/records`}>
                   <i className="ic ic-book" aria-hidden="true" />
                   Academic history
                 </Link>

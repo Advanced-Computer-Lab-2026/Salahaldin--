@@ -29,14 +29,14 @@ const VIEWERS = {
   coordinator: {
     path: ['COORDINATOR', 'REQUESTS_INBOX', 'SLOT_CHANGES', 'REQUEST'],
     back: '/coordinator/inbox/slot-changes',
-    advising: (id) => `/coordinator/people/${id}/advising`,
-    builder: (id) => `/coordinator/people/${id}/builder`
+    advising: (id) => `/coordinator/people/${id}`,
+    builder: (id) => `/coordinator/people/${id}/schedule`
   },
   advisor: {
     path: ['ADVISOR', 'PLANS_AND_REQUESTS', 'SLOT_CHANGES', 'REQUEST'],
     back: '/advisor/plans/slot-changes',
     advising: (id) => `/advisor/students/${id}`,
-    builder: (id) => `/advisor/students/${id}/builder`
+    builder: (id) => `/advisor/students/${id}/schedule`
   }
 };
 
@@ -157,7 +157,7 @@ export default function SlotChangeRequestPage() {
         {view.status === 'error' && (
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 8 }}>
+            <div className="col u-gap-8">
               <b className="px">{missing ? 'Not found' : 'Could not load the request'}</b>
               <span>
                 {missing
@@ -166,7 +166,7 @@ export default function SlotChangeRequestPage() {
                     ? 'The server did not respond. Check your connection and try again.'
                     : cleanMessage(err.message)}
               </span>
-              <div className="row" style={{ gap: 10 }}>
+              <div className="row u-gap-10">
                 {!missing && (
                   <button type="button" className="btn sm" onClick={reload}>
                     Try again
@@ -296,7 +296,7 @@ export default function SlotChangeRequestPage() {
         student?.id ? (
           <>
             <Link className="btn sm" to={viewer.advising(student.id)}>
-              Advising details →
+              Student record →
             </Link>
             <Link className="btn sm" to={viewer.builder(student.id)}>
               Schedule builder →
@@ -351,7 +351,7 @@ export default function SlotChangeRequestPage() {
           {note2 || `${first} sent it without a note.`}
         </Slip>
       </div>
-      {parts.length > 0 && <PartCards parts={parts} style={{ marginTop: 18 }} />}
+      {parts.length > 0 && <PartCards parts={parts} className="u-mt-18" />}
     </Fold>
   );
 
@@ -385,7 +385,7 @@ export default function SlotChangeRequestPage() {
       {alert && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">{alert.title}</b>
             <span>{alert.text}</span>
           </div>
@@ -433,7 +433,7 @@ export default function SlotChangeRequestPage() {
                 {alts.status === 'error' && (
                   <div className="alert" role="alert">
                     <i className="ic ic-warn lg" aria-hidden="true" />
-                    <div className="col" style={{ gap: 8 }}>
+                    <div className="col u-gap-8">
                       <b className="px">Could not load the groups</b>
                       <span>{alts.error}</span>
                       <div>
@@ -618,7 +618,7 @@ export default function SlotChangeRequestPage() {
           {modalError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">{modalError.title}</b>
                 <span>{modalError.text}</span>
               </div>

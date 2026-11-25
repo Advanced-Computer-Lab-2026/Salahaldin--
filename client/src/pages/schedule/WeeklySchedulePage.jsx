@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -9,7 +10,9 @@ import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
 import CalendarSync from '../../components/schedule/CalendarSync.jsx';
 import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import RecordTabs, { RecordSection } from '../../components/RecordTabs.jsx';
+import ScheduleBuilderPage from '../advisor/ScheduleBuilderPage.jsx';
+import StudentPreferencesPage from '../advisor/StudentPreferencesPage.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { schedulesApi } from '../../services/schedulesApi.js';
@@ -51,17 +54,21 @@ export default function WeeklySchedulePage() {
   const { studentId: paramId } = useParams();
   const location = useLocation();
   const { isSelf, studentId, student, schedule, isAdvising, failed, loading, error, reload } = useStudentSchedule(paramId);
-  const staff = STAFF[getRoleKey(user)];
+  const roleKey = getRoleKey(user);
+  const staff = STAFF[roleKey];
+  const withBuilder = !isSelf && isAdvising && (roleKey === 'advisor' || roleKey === 'coordinator');
   const currentTerm = useCurrentTerm(isSelf && isAdvising);
 
   const data = schedule.data;
   const term = data ? termLabel(data.academicTerm) : '';
-  const name = isSelf ? 'My schedule' : student.data?.fullName || 'Weekly schedule';
+  const name = isSelf ? 'My schedule' : student.data?.fullName || 'Schedule';
   const sessions = data ? toSessions(data.weekly) : [];
   const daysOff = data ? DAYS.filter((d) => !(data.weekly[d] || []).length) : [];
   const mandatory = data ? data.courses.filter((c) => c.isMandatory === true).length : 0;
 
-  const path = isSelf ? [isAdvising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'MY_SCHEDULE'] : [...(staff?.path || ['STAFF']), 'WEEKLY_SCHEDULE'];
+  const path = isSelf
+    ? [isAdvising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'MY_SCHEDULE']
+    : [...(staff?.path || ['STAFF']), student.data?.fullName || 'SCHEDULE'];
 
   const [pdf, setPdf] = useState({ busy: '', error: '' });
   const [toast, setToast] = useState('');
@@ -106,18 +113,18 @@ export default function WeeklySchedulePage() {
   };
 
   const exportActions = isSelf && schedule.status === 'ready' && (
-    <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}>
+    <div className="col u-gap-6 u-ai-flex-end">
       <div className="row wrap">
         <button type="button" className="btn" onClick={printPdf} disabled={!canExport || pdf.busy !== ''}>
           <i className="ic ic-print" aria-hidden="true" />
           {pdf.busy === 'print' ? 'Opening…' : 'Print'}
         </button>
-        <button type="button" className="btn pri" onClick={downloadPdf} disabled={!canExport || pdf.busy !== ''}>
+        <button type="button" className="btn pri" onClick={downloadPdf} aria-describedby="weeklyschedule-why-0" disabled={!canExport || pdf.busy !== ''}>
           <i className="ic ic-down" aria-hidden="true" />
           {pdf.busy === 'download' ? 'Preparing PDF…' : 'Download PDF'}
         </button>
       </div>
-      {!canExport && <span className="help">Download and print open once your schedule is processed.</span>}
+      {!canExport && <ReasonBox id="weeklyschedule-why-0">Download and print open once your schedule is processed.</ReasonBox>}
     </div>
   );
 
@@ -125,7 +132,7 @@ export default function WeeklySchedulePage() {
     <Shell
       path={path}
       showBack={!isSelf || isAdvising}
-      backTo={isSelf ? '/advising/overview' : staff?.detailsTo(paramId)}
+      backTo={isSelf ? '/advising/overview' : staff?.listTo}
       help={
         isSelf
           ? 'Blue blocks are lectures, amber are tutorials and green are labs. Select a course below to see its details.'
@@ -133,22 +140,44 @@ export default function WeeklySchedulePage() {
       }
     >
       <PageHead
-        title={isSelf ? 'My schedule' : 'Weekly schedule'}
+        title={name}
         subtitle={
           isSelf
             ? data
               ? `${term}${!isAdvising && data.groupNumber != null ? ` · Group ${data.groupNumber}` : ''}`
               : 'Your weekly classes and registered courses this term.'
-            : [name, student.data?.studentId, term].filter(Boolean).join(' · ')
+            : [student.data?.studentId, term].filter(Boolean).join(' · ')
         }
         actions={isSelf ? exportActions : undefined}
       />
-      {!isSelf && student.status === 'ready' && <StudentRecordTabs studentId={paramId} current="schedule" isAdvising={isAdvising} />}
+      {!isSelf && (
+        <RecordTabs
+          studentId={paramId}
+          current="schedule"
+          isAdvising={isAdvising}
+          student={student.status === 'ready' ? student.data : null}
+          failedStatus={student.code}
+        />
+      )}
+
+      {withBuilder && (
+        <>
+          <RecordSection title="Schedule builder" id="builder">
+            <ScheduleBuilderPage />
+          </RecordSection>
+          <RecordSection title="Preferences" id="preferences">
+            <StudentPreferencesPage />
+          </RecordSection>
+          <div className="shd wk-head" id="week">
+            <h2>Registered schedule this term</h2>
+          </div>
+        </>
+      )}
 
       {pdf.error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not get the PDF</b>
             <span>{pdf.error}</span>
             <span>Your schedule below is still correct.</span>
@@ -159,7 +188,7 @@ export default function WeeklySchedulePage() {
       {failed && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the schedule</b>
             <span>{error}</span>
             <div>
@@ -189,7 +218,7 @@ export default function WeeklySchedulePage() {
             {emptyMessage({ isSelf, isAdvising })}
           </div>
           {isSelf && isAdvising && (
-            <div style={{ marginTop: 12 }}>
+            <div className="u-mt-12">
               <Link className="btn" to="/advising/overview">
                 See my schedule status
               </Link>
@@ -203,14 +232,12 @@ export default function WeeklySchedulePage() {
           {isSelf && isAdvising && data.status && (
             <div className={`alert ${data.isFinal ? 'ok' : 'info'}`} role="status">
               <i className={`ic ic-${data.isFinal ? 'check' : 'clock'} lg`} aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <span>
                   Status: <span className={statusChipClass(data.status)}>{data.status}</span>
                 </span>
                 <span>
-                  {data.isFinal
-                    ? 'Your schedule is processed and final.'
-                    : 'This is your completed draft. It becomes final once your advisor processes it.'}
+                  {data.isFinal ? 'Your schedule is processed and final.' : 'This is your completed draft. It becomes final once your advisor processes it.'}
                 </span>
                 {['Ready for Student Review', 'Change Request Pending'].includes(data.status) && (
                   <span>To ask for a different lecture, tutorial or lab, open its course below and choose Request a change.</span>
@@ -222,41 +249,36 @@ export default function WeeklySchedulePage() {
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div>
-                Status <b>{data.status}</b>: the student cannot see this schedule yet. They will once it is marked Ready for
-                Student Review.
+                Status <b>{data.status}</b>: the student cannot see this schedule yet. They will once it is marked Ready for Student Review.
               </div>
             </div>
           )}
 
-          <div className="g4">
-            <div className="kpi">
-              <span>Status</span>
-              <span className={statusChipClass(data.status)} style={{ alignSelf: 'flex-start' }}>
+          <div className="facts n4">
+            <span>
+              <span className="k">Status</span>
+              <span className={`${statusChipClass(data.status)} u-as-flex-start`}>
                 {data.status}
               </span>
-              <small>{data.isFinal ? 'Final schedule' : 'Not final yet'}</small>
-            </div>
-            <div className="kpi">
-              <span>Courses</span>
-              <b>{data.courses.length}</b>
-              <small>
-                {isAdvising
-                  ? plural(mandatory, 'mandatory course', 'mandatory courses')
-                  : data.groupNumber != null
-                    ? `Study group ${data.groupNumber}`
-                    : term}
+              <small className="sm">{data.isFinal ? 'Final schedule' : 'Not final yet'}</small>
+            </span>
+            <span>
+              <span className="k">Courses</span>
+              <b className="v big">{data.courses.length}</b>
+              <small className="sm">
+                {isAdvising ? plural(mandatory, 'mandatory course', 'mandatory courses') : data.groupNumber != null ? `Study group ${data.groupNumber}` : term}
               </small>
-            </div>
-            <div className="kpi">
-              <span>Credit hours</span>
-              <b>{data.totalCreditHours}</b>
-              <small>Registered this term</small>
-            </div>
-            <div className="kpi">
-              <span>Classes a week</span>
-              <b>{sessions.length}</b>
-              <small>{daysOff.length ? `Day off: ${daysOff.join(', ')}` : 'No day off'}</small>
-            </div>
+            </span>
+            <span>
+              <span className="k">Credit hours</span>
+              <b className="v big">{data.totalCreditHours}</b>
+              <small className="sm">Registered this term</small>
+            </span>
+            <span>
+              <span className="k">Classes a week</span>
+              <b className="v big">{sessions.length}</b>
+              <small className="sm">{daysOff.length ? `Day off: ${daysOff.join(', ')}` : 'No day off'}</small>
+            </span>
           </div>
 
           <Window title={`Week · ${term}`} icon="cal">
@@ -272,11 +294,7 @@ export default function WeeklySchedulePage() {
           </Window>
 
           <div id="registered-courses">
-            <RegisteredCourses
-              schedule={data}
-              isAdvising={isAdvising}
-              coursePath={(courseId) => `${location.pathname}/courses/${courseId}`}
-            />
+            <RegisteredCourses schedule={data} isAdvising={isAdvising} coursePath={(courseId) => `${location.pathname}/courses/${courseId}`} />
           </div>
 
           {isSelf && isAdvising && (

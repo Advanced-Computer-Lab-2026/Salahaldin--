@@ -73,7 +73,7 @@ export default function ExitExamRequestPage() {
         subtitle={request ? `For ${name} · ${request.student?.studentId || 'no student ID'}` : 'An exit-exam request.'}
       />
 
-      {view.status === 'loading' && <LoadingWindow title="EXIT_EXAM_REQUEST.DB" text="Loading the request" />}
+      {view.status === 'loading' && <LoadingWindow title="Exit exam request" text="Loading the request" />}
       {view.status === 'error' && (
         <LoadError error={view.error} onRetry={() => setReloadKey((k) => k + 1)} backTo={BACK} backLabel="Requests inbox" />
       )}
@@ -121,11 +121,11 @@ export default function ExitExamRequestPage() {
                 <dd>{request.student.currentSemester ?? '—'}</dd>
               </dl>
               <div className="row wrap request-actions">
-                <Link className="btn sm" to={`/coordinator/people/${request.student.id}/advising`}>
+                <Link className="btn sm" to={`/coordinator/people/${request.student.id}`}>
                   <i className="ic ic-user" aria-hidden="true" />
-                  Advising details
+                  Student record
                 </Link>
-                <Link className="btn sm" to={`/coordinator/people/${request.student.id}/history`}>
+                <Link className="btn sm" to={`/coordinator/people/${request.student.id}/records`}>
                   <i className="ic ic-book" aria-hidden="true" />
                   Academic history
                 </Link>
@@ -135,9 +135,9 @@ export default function ExitExamRequestPage() {
 
           {placement && (
             <Window title="Next terms" icon="cal">
-              <div className="col" style={{ gap: 10 }}>
+              <div className="col u-gap-10">
                 <span>Is {code} offered in the next Winter, Spring and Summer term?</span>
-                <div className="row wrap" style={{ gap: 8 }}>
+                <div className="row wrap u-gap-8">
                   {placement.terms.map((term) => (
                     <span key={term.id} className={`chip ${term.offered ? 'green' : ''}`.trim()}>
                       {term.season} {term.year}: {term.offered ? 'offered' : 'not offered'}

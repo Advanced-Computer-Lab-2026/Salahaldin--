@@ -21,7 +21,7 @@ const COLUMNS = [
     width: 'minmax(0, 1.2fr)',
     render: (student) => (
       <>
-        <b style={{ fontWeight: 400 }}>{student.fullName}</b>
+        <b className="u-fw-400">{student.fullName}</b>
         <span className="sub">{student.advisingReason || 'No advising reason'}</span>
       </>
     )
@@ -40,7 +40,7 @@ const COLUMNS = [
     render: (student) => {
       const step = splitBlockingStep(student.blockingStep);
       return (
-        <span className="row wrap" style={{ gap: 8 }}>
+        <span className="row wrap u-gap-8">
           {step.who && <span className={`chip plain ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
           <span className={step.who ? '' : 'mut'}>{step.action}</span>
         </span>
@@ -94,7 +94,7 @@ export default function ScheduleBuilderListPage() {
       {list.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load your students</b>
             <span>{list.error}</span>
             <div>
@@ -109,7 +109,7 @@ export default function ScheduleBuilderListPage() {
 
       {list.status !== 'error' && (
         <Window
-          title="MY_STUDENTS.DB"
+          title="My students"
           icon="cal"
           footer={
             <>
@@ -126,7 +126,7 @@ export default function ScheduleBuilderListPage() {
             rows={rows}
             loading={list.status === 'loading'}
             getRowKey={(student) => student.id}
-            onRowClick={(student) => navigate(`/advisor/students/${student.id}/builder`)}
+            onRowClick={(student) => navigate(`/advisor/students/${student.id}/schedule`)}
             getRowLabel={(student) => `Open the schedule builder for ${student.fullName}`}
             emptyTitle={yourTurn && list.students.length > 0 ? 'Nothing waiting on you' : 'No assigned students'}
             emptyMessage={

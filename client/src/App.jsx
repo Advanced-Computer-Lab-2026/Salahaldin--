@@ -26,10 +26,11 @@ import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
 import ActivityHistoryPage from './pages/history/ActivityHistoryPage.jsx';
+import StudentScheduleHistoryPage from './pages/history/StudentScheduleHistoryPage.jsx';
+import { RecordRedirect } from './components/RecordTabs.jsx';
 import FinancialRecordsPage from './pages/history/FinancialRecordsPage.jsx';
 import FinancialRecordPage from './pages/history/FinancialRecordPage.jsx';
 import GraduationPlanPage from './pages/advisor/GraduationPlanPage.jsx';
-import ExitExamPage from './pages/advisor/ExitExamPage.jsx';
 import TranscriptPage from './pages/history/TranscriptPage.jsx';
 import WeeklySchedulePage from './pages/schedule/WeeklySchedulePage.jsx';
 import RegisteredCoursePage from './pages/schedule/RegisteredCoursePage.jsx';
@@ -42,7 +43,6 @@ import OverviewPage from './pages/advising/OverviewPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
-import StudentPreferencesPage from './pages/advisor/StudentPreferencesPage.jsx';
 import StaffAccountsPage from './pages/admin/StaffAccountsPage.jsx';
 import WalletPage from './pages/advising/WalletPage.jsx';
 import PaymentHistoryPage from './pages/advising/PaymentHistoryPage.jsx';
@@ -65,7 +65,6 @@ import AdvisorPlansPage from './pages/advisor/AdvisorPlansPage.jsx';
 import GraduationPlanReviewPage from './pages/plans/GraduationPlanReviewPage.jsx';
 import GraduationPage from './pages/advising/GraduationPage.jsx';
 import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
-import ScheduleBuilderPage from './pages/advisor/ScheduleBuilderPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
 
 function CompareRedirect() {
@@ -84,10 +83,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
-      {/* req 2: reset a forgotten password with a one-time code (no session needed, every role) */}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-      {/* req 5: my in-app notifications, for every role (sidebar "Alerts", top-bar bell) */}
       <Route
         path="/alerts"
         element={
@@ -96,7 +93,6 @@ export default function App() {
           </RequireRole>
         }
         />
-      {/* req 4: my own profile, for every role (sidebar "Profile", my name in the top bar) */}
       <Route
         path="/profile"
         element={
@@ -105,7 +101,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 6-9: students directory (Coordinator and Administrator "People") */}
       <Route
         path="/coordinator/people"
         element={
@@ -130,7 +125,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 10: activate or deactivate staff accounts (Administrator "People > Staff"). Before /admin/people/:studentId. */}
       <Route
         path="/admin/people/staff"
         element={
@@ -139,7 +133,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 6-9: one student's details page, opened from the students directory */}
       <Route
         path="/coordinator/people/:studentId"
         element={
@@ -164,7 +157,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 16: academic terms and their dates (Administrator "Academic terms") */}
       <Route
         path="/admin/terms"
         element={
@@ -173,7 +165,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 16: create an academic term */}
       <Route
         path="/admin/terms/new"
         element={
@@ -182,7 +173,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 17: update an academic term and its dates (the same form as req 16, in edit mode) */}
       <Route
         path="/admin/terms/:termId/edit"
         element={
@@ -191,7 +181,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 19: the course catalogue (Administrator "Course catalogue") */}
       <Route
         path="/admin/courses"
         element={
@@ -200,7 +189,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 19, 21: one course's details page, where it can be deleted */}
       <Route
         path="/admin/courses/:courseId"
         element={
@@ -209,7 +197,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 18: create a catalogue course */}
       <Route
         path="/admin/courses/new"
         element={
@@ -218,7 +205,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 128: import many catalogue courses from a CSV file */}
       <Route
         path="/admin/courses/import"
         element={
@@ -227,7 +213,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 20: update a catalogue course */}
       <Route
         path="/admin/courses/:courseId/edit"
         element={
@@ -236,7 +221,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 23: course offerings of a term (Administrator "Offerings") */}
       <Route
         path="/admin/offerings"
         element={
@@ -245,7 +229,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 23: one offering's details page with all its slots */}
       <Route
         path="/admin/offerings/:offeringId"
         element={
@@ -254,7 +237,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 25: update an offering or its slots (the same form as req 22, in edit mode) */}
       <Route
         path="/admin/offerings/:offeringId/edit"
         element={
@@ -263,7 +245,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 24: copy a previous term's offerings into a later term, as unpublished drafts */}
       <Route
         path="/admin/offerings/copy"
         element={
@@ -272,7 +253,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 22: create a course offering with its slots */}
       <Route
         path="/admin/offerings/new"
         element={
@@ -297,41 +277,10 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route
-        path="/coordinator/people/:studentId/advising"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <AdvisingDetailsPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/advisor/students/:studentId/builder"
-        element={
-          <RequireRole roles={['advisor']}>
-            <ScheduleBuilderPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/coordinator/people/:studentId/builder"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <ScheduleBuilderPage />
-          </RequireRole>
-        }
-      />
-      {/* req 59: the Administrator opens an advising student's advising summary */}
-      <Route
-        path="/admin/people/:studentId/advising"
-        element={
-          <RequireRole roles={['administrator']}>
-            <AdvisingDetailsPage />
-          </RequireRole>
-        }
-      />
-      {/* req 123: schedule processing and reopening history, for all advising students ("History & finance")
-          and for one student from their advising details tabs. */}
+      <Route path="/coordinator/people/:studentId/advising" element={<RecordRedirect base="/coordinator/people" />} />
+      <Route path="/advisor/students/:studentId/builder" element={<RecordRedirect base="/advisor/students" to="/schedule" />} />
+      <Route path="/coordinator/people/:studentId/builder" element={<RecordRedirect base="/coordinator/people" to="/schedule" />} />
+      <Route path="/admin/people/:studentId/advising" element={<RecordRedirect base="/admin/people" />} />
       <Route
         path="/coordinator/history"
         element={
@@ -348,7 +297,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 98: the extra-hours financial records, the "Financial records" tab of History & finance */}
       <Route
         path="/coordinator/history/finance"
         element={
@@ -365,7 +313,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 101: one financial record, opened with Details from the list's search or filter results */}
       <Route
         path="/coordinator/history/finance/:recordId"
         element={
@@ -382,57 +329,44 @@ export default function App() {
           </RequireRole>
         }
       />
+      <Route path="/coordinator/people/:studentId/activity" element={<RecordRedirect base="/coordinator/people" to="/records" hash="#schedule-history" />} />
       <Route
-        path="/coordinator/people/:studentId/activity"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <ActivityHistoryPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/admin/people/:studentId/activity"
+        path="/admin/people/:studentId/history"
         element={
           <RequireRole roles={['administrator']}>
-            <ActivityHistoryPage />
+            <StudentScheduleHistoryPage />
           </RequireRole>
         }
       />
+      <Route path="/admin/people/:studentId/activity" element={<RecordRedirect base="/admin/people" to="/history" />} />
       <Route
-        path="/advisor/students/:studentId/history"
+        path="/advisor/students/:studentId/records"
         element={
           <RequireRole roles={['advisor']}>
             <AcademicHistoryPage />
           </RequireRole>
         }
       />
-      {/* req 103: the Advisor creates a graduation plan for one of the advising students */}
+      <Route path="/advisor/students/:studentId/history" element={<RecordRedirect base="/advisor/students" to="/records" />} />
       <Route
-        path="/advisor/students/:studentId/graduation-plan"
+        path="/advisor/students/:studentId/graduation"
         element={
           <RequireRole roles={['advisor']}>
             <GraduationPlanPage />
           </RequireRole>
         }
       />
-      {/* req 108: the Advisor requests an exit exam for a student's one remaining failed course */}
+      <Route path="/advisor/students/:studentId/graduation-plan" element={<RecordRedirect base="/advisor/students" to="/graduation" />} />
+      <Route path="/advisor/students/:studentId/exit-exam" element={<RecordRedirect base="/advisor/students" to="/graduation" hash="#exit-exam" />} />
       <Route
-        path="/advisor/students/:studentId/exit-exam"
-        element={
-          <RequireRole roles={['advisor']}>
-            <ExitExamPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/coordinator/people/:studentId/history"
+        path="/coordinator/people/:studentId/records"
         element={
           <RequireRole roles={['coordinator']}>
             <AcademicHistoryPage />
           </RequireRole>
         }
       />
-      {/* req 28: standard schedule templates for normal students (Coordinator) */}
+      <Route path="/coordinator/people/:studentId/history" element={<RecordRedirect base="/coordinator/people" to="/records" />} />
       <Route
         path="/coordinator/templates"
         element={
@@ -449,7 +383,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 29: update a schedule template (the same form, filled with the saved template) */}
       <Route
         path="/coordinator/templates/:templateId/edit"
         element={
@@ -458,7 +391,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 30: assign or reassign normal students to a study group (its template) */}
       <Route
         path="/coordinator/templates/:templateId/students"
         element={
@@ -499,8 +431,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 31-33: "My schedule" (weekly schedule, registered courses, course details). Students see their own;
-          staff open it from a student's details page. */}
       <Route
         path="/student/schedule"
         element={
@@ -509,7 +439,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 33: one registered course's lecture, tutorial and lab, opened from the schedule page above. */}
       <Route
         path="/student/schedule/courses/:courseId"
         element={
@@ -518,7 +447,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 34: groups a normal student can swap their whole schedule with */}
       <Route
         path="/student/swap"
         element={
@@ -527,7 +455,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 38: a normal student's own whole-schedule swap requests and their statuses */}
       <Route
         path="/student/swap/new"
         element={
@@ -544,7 +471,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 36-37: other students' open swap requests this student can complete, and completing one */}
       <Route
         path="/student/swap/accept"
         element={
@@ -633,23 +559,8 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route
-        path="/advisor/students/:studentId/preferences"
-        element={
-          <RequireRole roles={['advisor']}>
-            <StudentPreferencesPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/coordinator/people/:studentId/preferences"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <StudentPreferencesPage />
-          </RequireRole>
-        }
-      />
-      {/* req 32-33 now live on the My schedule page (/advising/schedule); keep the old address working. */}
+      <Route path="/advisor/students/:studentId/preferences" element={<RecordRedirect base="/advisor/students" to="/schedule" hash="#preferences" />} />
+      <Route path="/coordinator/people/:studentId/preferences" element={<RecordRedirect base="/coordinator/people" to="/schedule" hash="#preferences" />} />
       <Route path="/advising/courses" element={<Navigate to="/advising/schedule" replace />} />
       <Route
         path="/advising/wallet"
@@ -659,7 +570,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 97: my extra-hours payment and deferred-charge history ("Wallet & extra hours" > "Payment history") */}
       <Route
         path="/advising/wallet/history"
         element={
@@ -684,7 +594,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 65-67: requests inbox, mandatory-course removal requests (sidebar "Requests inbox") */}
       <Route
         path="/coordinator/inbox"
         element={
@@ -693,7 +602,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 68: one mandatory-course removal request, opened from the Requests inbox */}
       <Route
         path="/coordinator/inbox/removals/:requestId"
         element={
@@ -727,7 +635,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 43: every advising student's slot-change requests (Requests inbox, Slot changes tab) */}
       <Route
         path="/coordinator/inbox/slot-changes"
         element={
@@ -761,7 +668,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 43: slot-change requests from the Advisor's assigned advising students (Plans & requests, Slot changes tab) */}
       <Route
         path="/advisor/plans/slot-changes"
         element={
@@ -778,7 +684,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 122: the Coordinator's pending-work dashboard (sidebar "Pending work", the Coordinator's home) */}
       <Route
         path="/coordinator/pending"
         element={
@@ -787,7 +692,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 109: exit-exam requests (Requests inbox, Exit exams tab) and one request, where it is approved or rejected */}
       <Route
         path="/coordinator/inbox/exit-exams"
         element={
@@ -804,7 +708,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 110-112: submitted graduation plans (Requests inbox, Graduation plans tab). req 113: accept or reject one. */}
       <Route
         path="/coordinator/inbox/plans"
         element={
@@ -821,7 +724,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 110: the graduation plans I made (Plans & requests, Graduation plans tab) and one of them, read-only */}
       <Route
         path="/advisor/plans/graduation"
         element={
@@ -838,7 +740,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* req 114-115: my accepted graduation plan and my exit-exam requests (under Academic history) */}
       <Route
         path="/advising/history/graduation"
         element={

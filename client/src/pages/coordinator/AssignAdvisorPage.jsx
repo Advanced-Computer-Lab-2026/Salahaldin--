@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -39,7 +39,7 @@ function AdvisorCell({ advisor }) {
   const [user, domain] = splitEmail(advisor.gucEmail);
   return (
     <>
-      <b style={{ fontWeight: 400 }}>{advisor.fullName}</b>
+      <b className="u-fw-400">{advisor.fullName}</b>
       <span className="sub">
         {user}
         <wbr />
@@ -67,8 +67,6 @@ const HISTORY_COLUMNS = [
 
 export default function AssignAdvisorPage() {
   const { studentId } = useParams();
-  const location = useLocation();
-  const [openedDirectly] = useState(location.key === 'default');
 
   const [page, setPage] = useState({ status: 'loading', student: null, advisors: [], error: null });
   const [reloadKey, setReloadKey] = useState(0);
@@ -212,17 +210,17 @@ export default function AssignAdvisorPage() {
   return (
     <Shell
       path={['COORDINATOR', 'PEOPLE', 'ASSIGN_ADVISOR']}
-      backTo={openedDirectly ? `/coordinator/people/${studentId}` : undefined}
+      backTo={`/coordinator/people/${studentId}`}
       help="Pick the new advisor from the list. Nothing else about the student changes."
     >
       <PageHead title={isReady ? `Assign advisor · ${student.fullName}` : 'Assign advisor'} subtitle={subtitle} />
 
       {page.status === 'loading' && (
-        <Window title="ASSIGN_ADVISOR.EXE" icon="user">
+        <Window title="Assign an advisor" icon="user">
           <div className="col assign-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading the student and the advisors
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         </Window>
@@ -231,7 +229,7 @@ export default function AssignAdvisorPage() {
       {page.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">{page.error.title}</b>
             <span>{page.error.text}</span>
             {page.error.canRetry && (
@@ -249,7 +247,7 @@ export default function AssignAdvisorPage() {
       {page.status === 'ready' && !isAdvising && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Only advising students have an advisor</b>
             <span>{student.fullName} is a normal student, so no advisor can be assigned.</span>
           </div>
@@ -261,7 +259,7 @@ export default function AssignAdvisorPage() {
           {currentGone && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">The current advisor can't advise any more</b>
                 <span>
                   {current.fullName} {currentRecord.isActive ? 'is no longer in the advising system' : 'has a deactivated account'}.
@@ -273,7 +271,7 @@ export default function AssignAdvisorPage() {
 
           <div className="assign-layout">
             <Window
-              title="ADVISORS.DB"
+              title="Advisors"
               icon="list"
               bodyClassName="win-b col assign-list"
               footer={
@@ -320,12 +318,12 @@ export default function AssignAdvisorPage() {
               />
             </Window>
 
-            <Window title="ASSIGN_ADVISOR.EXE" icon="user" bodyClassName="win-b col assign-form">
+            <Window title="Assign an advisor" icon="user" bodyClassName="win-b col assign-form">
               <dl className="dl">
                 <dt>Student</dt>
                 <dd>
                   {student.fullName}
-                  <span className="sub mut" style={{ display: 'block' }}>
+                  <span className="sub mut u-d-block">
                     {[student.studentId, 'Advising student'].filter(Boolean).join(' · ')}
                   </span>
                 </dd>
@@ -334,7 +332,7 @@ export default function AssignAdvisorPage() {
                   {current ? (
                     <>
                       {current.fullName}
-                      <span className="sub mut assign-break" style={{ display: 'block' }}>
+                      <span className="sub mut assign-break u-d-block">
                         {current.gucEmail}
                       </span>
                     </>
@@ -344,13 +342,13 @@ export default function AssignAdvisorPage() {
                 </dd>
               </dl>
 
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <span className="lbl">New advisor</span>
                 <div className="assign-result" aria-live="polite">
                   {selected ? (
                     <div className="alert ok">
                       <i className="ic ic-check lg" aria-hidden="true" />
-                      <div className="col" style={{ gap: 6, minWidth: 0 }}>
+                      <div className="col u-gap-6 u-minw-0">
                         <span className="assign-name">{selected.fullName}</span>
                         <span className="mut assign-break">{selected.gucEmail}</span>
                       </div>
@@ -367,7 +365,7 @@ export default function AssignAdvisorPage() {
               {current && (
                 <div className="alert info" role="note">
                   <i className="ic ic-file lg" aria-hidden="true" />
-                  <div className="col" style={{ gap: 6 }}>
+                  <div className="col u-gap-6">
                     <b className="px">What stays the same</b>
                     <span>The student's schedule, requests, plans and advisor history are kept.</span>
                   </div>
@@ -377,7 +375,7 @@ export default function AssignAdvisorPage() {
               {saveError && !confirming && (
                 <div className="alert" role="alert">
                   <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col" style={{ gap: 6 }}>
+                  <div className="col u-gap-6">
                     <b className="px">Could not assign the advisor</b>
                     <span>{saveError}</span>
                     <span>Nothing was changed.</span>
@@ -411,7 +409,7 @@ export default function AssignAdvisorPage() {
 
           {history.length > 0 && (
             <Window
-              title="ADVISOR_HISTORY.DB"
+              title="Advisor history"
               icon="clock"
               footer={
                 <>
@@ -441,21 +439,21 @@ export default function AssignAdvisorPage() {
             <dt>From</dt>
             <dd>
               {current.fullName}
-              <span className="sub mut assign-break" style={{ display: 'block' }}>
+              <span className="sub mut assign-break u-d-block">
                 {current.gucEmail}
               </span>
             </dd>
             <dt>To</dt>
             <dd>
               {selected.fullName}
-              <span className="sub mut assign-break" style={{ display: 'block' }}>
+              <span className="sub mut assign-break u-d-block">
                 {selected.gucEmail}
               </span>
             </dd>
           </dl>
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>
                 {selected.fullName} becomes {student.fullName}'s advisor. {current.fullName} stays in the advisor history. The
@@ -466,7 +464,7 @@ export default function AssignAdvisorPage() {
           {saveError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not change the advisor</b>
                 <span>{saveError}</span>
                 <span>Nothing was changed.</span>

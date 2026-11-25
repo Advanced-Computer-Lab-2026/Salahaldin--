@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import BuilderHours from './BuilderHours.jsx';
 import BuilderMandatory from './BuilderMandatory.jsx';
 import BuilderEligible from './BuilderEligible.jsx';
@@ -40,11 +40,11 @@ const VIEWERS = {
   },
   coordinator: {
     path: ['COORDINATOR', 'PEOPLE', 'SCHEDULE_BUILDER'],
-    backTo: (id) => `/coordinator/people/${id}/advising`,
+    backTo: (id) => `/coordinator/people/${id}`,
     slotRequest: (id) => `/coordinator/inbox/slot-changes/${encodeURIComponent(id)}`,
     slotList: '/coordinator/inbox/slot-changes',
     extraRequest: (id) => `/coordinator/inbox/extra-hours/${encodeURIComponent(id)}`,
-    history: (id) => `/coordinator/people/${id}/activity`
+    history: (id) => `/coordinator/people/${id}/records#schedule-history`
   }
 };
 
@@ -57,9 +57,9 @@ const firstName = (student) => student?.fullName?.replace(/^Dr\.?\s+/i, '').spli
 function Loading({ text }) {
   return (
     <div className="col sb-state" role="status">
-      <p className="px" style={{ margin: 0, fontSize: 13 }}>
+      <p className="px u-m-0 u-fs-13">
         {text}
-        <span className="cur" style={{ marginLeft: 8 }} />
+        <span className="cur u-ml-8" />
       </p>
     </div>
   );
@@ -69,7 +69,7 @@ function Failure({ title, message, onRetry, extra }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {extra && <span>{extra}</span>}
@@ -100,7 +100,7 @@ function PreferencesWindow({ prefs, student, termLabel, onRetry }) {
         </div>
       )}
       {prefs.status === 'ready' && form && (
-        <div className="col" style={{ gap: 12 }}>
+        <div className="col u-gap-12">
           <dl className="sb-pref">
             <dt>Preferred days</dt>
             <dd>{listText(form.preferredDays)}</dd>
@@ -412,7 +412,6 @@ export default function ScheduleBuilderPage() {
           ) : null
         }
       />
-      {isAdvising && <StudentRecordTabs studentId={studentId} current="builder" isAdvising />}
 
       {profile.status === 'error' && (
         <Failure title="Could not load this student" message={profile.error} onRetry={() => setProfileKey((key) => key + 1)} />
@@ -421,7 +420,7 @@ export default function ScheduleBuilderPage() {
       {profile.status === 'ready' && !isAdvising && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Not an advising student</b>
             <span>{student.fullName} is a normal student. Their schedule comes from a schedule template, not the builder.</span>
           </div>
@@ -466,7 +465,7 @@ export default function ScheduleBuilderPage() {
           {editable && (reopenNote || data.status === 'Reopened') && (
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Reopened{data.version != null ? ` · version ${data.version}` : ''}</b>
                 <span>
                   {name} can't see the schedule until you mark it ready for review again. The courses, slots and seats were kept.
@@ -479,7 +478,7 @@ export default function ScheduleBuilderPage() {
           {locked && data.status === 'Pending Approval' && (
             <div className="alert warn" role="status">
               <i className="ic ic-lock lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">{data.status === 'Pending Approval' ? 'Waiting for the coordinator' : "This schedule can't be edited now"}</b>
                 <span>
                   {data.status === 'Pending Approval'
@@ -508,7 +507,7 @@ export default function ScheduleBuilderPage() {
           <div className="sb-main">
             <div className="col sb-col">
               {draft.status === 'loading' && (
-                <Window title="DRAFT.DB" icon="cal">
+                <Window title="Draft schedule" icon="cal">
                   <Loading text="Loading the draft" />
                 </Window>
               )}
@@ -518,18 +517,18 @@ export default function ScheduleBuilderPage() {
               )}
 
               {draft.status === 'none' && (
-                <Window title="DRAFT.DB" icon="cal">
+                <Window title="Draft schedule" icon="cal">
                   <div className="col sb-empty">
                     <b className="px">No draft{termLabel ? ` for ${termLabel}` : ''} yet</b>
                     <span>
                       Open a draft to start choosing {name}'s courses. {name} can't see it until it is marked Ready for Student Review.
                     </span>
                     <div className="row sb-create">
-                      <button type="button" className="btn pri" onClick={create} disabled={!canEdit || Boolean(busy) || profile.status !== 'ready'}>
+                      <button type="button" className="btn pri" onClick={create} aria-describedby="schedulebuilder-why-0" disabled={!canEdit || Boolean(busy) || profile.status !== 'ready'}>
                         <i className="ic ic-plus" aria-hidden="true" />
                         {busy === 'create' ? 'Opening…' : 'Create draft'}
                       </button>
-                      {blockedHelp && <span className="help">{blockedHelp}</span>}
+                      {blockedHelp && <ReasonBox id="schedulebuilder-why-0">{blockedHelp}</ReasonBox>}
                     </div>
                   </div>
                 </Window>
@@ -582,7 +581,7 @@ export default function ScheduleBuilderPage() {
               )}
 
               {processed && (
-                <Window title="SCHEDULE.PROCESSED" icon="check">
+                <Window title="Processed schedule" icon="check">
                   <ProcessedPanel draft={data} student={student} name={name} entry={processedBy} processedAt={processedAt} coursesLine={coursesLine} />
                 </Window>
               )}
@@ -593,8 +592,8 @@ export default function ScheduleBuilderPage() {
                     <Fold
                       title="Courses"
                       summary={coursesLine}
-                      open={folds.crs ?? false}
-                      onToggle={() => setFolds((f) => ({ ...f, crs: !(f.crs ?? false) }))}
+                      id="builder.courses"
+                      defaultOpen={false}
                     >
                       <BuilderCourses
                         bare
@@ -700,7 +699,7 @@ export default function ScheduleBuilderPage() {
           </dl>
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>
                 {removing.code} leaves {name}'s draft and any lecture, tutorial or lab seats it holds are given back. You can add it again later if it
@@ -711,14 +710,14 @@ export default function ScheduleBuilderPage() {
           {removeError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not remove the course</b>
                 <span>{removeError}</span>
                 <span>Nothing was changed.</span>
               </div>
             </div>
           )}
-          <div className="row" style={{ gap: 12 }}>
+          <div className="row u-gap-12">
             <button type="button" className="btn" onClick={() => setRemoving(null)} disabled={busy === 'remove'} data-autofocus>
               Cancel
             </button>
@@ -751,7 +750,7 @@ export default function ScheduleBuilderPage() {
           </dl>
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>
                 {name} is notified and can see the schedule read-only, and can ask for slot changes before it is processed. You can't change courses
@@ -762,14 +761,14 @@ export default function ScheduleBuilderPage() {
           {readyError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not mark it ready</b>
                 <span>{readyError}</span>
                 <span>Nothing was changed. The issues were checked again.</span>
               </div>
             </div>
           )}
-          <div className="row" style={{ gap: 12 }}>
+          <div className="row u-gap-12">
             <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy === 'ready'} data-autofocus>
               Cancel
             </button>
