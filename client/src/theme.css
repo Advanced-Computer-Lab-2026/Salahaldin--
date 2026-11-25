@@ -749,7 +749,10 @@ a.tr:hover .nm,button.tr:hover .nm{text-decoration:underline;text-underline-offs
 .field.set input{background:var(--tut)}
 .rec-tabs{margin:0}
 .rec-sect{display:flex;flex-direction:column;gap:20px;margin-top:8px;min-width:0}
-.rec-shd{flex-wrap:wrap;margin-bottom:0}
+.rec-shd{flex-wrap:wrap}
+.rec-shd .ph-chip{flex:none}
+.rec-sect.shut{gap:0}
+.rec-sect.shut>:not(.rec-shd){display:none}
 .rec-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .rec-box{display:flex;justify-content:flex-end}
 .rec-box .nextbox{max-width:440px}

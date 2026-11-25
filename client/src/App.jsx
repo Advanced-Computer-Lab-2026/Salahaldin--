@@ -64,7 +64,6 @@ import PendingWorkPage from './pages/coordinator/PendingWorkPage.jsx';
 import AdvisorPlansPage from './pages/advisor/AdvisorPlansPage.jsx';
 import GraduationPlanReviewPage from './pages/plans/GraduationPlanReviewPage.jsx';
 import GraduationPage from './pages/advising/GraduationPage.jsx';
-import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
 
 function CompareRedirect() {
@@ -748,17 +747,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {COMING_SOON_PATHS.map((path) => (
-        <Route
-          key={path}
-          path={path}
-          element={
-            <RequireRole roles={[path.startsWith('/coordinator') ? 'coordinator' : path.startsWith('/advisor') ? 'advisor' : 'administrator']}>
-              <ComingSoonPage path={path} />
-            </RequireRole>
-          }
-        />
-      ))}
       <Route
         path="/advisor/schedule-builder"
         element={

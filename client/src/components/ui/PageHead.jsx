@@ -29,22 +29,31 @@ function useCompact() {
   return compact;
 }
 
-function SectionHead({ title, actions, chip, box }) {
+function SectionHead({ title, actions, chip, box, section }) {
+  const { open, toggle, summary, bodyId } = section;
   return (
     <>
-      <div className="shd rec-shd">
-        <h2>{title}</h2>
+      <div className={`fhr rec-shd ${open ? 'open' : 'shut'}`}>
+        <button type="button" className="fh" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+          <span className="fbx" aria-hidden="true">
+            {open ? '−' : '+'}
+          </span>
+          <span className="ftx">
+            <h2>{title}</h2>
+            {summary && <span className="fsum">{summary}</span>}
+          </span>
+        </button>
         {chip && <span className="ph-chip">{chip}</span>}
-        {actions && <div className="rec-acts">{actions}</div>}
+        {open && actions && <div className="rec-acts">{actions}</div>}
       </div>
-      {box && <div className="rec-box">{box}</div>}
+      {open && box && <div className="rec-box">{box}</div>}
     </>
   );
 }
 
 export default function PageHead(props) {
   const section = useRecordSection();
-  if (section) return <SectionHead {...props} title={section.title} />;
+  if (section) return <SectionHead {...props} title={section.title} section={section} />;
   return <FullHead {...props} />;
 }
 

@@ -170,4 +170,9 @@
     padding: 6px 4px;
     font-size: 16px;
   }
+
+  .wk.wkt > span.off {
+    justify-content: flex-start;
+    padding-left: 10px;
+  }
 }

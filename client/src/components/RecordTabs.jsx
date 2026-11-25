@@ -3,7 +3,8 @@ import { useAuth } from '../state/AuthContext.jsx';
 import { getRoleKey } from '../config/navigation.js';
 import { useStudentVisit } from '../state/RecentStudents.jsx';
 import { RecordSectionContext, useRecordSection } from '../state/recordSection.js';
-import { FoldAll } from './paper/Fold.jsx';
+import { FoldAll, useFold } from './paper/Fold.jsx';
+import { useId } from 'react';
 
 const BASES = {
   advisor: '/advisor/students',
@@ -57,10 +58,12 @@ export function RecordRedirect({ base, to = '', hash = '' }) {
   return <Navigate replace to={`${base}/${studentId}${to}${location.search}${location.hash || hash}`} />;
 }
 
-export function RecordSection({ title, id, children }) {
+export function RecordSection({ title, id, summary, defaultOpen = true, children }) {
+  const [open, toggle] = useFold(`record.${id}`, defaultOpen);
+  const bodyId = useId();
   return (
-    <RecordSectionContext.Provider value={{ title }}>
-      <section className="rec-sect" id={id} aria-label={title}>
+    <RecordSectionContext.Provider value={{ title, summary, open, toggle, bodyId }}>
+      <section className={`rec-sect ${open ? 'open' : 'shut'}`} id={id} aria-label={title}>
         {children}
       </section>
     </RecordSectionContext.Provider>
