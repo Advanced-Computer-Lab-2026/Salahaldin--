@@ -1,19 +1,41 @@
+.sbl-table {
+  border-width: 0;
+}
+
 .sbl-table .tr {
-  padding-top: 14px;
-  padding-bottom: 14px;
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
 }
 
-.sbl-table .tr > :last-child {
+.sbl-who,
+.sbl-upd {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.sbl-open {
-  font: 400 10px/1.5 var(--px);
-  text-transform: uppercase;
-  color: var(--blue);
+.sbl-upd {
+  font-size: 19px;
+  line-height: 1.1;
 }
 
-.tbl.sbl-table .tr .chip {
-  white-space: nowrap;
+.sbl-h {
+  font-weight: 400;
+}
+
+.sbl-ok {
+  color: var(--green);
+}
+
+.sbl-bad {
+  color: var(--tomato);
+}
+
+.sbl-fail {
+  gap: 8px;
+}
+
+.sbl-none {
+  margin: 14px;
 }

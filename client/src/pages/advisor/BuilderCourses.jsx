@@ -117,18 +117,18 @@ export default function BuilderCourses({
             ))}
             <span className="sbc-act">
               <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setSlotsFor(course)} disabled={Boolean(busy)}>
-                {canChange ? 'Slots…' : 'View slots…'}
+                {canChange ? 'Change slots…' : 'View slots…'}
               </button>
               {canChange && !course.mandatory && (
                 <button
                   type="button"
-                  className="btn sm"
+                  className="btn sm out-dan"
+                  aria-haspopup="dialog"
                   onClick={() => onRemove(course)}
                   disabled={Boolean(busy)}
-                  aria-label={`Remove ${course.code} from the draft`}
+                  aria-label={`Remove ${course.code} from the draft…`}
                 >
-                  <i className="ic ic-x" aria-hidden="true" />
-                  Remove
+                  Remove…
                 </button>
               )}
             </span>

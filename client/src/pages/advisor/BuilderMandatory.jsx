@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import Window from '../../components/ui/Window.jsx';
+import BuilderBlock from './BuilderBlock.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
@@ -9,6 +9,8 @@ import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
 import { keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 
 const sameSet = (a, b) => a.size === b.size && [...a].every((id) => b.has(id));
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 export default function BuilderMandatory({ studentId, draft, termLabel, canChange, name, refreshKey, onChanged, onStatus }) {
   const [view, setView] = useState({ status: 'loading', candidates: [], offered: new Set(), error: '' });
@@ -109,7 +111,7 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
       width: 'minmax(0, 1fr)',
       render: (course) => (
         <>
-          <b className="u-fw-400">{course.code}</b>
+          <span className="nm">{course.code}</span>
           <span className="sub">{course.name}</span>
         </>
       )
@@ -143,7 +145,19 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
   ];
 
   return (
-    <Window title="1 · MANDATORY_COURSES" icon="warn" bodyClassName="win-b col sb-section">
+    <BuilderBlock
+      id="builder.mandatory"
+      title="Mandatory: failed and unattended courses"
+      summary={
+        !ready
+          ? view.status === 'error'
+            ? 'Not loaded'
+            : 'Loading…'
+          : view.candidates.length === 0
+            ? 'None'
+            : `${plural(view.candidates.length, 'course', 'courses')} · ${inDraft.size} in the draft`
+      }
+    >
       <div className="alert info">
         <i className="ic ic-book lg" aria-hidden="true" />
         <span>
@@ -153,16 +167,16 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
       </div>
 
       {view.status === 'loading' && (
-        <p className="px u-m-0 u-fs-13" role="status">
+        <p className="px sb-wait" role="status">
           Loading the mandatory courses
-          <span className="cur u-ml-8" />
+          <span className="cur" />
         </p>
       )}
 
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
+          <div className="col sb-g8">
             <b className="px">Could not load the mandatory courses</b>
             <span>{view.error}</span>
             <div>
@@ -201,7 +215,7 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
           {error && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">Could not save the mandatory courses</b>
                 <span>{error}</span>
                 <span>Nothing was changed.</span>
@@ -216,7 +230,7 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
                   ? `Ticked: ${picked.size} of ${offeredCandidates.length} offered this term · ${pickedHours} credit hours. Not saved yet.`
                   : `Saved: ${inDraft.size} of ${offeredCandidates.length} offered this term ${inDraft.size === 1 ? 'is' : 'are'} in the draft.`}
               </span>
-              <button type="button" className="btn pri" onClick={save} disabled={!canChange || busy || !dirty}>
+              <button type="button" className="btn" onClick={save} disabled={!canChange || busy || !dirty}>
                 <i className="ic ic-check" aria-hidden="true" />
                 {busy ? 'Saving…' : dirty ? 'Save mandatory courses' : 'Saved'}
               </button>
@@ -224,6 +238,6 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
           )}
         </>
       )}
-    </Window>
+    </BuilderBlock>
   );
 }

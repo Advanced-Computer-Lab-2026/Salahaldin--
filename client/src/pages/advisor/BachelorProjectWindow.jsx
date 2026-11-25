@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import Window from '../../components/ui/Window.jsx';
+import BuilderBlock from './BuilderBlock.jsx';
 import Modal from '../../components/ui/Modal.jsx';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { coursesApi } from '../../services/coursesApi.js';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
@@ -92,6 +93,17 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
       ? `${draft.status}: nothing can be changed. Reopen the schedule to change the bachelor project.`
       : '';
   const sameSeason = project.included && project.season === season;
+  const addWhy = !canChange
+    ? busy
+      ? ''
+      : blockedReason
+    : !eligible && !project.included
+      ? `${name} isn't eligible for the bachelor project.`
+      : sameSeason
+        ? `It is saved for ${season}. Pick the other season to move it.`
+        : problems.length > 0
+          ? 'Fix the course limits above first.'
+          : '';
 
   const save = async (body, message, onError = setError) => {
     if (!canChange) return false;
@@ -121,18 +133,29 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
     if (done) setConfirming(false);
   };
 
+  const bpSummary = project.included
+    ? `In the draft · ${project.season}`
+    : info.status === 'loading'
+      ? 'Checking eligibility'
+      : eligible
+        ? `Eligible · choose ${SEASONS.join(' or ')}`
+        : info.status === 'ready'
+          ? 'Not eligible'
+          : 'Not loaded';
+
   return (
-    <Window title="Bachelor project" icon="grad" bodyClassName="win-b col bp-body">
+    <BuilderBlock id="builder.bachelor" title="Bachelor project" summary={bpSummary}>
+      <div className="col bp-body">
       {info.status === 'loading' && (
-        <p className="px u-m-0 u-fs-13" role="status">
+        <p className="px sb-wait" role="status">
           Checking eligibility
-          <span className="cur u-ml-8" />
+          <span className="cur" />
         </p>
       )}
       {info.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
+          <div className="col sb-g8">
             <b className="px">Could not check bachelor-project eligibility</b>
             <span>{info.error}</span>
             <div>
@@ -156,7 +179,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           {info.eligibility?.summary && <span className="help">{info.eligibility.summary}</span>}
 
           {!eligible && !project.included && (
-            <p className="mut u-m-0">
+            <p className="mut sb-m0">
               {name} can't take the bachelor project yet: every course of semesters 1–6 (one or two failed ones are allowed) and every
               English course including RPW must be complete.
             </p>
@@ -183,8 +206,8 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               </fieldset>
 
               {inThisTerm ? (
-                <div className="col u-gap-8">
-                  <div className="row wrap u-gap-8" aria-label="Courses with the bachelor project">
+                <div className="col sb-g8">
+                  <div className="row wrap sb-g8" aria-label="Courses with the bachelor project">
                     <Count label="Courses" value={draft.courses.length} max={LIMITS.all} />
                     <Count label="Core" value={groups.core.length} max={LIMITS.core} />
                     <Count label="Humanities" value={groups.huma.length} max={LIMITS.huma} />
@@ -193,7 +216,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                   {problems.length > 0 ? (
                     <div className="alert warn" role="status">
                       <i className="ic ic-warn lg" aria-hidden="true" />
-                      <div className="col u-gap-6">
+                      <div className="col sb-g6">
                         <b className="px">
                           {project.included ? 'The draft breaks the bachelor-project limit' : 'The project can’t be added yet'}
                         </b>
@@ -215,7 +238,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                   )}
                 </div>
               ) : (
-                <p className="help u-m-0">
+                <p className="help sb-m0">
                   This draft is for {termSeason || 'another term'}, so the four-course limit applies in the {season} term, not here.
                 </p>
               )}
@@ -223,7 +246,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               {error && (
                 <div className="alert" role="alert">
                   <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col u-gap-6">
+                  <div className="col sb-g6">
                     <b className="px">Nothing was changed</b>
                     <span>{error}</span>
                   </div>
@@ -231,7 +254,6 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               )}
 
               <div className="row wrap bp-actions">
-                {blockedReason && <span className="help bp-grow">{blockedReason}</span>}
                 {project.included && (
                   <button
                     type="button"
@@ -252,6 +274,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                   className="btn pri"
                   onClick={add}
                   disabled={!canChange || (!eligible && !project.included) || sameSeason || problems.length > 0}
+                  aria-describedby={addWhy ? 'bp-add-why' : undefined}
                 >
                   <i className="ic ic-grad" aria-hidden="true" />
                   {busy === 'add'
@@ -262,6 +285,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                         ? `Saved for ${season}`
                         : `Move to ${season}`}
                 </button>
+                {addWhy && <ReasonBox id="bp-add-why">{addWhy}</ReasonBox>}
               </div>
             </>
           )}
@@ -278,7 +302,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           </dl>
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
+            <div className="col sb-g6">
               <b className="px">What happens</b>
               <span>
                 The bachelor project leaves {name}'s draft. The courses in the draft stay as they are. You can add the project again later
@@ -289,14 +313,14 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           {removeError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">Could not take the project off</b>
                 <span>{removeError}</span>
                 <span>Nothing was changed.</span>
               </div>
             </div>
           )}
-          <div className="row u-gap-12">
+          <div className="row sb-g12">
             <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy === 'remove'} data-autofocus>
               Cancel
             </button>
@@ -308,6 +332,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           </div>
         </Modal>
       )}
-    </Window>
+      </div>
+    </BuilderBlock>
   );
 }

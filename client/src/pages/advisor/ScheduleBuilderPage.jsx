@@ -15,6 +15,7 @@ import BuilderCourses, { missingSlots, useOfferingTypes } from './BuilderCourses
 import { BeforeProcessing, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
 import Fold from '../../components/paper/Fold.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
+import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
@@ -25,7 +26,9 @@ import { EDITABLE, PROCESSABLE, keepTerm, normalizeDraft } from '../../utils/dra
 import { termName } from '../../utils/academicTerms.js';
 import { formatDate, formatDateTime, formatTime } from '../../utils/formatDate.js';
 import { dayMonth } from '../../utils/swap.js';
-import { daysOffText, groupText, listText, rangeText, toForm } from '../../utils/preferences.js';
+import { daysOffText, groupText, listText, overlaps, rangeText, toForm } from '../../utils/preferences.js';
+import { PERIODS } from '../../utils/offerings.js';
+import WeekPlanner, { ChoicesSummary } from '../../components/paper/WeekPlanner.jsx';
 import { statusChipClass } from '../../utils/statusChips.js';
 import './ScheduleBuilderPage.css';
 
@@ -57,9 +60,9 @@ const firstName = (student) => student?.fullName?.replace(/^Dr\.?\s+/i, '').spli
 function Loading({ text }) {
   return (
     <div className="col sb-state" role="status">
-      <p className="px u-m-0 u-fs-13">
+      <p className="px sb-wait">
         {text}
-        <span className="cur u-ml-8" />
+        <span className="cur" />
       </p>
     </div>
   );
@@ -69,7 +72,7 @@ function Failure({ title, message, onRetry, extra }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
+      <div className="col sb-g8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {extra && <span>{extra}</span>}
@@ -86,44 +89,66 @@ function Failure({ title, message, onRetry, extra }) {
   );
 }
 
+function plannerOf(form) {
+  const days = {};
+  form.preferredDays.forEach((day) => (days[day] = 'Prefer'));
+  form.avoidedDays.forEach((day) => (days[day] = 'Avoid'));
+  const periods = {};
+  PERIODS.forEach((period) => {
+    const range = { start: period.startTime, end: period.endTime };
+    if (form.avoidedTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Avoid';
+    else if (form.preferredTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Prefer';
+  });
+  return { days, periods };
+}
+
 function PreferencesWindow({ prefs, student, termLabel, onRetry }) {
   const form = prefs.data ? toForm(prefs.data) : null;
+  const name = firstName(student);
+  const summary =
+    prefs.status === 'ready'
+      ? prefs.data.updatedAt
+        ? `Last updated ${formatDateTime(prefs.data.updatedAt)}`
+        : 'Submitted'
+      : prefs.status === 'none'
+        ? 'None submitted'
+        : prefs.status === 'loading'
+          ? 'Loading…'
+          : 'Not loaded';
+  const planner = form ? plannerOf(form) : null;
   return (
-    <Window id="preferences" title={`${firstName(student)}'s preferences`} icon="list">
-      {prefs.status === 'loading' && <Loading text="Loading the preferences" />}
-      {prefs.status === 'error' && <Failure title="Could not load the preferences" message={prefs.error} onRetry={onRetry} />}
-      {prefs.status === 'none' && (
-        <div className="empty">
-          <b className="px">No preferences</b>
-          <br />
-          {firstName(student)} has not submitted preferences{termLabel ? ` for ${termLabel}` : ''}. The draft can still be built.
-        </div>
-      )}
-      {prefs.status === 'ready' && form && (
-        <div className="col u-gap-12">
-          <dl className="sb-pref">
-            <dt>Preferred days</dt>
-            <dd>{listText(form.preferredDays)}</dd>
-            <dt>Avoided days</dt>
-            <dd>{listText(form.avoidedDays)}</dd>
-            <dt>Preferred times</dt>
-            <dd>{listText(form.preferredTimeRanges, rangeText)}</dd>
-            <dt>Avoided times</dt>
-            <dd>{listText(form.avoidedTimeRanges, rangeText)}</dd>
-            <dt>Groups</dt>
-            <dd>{listText(form.preferredGroups, groupText)}</dd>
-            <dt>Days off</dt>
-            <dd>{daysOffText(form.desiredDaysOff)}</dd>
-            <dt>Note</dt>
-            <dd>{form.note.trim() || <span className="mut">No note</span>}</dd>
-          </dl>
-          <span className="help">
-            {prefs.data.updatedAt ? `Submitted ${formatDate(prefs.data.updatedAt)}. ` : ''}Number 1 matters most. Preferences are not
-            guaranteed and never override academic rules.
-          </span>
-        </div>
-      )}
-    </Window>
+    <section id="preferences" className="win sbp-win sb-prefs" aria-label={`${name}'s preferences`}>
+      <div className="sect">
+        <Fold id="builder.preferences" title={`${name}'s preferences`} summary={summary}>
+          <div className="col sb-section sb-blk">
+            {prefs.status === 'loading' && <Loading text="Loading the preferences" />}
+            {prefs.status === 'error' && <Failure title="Could not load the preferences" message={prefs.error} onRetry={onRetry} />}
+            {prefs.status === 'none' && (
+              <p className="sb-m0">
+                {name} has not submitted preferences{termLabel ? ` for ${termLabel}` : ''}. The draft can still be built.
+              </p>
+            )}
+            {prefs.status === 'ready' && form && (
+              <>
+                <WeekPlanner small term={termLabel} days={planner.days} periods={planner.periods} label={`The week as ${name} asked for it`} />
+                <ChoicesSummary
+                  small
+                  label={`${name}'s choices`}
+                  rows={[
+                    ['Preferred times', listText(form.preferredTimeRanges, rangeText)],
+                    ['Avoided times', listText(form.avoidedTimeRanges, rangeText)],
+                    ['Groups', listText(form.preferredGroups, groupText)],
+                    ['Days off', daysOffText(form.desiredDaysOff)],
+                    ['Note', form.note.trim() || 'No note']
+                  ]}
+                />
+                <span className="help">Number 1 matters most. Preferences are not guaranteed and never override academic rules.</span>
+              </>
+            )}
+          </div>
+        </Fold>
+      </div>
+    </section>
   );
 }
 
@@ -338,8 +363,18 @@ export default function ScheduleBuilderPage() {
       : !validation
         ? 'Changes are kept as you make them. The schedule can be marked ready once the check below finishes with nothing blocking.'
         : blockingCount > 0
-          ? `Fix the ${plural(blockingCount, 'blocking issue', 'blocking issues')} in Validation issues before marking the schedule ready. Save draft keeps it as an incomplete Draft.`
+          ? `Fix the ${plural(blockingCount, 'problem', 'problems')} listed under Problems before marking the schedule ready. Save draft keeps it as an incomplete Draft.`
           : `Nothing blocks review. Marking it ready lets ${name} see it read-only; Save draft keeps it hidden as a Draft.`);
+
+  const markWhy = busy
+    ? 'wait for the change to finish.'
+    : !validation
+      ? 'wait for the check to finish, then mark the draft ready.'
+      : missing > 0
+        ? `give every course its lecture, tutorial and lab (${plural(missing, 'slot', 'slots')} missing), then mark the draft ready.`
+        : blockingCount > 0
+          ? `fix the ${plural(blockingCount, 'problem', 'problems')}, then mark the draft ready for ${name}'s review.`
+          : `finish the changes, then mark the draft ready for ${name}'s review.`;
 
   const statusText = hasDraft ? data.status : draft.status === 'none' ? 'Not Started' : '–';
 
@@ -358,7 +393,21 @@ export default function ScheduleBuilderPage() {
             : "Build an advising student's draft schedule."
         }
         actions={
-          processable && !notMine ? (
+          editable && canEdit ? (
+            <button
+              type="button"
+              className="btn pri"
+              aria-haspopup="dialog"
+              aria-describedby={canMark ? undefined : 'mark-why'}
+              onClick={() => {
+                setReadyError('');
+                setConfirming(true);
+              }}
+              disabled={!canMark}
+            >
+              Mark ready for review…
+            </button>
+          ) : processable && !notMine ? (
             <>
               {inReview && (
                 <Link className="btn" to={`${viewer.slotList}${student?.studentId ? `?search=${encodeURIComponent(student.studentId)}` : ''}`}>
@@ -370,6 +419,7 @@ export default function ScheduleBuilderPage() {
                 className="btn pri"
                 aria-haspopup="dialog"
                 onClick={() => setProcessing(true)}
+                aria-describedby={blockReason ? 'process-why' : undefined}
                 disabled={Boolean(blockReason) || blockers.status !== 'ready'}
               >
                 Process schedule…
@@ -397,17 +447,19 @@ export default function ScheduleBuilderPage() {
             <NextBox turn={false}>Done. The schedule is final.</NextBox>
           ) : processable ? (
             blockReason ? (
-              <NextBox>{blockReason}</NextBox>
+              <ReasonBox id="process-why">
+                <b>Your turn:</b> {blockReason}
+              </ReasonBox>
             ) : (
               <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
             )
           ) : editable && canEdit ? (
-            missing > 0 ? (
-              <NextBox>
-                give every course its lecture, tutorial and lab. Mark ready needs {plural(missing, 'missing slot', 'missing slots')}.
-              </NextBox>
+            canMark ? (
+              <NextBox>finish the changes and mark it ready for {name}'s review.</NextBox>
             ) : (
-              <NextBox>finish the changes and mark it ready for review.</NextBox>
+              <ReasonBox id="mark-why">
+                <b>Your turn:</b> {markWhy}
+              </ReasonBox>
             )
           ) : null
         }
@@ -420,7 +472,7 @@ export default function ScheduleBuilderPage() {
       {profile.status === 'ready' && !isAdvising && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
+          <div className="col sb-g8">
             <b className="px">Not an advising student</b>
             <span>{student.fullName} is a normal student. Their schedule comes from a schedule template, not the builder.</span>
           </div>
@@ -465,7 +517,7 @@ export default function ScheduleBuilderPage() {
           {editable && (reopenNote || data.status === 'Reopened') && (
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">Reopened{data.version != null ? ` · version ${data.version}` : ''}</b>
                 <span>
                   {name} can't see the schedule until you mark it ready for review again. The courses, slots and seats were kept.
@@ -478,7 +530,7 @@ export default function ScheduleBuilderPage() {
           {locked && data.status === 'Pending Approval' && (
             <div className="alert warn" role="status">
               <i className="ic ic-lock lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">{data.status === 'Pending Approval' ? 'Waiting for the coordinator' : "This schedule can't be edited now"}</b>
                 <span>
                   {data.status === 'Pending Approval'
@@ -655,10 +707,12 @@ export default function ScheduleBuilderPage() {
                 />
               )}
 
-              {editable && <BuilderValidation studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={setValidation} />}
             </div>
 
-            <PreferencesWindow prefs={prefs} student={student} termLabel={termLabel} onRetry={() => setPrefsKey((key) => key + 1)} />
+            <aside className="col sb-side" aria-label="Preferences and problems">
+              <PreferencesWindow prefs={prefs} student={student} termLabel={termLabel} onRetry={() => setPrefsKey((key) => key + 1)} />
+              {editable && <BuilderValidation studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={setValidation} />}
+            </aside>
           </div>
 
           {editable && (
@@ -667,18 +721,6 @@ export default function ScheduleBuilderPage() {
               <button type="button" className="btn" onClick={save} disabled={!editable || !canEdit || Boolean(busy)}>
                 <i className="ic ic-disk" aria-hidden="true" />
                 {busy === 'save' ? 'Saving…' : 'Save draft'}
-              </button>
-              <button
-                type="button"
-                className="btn pri"
-                onClick={() => {
-                  setReadyError('');
-                  setConfirming(true);
-                }}
-                disabled={!canMark}
-              >
-                <i className="ic ic-check" aria-hidden="true" />
-                Mark ready for student review
               </button>
             </div>
           )}
@@ -697,29 +739,27 @@ export default function ScheduleBuilderPage() {
             <dt>Slots</dt>
             <dd>{removing.slots.length > 0 ? removing.slots.join(' · ') : 'None assigned yet'}</dd>
           </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>
-                {removing.code} leaves {name}'s draft and any lecture, tutorial or lab seats it holds are given back. You can add it again later if it
-                is still eligible.
-              </span>
-            </div>
-          </div>
+          <WhatHappens
+            items={[
+              { kind: 'n', text: `${removing.code} leaves ${name}'s draft` },
+              { kind: 'y', text: `Its lecture, tutorial and lab seats are given back, and ${removing.hours ?? 'its'} hours are freed` },
+              { kind: 'd', text: 'You can add it again later if it is still eligible and seats are left' }
+            ]}
+            footnote="You can undo this by adding the course again."
+          />
           {removeError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">Could not remove the course</b>
                 <span>{removeError}</span>
                 <span>Nothing was changed.</span>
               </div>
             </div>
           )}
-          <div className="row u-gap-12">
+          <div className="row sb-g12">
             <button type="button" className="btn" onClick={() => setRemoving(null)} disabled={busy === 'remove'} data-autofocus>
-              Cancel
+              Keep it
             </button>
             <span className="sp" />
             <button type="button" className="btn dan" onClick={remove} disabled={busy === 'remove'}>
@@ -748,29 +788,27 @@ export default function ScheduleBuilderPage() {
                 : 'Checking again'}
             </dd>
           </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>
-                {name} is notified and can see the schedule read-only, and can ask for slot changes before it is processed. You can't change courses
-                or slots while it is Ready for Student Review.
-              </span>
-            </div>
-          </div>
+          <WhatHappens
+            items={[
+              { kind: 'y', text: `${name} is notified and sees the schedule read-only` },
+              { kind: 'y', text: `${name} can ask for slot changes until it is processed` },
+              { kind: 'n', text: "You can't change courses or slots while it is with the student" }
+            ]}
+            footnote="You can't take it back from here. A change goes through a slot-change request."
+          />
           {readyError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">Could not mark it ready</b>
                 <span>{readyError}</span>
                 <span>Nothing was changed. The issues were checked again.</span>
               </div>
             </div>
           )}
-          <div className="row u-gap-12">
+          <div className="row sb-g12">
             <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy === 'ready'} data-autofocus>
-              Cancel
+              Keep it
             </button>
             <span className="sp" />
             <button type="button" className="btn pri" onClick={markReady} disabled={busy === 'ready' || !canMark}>

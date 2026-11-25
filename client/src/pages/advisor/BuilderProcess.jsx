@@ -220,7 +220,7 @@ export function ProcessModal({ studentId, draft, name, onClose, onDone, onReload
       {error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-6">
+          <div className="col sb-g6">
             <b className="px">{error.title}</b>
             <span>{error.text}</span>
             {error.issues?.length > 0 && (
@@ -359,7 +359,7 @@ export function ReopenModal({ studentId, draft, name, onClose, onDone, onAlready
       {error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-6">
+          <div className="col sb-g6">
             <b className="px">{error.title}</b>
             <span>{error.text}</span>
           </div>

@@ -11,10 +11,22 @@
 }
 
 .sb-main {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+
+.sb-side {
   gap: 20px;
   min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .sb-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .sb-col {
@@ -345,5 +357,132 @@
 
   .sbc-tbl .tr.sbc-grid > :first-child {
     grid-column: 1;
+  }
+}
+
+.sb-wait {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sb-wait .cur {
+  margin-left: 8px;
+}
+
+.sb-g6 {
+  gap: 6px;
+}
+
+.sb-g8 {
+  gap: 8px;
+}
+
+.sb-g12 {
+  gap: 12px;
+}
+
+.sb-m0 {
+  margin: 0;
+}
+
+.sb-blk {
+  padding: 4px 0 8px;
+}
+
+.sb-pf {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 3px solid var(--ink);
+  background: var(--paper-2);
+}
+
+.sb-pf-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px 0;
+  font-size: 18px;
+}
+
+.sb-pf-top .mut {
+  font-size: 17px;
+}
+
+.sb-pf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+
+.sb-pf-l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 19px/1 var(--tx);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.sb-pf-l[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sb-pf-l .led {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  background: var(--green);
+}
+
+.sb-pf-l.amb .led {
+  background: var(--amber);
+}
+
+.sb-pf-l.red .led {
+  background: var(--tomato);
+  animation: blink 1.2s steps(2) 3;
+}
+
+.sb-pf-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 3px solid var(--ink);
+  background: var(--paper);
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.sb-pf-msg b {
+  font: 400 9px/1.4 var(--px);
+  text-transform: uppercase;
+}
+
+.sb-pf > .help {
+  padding: 8px 10px;
+  border-top: 2px solid var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-pf-l.red .led {
+    animation: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .sb-pf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

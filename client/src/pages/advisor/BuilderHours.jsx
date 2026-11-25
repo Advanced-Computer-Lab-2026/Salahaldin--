@@ -30,15 +30,15 @@ export default function BuilderHours({ studentId, termId, refreshKey, onLoaded }
   return (
     <Window title="Credit hours" icon="clock">
       {view.status === 'loading' && (
-        <p className="px u-m-0 u-fs-13" role="status">
+        <p className="px sb-wait" role="status">
           Loading the credit hours
-          <span className="cur u-ml-8" />
+          <span className="cur" />
         </p>
       )}
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
+          <div className="col sb-g8">
             <b className="px">Could not load the credit hours</b>
             <span>{view.error}</span>
             <div>

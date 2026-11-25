@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Window from '../../components/ui/Window.jsx';
+import BuilderBlock from './BuilderBlock.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
@@ -55,7 +55,7 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
       width: 'minmax(0, 1fr)',
       render: (course) => (
         <>
-          <b className="u-fw-400">{course.code}</b>
+          <span className="nm">{course.code}</span>
           <span className="sub">{course.name}</span>
         </>
       )
@@ -114,10 +114,10 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
   ];
 
   return (
-    <Window
-      title="2 · ELIGIBLE_COURSES"
-      icon="book"
-      bodyClassName="win-b col sb-section"
+    <BuilderBlock
+      id="builder.eligible"
+      title="Other eligible courses"
+      summary={ready ? (view.courses.length > 0 ? plural(view.courses.length, 'course', 'courses') : 'None') : view.status === 'error' ? 'Not loaded' : 'Loading…'}
       footer={
         <>
           <span aria-live="polite">
@@ -140,7 +140,7 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
       {error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-6">
+          <div className="col sb-g6">
             <b className="px">Could not add the course</b>
             <span>{error}</span>
             <span>Nothing was changed.</span>
@@ -149,16 +149,16 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
       )}
 
       {view.status === 'loading' && (
-        <p className="px u-m-0 u-fs-13" role="status">
+        <p className="px sb-wait" role="status">
           Loading the eligible courses
-          <span className="cur u-ml-8" />
+          <span className="cur" />
         </p>
       )}
 
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
+          <div className="col sb-g8">
             <b className="px">Could not load the eligible courses</b>
             <span>{view.error}</span>
             <div>
@@ -192,6 +192,6 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
           />
         </>
       )}
-    </Window>
+    </BuilderBlock>
   );
 }
