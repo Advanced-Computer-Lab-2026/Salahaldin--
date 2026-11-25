@@ -9,10 +9,9 @@ import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+import { useStudentVisit } from '../../state/RecentStudents.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 
-// One student's details page (req 6-9), opened from the students directory
-// (/coordinator/people/:studentId and /admin/people/:studentId).
 export default function StudentDetailsPage() {
   const { user } = useAuth();
   const { studentId } = useParams();
@@ -23,10 +22,8 @@ export default function StudentDetailsPage() {
 
   const isAdmin = user?.role === 'Administrator';
   const roleSegment = isAdmin ? 'ADMINISTRATOR' : 'COORDINATOR';
-  // The directory restores its filters and focuses this student's row when it opens again.
   const listPath = isAdmin ? '/admin/people' : '/coordinator/people';
 
-  // A new page starts at the top.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [studentId]);
@@ -39,24 +36,20 @@ export default function StudentDetailsPage() {
       .then((data) => setDetail({ status: 'ready', data, error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setDetail({ status: 'error', data: null, error: err.message });
+        setDetail({ status: 'error', data: null, error: err.message, code: err.status });
       });
     return () => controller.abort();
   }, [studentId, reloadKey]);
 
   const student = detail.data;
-  // Only a Coordinator assigns advisors, and only to advising students (req 14).
+  useStudentVisit(isAdmin ? null : studentId, detail.status === 'ready' ? student : null, detail.code);
   const canOpenHistory = user?.role === 'Coordinator' && student?.role === 'AdvisingStudent';
 
   return (
     <Shell
       path={[roleSegment, 'STUDENTS', 'STUDENT_DETAILS']}
       backTo={listPath}
-      tip="Back returns to the student list as you left it."
-      keybar={[
-        { label: 'STUDENT', value: student?.studentId || '–' },
-        { label: 'STATUS', value: student?.workflowStatus || '–' }
-      ]}
+      help="Back returns to the student list as you left it."
     >
       <PageHead
         title={student?.fullName || 'Student details'}
@@ -107,7 +100,6 @@ export default function StudentDetailsPage() {
         </Window>
       )}
 
-      {/* req 10: only the Administrator can activate or deactivate the account. */}
       {isAdmin && detail.status === 'ready' && (
         <AccountStatusPanel
           account={student}

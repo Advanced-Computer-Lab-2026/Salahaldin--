@@ -14,10 +14,8 @@ import { readListView, saveListView } from '../../utils/listView.js';
 import './StudentsDirectoryPage.css';
 
 const PAGE_SIZE = 10;
-// Where the list remembers its filters while a student's details page is open (see utils/listView.js).
 const STUDENTS_VIEW_KEY = 'usms:students-directory-view';
 
-// Columns for the shared DataTable. sortKey is the field the API sorts by (GET /api/users?sortBy=).
 const TABLE_COLUMNS = [
   { key: 'studentId', header: 'ID', width: '104px', sortKey: 'studentId', render: (s) => s.studentId || '—' },
   {
@@ -105,7 +103,6 @@ function SelectField({ id, label, value, onChange, children }) {
 export default function StudentsDirectoryPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  // Coming back from a student's details page: start with the filters, sort and page the list had then.
   const [saved] = useState(() => {
     const view = readListView(STUDENTS_VIEW_KEY);
     return view.lastOpened ? view : {};
@@ -124,13 +121,11 @@ export default function StudentsDirectoryPage() {
   const roleSegment = isAdmin ? 'ADMINISTRATOR' : 'COORDINATOR';
   const basePath = isAdmin ? '/admin/people' : '/coordinator/people';
 
-  // Debounce the search box so we do not query on every keystroke.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(filters.search.trim()), 300);
     return () => clearTimeout(timer);
   }, [filters.search]);
 
-  // Values for the filter dropdowns.
   useEffect(() => {
     const controller = new AbortController();
     studentsApi
@@ -142,7 +137,6 @@ export default function StudentsDirectoryPage() {
     return () => controller.abort();
   }, []);
 
-  // The student list, re-fetched whenever a filter, the sort or the page changes.
   useEffect(() => {
     const controller = new AbortController();
     setList((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -157,7 +151,6 @@ export default function StudentsDirectoryPage() {
         setList({ status: 'error', data: null, error: err.message });
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     debouncedSearch,
     filters.studentType,
@@ -173,13 +166,11 @@ export default function StudentsDirectoryPage() {
     reloadKey
   ]);
 
-  // Back from a student's details page: put focus (and the scroll) on the row that was opened.
   useEffect(() => {
     if (list.status !== 'ready' || !saved.lastOpened) return;
     saveListView(STUDENTS_VIEW_KEY, {});
     const student = list.data?.students?.find((s) => s.id === saved.lastOpened);
     if (student) document.querySelector(`[aria-label="Open details for ${student.fullName}"]`)?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.status]);
 
   const setFilter = useCallback((name, value) => {
@@ -198,7 +189,6 @@ export default function StudentsDirectoryPage() {
     setPage(1);
   };
 
-  // Each student opens on their own details page (StudentDetailsPage).
   const openStudent = (student) => {
     saveListView(STUDENTS_VIEW_KEY, { filters, sort, page, lastOpened: student.id });
     navigate(`${basePath}/${student.id}`);
@@ -228,11 +218,7 @@ export default function StudentsDirectoryPage() {
   return (
     <Shell
       path={[roleSegment, 'STUDENTS']}
-      tip="Search or filter the list, then pick a student to see their details."
-      keybar={[
-        { label: 'STATUS', value: 'Computed from completed workflow actions' },
-        { label: 'RESULTS', value: `${total} students` }
-      ]}
+      help="Search or filter the list, then pick a student to see their details."
     >
       <PageHead
         title="Students"

@@ -11,15 +11,6 @@ import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 
-/*
- * Advisor: request an exit exam for an advising student (req 108). Allowed only when the student has exactly one
- * remaining failed course that cannot be repeated before graduation. The server says which course that is, or
- * why no request is possible, so the form only appears when a request can really be sent. The request names the
- * course and explains why it cannot be placed in the next Winter, Spring or Summer term. A placement check lists those
- * three terms and whether the course is offered in each, so the Advisor sees what the explanation has to answer. Every request already
- * sent for the student is listed with its status and, once decided, the Coordinator's response.
- */
-
 const MIN = 20;
 const MAX = 1000;
 const FIELD_ID = 'exit-justification';
@@ -27,7 +18,6 @@ const FIELD_ID = 'exit-justification';
 const attemptText = (attempt) => `${attempt.season} ${attempt.academicYear}: ${attempt.grade}`;
 const termText = (term) => `${term.season} ${term.year}`;
 
-// The placement check in one sentence, for the alert above the explanation.
 function placementText(code, placement) {
   const offered = placement.terms.filter((term) => term.offered);
   const missing = placement.missingSeasons.length
@@ -93,7 +83,6 @@ export default function ExitExamPage() {
       setReloadKey((key) => key + 1);
     } catch (err) {
       setServerError(err.message);
-      // The student's situation changed (e.g. another request was sent): show the current state.
       if (err.status === 409 || err.status === 400) setReloadKey((key) => key + 1);
       requestAnimationFrame(() => summaryRef.current?.focus());
     } finally {
@@ -105,12 +94,7 @@ export default function ExitExamPage() {
     <Shell
       path={['ADVISOR', 'ADVISING_STUDENTS', 'EXIT_EXAM']}
       backTo={openedDirectly ? `/advisor/students/${studentId}` : undefined}
-      tip="An exit exam is only possible when the student has exactly one remaining failed course."
-      keybar={[
-        { label: 'ROLE', value: 'Advisor' },
-        { label: 'STUDENT', value: studentLine },
-        { label: 'FAILED', value: data ? String(data.failedCourses.length) : '–' }
-      ]}
+      help="An exit exam is only possible when the student has exactly one remaining failed course."
     >
       <PageHead
         title={student ? `Exit exam · ${student.fullName}` : 'Exit exam'}
@@ -291,7 +275,6 @@ export default function ExitExamPage() {
   );
 }
 
-// One of the next Winter, Spring and Summer terms, and whether the course is offered in it.
 function PlacementRow({ term }) {
   return (
     <>

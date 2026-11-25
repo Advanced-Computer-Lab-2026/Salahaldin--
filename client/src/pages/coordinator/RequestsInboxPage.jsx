@@ -7,12 +7,6 @@ import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.j
 import { advisorCell, courseCell, dateCell, reasonCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
 import { removalRequestsApi } from '../../services/requestsApi.js';
 
-/*
- * Coordinator "Requests inbox": advising requests that need a Coordinator decision.
- *   Course removals   req 65 list, 66 search by student ID, course code, advisor name or GUC email,
- *                     67 filter by advisor, status and submission date, 68 open a request from the results
- */
-
 const COLUMNS = [
   { key: 'student', header: 'Student', width: 'minmax(0, 0.9fr)', render: (r) => studentCell(r.student) },
   { key: 'course', header: 'Course', width: 'minmax(0, 1fr)', render: (r) => courseCell(r.course) },
@@ -33,12 +27,7 @@ export default function RequestsInboxPage() {
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX']}
       showBack={false}
-      navCounts={{ '/coordinator/inbox': counts.removals + counts.extraHours + counts.slotChanges + counts.exitExams + counts.plans }}
-      tip="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date. Open a row to see the whole request."
-      keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
-        { label: 'WAITING', value: `${pending} pending` }
-      ]}
+      help="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date. Open a row to see the whole request."
     >
       <PageHead title="Requests inbox" subtitle="Requests from advisors that need a coordinator's decision." />
       <InboxTabs current="removals" counts={counts} />

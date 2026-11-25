@@ -6,7 +6,6 @@ export const ROLE_LABELS = {
   administrator: 'Administrator'
 };
 
-// Role chip colours, exactly as THEME.md section 8.
 export const ROLE_CHIPS = {
   normalStudent: 'blue',
   advisingStudent: 'amber',
@@ -23,46 +22,246 @@ const ROLE_KEYS = {
   Administrator: 'administrator'
 };
 
-export const NAVIGATION = {
+const PROFILE = { group: 'Account', items: [{ label: 'Profile', to: '/profile', icon: 'id', base: ['/profile'] }] };
+
+export const MENUS = {
   normalStudent: [
-    { label: 'My schedule', to: '/student/schedule', icon: 'cal' },
-    { label: 'Group swap', to: '/student/swap', icon: 'list' },
-    { label: 'Alerts', to: '/alerts', icon: 'bell' },
-    { label: 'Profile', to: '/profile', icon: 'id' }
+    {
+      group: 'My term',
+      items: [
+        {
+          label: 'My schedule',
+          to: '/student/schedule',
+          icon: 'cal',
+          subs: [
+            { label: 'Weekly schedule', to: '/student/schedule' },
+            { label: 'Registered courses', to: '/student/schedule#registered-courses', match: ['/student/schedule/courses'] }
+          ]
+        },
+        {
+          label: 'Group swap',
+          to: '/student/swap',
+          icon: 'list',
+          count: 'swapAccept',
+          subs: [
+            { label: 'Swap groups', to: '/student/swap' },
+            { label: 'My swap request', to: '/student/swap/requests', match: ['/student/swap/new'] },
+            { label: 'Requests to accept', to: '/student/swap/accept', count: 'swapAccept' }
+          ]
+        }
+      ]
+    },
+    PROFILE
   ],
   advisingStudent: [
-    { label: 'Overview', to: '/advising/overview', icon: 'home' },
-    { label: 'Preferences', to: '/advising/preferences', icon: 'list' },
-    { label: 'Academic history', to: '/advising/history', icon: 'book' },
-    { label: 'Wallet & extra hours', to: '/advising/wallet', icon: 'coin' },
-    { label: 'Alerts', to: '/alerts', icon: 'bell' },
-    { label: 'Profile', to: '/profile', icon: 'id' }
+    {
+      group: 'My term',
+      items: [
+        {
+          label: 'My schedule',
+          to: '/advising/schedule',
+          icon: 'cal',
+          base: ['/advising/schedule', '/advising/overview', '/advising/preferences', '/advising/courses'],
+          count: 'scheduleReview',
+          subs: [
+            { label: 'Overview', to: '/advising/overview' },
+            { label: 'Registered courses', to: '/advising/schedule#registered-courses', match: ['/advising/schedule/courses'] },
+            { label: 'My preferences', to: '/advising/preferences' },
+            { label: 'Slot changes', to: '/advising/schedule#slot-changes' }
+          ]
+        },
+        {
+          label: 'Academic history',
+          to: '/advising/history',
+          icon: 'book',
+          subs: [
+            { label: 'Transcript', to: '/advising/history/transcript' },
+            { label: 'Graduation plan', to: '/advising/history/graduation' }
+          ]
+        },
+        {
+          label: 'Wallet & extra hours',
+          to: '/advising/wallet',
+          icon: 'coin',
+          base: ['/advising/wallet', '/advising/extra-hours'],
+          count: 'extraHoursPay',
+          subs: [
+            { label: 'My wallet', to: '/advising/wallet' },
+            { label: 'Extra hours', to: '/advising/extra-hours', count: 'extraHoursPay' },
+            { label: 'Payment history', to: '/advising/wallet/history' }
+          ]
+        }
+      ]
+    },
+    PROFILE
   ],
   advisor: [
-    { label: 'Advising students', to: '/advisor/students', icon: 'user' },
-    { label: 'Schedule builder', to: '/advisor/schedule-builder', icon: 'cal' },
-    { label: 'Plans & requests', to: '/advisor/plans', icon: 'grad' },
-    { label: 'Alerts', to: '/alerts', icon: 'bell' },
-    { label: 'Profile', to: '/profile', icon: 'id' }
+    {
+      group: 'My work',
+      items: [
+        {
+          label: 'Advising students',
+          to: '/advisor/students',
+          icon: 'user',
+          count: 'advisorTurn',
+          subs: [
+            { label: 'All students', to: '/advisor/students' },
+            { label: 'My students', to: '/advisor/students?advisor=me', count: 'advisorMine' }
+          ]
+        },
+        {
+          label: 'Schedule builder',
+          to: '/advisor/schedule-builder',
+          icon: 'cal',
+          subs: [
+            { label: 'Your turn', to: '/advisor/schedule-builder?view=turn', count: 'advisorTurn' },
+            { label: 'All my students', to: '/advisor/schedule-builder' }
+          ]
+        },
+        {
+          label: 'Plans & requests',
+          to: '/advisor/plans',
+          icon: 'grad',
+          count: 'advisorPlans',
+          subs: [
+            { label: 'Extra hours', to: '/advisor/plans', match: ['/advisor/plans/extra-hours'] },
+            { label: 'Slot changes', to: '/advisor/plans/slot-changes', count: 'advisorSlots' },
+            { label: 'Graduation plans', to: '/advisor/plans/graduation', count: 'advisorReturned' }
+          ]
+        }
+      ]
+    },
+    { group: 'Recent students', recents: true },
+    PROFILE
   ],
   coordinator: [
-    { label: 'Pending work', to: '/coordinator/pending', icon: 'grid' },
-    { label: 'Schedule templates', to: '/coordinator/templates', icon: 'cal' },
-    { label: 'Requests inbox', to: '/coordinator/inbox', icon: 'inbox' },
-    { label: 'People', to: '/coordinator/people', icon: 'user' },
-    { label: 'History & finance', to: '/coordinator/history', icon: 'file' },
-    { label: 'Alerts', to: '/alerts', icon: 'bell' },
-    { label: 'Profile', to: '/profile', icon: 'id' }
+    { group: 'Today', items: [{ label: 'Pending work', to: '/coordinator/pending', icon: 'grid', count: 'pending' }] },
+    {
+      group: 'Requests',
+      items: [
+        {
+          label: 'Requests inbox',
+          to: '/coordinator/inbox',
+          icon: 'inbox',
+          count: 'inbox',
+          subs: [
+            { label: 'Course removals', to: '/coordinator/inbox', match: ['/coordinator/inbox/removals'], count: 'removals' },
+            { label: 'Extra hours', to: '/coordinator/inbox/extra-hours', count: 'extraHours' },
+            { label: 'Slot changes', to: '/coordinator/inbox/slot-changes' },
+            { label: 'Exit exams', to: '/coordinator/inbox/exit-exams', count: 'exitExams' },
+            { label: 'Graduation plans', to: '/coordinator/inbox/plans', count: 'plans' }
+          ]
+        }
+      ]
+    },
+    {
+      group: 'Manage',
+      items: [
+        {
+          label: 'People',
+          to: '/coordinator/people',
+          icon: 'user',
+          subs: [
+            { label: 'Students', to: '/coordinator/people' },
+            { label: 'Advisors', to: '/coordinator/people/advisors' }
+          ]
+        },
+        {
+          label: 'Schedule templates',
+          to: '/coordinator/templates',
+          icon: 'cal',
+          subs: [
+            { label: 'All templates', to: '/coordinator/templates' },
+            { label: 'Assign students', to: '/coordinator/templates', match: [/^\/coordinator\/templates\/[^/]+\/students/] }
+          ]
+        },
+        {
+          label: 'History & finance',
+          to: '/coordinator/history',
+          icon: 'file',
+          subs: [
+            { label: 'Schedule history', to: '/coordinator/history' },
+            { label: 'Financial records', to: '/coordinator/history/finance' }
+          ]
+        }
+      ]
+    },
+    { group: 'Recent students', recents: true },
+    PROFILE
   ],
   administrator: [
-    { label: 'Academic terms', to: '/admin/terms', icon: 'clock' },
-    { label: 'Course catalogue', to: '/admin/courses', icon: 'book' },
-    { label: 'Offerings', to: '/admin/offerings', icon: 'cal' },
-    { label: 'People', to: '/admin/people', icon: 'user' },
-    { label: 'History & finance', to: '/admin/history', icon: 'file' },
-    { label: 'Alerts', to: '/alerts', icon: 'bell' },
-    { label: 'Profile', to: '/profile', icon: 'id' }
+    {
+      group: 'Catalogue',
+      items: [
+        {
+          label: 'Academic terms',
+          to: '/admin/terms',
+          icon: 'clock',
+          subs: [
+            { label: 'All terms', to: '/admin/terms' },
+            { label: 'Current term', to: 'current-term' }
+          ]
+        },
+        {
+          label: 'Course catalogue',
+          to: '/admin/courses',
+          icon: 'book',
+          subs: [
+            { label: 'All courses', to: '/admin/courses' },
+            { label: 'Import from CSV', to: '/admin/courses/import' }
+          ]
+        },
+        {
+          label: 'Offerings',
+          to: '/admin/offerings',
+          icon: 'cal',
+          count: 'unpublished',
+          subs: [
+            { label: 'This term', to: '/admin/offerings', count: 'unpublished' },
+            { label: 'Copy past term', to: '/admin/offerings/copy' }
+          ]
+        }
+      ]
+    },
+    {
+      group: 'Manage',
+      items: [
+        {
+          label: 'People',
+          to: '/admin/people',
+          icon: 'user',
+          subs: [
+            { label: 'Students', to: '/admin/people' },
+            { label: 'Staff accounts', to: '/admin/people/staff' }
+          ]
+        },
+        {
+          label: 'History & finance',
+          to: '/admin/history',
+          icon: 'file',
+          subs: [
+            { label: 'Schedule history', to: '/admin/history' },
+            { label: 'Financial records', to: '/admin/history/finance' }
+          ]
+        }
+      ]
+    },
+    PROFILE
   ]
+};
+
+export const RECENT_ROLES = ['advisor', 'coordinator'];
+
+export const RECORD_PATH = {
+  advisor: (id) => `/advisor/students/${encodeURIComponent(id)}`,
+  coordinator: (id) => `/coordinator/people/${encodeURIComponent(id)}`
+};
+
+const CRUMB_ALIASES = {
+  advisingStudent: { WALLET: '/advising/wallet', OVERVIEW: '/advising/overview', PREFERENCES: '/advising/preferences' },
+  advisor: { PLANS_AND_REQUESTS: '/advisor/plans' },
+  coordinator: { HISTORY: '/coordinator/history', STUDENTS: '/coordinator/people', ADVISORS: '/coordinator/people/advisors' },
+  administrator: { HISTORY: '/admin/history', STUDENTS: '/admin/people', STAFF: '/admin/people/staff' }
 };
 
 export function getRoleKey(user) {
@@ -70,5 +269,74 @@ export function getRoleKey(user) {
 }
 
 export function getHomePath(roleKey) {
-  return NAVIGATION[roleKey]?.[0]?.to || '/login';
+  return MENUS[roleKey]?.[0]?.items?.[0]?.to || '/login';
+}
+
+const segmentOf = (label) =>
+  String(label)
+    .toUpperCase()
+    .replace(/&/g, 'AND')
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+
+export function crumbTarget(roleKey, segment) {
+  const key = segmentOf(segment);
+  const alias = CRUMB_ALIASES[roleKey]?.[key];
+  if (alias) return alias;
+  for (const group of MENUS[roleKey] || []) {
+    for (const item of group.items || []) {
+      if (segmentOf(item.label) === key) return item.to;
+      const sub = (item.subs || []).find((s) => segmentOf(s.label) === key && s.to.startsWith('/'));
+      if (sub) return sub.to;
+    }
+  }
+  return null;
+}
+
+export function crumbLabel(roleKey, segment) {
+  const key = segmentOf(segment);
+  for (const group of MENUS[roleKey] || []) {
+    for (const item of group.items || []) {
+      if (segmentOf(item.label) === key) return item.label.toUpperCase();
+    }
+  }
+  return String(segment).replace(/_/g, ' ').toUpperCase();
+}
+
+const parseTo = (to) => {
+  const [rest, hash = ''] = to.split('#');
+  const [pathname, search = ''] = rest.split('?');
+  return { pathname, search: new URLSearchParams(search), hash: hash ? `#${hash}` : '' };
+};
+
+const matches = (pattern, pathname) => (pattern instanceof RegExp ? pattern.test(pathname) : pathname === pattern || pathname.startsWith(`${pattern}/`));
+
+export function itemActive(item, pathname) {
+  return (item.base || [item.to]).some((base) => matches(base, pathname));
+}
+
+export function activeSub(item, location) {
+  const params = new URLSearchParams(location.search);
+  let best = null;
+  let bestScore = 0;
+  (item.subs || []).forEach((sub, index) => {
+    if (!sub.to.startsWith('/')) return;
+    const target = parseTo(sub.to);
+    let score = 0;
+    const queryKeys = [...target.search.keys()];
+    if (target.pathname === location.pathname) {
+      const queryOk = queryKeys.every((k) => params.get(k) === target.search.get(k));
+      if (target.hash) score = location.hash === target.hash ? 300 : 0;
+      else if (queryKeys.length) score = queryOk ? 200 : 0;
+      else score = 100;
+    }
+    (sub.match || []).forEach((pattern) => {
+      if (matches(pattern, location.pathname)) score = Math.max(score, 400 + String(pattern).length);
+    });
+    if (score > bestScore) {
+      best = index;
+      bestScore = score;
+    }
+  });
+  return best;
 }

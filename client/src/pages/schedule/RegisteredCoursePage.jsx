@@ -18,19 +18,8 @@ import SlotChangeModal from './SlotChangeModal.jsx';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
 import '../../components/schedule/RegisteredCourses.css';
 
-// req 33: one registered course's page, opened from the registered courses on the My schedule page
-// (WeeklySchedulePage): the student's lecture group, tutorial and lab for it, with each session's day, time and room.
-// Its path is the schedule page's path + /courses/:courseId, for every role that sees that page:
-//   /student/schedule/courses/:courseId, /advising/schedule/courses/:courseId,
-//   /advisor/students/:studentId/schedule/courses/:courseId, /coordinator/people/... and /admin/people/... alike.
-// Back returns to the schedule with this course highlighted (?course=<id>, see RegisteredCourses).
-// req 40: on their own completed schedule, an Advising Student can request a change to one lecture, tutorial or lab
-// (SlotChangeModal) while the schedule is Ready for Student Review and before the term's advising deadline.
-
-// Schedule statuses during which the student may request a slot change (the server's REVIEW_STATUSES).
 const REVIEW_STATUSES = ['Ready for Student Review', 'Change Request Pending'];
 
-// "Group 1" for a lecture (its lecture group), "Tutorial 23" / "Lab 23" otherwise.
 const sessionGroup = (slot) => (slot.type === 'Lecture' ? `Group ${slot.groupNumber}` : `${slot.type} ${slot.groupNumber}`);
 
 const SESSION_COLUMNS = [
@@ -56,7 +45,6 @@ export default function RegisteredCoursePage() {
   const schedulePath = location.pathname.replace(/\/courses\/[^/]+\/?$/, '');
   const backTo = `${schedulePath}?course=${encodeURIComponent(courseId)}`;
 
-  // req 40: the term's advising deadline and the slots that already have a Pending request (one per slot at a time).
   const reviewing = isSelf && isAdvising && schedule.status === 'ready' && REVIEW_STATUSES.includes(schedule.data?.status);
   const termId = schedule.data?.academicTerm?._id;
   const [requests, setRequests] = useState({ status: 'idle', term: null, pending: new Set(), error: '' });
@@ -102,7 +90,6 @@ export default function RegisteredCoursePage() {
     );
   };
 
-  // The last column of the student's own sessions: request a change, or the request that is already waiting.
   const changeColumn = {
     key: 'change',
     header: 'Change',
@@ -124,7 +111,6 @@ export default function RegisteredCoursePage() {
       )
   };
 
-  // A new page starts at the top.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [courseId]);
@@ -139,7 +125,6 @@ export default function RegisteredCoursePage() {
       DAYS.indexOf(a.day) - DAYS.indexOf(b.day) ||
       String(a.startTime).localeCompare(String(b.startTime))
   );
-  // The schedule loaded but this course is not on it (an old link, or the schedule changed).
   const missing = schedule.status === 'none' || (schedule.status === 'ready' && !entry);
 
   const path = isSelf
@@ -150,12 +135,7 @@ export default function RegisteredCoursePage() {
     <Shell
       path={path}
       backTo={backTo}
-      tip="Back returns to the schedule with this course highlighted."
-      keybar={[
-        { label: 'COURSE', value: course?.courseCode || '–' },
-        { label: 'TERM', value: term || '–' },
-        { label: 'CREDIT HOURS', value: course?.creditHours != null ? `${course.creditHours}` : '–' }
-      ]}
+      help="Back returns to the schedule with this course highlighted."
     >
       <PageHead
         title={course ? `${course.courseCode} · ${course.courseName}` : 'Course details'}
@@ -259,7 +239,6 @@ export default function RegisteredCoursePage() {
   );
 }
 
-// req 40: tells the student whether they can request a slot change on this course now, and until when.
 function SlotChangeNotice({ status, reviewing, requests, deadline, deadlineText, onRetry }) {
   if (!reviewing) {
     return (
@@ -316,7 +295,6 @@ function SlotChangeNotice({ status, reviewing, requests, deadline, deadlineText,
   );
 }
 
-// One <dt>/<dd> pair, so a list of them can sit straight inside a <dl>.
 function FragmentPair({ term, value }) {
   return (
     <>

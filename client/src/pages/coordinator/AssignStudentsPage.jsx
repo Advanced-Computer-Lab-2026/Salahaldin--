@@ -17,9 +17,9 @@ import { sessionName, sessionTime, templateName } from '../../utils/templates.js
 import { statusChipClass } from '../../utils/statusChips.js';
 import './AssignStudentsPage.css';
 
-const PAGE_SIZE = 100; // the most GET /users returns at once
+const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
-const MAX_PER_REQUEST = 300; // the server's limit for one assignment
+const MAX_PER_REQUEST = 300;
 const STUDENT_ID = /^\d{2}-\d{4,5}$/;
 
 const ACTION_TEXT = {
@@ -37,8 +37,6 @@ const STUDENT_SORTERS = {
   group: (a, b) => (a.groupNumber ?? Infinity) - (b.groupNumber ?? Infinity) || byStudentId(a, b)
 };
 
- // Every normal student of one major and semester (active accounts), page by page, with their status and group
-// in the template's term.
 async function loadCohort(major, semester, academicTerm, signal) {
   const all = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
@@ -52,10 +50,6 @@ async function loadCohort(major, semester, academicTerm, signal) {
   return all;
 }
 
-// Coordinator "Assign students" (req 30): assign or reassign normal students to a study group. Each
-// student's schedule for the template's term becomes a copy of the group's template; students who were
-// in another group leave it and free their seats. All or nothing: if anyone can't join, or a session
-// hasn't enough seats, nobody is assigned.
 export default function AssignStudentsPage() {
   const { templateId } = useParams();
   const summaryRef = useRef(null);
@@ -76,7 +70,6 @@ export default function AssignStudentsPage() {
   const [confirming, setConfirming] = useState(false);
   const [sort, setSort] = useState({ sortBy: 'id', sortDir: 'asc' });
 
-// The template: its group, term and sessions.
   useEffect(() => {
     const controller = new AbortController();
     setTemplate((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -92,7 +85,6 @@ export default function AssignStudentsPage() {
 
   const t = template.data;
 
-  // The normal students who can join: same major and semester, active.
   useEffect(() => {
     if (!t) return undefined;
     const controller = new AbortController();
@@ -106,7 +98,6 @@ export default function AssignStudentsPage() {
     return () => controller.abort();
   }, [t]);
 
-  // Seats left in every session of the template (from the term's offerings).
   useEffect(() => {
     if (!t?.academicTerm?._id) return undefined;
     const controller = new AbortController();
@@ -159,7 +150,6 @@ export default function AssignStudentsPage() {
       return next;
     });
 
-  // Pasted GUC IDs (e.g. from a sheet) tick the matching students; the rest are reported.
   const addPasted = () => {
     const ids = [
       ...new Set(
@@ -216,10 +206,8 @@ export default function AssignStudentsPage() {
           ? `Nothing changed: every ticked student was already in ${name} with the same schedule.`
           : `${changed} ${changed === 1 ? 'student now has' : 'students now have'} the ${name} schedule.`
       );
-      // Seats, counts and statuses changed: load them again.
       setReloadKey((k) => k + 1);
     } catch (err) {
-      // The seat error already says nobody was assigned; other errors (e.g. a student who can't join) don't.
       setConfirming(false);
       setServerError(/nobody was assigned/i.test(err.message) ? err.message : `Nobody was assigned. ${err.message}`);
       requestAnimationFrame(() => summaryRef.current?.focus());
@@ -297,12 +285,7 @@ export default function AssignStudentsPage() {
     <Shell
       path={['COORDINATOR', 'SCHEDULE_TEMPLATES', 'ASSIGN_STUDENTS']}
       backTo={backTo}
-      tip="Ticked students get this group's schedule. Students from another group are moved, and their old seats are freed."
-      keybar={[
-        { label: 'GROUP', value: name },
-        { label: 'ASSIGNED', value: t ? `${t.assignedStudents} ${t.assignedStudents === 1 ? 'student' : 'students'}` : '—' },
-        { label: 'TICKED', value: `${count}` }
-      ]}
+      help="Ticked students get this group's schedule. Students from another group are moved, and their old seats are freed."
     >
       <PageHead
         title="Assign students"

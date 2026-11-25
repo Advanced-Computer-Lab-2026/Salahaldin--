@@ -2,7 +2,6 @@ import { formatDate } from './formatDate.js';
 
 export const SEASONS = ['Winter', 'Spring', 'Summer'];
 
-// The six dates req 16 defines, in form order. `blocks` says which actions stop after a deadline.
 export const DATE_FIELDS = [
   { key: 'termStart', label: 'Term starts', missing: 'Enter the date the term starts.' },
   { key: 'termEnd', label: 'Term ends', missing: 'Enter the date the term ends.' },
@@ -26,14 +25,25 @@ export const termName = (term) => `${term.season} ${term.year}`;
 
 export const dateRange = (from, to) => `${formatDate(from)} – ${formatDate(to)}`;
 
-// The team stores term dates as midnight UTC, e.g. "2026-12-20T00:00:00.000Z" (seed.js, Postman).
 export const toApiDate = (inputValue) => `${inputValue}T00:00:00.000Z`;
 export const toInputDate = (isoValue) => (isoValue ? String(isoValue).slice(0, 10) : '');
 
-// Today as "YYYY-MM-DD" in Cairo, so it compares directly with <input type="date"> values.
 export const todayInput = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(now);
 
-// A saved term as form values.
+export function daysUntil(value, now = new Date()) {
+  if (!value) return null;
+  const at = new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? `${value}T12:00:00Z` : value);
+  if (Number.isNaN(at.getTime())) return null;
+  const day = (text) => Date.UTC(...text.split('-').map((n, i) => Number(n) - (i === 1 ? 1 : 0)));
+  return Math.round((day(todayInput(at)) - day(todayInput(now))) / 86400000);
+}
+
+export function daysLeftText(days) {
+  if (days == null || days < 0) return '';
+  if (days === 0) return 'Today';
+  return `${days} ${days === 1 ? 'day' : 'days'} left`;
+}
+
 export function termToForm(term) {
   const form = { year: String(term.year ?? ''), season: term.season || '' };
   DATE_FIELDS.forEach(({ key }) => {
@@ -42,7 +52,6 @@ export function termToForm(term) {
   return form;
 }
 
-// req 17 sends only what changed, in the same shape as POST /api/academicTerms.
 export function changedTermFields(form, saved) {
   const changes = {};
   if (Number(form.year) !== saved.year) changes.year = Number(form.year);
@@ -59,13 +68,10 @@ export function termStatus(term, now = new Date()) {
   return { label: 'Current', chip: 'green' };
 }
 
-// A deadline is open on its own day and closes once that day is over.
 export function deadlineOpen(deadline, now = new Date()) {
   return toInputDate(deadline) >= todayInput(now);
 }
 
-// Every problem in the term form, keyed by the field's id. Same rules as POST /api/academicTerms (req 16).
-// Dates are "YYYY-MM-DD" strings, which compare correctly as text.
 export function validateTerm(form, { terms = [], termId } = {}) {
   const errors = {};
   const year = String(form.year).trim();

@@ -269,12 +269,7 @@ export default function ExtraHoursRequestFormPage() {
       path={['ADVISOR', 'ADVISING_STUDENTS', 'EXTRA_HOURS_REQUEST']}
       backTo={builderPath}
       onBack={(goBack) => unsaved.guard(() => (openedDirectly ? navigate(builderPath) : goBack()))}
-      tip="Tick the courses to request. The bar shows the total against the limits."
-      keybar={[
-        { label: 'ROLE', value: 'Advisor' },
-        { label: 'STUDENT', value: student ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        { label: 'DRAFT', value: draft ? plural(selected, 'hour', 'hours') : '–' }
-      ]}
+      help="Tick the courses to request. The bar shows the total against the limits."
     >
       <PageHead
         title="Request extra hours"

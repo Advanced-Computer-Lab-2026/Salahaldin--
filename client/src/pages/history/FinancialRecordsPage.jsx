@@ -17,18 +17,6 @@ import { formatMoney } from '../../utils/extraHours.js';
 import { FINANCE_VIEWERS, METHOD_LABELS, recordTo, shortId } from '../../utils/financialRecords.js';
 import './FinancialRecordsPage.css';
 
-// req 98 (Coordinator, Administrator): the extra-hours financial records, "History & finance" > "Financial records".
-//   /coordinator/history/finance, /admin/history/finance
-// Each record: the student, the request, the amount, the settlement option, the transaction or deferred-charge
-// reference, the relevant date and the status. One record per payment attempt or deferred charge, newest first.
-// req 99: search by a student ID, a request ID, or a transaction or deferred-charge reference. The server matches
-// whole values only, so the page searches when asked (Enter or Search), not on every letter. The search lives in the
-// address (?studentId=, ?requestId= or ?reference=), so Back and a reload keep it.
-// req 100: filter by date range, settlement option and status, together with the search (see readFilters).
-// req 127: Export PDF (top right) downloads exactly the records shown, with the same search and filters.
-// req 101: each row's Details opens that record (FinancialRecordPage), carrying the search and filters in ?list= so
-// "Back to the records" returns to the same results.
-
 const SEARCH_BY = {
   studentId: {
     label: 'Student ID',
@@ -51,9 +39,6 @@ const SEARCH_BY = {
 };
 const REQUEST_ID = /^[0-9a-f]{24}$/i;
 
-// req 100: the filters in the address (?dateFrom=&dateTo=&settlementOption=&status=). They combine with each other and
-// with the search, and are filtered on the server. A value the page does not offer (typed into the address) is
-// ignored rather than sent.
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 function readFilters(params) {
   const get = (key) => (params.get(key) || '').trim();
@@ -65,8 +50,6 @@ function readFilters(params) {
   };
 }
 
-// The search in the address: the first key with a value. A malformed request ID (typed into the address) is ignored
-// rather than sent, as the server would only refuse it.
 function readSearch(params) {
   for (const key of SEARCH_KEYS) {
     const value = (params.get(key) || '').trim();
@@ -106,7 +89,6 @@ function columns(requestTo, showRequest, openTo) {
           ) : (
             shortId(r.requestId)
           )}
-          {/* req 99: the request search needs the full ID, which the list only shortens; this searches it directly. */}
           {r.requestId && showRequest && (
             <button type="button" className="btn sm" onClick={() => showRequest(r.requestId)} aria-label={`Show only the records of request ${shortId(r.requestId)}`}>
               Its records
@@ -146,7 +128,6 @@ function columns(requestTo, showRequest, openTo) {
       key: 'date',
       header: 'Date',
       width: '190px',
-      // The record's date (when the payment or charge was made, also what the date filter uses); a reversal adds its own.
       render: (r) => (
         <>
           {r.createdAt ? formatDateTime(r.createdAt) : '—'}
@@ -159,7 +140,6 @@ function columns(requestTo, showRequest, openTo) {
       key: 'open',
       header: '',
       width: '110px',
-      // req 101: open this record's details. The link keeps the list's search and filters for the way back.
       render: (r) => (
         <Link className="btn sm" to={openTo(r.id)} aria-label={`Open the details of the ${r.status.toLowerCase()} record from ${formatDateTime(r.createdAt)}`}>
           Details
@@ -169,10 +149,7 @@ function columns(requestTo, showRequest, openTo) {
   ];
 }
 
-// "6 records · 1 paid · 2 refunded …", in a fixed order. No grand total of the amounts: it would add paid, failed and
-// cancelled attempts into a number that means nothing.
 const STATUS_ORDER = ['Pending', 'Paid', 'Deferred', 'Failed', 'Cancelled', 'Refunded'];
-// "Matching student ID “50-10808”, Pay Now, paid, from 1 Sep 2026: ", in front of the summary when anything applies.
 function matchingText(applied, searching, filters) {
   const parts = [];
   if (searching) parts.push(SEARCH_BY[applied.by].describe(applied.value));
@@ -202,7 +179,6 @@ export default function FinancialRecordsPage() {
   const filtering = FILTER_KEYS.some((key) => filters[key]);
   const dateError = filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo ? 'The "from" date must be on or before the "to" date.' : '';
 
-  // One address update for any number of keys, so the search and the filters never overwrite each other.
   const setParams = (changes) =>
     setSearchParams(
       (current) => {
@@ -212,14 +188,12 @@ export default function FinancialRecordsPage() {
       },
       { replace: true }
     );
-  // A new search replaces the old one (only one kind at a time) and keeps the filters.
   const noSearch = Object.fromEntries(SEARCH_KEYS.map((key) => [key, '']));
   const noFilters = Object.fromEntries(FILTER_KEYS.map((key) => [key, '']));
   const [by, setBy] = useState(applied.by || 'studentId');
   const [text, setText] = useState(applied.value);
   const [searchError, setSearchError] = useState('');
 
-  // Keep the form in step when the address changes from outside (Back, Clear search, Its records).
   useEffect(() => {
     if (applied.by) setBy(applied.by);
     setText(applied.value);
@@ -246,7 +220,6 @@ export default function FinancialRecordsPage() {
 
   const { dateFrom, dateTo, settlementOption, status } = filters;
   useEffect(() => {
-    // A reversed date range cannot match anything: say so at the dates instead of asking the server.
     if (dateError) return undefined;
     const controller = new AbortController();
     setList((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -260,18 +233,15 @@ export default function FinancialRecordsPage() {
     return () => controller.abort();
   }, [reloadKey, applied.by, applied.value, dateFrom, dateTo, settlementOption, status, dateError]);
 
-  // Nothing is shown for a reversed range: the old list would look like the answer to it.
   const records = dateError ? [] : list.data;
   const ready = list.status === 'ready' && !dateError;
   const count = (status) => records.filter((r) => r.status === status).length;
 
-  // req 127: export what the list shows as a PDF: the applied search and filters (a search typed but not yet sent with
-  // Enter or Search is not part of the list, so it is not part of the export either). Only once the list is loaded.
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
-  useEffect(() => setExportError(''), [applied.by, applied.value, dateFrom, dateTo, settlementOption, status]); // an old failure is not about the new list
+  useEffect(() => setExportError(''), [applied.by, applied.value, dateFrom, dateTo, settlementOption, status]);
   const exportBlocked = ready && records.length === 0 ? 'Nothing to export: no records are shown.' : '';
   const canExport = ready && !exportBlocked && !exporting;
 
@@ -286,7 +256,7 @@ export default function FinancialRecordsPage() {
         settlementOption,
         status
       });
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()); // 2026-11-22
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
       saveFile(blob, `extra-hours-financial-records-${today}.pdf`);
       const n = records.length;
       setToast(`The ${searching || filtering ? 'matching ' : ''}financial records were exported as a PDF (${n} ${n === 1 ? 'record' : 'records'}).`);
@@ -300,12 +270,7 @@ export default function FinancialRecordsPage() {
   return (
     <Shell
       path={[viewer.segment, 'HISTORY', 'FINANCIAL_RECORDS']}
-      tip="Every extra-hours payment attempt and deferred charge, newest first. A retried payment shows each attempt."
-      keybar={[
-        { label: searching || filtering ? 'MATCHING' : 'RECORDS', value: ready ? `${records.length}` : '–' },
-        { label: 'PAID', value: ready ? `${count('Paid')}` : '–' },
-        { label: 'DEFERRED', value: ready ? `${count('Deferred')}` : '–' }
-      ]}
+      help="Every extra-hours payment attempt and deferred charge, newest first. A retried payment shows each attempt."
     >
       <PageHead
         title="History & finance"
@@ -384,7 +349,6 @@ export default function FinancialRecordsPage() {
             </div>
           </form>
 
-          {/* req 100: each filter applies as soon as it changes. */}
           <div className="fin-filters" role="group" aria-label="Filter the financial records">
             <Field
               id="fin-filter-option"

@@ -128,11 +128,7 @@ export default function StaffAccountsPage() {
     <Shell
       path={['ADMINISTRATOR', 'PEOPLE', 'STAFF']}
       backTo={openedDirectly ? '/admin/people' : undefined}
-      tip="Pick a staff member, then activate or deactivate their account. Nothing is ever deleted."
-      keybar={[
-        { label: 'RESULTS', value: list.status === 'ready' ? `${shown.length} of ${staff.length} staff` : '–' },
-        { label: 'DEACTIVATED', value: list.status === 'ready' ? `${deactivated}` : '–' }
-      ]}
+      help="Pick a staff member, then activate or deactivate their account. Nothing is ever deleted."
     >
       <PageHead
         title="Staff"

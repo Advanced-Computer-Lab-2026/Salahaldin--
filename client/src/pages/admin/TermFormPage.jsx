@@ -33,7 +33,6 @@ const EMPTY_FORM = {
   normalSwapDeadline: ''
 };
 
-// Summary links follow the page order.
 const ERROR_ORDER = ['tf-year', 'tf-season', ...DATE_FIELDS.map((f) => `tf-${f.key}`)];
 
 const FIELD = Object.fromEntries(DATE_FIELDS.map((f) => [f.key, f]));
@@ -62,16 +61,12 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin term form. req 16: create an academic term with its registration and advising-season dates
-// (/admin/terms/new). req 17: update one (/admin/terms/:termId/edit), sending only the fields that changed.
 export default function TermFormPage() {
   const { termId } = useParams();
   const isEdit = Boolean(termId);
   const navigate = useNavigate();
   const summaryRef = useRef(null);
 
-  // All terms: the duplicate season + year check needs them, and edit mode finds its term here
-  // (there is no GET /academicTerms/:id). The server checks duplicates again (409).
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -95,7 +90,6 @@ export default function TermFormPage() {
 
   const saved = isEdit ? terms.data.find((t) => t._id === termId) : null;
 
-  // The same page serves New and Edit, so start clean when the route switches between them.
   useEffect(() => {
     setSubmitted(false);
     setErrors({});
@@ -103,14 +97,12 @@ export default function TermFormPage() {
     if (!termId) setForm(EMPTY_FORM);
   }, [termId]);
 
-  // Edit mode: fill the form once the term is loaded.
   useEffect(() => {
     if (saved) setForm(termToForm(saved));
   }, [saved]);
 
   const context = useMemo(() => ({ terms: terms.data, termId }), [terms.data, termId]);
 
-  // After the first submit, errors update as the admin fixes them.
   useEffect(() => {
     if (submitted) setErrors(validateTerm(form, context));
   }, [form, context, submitted]);
@@ -148,7 +140,6 @@ export default function TermFormPage() {
         navigate('/admin/terms', { replace: true, state: { toast: `${name} was created.`, termId: created?._id } });
       }
     } catch (err) {
-      // 409 = this season and year already has a term (added after this page loaded).
       if (err.status === 409) setErrors((prev) => ({ ...prev, 'tf-season': err.message }));
       else setServerError(`${isEdit ? 'The changes were not saved.' : 'The term was not created.'} ${err.message}`);
       setSubmitting(false);
@@ -167,7 +158,6 @@ export default function TermFormPage() {
     if (was && form[key] && form[key] !== was) notes.push(`Was ${formatDate(saved[key])}.`);
     if (blocks) {
       notes.push(blocks);
-      // Prevent surprises: say when this save closes or reopens the actions behind a deadline.
       if (form[key] && form[key] < today && (!saved || deadlineOpen(saved[key]))) {
         notes.push('This date has already passed, so they will be blocked right away.');
       } else if (saved && form[key] >= today && !deadlineOpen(saved[key])) {
@@ -187,17 +177,11 @@ export default function TermFormPage() {
       onBack={unsaved.guard}
       path={['ADMINISTRATOR', 'ACADEMIC_TERMS', isEdit ? 'EDIT_TERM' : 'NEW_TERM']}
       backTo="/admin/terms"
-      tip={
+      help={
         isEdit
           ? 'Change the dates you need and save. Only the fields you change are sent.'
           : 'Pick the season and year, then the six dates. Deadlines must fall inside the term.'
       }
-      keybar={[
-        { label: 'TERM', value: name },
-        isEdit
-          ? { label: 'CHANGES', value: changes ? `${Object.keys(changes).length}` : '–' }
-          : { label: 'HELP', value: 'Each season and year can only have one term' }
-      ]}
     >
       <PageHead
         title={isEdit ? 'Edit term' : 'New term'}

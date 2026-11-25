@@ -340,11 +340,7 @@ export default function AdvisingStudentsPage() {
     <Shell
       path={['ADVISOR', 'ADVISING_STUDENTS']}
       showBack={false}
-      tip="Pick any student to open their advising details. Rows marked YOU are your assigned students."
-      keybar={[
-        { label: 'ROLE', value: 'Advisor' },
-        { label: 'MY STUDENTS', value: show(counts.mine) }
-      ]}
+      help="Pick any student to open their advising details. Rows marked YOU are your assigned students."
     >
       <PageHead
         title="Advising students"

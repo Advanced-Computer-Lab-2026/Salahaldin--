@@ -360,10 +360,6 @@ export default function SlotChangeRequestPage() {
       path={viewer.path}
       backTo={viewer.back}
       onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
-      keybar={[
-        { label: 'STUDENT', value: student?.studentId || '–' },
-        { label: 'STATUS', value: data.status }
-      ]}
     >
       <PageHead
         title="Slot-change request"

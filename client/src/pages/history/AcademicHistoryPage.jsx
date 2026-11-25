@@ -238,17 +238,7 @@ export default function AcademicHistoryPage() {
     <Shell
       path={viewer.path}
       backTo={openedDirectly ? viewer.backTo : undefined}
-      tip={viewer.tip}
-      keybar={[
-        { label: 'ROLE', value: ROLE_LABELS[roleKey] },
-        { label: 'STUDENT', value: student ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        {
-          label: 'PROGRESS',
-          value: isReady
-            ? `${groups.completed.length} completed · ${groups.current.length} current · ${groups.remaining.length} remaining`
-            : '–'
-        }
-      ]}
+      help={viewer.tip}
     >
       <PageHead
         title={title}
@@ -257,7 +247,6 @@ export default function AcademicHistoryPage() {
           isStudent &&
           studentId && (
             <>
-              {/* req 114-115: my accepted graduation plan and my exit-exam requests */}
               <Link className="btn" to="/advising/history/graduation">
                 <i className="ic ic-grad" aria-hidden="true" />
                 Graduation plan

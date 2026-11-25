@@ -347,15 +347,7 @@ export default function ScheduleBuilderPage() {
     <Shell
       path={viewer.path}
       backTo={openedDirectly ? viewer.backTo(studentId) : undefined}
-      tip={editable || !hasDraft ? "Every change is kept as you make it. Save draft when you stop for now." : "This schedule is past the draft stage, so it is read-only here."}
-      keybar={[
-        { label: 'ROLE', value: ROLE_LABELS[roleKey] },
-        { label: 'STUDENT', value: student ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        {
-          label: 'DRAFT',
-          value: hasDraft ? `${plural(data.courses.length, 'course', 'courses')} · ${data.hours} hours` : draft.status === 'none' ? 'No draft yet' : '–'
-        }
-      ]}
+      help={editable || !hasDraft ? "Every change is kept as you make it. Save draft when you stop for now." : "This schedule is past the draft stage, so it is read-only here."}
     >
       <PageHead
         title="Schedule builder"
@@ -625,7 +617,6 @@ export default function ScheduleBuilderPage() {
                 </section>
               )}
 
-              {/* req 60: add the bachelor project and choose Winter or Spring */}
               {hasDraft && isAdvising && (
                 <BachelorProjectWindow
                   studentId={studentId}

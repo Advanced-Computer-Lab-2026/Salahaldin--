@@ -11,7 +11,6 @@ import { coursesApi, offeringsApi, termsApi } from '../../services/offeringsApi.
 import { DAYS, MAJORS, PERIODS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel, wrongSeason } from '../../utils/offerings.js';
 import './NewOfferingPage.css';
 
-// Starting seat counts per slot type, the same as the seed data. The admin can change them.
 const DEFAULT_CAPACITY = { Lecture: 120, Tutorial: 25, Lab: 20 };
 const MAX_CAPACITY = 500;
 const MAX_GROUP = 99;
@@ -24,25 +23,20 @@ const newKey = () => nextKey++;
 
 const isWholeNumber = (value) => /^\d+$/.test(String(value).trim());
 const sameRoom = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-// Lectures are named by their group, tutorials and labs by their number: "group 2 lecture", "tutorial 23", "lab 23".
 const slotName = (slot) => (slot.type === 'Lecture' ? `group ${slot.groupNumber} lecture` : `${slot.type.toLowerCase()} ${slot.groupNumber}`);
 const NUMBER_LABEL = { Lecture: 'Group number', Tutorial: 'Tutorial number', Lab: 'Lab number' };
-// Card title: "Lecture · group 2", "Tutorial 23 · group 2" (the group whose lectures it attends).
 function slotTitle(slot) {
   const number = String(slot.groupNumber).trim() || '?';
   if (slot.type === 'Lecture') return `Lecture · group ${number}`;
   return `${slot.type} ${number}${slot.lectureGroup ? ` · group ${slot.lectureGroup}` : ''}`;
 }
-// The offering's complete eligible groups, as "CS-7" keys and labels.
 const groupKey = (g) => `${g.major}-${g.semester}`;
 const eligibleKeysOf = (form) => form.eligibleGroups.filter((g) => MAJORS.includes(g.major) && g.semester).map(groupKey);
 const keyLabel = (key) => key.replace('-', ' semester ');
-// The group numbers of the offering's lectures, e.g. [1, 2].
 const lectureGroupsOf = (slots) =>
   [...new Set(slots.filter((s) => s.type === 'Lecture' && isWholeNumber(s.groupNumber)).map((s) => Number(s.groupNumber)))].sort((a, b) => a - b);
 const periodText = (index) => (PERIODS[index] ? `${PERIODS[index].startTime}–${PERIODS[index].endTime}` : '');
 
-// Edit mode (req 25): the saved offering as form state. Existing slots keep their id and assigned count.
 function toForm(offering) {
   return {
     academicTerm: offering.academicTerm?._id || offering.academicTerm || '',
@@ -53,7 +47,6 @@ function toForm(offering) {
     slots: (offering.slots || []).map((slot) => {
       const period = PERIODS.findIndex((p) => p.startTime === slot.startTime && p.endTime === slot.endTime);
       const groups = (offering.eligibleGroups || []).map(groupKey);
-      // A lecture saved before the eligible-group link: with one eligible group it can only be that one.
       const attendees = slot.eligibleGroups?.length ? slot.eligibleGroups.map(groupKey) : slot.type === 'Lecture' && groups.length === 1 ? groups : [];
       return {
         key: newKey(),
@@ -71,7 +64,6 @@ function toForm(offering) {
     })
   };
 }
-// The form slots of toForm() remember where they were, so edit mode only re-checks what moved.
 function withOrigin(form) {
   return {
     ...form,
@@ -81,8 +73,6 @@ function withOrigin(form) {
 const sameList = (a, b) => [...a].sort().join('|') === [...b].sort().join('|');
 const attendeesToGroups = (keys) => keys.map((k) => ({ major: k.split('-')[0], semester: Number(k.split('-')[1]) }));
 
-// Edit mode (req 25): only what changed, in the PATCH shape. Existing slots send { _id, ...changed fields };
-// new slots are sent whole (no _id). Returns {} when nothing changed.
 function changedFields(form, saved) {
   const body = {};
   const instructors = parseInstructors(form.instructors);
@@ -138,8 +128,6 @@ function parseInstructors(text) {
     .filter(Boolean);
 }
 
-// Every problem in the form, keyed by the id of the control to fix, in the order they appear on the page.
-// existing = the other offerings of the chosen term, used to catch a duplicate course or a room already in use.
 function validate(form, { existing, courses, terms }) {
   const errors = {};
   const course = courses.find((c) => c._id === form.course);
@@ -175,7 +163,6 @@ function validate(form, { existing, courses, terms }) {
       errors[`grp-${group.key}-sem`] = 'Choose a semester for this eligible group.';
       return;
     }
-    // The catalogue (curriculum) says which majors take the course; the server checks this too.
     if (course && (course.facultyMajor || []).length > 0 && !course.facultyMajor.includes(group.major)) {
       errors[`grp-${group.key}-major`] = `${course.courseCode} is not a ${group.major} course in the catalogue (its majors: ${course.facultyMajor.join(", ")}).`;
       return;
@@ -214,8 +201,6 @@ function validate(form, { existing, courses, terms }) {
     if (!isWholeNumber(slot.groupNumber) || Number(slot.groupNumber) < 1 || Number(slot.groupNumber) > MAX_GROUP) {
       errors[`${at}-group`] = `${NUMBER_LABEL[slot.type]} must be a whole number from 1 to ${MAX_GROUP}.`;
     }
-    // Tutorials and labs belong to a group (lecture group) whose lectures their students attend.
-    // Tutorial N and lab N are the same students, so they belong to the same group.
     if (slot.type !== 'Lecture' && lectureGroups.length > 0 && !errors[`${at}-group`]) {
       const partner = form.slots
         .slice(0, index)
@@ -238,10 +223,6 @@ function validate(form, { existing, courses, terms }) {
       errors[`${at}-cap`] = `${slot.assignedCount} students are already assigned, so the maximum can't be below ${slot.assignedCount}.`;
     }
 
-    // A group may meet more than once a week (two lectures, a double lab): one slot per session.
-    // Its sessions just can't be at the same time.
-    // Edit mode (req 25): a saved session that didn't move isn't re-checked against other unmoved ones
-    // (old data may already have a clash; the server also only reports clashes the edit introduces).
     const settled = (x) =>
       Boolean(x.orig) && x.orig.day === x.day && x.orig.period === x.period && sameRoom(x.orig.room, x.room) &&
       x.orig.groupNumber === x.groupNumber && x.orig.lectureGroup === x.lectureGroup;
@@ -252,14 +233,12 @@ function validate(form, { existing, courses, terms }) {
     if (!errors[`${at}-group`] && earlier.some((s) => sameGroup(s) && sameTime(s) && !both(s))) {
       errors[`${at}-time`] = `${slotName(slot)} already meets on ${slot.day} ${periodText(slot.period)}. Pick another time for this session.`;
     }
-    // A tutorial or lab can't be at the same time as its group's lectures: its students attend them.
     const ownLecture = slot.type !== 'Lecture' && slot.lectureGroup
       ? form.slots.find((s) => s.type === 'Lecture' && String(s.groupNumber).trim() === String(slot.lectureGroup) && sameTime(s) && !both(s))
       : null;
     if (!errors[`${at}-time`] && ownLecture) {
       errors[`${at}-time`] = `${slotName(slot)} belongs to group ${slot.lectureGroup}, whose lecture is on ${slot.day} ${periodText(slot.period)}. Pick another time.`;
     }
-    // Tutorial N and lab N are the same students, so they can't be at the same time.
     const partnerAtSameTime = slot.type !== 'Lecture'
       ? earlier.find((s) => s.type !== 'Lecture' && s.type !== slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim() && sameTime(s) && !both(s))
       : null;
@@ -275,7 +254,7 @@ function validate(form, { existing, courses, terms }) {
       errors[`${at}-room`] = `Room ${slot.room.trim()} is already used by ${slotName(clashHere)} on ${slot.day} ${periodText(slot.period)}.`;
       return;
     }
-    if (settled(slot)) return; // a saved session that didn't move keeps its room
+    if (settled(slot)) return;
     for (const other of existing) {
       const taken = (other.slots || []).find((s) => s.day === slot.day && s.startTime === startTime && s.room && sameRoom(s.room, slot.room));
       if (taken) {
@@ -288,7 +267,6 @@ function validate(form, { existing, courses, terms }) {
   return errors;
 }
 
-// An error that belongs to a group of controls (e.g. "add at least one slot") rather than one field.
 function InlineError({ text }) {
   if (!text) return null;
   return (
@@ -319,9 +297,6 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin offering form. req 22: create a course offering for one term with its lecture, tutorial and lab slots
-// (/admin/offerings/new). req 25: update one (/admin/offerings/:offeringId/edit): the term, course and
-// publication status stay as they are, existing slots keep their type, and only the changes are sent.
 export default function NewOfferingPage() {
   const { offeringId } = useParams();
   const isEdit = Boolean(offeringId);
@@ -344,14 +319,12 @@ export default function NewOfferingPage() {
     eligibleGroups: [],
     slots: []
   });
-  // In edit mode the eligible groups are the saved ones, never refilled from the catalogue.
   const [groupsTouched, setGroupsTouched] = useState(isEdit);
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Terms for the picker: the one the list page was showing, else the current term.
   useEffect(() => {
     const controller = new AbortController();
     setTerms((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -371,10 +344,8 @@ export default function NewOfferingPage() {
         setTerms({ status: 'error', data: [], error: err.message });
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  // Edit mode: the offering as it is saved now, to fill the form and to see what changed.
   useEffect(() => {
     if (!isEdit) return undefined;
     const controller = new AbortController();
@@ -392,7 +363,6 @@ export default function NewOfferingPage() {
     return () => controller.abort();
   }, [isEdit, offeringId, reloadKey]);
 
-  // The course catalogue (req 19) for the course picker.
   useEffect(() => {
     const controller = new AbortController();
     setCourses((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -409,7 +379,6 @@ export default function NewOfferingPage() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  // The chosen term's offerings, to catch a course that is already offered or a room already in use.
   useEffect(() => {
     if (!form.academicTerm) {
       setExisting({ status: 'idle', data: [] });
@@ -429,7 +398,6 @@ export default function NewOfferingPage() {
 
   const context = useMemo(() => ({ existing: existing.data, courses: courses.data, terms: terms.data }), [existing.data, courses.data, terms.data]);
 
-  // After the first submit, errors update as the admin fixes them.
   useEffect(() => {
     if (submitted) setErrors(validate(form, context));
   }, [form, context, submitted]);
@@ -448,7 +416,6 @@ export default function NewOfferingPage() {
     const course = courses.data.find((c) => c._id === id);
     setForm((prev) => {
       const next = { ...prev, course: id };
-      // Fill the eligible groups from the catalogue (its majors x recommended semester) until the admin edits them.
       if (!groupsTouched && course) {
         next.eligibleGroups = (course.facultyMajor || [])
           .filter((major) => MAJORS.includes(major))
@@ -476,17 +443,13 @@ export default function NewOfferingPage() {
     setForm((prev) => {
       const numbers = prev.slots.filter((s) => s.type === type).map((s) => Number(s.groupNumber) || 0);
       const groupNumber = String(numbers.length ? Math.max(...numbers) + 1 : 1);
-      // A new tutorial or lab belongs to the only group there is; with several groups the admin picks one.
       const groups = lectureGroupsOf(prev.slots);
       const lectureGroup = type !== 'Lecture' && groups.length === 1 ? String(groups[0]) : '';
-      // A new lecture is for every eligible group (CS and DMET usually share lectures); untick the others.
       const attendees = type === 'Lecture' ? eligibleKeysOf(prev) : [];
       return { ...prev, slots: [...prev.slots, { key, type, groupNumber, lectureGroup, attendees, day: '', period: '', room: '', maxCapacity: String(DEFAULT_CAPACITY[type]) }] };
     });
     requestAnimationFrame(() => document.getElementById(`slot-${key}-day`)?.focus());
   };
-  // Another weekly session of the same group (e.g. the second lecture): same type, group, room and
-  // capacity, placed right after it, with the day and time left to choose.
   const addSession = (key) => {
     const copyKey = newKey();
     setForm((prev) => {
@@ -529,7 +492,6 @@ export default function NewOfferingPage() {
       setSubmitting(true);
       try {
         const updated = await offeringsApi.update(offeringId, changes);
-        // warnings: e.g. a new session joined a group's template, whose students must be assigned again (req 30).
         navigate(`/admin/offerings/${offeringId}`, {
           replace: true,
           state: { toast: `${selectedCourse?.courseCode || 'The offering'} was updated.`, warnings: updated?.warnings || [] }
@@ -566,7 +528,6 @@ export default function NewOfferingPage() {
     setSubmitting(true);
     try {
       const created = await offeringsApi.create(body);
-      // Open the new offering's details page; replace, so Back from there does not reopen this form.
       navigate(created?._id ? `/admin/offerings/${created._id}` : `/admin/offerings?term=${form.academicTerm}`, {
         replace: true,
         state: {
@@ -583,7 +544,6 @@ export default function NewOfferingPage() {
     }
   };
 
-  // Summary links follow the page order: offering fields, then groups, then slots.
   const errorOrder = [
     'nof-term',
     'nof-course',
@@ -609,16 +569,11 @@ export default function NewOfferingPage() {
       onBack={unsaved.guard} 
       path={['ADMINISTRATOR', 'OFFERINGS', isEdit ? 'EDIT_OFFERING' : 'NEW_OFFERING']}
       backTo={backTo}
-      tip={
+      help={
         isEdit
           ? 'Change what you need and save. Only the changes are sent; existing sessions keep their students.'
           : 'Pick the course and term, then add each lecture, tutorial and lab group with its time, room and seats.'
       }
-      keybar={[
-        { label: 'TERM', value: termLabel(selectedTerm) },
-        { label: 'SLOTS', value: `${form.slots.length}` },
-        { label: 'STATUS', value: form.publicationStatus }
-      ]}
     >
       <PageHead
         title={isEdit ? 'Edit offering' : 'New offering'}
@@ -820,7 +775,6 @@ export default function NewOfferingPage() {
             const at = `slot-${slot.key}`;
             const formLectureGroups = lectureGroupsOf(form.slots);
             const style = SLOT_STYLE[slot.type];
-            // "session 2 of 2" when the same group meets more than once a week.
             const sessions = form.slots.filter((s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim());
             const session = sessions.length > 1 ? ` · session ${sessions.indexOf(slot) + 1} of ${sessions.length}` : "";
             return (
@@ -851,7 +805,6 @@ export default function NewOfferingPage() {
                     </button>
                   )}
                 </div>
-                {/* The type is fixed by the button that added the slot (Add lecture / tutorial / lab) and shown in the title. */}
                 <div className="win-b nof-slot-grid">
                   <Field
                     id={`${at}-group`}

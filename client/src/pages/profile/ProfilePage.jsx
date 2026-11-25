@@ -1,18 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import './ProfilePage.css';
+import { useRecentStudents } from '../../state/RecentStudents.jsx';
 import { api } from '../../services/api.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_CHIPS, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
-
-// Profile (/profile, req 4), for every role: my own profile. GET /api/users/me only ever returns the caller's
-// own account, so this page cannot show anyone else's.
-//   Everyone: full name, GUC email, role.
-//   Students also: student ID, student type, major, current semester, academic standing,
-//   assigned advisor (advising students), and schedule status.
 
 function RoleChip({ roleKey }) {
   return <span className={`chip ${ROLE_CHIPS[roleKey] || ''}`.trim()}>{ROLE_LABELS[roleKey] || 'Unknown role'}</span>;
@@ -93,16 +91,15 @@ export default function ProfilePage() {
 
   const data = profile.data;
   const roleKey = getRoleKey(user);
+  const recents = useRecentStudents();
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
   const isStudent = roleKey === 'normalStudent' || roleKey === 'advisingStudent';
 
   return (
     <Shell
       path={[(ROLE_LABELS[roleKey] || 'USER').toUpperCase().replace(/ /g, '_'), 'MY_PROFILE']}
-      tip="This is your own profile. Ask the university administrator if something here is wrong."
-      keybar={[
-        { label: 'ROLE', value: ROLE_LABELS[roleKey] || '–' },
-        ...(isStudent && data?.workflowStatus ? [{ label: 'SCHEDULE', value: data.workflowStatus }] : [])
-      ]}
+      help="This is your own profile. Ask the university administrator if something here is wrong."
     >
       <PageHead title="Profile" subtitle="Your account details as the university has them." />
 
@@ -149,6 +146,28 @@ export default function ProfilePage() {
           {isStudent && <StudentDetails profile={data} />}
         </>
       )}
+
+      {recents.enabled && (
+        <Window title="Display" icon="list">
+          <div className="row wrap prof-disp">
+            <span className="prof-disp-t">The menu lists the last 3 students whose record you opened. Only you see this list, on this browser.</span>
+            {recents.students.length === 0 && <ReasonBox id="prof-rec-why">The list is empty</ReasonBox>}
+            <button
+              type="button"
+              className="btn"
+              disabled={recents.students.length === 0}
+              aria-describedby={recents.students.length === 0 ? 'prof-rec-why' : undefined}
+              onClick={() => {
+                recents.clear();
+                setToast('Recent students cleared.');
+              }}
+            >
+              Clear recent students
+            </button>
+          </div>
+        </Window>
+      )}
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

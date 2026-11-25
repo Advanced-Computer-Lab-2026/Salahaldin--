@@ -14,7 +14,6 @@ import { readListView, saveListView } from '../../utils/listView.js';
 import './OfferingsPage.css';
 
 const EMPTY_FILTERS = { search: '', status: '', major: '' };
-// Where the list remembers its filters while an offering's details page is open (see utils/listView.js).
 const OFFERINGS_VIEW_KEY = 'usms:offerings-view';
 
 const DEFAULT_SORT = { sortBy: 'code', sortDir: 'asc' };
@@ -93,21 +92,14 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin "Offerings" page. req 23: list a term's course offerings; a row opens the offering's own
-// details page (OfferingDetailsPage) with all its slots.
-// req 27: "Publish or unpublish" turns the rows into tick boxes, so several offerings of the term can be published or
-// unpublished at once. Each one is sent on its own; the server refuses to unpublish one that schedules use, and the
-// page then lists which ones were refused and why.
 export default function OfferingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  // A message from the page that sent the admin here (shown once, then cleared).
   const toast = location.state?.toast || '';
   const closeToast = useCallback(() => navigate({ search: location.search }, { replace: true, state: null }), [navigate, location.search]);
   const termId = searchParams.get('term') || '';
 
-  // Coming back from an offering's details page: start with the filters the list had then.
   const [saved] = useState(() => {
     const view = readListView(OFFERINGS_VIEW_KEY);
     return view.lastOpened ? view : {};
@@ -118,14 +110,12 @@ export default function OfferingsPage() {
   const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...saved.filters }));
   const [sort, setSort] = useState(() => (saved.sort && SORTERS[saved.sort.sortBy] ? saved.sort : DEFAULT_SORT));
   const [reloadKey, setReloadKey] = useState(0);
-  // req 27: picking offerings to publish or unpublish, the confirmation, and the result of the last run.
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState(() => new Set());
   const [bulkTo, setBulkTo] = useState(null);
   const [bulk, setBulk] = useState({ running: false, done: 0, result: null });
   const [bulkToast, setBulkToast] = useState('');
 
-  // Terms for the picker. With no term (or an unknown one) in the URL, open the current term.
   useEffect(() => {
     const controller = new AbortController();
     setTerms((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -142,10 +132,8 @@ export default function OfferingsPage() {
         setTerms({ status: 'error', data: [], error: err.message });
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  // Offerings of the chosen term.
   useEffect(() => {
     if (!termId) {
       setList({ status: 'idle', data: [], error: '' });
@@ -163,13 +151,11 @@ export default function OfferingsPage() {
     return () => controller.abort();
   }, [termId, reloadKey]);
 
-  // Back from an offering's details page: put focus (and the scroll) on the row that was opened.
   useEffect(() => {
     if (list.status !== 'ready' || !saved.lastOpened) return;
     saveListView(OFFERINGS_VIEW_KEY, {});
     const offering = list.data.find((o) => o._id === saved.lastOpened);
     if (offering) document.querySelector(`[aria-label="Open ${offering.course?.courseCode || 'offering'} details"]`)?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.status]);
 
   const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
@@ -190,7 +176,6 @@ export default function OfferingsPage() {
     [offerings]
   );
 
-  // A term has a manageable number of offerings, so search and filters run in the browser.
   const shown = useMemo(() => {
     const query = filters.search.trim().toLowerCase();
     return offerings
@@ -215,14 +200,11 @@ export default function OfferingsPage() {
   const hasFilters = activeFilters.length > 0;
   const currentTerm = terms.data.find((t) => t._id === termId);
   const isLoading = list.status === 'loading';
-  // When loading fails, the alert above explains it; the table must not also claim the term is empty.
-  // A failed terms list only matters when no term is chosen yet, because the offerings can still load by URL.
   const loadFailed = list.status === 'error' || (terms.status === 'error' && !termId);
   const publishedCount = offerings.filter((o) => o.publicationStatus === 'Published').length;
 
   const statusOf = (o) => o.publicationStatus || 'Unpublished';
   const pickedOfferings = offerings.filter((o) => picked.has(o._id));
-  // Only the picked offerings whose status would change are sent.
   const toChange = (status) => pickedOfferings.filter((o) => statusOf(o) !== status);
   const allShownPicked = shown.length > 0 && shown.every((o) => picked.has(o._id));
 
@@ -245,7 +227,6 @@ export default function OfferingsPage() {
       return next;
     });
 
-  // req 27: one request per offering, one after another, so the page can say which ones were refused.
   const runBulk = async () => {
     const targets = toChange(bulkTo);
     if (!bulkTo || bulk.running || targets.length === 0) return;
@@ -271,7 +252,6 @@ export default function OfferingsPage() {
       setPicked(new Set());
       setBulkToast(`${changed} ${changed === 1 ? 'offering was' : 'offerings were'} ${verb}.`);
     } else {
-          // Keep only the refused ones ticked, so the Administrator can see them and try again after fixing the cause.
          setPicked(new Set(failed.map((f) => f.id)));
          if (changed > 0) {
            setBulkToast(
@@ -300,16 +280,11 @@ export default function OfferingsPage() {
   return (
     <Shell
       path={['ADMINISTRATOR', 'OFFERINGS']}
-      tip={
+      help={
         selecting
           ? 'Tick the offerings, then publish or unpublish them. Only published offerings can be scheduled.'
           : 'Pick a term, then open an offering to see all its lecture, tutorial and lab slots.'
       }
-      keybar={[
-        { label: 'TERM', value: termLabel(currentTerm) },
-        { label: 'RESULTS', value: loadFailed ? 'Not loaded' : `${shown.length} of ${offerings.length} offerings` },
-        { label: 'PUBLISHED', value: `${publishedCount}` }
-      ]}
     >
       <PageHead
         title="Course offerings"

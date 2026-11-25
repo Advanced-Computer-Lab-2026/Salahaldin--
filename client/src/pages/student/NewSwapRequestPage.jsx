@@ -116,12 +116,7 @@ export default function NewSwapRequestPage() {
       path={['NORMAL_STUDENT', 'GROUP_SWAP', 'NEW_SWAP_REQUEST']}
       backTo={openedDirectly ? SWAP_GROUPS : undefined}
       onBack={leave}
-      tip="Pick every group you would be happy in: the first student from any of them who accepts gets your group. You can withdraw the request from My swap requests."
-      keybar={[
-        { label: 'TERM', value: data?.academicTerm?.label || '–' },
-        { label: 'MY GROUP', value: myGroup != null ? `${myGroup}` : '–' },
-        { label: 'PICKED', value: `${sortedPicks.length}` }
-      ]}
+      help="Pick every group you would be happy in: the first student from any of them who accepts gets your group. You can withdraw the request from My swap requests."
     >
       <PageHead
         title="New swap request"

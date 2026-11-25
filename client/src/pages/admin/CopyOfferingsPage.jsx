@@ -13,18 +13,14 @@ import { defaultTerm, slotSummary, sortTerms, termLabel } from '../../utils/offe
 import './CopyOfferingsPage.css';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-// Which term comes first: by start date, like the server's termOrder (sortTerms already orders newest first).
 const termTime = (term, sorted) => (term?.termStart ? new Date(term.termStart).getTime() : -sorted.indexOf(term));
 
-// The server's season rule (same as req 22): a course whose catalogue seasons don't include a Winter or Spring
-// target term is skipped. Summer takes any course. Returns the course's seasons when it would be skipped, else null.
 const SEASON_BOUND_TERMS = ['Winter', 'Spring'];
 function wrongSeason(seasons, targetSeason) {
   if (!SEASON_BOUND_TERMS.includes(targetSeason) || !seasons?.length || seasons.includes(targetSeason)) return null;
   return seasons;
 }
 
-// What the copy will do with one source offering: 'copy', 'already' (the target term has the course) or 'season'.
 const SKIP_CHIP = {
   copy: () => <span className="chip blue">Copied as a draft</span>,
   already: () => <span className="chip amber">Skipped: already there</span>,
@@ -58,11 +54,6 @@ const PREVIEW_COLUMNS = [
   }
 ];
 
-// Administrator "Copy offerings" (req 24): copy every course offering of a previous Winter, Spring or Summer term
-// into a later term. The server (POST /api/courseOfferings/duplicate) copies the course, instructors, eligible groups
-// and every lecture, tutorial and lab slot with its day, times, room and maximum capacity. Every copy is an
-// unpublished draft with no students; a course already offered in the target term is skipped. Room and instructor
-// clashes are listed so the Administrator can fix the drafts (req 25) before publishing them (req 27).
 export default function CopyOfferingsPage() {
   const [searchParams] = useSearchParams();
   const summaryRef = useRef(null);
@@ -73,7 +64,6 @@ export default function CopyOfferingsPage() {
   const [submit, setSubmit] = useState({ status: 'idle', error: '', result: null });
   const [submitted, setSubmitted] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  // Bumped after every copy, so the preview reloads the target term (it now has the new drafts).
   const [previewKey, setPreviewKey] = useState(0);
 
   useEffect(() => {
@@ -84,7 +74,6 @@ export default function CopyOfferingsPage() {
       .then((data) => {
         const sorted = sortTerms(data || []);
         setTerms({ status: 'ready', data: sorted, error: '' });
-        // Default target: the term from the Offerings page, else the current term.
         setForm((prev) => (sorted.some((t) => t._id === prev.targetTerm) ? prev : { ...prev, targetTerm: defaultTerm(sorted)?._id || '' }));
       })
       .catch((err) => {
@@ -99,7 +88,6 @@ export default function CopyOfferingsPage() {
   const target = sorted.find((t) => t._id === form.targetTerm) || null;
   const source = sorted.find((t) => String(t.year) === form.sourceYear && t.season === form.sourceSeason) || null;
 
-  // The same checks as the server, so the Administrator sees them before copying.
   const problems = {};
   if (!form.sourceYear) problems['co-year'] = 'Choose the year to copy from.';
   if (!form.sourceSeason) problems['co-season'] = 'Choose the season to copy from.';
@@ -111,8 +99,6 @@ export default function CopyOfferingsPage() {
   }
   const valid = Object.keys(problems).length === 0;
 
-  // Preview: the source term's offerings, which of their courses the target term already has, and each course's
-  // catalogue seasons (the offering list doesn't carry them) for the season rule.
   useEffect(() => {
     if (!valid || !source || !target) {
       setPreview({ status: 'idle', source: [], target: [], seasons: new Map(), error: '' });
@@ -139,11 +125,10 @@ export default function CopyOfferingsPage() {
         setPreview({ status: 'error', source: [], target: [], seasons: new Map(), error: err.message });
       });
     return () => controller.abort();
-  }, [valid, source?._id, target?._id, previewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [valid, source?._id, target?._id, previewKey]);
 
   const courseId = (offering) => String(offering.course?._id || offering.course);
   const inTarget = new Set(preview.target.map(courseId));
-  // The same order as the server: a course already in the target term first, then the season rule.
   const rows = preview.source
     .map((offering) => {
       if (inTarget.has(courseId(offering))) return { offering, outcome: 'already' };
@@ -173,7 +158,7 @@ export default function CopyOfferingsPage() {
     try {
       const result = await offeringsApi.duplicate({ sourceYear: source.year, sourceSeason: source.season, targetTerm: target._id });
       setSubmit({ status: 'done', error: '', result });
-      setPreviewKey((k) => k + 1); // the target term now has the copies: "Copy another term" must see them
+      setPreviewKey((k) => k + 1);
       requestAnimationFrame(() => resultRef.current?.focus());
     } catch (err) {
       setSubmit({ status: 'idle', error: err.message, result: null });
@@ -188,12 +173,7 @@ export default function CopyOfferingsPage() {
     <Shell
       path={['ADMINISTRATOR', 'OFFERINGS', 'COPY_OFFERINGS']}
       backTo={targetLink}
-      tip="Copies arrive as unpublished drafts with no students. Check them, fix any clash, then publish them."
-      keybar={[
-        { label: 'FROM', value: source ? termLabel(source) : '–' },
-        { label: 'INTO', value: target ? termLabel(target) : '–' },
-        { label: 'TO COPY', value: preview.status === 'ready' ? `${toCopy}` : '–' }
-      ]}
+      help="Copies arrive as unpublished drafts with no students. Check them, fix any clash, then publish them."
     >
       <PageHead title="Copy offerings" subtitle="Copy every course offering of a previous term into a later term, as unpublished drafts." />
 

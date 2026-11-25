@@ -326,12 +326,7 @@ export default function AdvisorsPage() {
     <Shell
       path={['COORDINATOR', 'ADVISORS']}
       backTo={openedDirectly ? '/coordinator/people' : undefined}
-      tip="Pick an advisor from the list, or type their GUC email, to add or remove them."
-      keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
-        { label: 'IN SYSTEM', value: isReady ? `${inSystemCount} advisors` : '–' },
-        { label: 'HELP', value: 'Removing an advisor keeps their past actions in the activity history' }
-      ]}
+      help="Pick an advisor from the list, or type their GUC email, to add or remove them."
     >
       <PageHead title="Advisors" subtitle="Add or remove advisors in the advising system using their GUC email." />
       <PeopleTabs />

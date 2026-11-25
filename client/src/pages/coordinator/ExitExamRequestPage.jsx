@@ -10,14 +10,6 @@ import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 
-/*
- * One exit-exam request, opened from the Requests inbox (req 109): the failed course, the Advisor's explanation,
- * the student, and whether the course is offered in the next Winter, Spring or Summer term. While it is Pending the
- * Coordinator approves or rejects it with a response note.
- *   Approved: the course may be represented by an exit exam in the student's graduation plan.
- *   Rejected: the Advisor must place the course in a valid term before submitting the plan.
- */
-
 const BACK = '/coordinator/inbox/exit-exams';
 
 export default function ExitExamRequestPage() {
@@ -28,7 +20,6 @@ export default function ExitExamRequestPage() {
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
-  // Opened from the inbox: Back keeps the inbox's search and filters. Opened from a link: Back opens the inbox.
   const [cameFromApp] = useState(location.key !== 'default');
 
   useEffect(() => {
@@ -56,7 +47,6 @@ export default function ExitExamRequestPage() {
     try {
       result = await exitExamsApi.decide(requestId, { decision, responseNote });
     } catch (err) {
-      // Another Coordinator decided it first: show their decision instead of the form.
       if (err.status === 409) {
         setNotice(err.message);
         setReloadKey((k) => k + 1);
@@ -76,11 +66,7 @@ export default function ExitExamRequestPage() {
       path={['COORDINATOR', 'REQUESTS_INBOX', 'EXIT_EXAM_REQUEST']}
       backTo={BACK}
       onBack={(goToInbox) => (cameFromApp ? navigate(-1) : goToInbox())}
-      tip="Approve only when the course truly cannot be placed in the next Winter, Spring or Summer term."
-      keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
-        { label: 'REQUEST', value: request ? `${code} · ${request.status}` : '–' }
-      ]}
+      help="Approve only when the course truly cannot be placed in the next Winter, Spring or Summer term."
     >
       <PageHead
         title={request ? `Exit exam for ${code}` : 'Exit-exam request'}

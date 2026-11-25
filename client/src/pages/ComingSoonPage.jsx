@@ -6,8 +6,6 @@ import Floppy from '../components/ui/Floppy.jsx';
 import { useAuth } from '../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../config/navigation.js';
 
-// Every sidebar page is built now: /coordinator/pending is PendingWorkPage (req 122), /coordinator/history and
-// /admin/history are ActivityHistoryPage (req 123). Add a path here for a page that is not built yet.
 const PAGES = {};
 
 export const COMING_SOON_PATHS = Object.keys(PAGES);
@@ -22,11 +20,7 @@ export default function ComingSoonPage({ path }) {
     <Shell
       path={[roleLabel.toUpperCase().replace(/ /g, '_'), slug]}
       showBack={!page.home}
-      tip="This part of CAMPUS/OS arrives in a later sprint. The buttons on the page take you to what works today."
-      keybar={[
-        { label: 'ROLE', value: roleLabel },
-        { label: 'STATUS', value: 'Coming in a later sprint' }
-      ]}
+      help="This part of CAMPUS/OS arrives in a later sprint. The buttons on the page take you to what works today."
     >
       <PageHead title={page.title} subtitle="Coming in a later sprint." />
       <Window title={`${slug}.DB`} icon="clock">

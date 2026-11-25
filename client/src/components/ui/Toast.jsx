@@ -1,6 +1,13 @@
 import { useEffect } from 'react';
+import { useMenuCounts } from '../../state/MenuCounts.jsx';
 
 export default function Toast({ message, onClose, duration = 4200 }) {
+  const { refreshCounts } = useMenuCounts();
+
+  useEffect(() => {
+    if (message) refreshCounts();
+  }, [message, refreshCounts]);
+
   useEffect(() => {
     if (!message) return undefined;
     const timer = setTimeout(onClose, duration);

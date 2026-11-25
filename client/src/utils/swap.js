@@ -1,5 +1,6 @@
 import { DAYS } from './offerings.js';
 import { formatDate } from './formatDate.js';
+import { daysUntil } from './academicTerms.js';
 
 export const SHORT_DAY = { Saturday: 'Sat', Sunday: 'Sun', Monday: 'Mon', Tuesday: 'Tue', Wednesday: 'Wed', Thursday: 'Thu' };
 
@@ -44,14 +45,7 @@ export function groupDays(group) {
   return { used: used.map((day) => SHORT_DAY[day]), off: off.map((day) => SHORT_DAY[day]) };
 }
 
-export function daysLeft(dateText, now = new Date()) {
-  if (!dateText) return null;
-  const [year, month, day] = String(dateText).slice(0, 10).split('-').map(Number);
-  if (!year || !month || !day) return null;
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(now);
-  const [ty, tm, td] = today.split('-').map(Number);
-  return Math.round((Date.UTC(year, month - 1, day) - Date.UTC(ty, tm - 1, td)) / 86400000);
-}
+export const daysLeft = (dateText, now = new Date()) => daysUntil(dateText, now);
 
 export const readableDates = (text) =>
   String(text ?? '').replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (iso) => formatDate(`${iso}T12:00:00Z`));

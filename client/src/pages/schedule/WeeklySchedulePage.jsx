@@ -18,23 +18,10 @@ import { DAYS, termLabel } from '../../utils/offerings.js';
 import { saveFile } from '../../utils/saveFile.js';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
 
-// "My schedule": one page for req 31-33 (and req 49's Download / Print for the student's own processed schedule,
-// and req 116's Google Calendar connection and sync, CalendarSync).
-//   req 31: the weekly schedule with course code, course name, and lecture, tutorial and lab times and rooms.
-//   req 32 + 33 (RegisteredCourses): the registered courses with the credit-hour total; a course opens its
-//   lecture, tutorial and lab details on its own page (RegisteredCoursePage, <this page>/courses/:courseId).
-// Every role uses this page; the backend (ScheduleViewService) decides what each may see:
-//   /student/schedule, /advising/schedule        the student's own schedule
-//   /advisor/students/:studentId/schedule        Advisor
-//   /coordinator/people/:studentId/schedule      Coordinator
-//   /admin/people/:studentId/schedule            Administrator (read-only, like everyone here)
-
-// Advising statuses the student cannot see yet (ScheduleViewService): incomplete or reopened drafts.
 const HIDDEN_FROM_STUDENT = ['Not Started', 'Draft', 'Reopened'];
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-// One entry per class, in the shape WeeklyCalendar expects.
 function toSessions(weekly) {
   return Object.values(weekly || {})
     .flat()
@@ -76,8 +63,6 @@ export default function WeeklySchedulePage() {
 
   const path = isSelf ? [isAdvising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'MY_SCHEDULE'] : [...(staff?.path || ['STAFF']), 'WEEKLY_SCHEDULE'];
 
-  // req 49: a student may download or print their own schedule once it is processed (isFinal; for normal students
-  // it always is). The server builds the PDF and refuses unprocessed schedules too.
   const [pdf, setPdf] = useState({ busy: '', error: '' });
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
@@ -99,8 +84,6 @@ export default function WeeklySchedulePage() {
     }
   };
 
-  // Print the same PDF: open it in a new tab, whose viewer has a clean Print button (no menus or sidebar).
-  // The tab is opened before the download starts, so pop-up blockers treat it as the user's click.
   const printPdf = async () => {
     const tab = window.open('', '_blank');
     setPdf({ busy: 'print', error: '' });
@@ -141,19 +124,13 @@ export default function WeeklySchedulePage() {
   return (
     <Shell
       path={path}
-      // /student/schedule is the normal student's home page (first menu item), so it has no Back.
       showBack={!isSelf || isAdvising}
       backTo={isSelf ? '/advising/overview' : staff?.detailsTo(paramId)}
-      tip={
+      help={
         isSelf
           ? 'Blue blocks are lectures, amber are tutorials and green are labs. Select a course below to see its details.'
           : 'This is a read-only view of the student’s schedule. Select a course to see its details.'
       }
-      keybar={[
-        { label: 'TERM', value: term || '–' },
-        { label: 'COURSES', value: data ? `${data.courses.length}` : '–' },
-        { label: 'CREDIT HOURS', value: data ? `${data.totalCreditHours}` : '–' }
-      ]}
     >
       <PageHead
         title={isSelf ? 'My schedule' : 'Weekly schedule'}
@@ -235,7 +212,6 @@ export default function WeeklySchedulePage() {
                     ? 'Your schedule is processed and final.'
                     : 'This is your completed draft. It becomes final once your advisor processes it.'}
                 </span>
-                {/* req 40: slot-change requests are made from a course's page (RegisteredCoursePage). */}
                 {['Ready for Student Review', 'Change Request Pending'].includes(data.status) && (
                   <span>To ask for a different lecture, tutorial or lab, open its course below and choose Request a change.</span>
                 )}
@@ -311,7 +287,6 @@ export default function WeeklySchedulePage() {
             />
           )}
 
-          {/* req 116: only on the student's own schedule; syncing needs it processed (isFinal). */}
           {isSelf && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}
         </>
       )}

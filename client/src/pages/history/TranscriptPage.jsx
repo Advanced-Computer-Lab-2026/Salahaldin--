@@ -142,12 +142,7 @@ export default function TranscriptPage() {
     <Shell
       path={viewer.path}
       backTo={openedDirectly ? viewer.backTo(studentId) : undefined}
-      tip="Pick a year to see its results. The PDF is always the year on screen."
-      keybar={[
-        { label: 'ROLE', value: ROLE_LABELS[roleKey] },
-        { label: 'STUDENT', value: student ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        { label: 'YEAR', value: label || '–' }
-      ]}
+      help="Pick a year to see its results. The PDF is always the year on screen."
     >
       <PageHead
         title={title}

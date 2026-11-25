@@ -5,6 +5,11 @@ import { pickAdvisingTerm } from '../utils/preferences.js';
 const FRESH_MS = 60 * 1000;
 let cache = { term: null, at: 0, request: null };
 
+export function loadCurrentTerm() {
+  if (cache.term && Date.now() - cache.at < FRESH_MS) return Promise.resolve(cache.term);
+  return load();
+}
+
 function load() {
   if (cache.request) return cache.request;
   cache.request = academicTermsApi
