@@ -165,7 +165,7 @@ const slotsFor = async (page, code) => {
 
   await both('H4 locked schedule: band, View slots, read-only window', () => builder({ status: 'Ready for Student Review', held: { 'c-csen601': ['L2', 'T5', 'B3'], 'c-huma701': ['H1', 'HT1'] } }), URL, async (page) => {
     await seen(page, 'With Farah for review');
-    await page.locator('.pagehead .chip', { hasText: 'Ready for review' }).waitFor();
+    await page.locator('.ph .chip', { hasText: 'Ready for review' }).waitFor();
     await notSeen(page, 'Save draft');
     await page.getByRole('link', { name: "Farah's slot-change requests →" }).waitFor();
     await page.getByRole('button', { name: /Courses/ }).click();
