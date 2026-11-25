@@ -189,7 +189,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
             filters={[
               { key: 'status', label: 'Status', inline: true, value: status, options: STATUSES.map((x) => ({ value: x, label: x })), onChange: (value) => setParams({ status: value }) },
               ...(showAdvisor ? [{ key: 'advisor', label: 'Advisor', inline: true, value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }] : []),
-              { key: 'course', label: 'Course', value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
+              { key: 'course', label: 'Course', inline: !showAdvisor, value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
               { key: 'from', label: 'Submitted from', type: 'date', value: from, chip: () => dayLabel(from), onChange: (value) => setParams({ from: value }) },
               { key: 'to', label: 'Submitted to', type: 'date', value: to, chip: () => dayLabel(to), onChange: (value) => setParams({ to: value }) }
             ]}

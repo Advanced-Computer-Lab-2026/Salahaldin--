@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import TicketStrip from '../../components/paper/TicketStrip.jsx';
@@ -372,14 +373,22 @@ export default function SlotChangeRequestPage() {
                 Reject…
               </button>
               {!noApprove && (
-                <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => openConfirm('A')} disabled={!picked}>
+                <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => openConfirm('A')} disabled={!picked} aria-describedby={picked ? undefined : 'approve-why'}>
                   Approve and move…
                 </button>
               )}
             </>
           ) : null
         }
-        box={<NextBox turn={pending}>{turn}</NextBox>}
+        box={
+          pending && !noApprove && !picked ? (
+            <ReasonBox id="approve-why">
+              <b>Your turn:</b> {turn}
+            </ReasonBox>
+          ) : (
+            <NextBox turn={pending}>{turn}</NextBox>
+          )
+        }
       />
 
       {alert && (

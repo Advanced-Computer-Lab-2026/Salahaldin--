@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
@@ -18,6 +20,7 @@ import { EDITABLE, normalizeDraft, normalizeEligible } from '../../utils/draftSc
 import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
 import { ABOVE_ALLOWANCE, MAX_TOTAL_HOURS, RATES, WITHDRAWABLE, formatMoney, normalizeExtraHoursList } from '../../utils/extraHours.js';
 import { formatDate } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import './ExtraHoursRequestFormPage.css';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -72,6 +75,8 @@ export default function ExtraHoursRequestFormPage() {
   const [serverError, setServerError] = useState('');
   const [sending, setSending] = useState(false);
   const [withdrawing, setWithdrawing] = useState(null);
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
   const summaryRef = useRef(null);
   const serverRef = useRef(null);
   const unsaved = useUnsavedChanges(picked, 'this request');
@@ -83,7 +88,7 @@ export default function ExtraHoursRequestFormPage() {
     loadEverything(studentId, controller.signal)
       .then((data) => setView({ status: 'ready', data, error: '' }))
       .catch((err) => {
-        if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: err.message });
+        if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: cleanMessage(err.message) });
       });
     return () => controller.abort();
   }, [studentId, reloadKey]);
@@ -223,7 +228,7 @@ export default function ExtraHoursRequestFormPage() {
       });
     } catch (err) {
       setSending(false);
-      setServerError(err.message);
+      setServerError(cleanMessage(err.message));
       requestAnimationFrame(() => serverRef.current?.focus());
     }
   };
@@ -249,7 +254,7 @@ export default function ExtraHoursRequestFormPage() {
       width: 'minmax(0, 1fr)',
       render: (course) => (
         <>
-          <b className="u-fw-400">{course.code}</b>
+          <span className="nm">{course.code}</span>
           <span className="sub">{course.name}</span>
         </>
       )
@@ -260,6 +265,7 @@ export default function ExtraHoursRequestFormPage() {
     { key: 'subtotal', header: 'Subtotal', width: '150px', render: (course) => formatMoney(course.subtotal) }
   ];
 
+  const sendWhy = chosen.length === 0 ? 'Tick at least one course' : over ? `Untick a course: ${after} hours is over the ${hardCap}-hour maximum` : '';
   const pct = Math.min(100, Math.round((after / hardCap) * 100));
   const softPct = softCap !== null ? Math.min(100, (softCap / hardCap) * 100) : null;
   const allowedPct = allowed !== null ? Math.min(100, (allowed / hardCap) * 100) : null;
@@ -277,18 +283,16 @@ export default function ExtraHoursRequestFormPage() {
       />
 
       {view.status === 'loading' && (
-        <Window title="Extra hours request" icon="clock">
-          <p className="px u-m-0 u-fs-13" role="status">
-            Checking the student's record
-            <span className="cur u-ml-8" />
-          </p>
-        </Window>
+        <p className="px ehf-wait" role="status">
+          Checking {first}'s record
+          <span className="cur" />
+        </p>
       )}
 
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
+          <div className="col ehf-g8">
             <b className="px">Could not check the student's record</b>
             <span>{view.error}</span>
             <div>
@@ -322,12 +326,11 @@ export default function ExtraHoursRequestFormPage() {
                     <span className="mut">sent {request.submittedAt ? formatDate(request.submittedAt) : '—'}</span>
                     <span className="sp" />
                     <Link className="btn sm" to={`/advisor/plans/extra-hours/${request.id}`}>
-                      Open
+                      Open →
                     </Link>
                     {WITHDRAWABLE(request) && (
-                      <button type="button" className="btn sm out-dan" onClick={() => setWithdrawing(request)}>
-                        <i className="ic ic-x" aria-hidden="true" />
-                        Withdraw
+                      <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => setWithdrawing(request)}>
+                        Withdraw…
                       </button>
                     )}
                   </li>
@@ -348,163 +351,108 @@ export default function ExtraHoursRequestFormPage() {
         <form className="col ehf-form" onSubmit={send} noValidate {...unsaved.formProps}>
           <ErrorSummary ref={summaryRef} fieldErrors={fieldError ? [{ id: 'ehf-courses', text: fieldError }] : []} />
 
-          <div className="g2 ehf-grid">
-            <Window title="Eligibility" icon="check" footer={
-              <>
-                <span>Checked from {first}'s record</span>
-                <span className="sp" />
-                <span className="mut">The server checks again when you send.</span>
-              </>
-            }>
-              <ul className="col ehf-checks">
-                <li className="ehf-check">
-                  <span>
-                    <span className="chip green">Passed</span>
-                  </span>
-                  <span className="col ehf-rule">
-                    <span>Not on probation</span>
-                    <span className="mut">{data.summary?.student?.academicStanding || 'Good standing'}.</span>
-                  </span>
-                </li>
-                <li className="ehf-check">
-                  <span>
-                    <span className="chip">{allowed} h</span>
-                  </span>
-                  <span className="col ehf-rule">
-                    <span>Standard allowance</span>
-                    <span className="mut">Semester {allowance.semester}.</span>
-                  </span>
-                </li>
-                <li className="ehf-check">
-                  <span>
-                    <span className="chip blue">{selected} h</span>
-                  </span>
-                  <span className="col ehf-rule">
-                    <span>Already in the draft</span>
-                    <span className="mut">{plural(remaining, 'hour', 'hours')} left in the allowance.</span>
-                  </span>
-                </li>
-                <li className="ehf-check">
-                  <span>
-                    <span className="chip amber">Limit</span>
-                  </span>
-                  <span className="col ehf-rule">
-                    <span>
-                      {softCap} hours, or {hardCap} if graduating within one year
-                    </span>
-                    <span className="mut">
-                      At most {ABOVE_ALLOWANCE} hours above the allowance unless {first} graduates within one year (accepted graduation plan); never more
-                      than {hardCap}.
-                    </span>
-                  </span>
-                </li>
-              </ul>
-            </Window>
+          <div className="split2 ehf-split">
+            <section className="ehf-main" aria-label="Courses that need extra hours">
+              <div className="rescap">
+                <b>Courses that need extra hours</b>
+                <span className="mut">
+                  {plural(chosen.length, 'course', 'courses')} ticked · {plural(requestedHours, 'hour', 'hours')}
+                </span>
+              </div>
+              <div id="ehf-courses" tabIndex={-1} className={fieldError ? 'ehf-err' : ''}>
+                <DataTable
+                  label="Courses that need extra hours"
+                  className="ehf-table"
+                  columns={columns}
+                  rows={candidates}
+                  getRowKey={(course) => course.id}
+                  onRowPick={(course) => toggle(course.id)}
+                  totals={{ course: 'Total', hours: requestedHours, subtotal: formatMoney(total) }}
+                />
+              </div>
+              {fieldError && (
+                <span className="msg-err ehf-pad" id="ehf-courses-err">
+                  <i className="ic ic-warn" aria-hidden="true" />
+                  {fieldError}
+                </span>
+              )}
+              <p className="help ehf-pad">
+                Courses {first} can take this term that don't fit the remaining {plural(remaining, 'hour', 'hours')}, each with its full credit hours.
+                Repeated-course hours cost {formatMoney(RATES.Repeated)} each and new-course hours {formatMoney(RATES.New)} each. The coordinator confirms
+                the itemized cost when approving.
+              </p>
 
-            <Window title="Hours after request" icon="clock">
-              <div className="col ehf-meter">
-                <div className="row ehf-meter-head">
-                  <b className="px">
-                    {after} / {hardCap}
-                  </b>
-                  <span className="mut">hours with this request</span>
-                </div>
-                <div className="ehf-bar" role="img" aria-label={`${after} of ${hardCap} hours; allowance ${allowed}, limit ${softCap} unless graduating`}>
-                  <i className={over ? 'over' : aboveSoft ? 'warn' : ''} style={{ width: `${pct}%` }} />
-                  {allowedPct !== null && <b style={{ left: `${allowedPct}%` }} />}
-                  {softPct !== null && softPct < 100 && <b style={{ left: `${softPct}%` }} />}
-                </div>
-                <div className="row ehf-keys">
-                  <span>0</span>
-                  <span>allowance {allowed}</span>
-                  <span>
-                    limit {softCap} · max {hardCap}
-                  </span>
-                </div>
-                {over && (
-                  <span className="msg-err" id="ehf-over">
-                    <i className="ic ic-warn" aria-hidden="true" />
-                    {plural(after, 'hour', 'hours')} is over the {hardCap}-hour maximum. Untick a course.
-                  </span>
-                )}
-                {aboveSoft && (
-                  <div className="alert warn">
-                    <i className="ic ic-warn lg" aria-hidden="true" />
-                    <span>
-                      {after} hours is more than {allowed} + {ABOVE_ALLOWANCE}. It is only allowed if {first} graduates within one year; otherwise the
-                      server refuses it.
-                    </span>
+              {serverError && (
+                <div className="alert ehf-pad" role="alert" tabIndex={-1} ref={serverRef}>
+                  <i className="ic ic-warn lg" aria-hidden="true" />
+                  <div className="col ehf-g6">
+                    <b className="px">Could not send the request</b>
+                    <span>{serverError}</span>
+                    <span>Nothing was sent. Your ticks are kept, so you can try again.</span>
                   </div>
-                )}
+                </div>
+              )}
+
+              <div className="row wrap ehf-actions">
+                <Link className="btn" to={builderPath} onClick={unsaved.guardLink(() => navigate(builderPath))}>
+                  Cancel
+                </Link>
+                <span className="sp" />
+                {sendWhy && <ReasonBox id="ehf-send-why">{sendWhy}</ReasonBox>}
+                <button type="submit" className="btn pri" disabled={sending || Boolean(sendWhy)} aria-describedby={sendWhy ? 'ehf-send-why' : undefined}>
+                  {sending ? 'Sending…' : serverError ? 'Try again' : 'Send to coordinator'}
+                </button>
               </div>
-            </Window>
-          </div>
+            </section>
 
-          <Window
-            title="Courses that need extra hours"
-            icon="book"
-            bodyClassName="win-b col ehf-courses"
-            footer={
-              <span>
-                {plural(chosen.length, 'course', 'courses')} ticked · {plural(requestedHours, 'hour', 'hours')} · {plural(candidates.length, 'course needs', 'courses need')} extra
-                hours
+            <div className="sash" aria-hidden="true" />
+
+            <aside className="pane col ehf-pane" aria-label="Before you send">
+              <b className="px ehf-ph">Before you send</b>
+
+              <span className="px ehf-k">Credit hours</span>
+              <span className="ehf-line">
+                {selected} h in the draft → <b>{after} h</b> with this request
               </span>
-            }
-          >
-            <span className="help">
-              Courses {first} can take this term that don't fit the remaining {plural(remaining, 'hour', 'hours')}. Each is requested with its full credit
-              hours.
-            </span>
-            <div id="ehf-courses" tabIndex={-1} className={fieldError ? 'ehf-err' : ''}>
-              <DataTable label="Courses that need extra hours" className="ehf-table" columns={columns} rows={candidates} getRowKey={(course) => course.id} onRowPick={(course) => toggle(course.id)} />
-              <div className="ehf-total">
-                <span className="lbl">Estimated total</span>
-                <b>{formatMoney(total)}</b>
+              <div className="ehf-bar" role="img" aria-label={`${after} of ${hardCap} hours; allowance ${allowed}, limit ${softCap} unless graduating`}>
+                <i className={over ? 'over' : aboveSoft ? 'warn' : ''} style={{ width: `${pct}%` }} />
+                {allowedPct !== null && <b style={{ left: `${allowedPct}%` }} />}
+                {softPct !== null && softPct < 100 && <b style={{ left: `${softPct}%` }} />}
               </div>
-            </div>
-            {fieldError && (
-              <span className="msg-err" id="ehf-courses-err">
-                <i className="ic ic-warn" aria-hidden="true" />
-                {fieldError}
+              <span className="mut ehf-keys">
+                Allowance {allowed} h · limit {softCap} h, or {hardCap} h if {first} graduates within one year
               </span>
-            )}
-            <span className="help">
-              Repeated-course hours cost {formatMoney(RATES.Repeated)} each and new-course hours {formatMoney(RATES.New)} each. The coordinator confirms the
-              itemized cost when approving.
-            </span>
-          </Window>
+              {over && (
+                <span className="msg-err" id="ehf-over">
+                  <i className="ic ic-warn" aria-hidden="true" />
+                  {plural(after, 'hour', 'hours')} is over the {hardCap}-hour maximum. Untick a course.
+                </span>
+              )}
+              {aboveSoft && (
+                <ReasonBox>
+                  {after} hours is more than {allowed} + {ABOVE_ALLOWANCE}. It is only allowed if {first} graduates within one year; otherwise the server
+                  refuses it.
+                </ReasonBox>
+              )}
 
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>
-                The coordinator decides. Until then {first}'s schedule is Pending Approval and the builder is locked; you can withdraw the request from Plans
-                &amp; requests before the decision. Approval doesn't activate the hours: {first} first pays or adds the amount to the next installment.
-              </span>
-            </div>
-          </div>
+              <WhatHappens
+                title="Eligibility"
+                items={[
+                  { kind: 'y', text: `Not on probation (${data.summary?.student?.academicStanding || 'good standing'})` },
+                  { kind: over ? 'n' : 'y', text: `${after} of ${hardCap} hours with this request` },
+                  { kind: 'y', text: 'No other request waiting for the coordinator' }
+                ]}
+                footnote="Checked from the record. The server checks again when you send."
+              />
 
-          {serverError && (
-            <div className="alert" role="alert" tabIndex={-1} ref={serverRef}>
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">Could not send the request</b>
-                <span>{serverError}</span>
-                <span>Nothing was sent. Your ticks are kept, so you can try again.</span>
-              </div>
-            </div>
-          )}
-
-          <div className="row ehf-actions">
-            <Link className="btn" to={builderPath} onClick={unsaved.guardLink(() => navigate(builderPath))}>
-              Cancel
-            </Link>
-            <span className="sp" />
-            <button type="submit" className="btn pri" disabled={sending || over}>
-              <i className="ic ic-check" aria-hidden="true" />
-              {sending ? 'Sending…' : serverError ? 'Try again' : 'Send request to the coordinator'}
-            </button>
+              <WhatHappens
+                items={[
+                  { kind: 'd', text: `${first}'s schedule is Pending Approval and the builder is locked until the coordinator decides` },
+                  { kind: 'y', text: 'You can withdraw it from Plans & requests before the decision' },
+                  { kind: 'n', text: `Approved hours only count once ${first} pays or adds them to the next installment` }
+                ]}
+              />
+            </aside>
           </div>
         </form>
       )}
@@ -516,11 +464,13 @@ export default function ExtraHoursRequestFormPage() {
           onRefused={() => setReloadKey((key) => key + 1)}
           onDone={() => {
             setWithdrawing(null);
+            setToast('Request withdrawn.');
             setReloadKey((key) => key + 1);
           }}
         />
       )}
       {unsaved.dialog}
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

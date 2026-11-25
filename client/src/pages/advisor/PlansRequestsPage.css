@@ -1,11 +1,27 @@
-.prq-body {
-  padding-top: 14px;
-}
-
-.prq-state {
+.prq-wait {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-height: 260px;
   justify-content: center;
   align-items: center;
+}
+
+.prq-fail {
+  align-items: flex-start;
+}
+
+.prq-load {
+  margin: 0;
+  font-size: 13px;
+}
+
+.prq-load .cur {
+  margin-left: 8px;
+}
+
+.prq-table {
+  border-width: 0;
 }
 
 .prq-table .tr {
@@ -14,29 +30,35 @@
   padding-bottom: 12px;
 }
 
-.prq-table .th > :nth-child(3),
-.prq-table .tr > :nth-child(3) {
-  text-align: center;
+.prq-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.tbl.prq-table .tr .chip {
-  white-space: nowrap;
+.prq-day {
+  font-size: 19px;
+  line-height: 1.1;
 }
 
-.prq-tags {
-  gap: 6px;
-  flex-wrap: wrap;
+.prq-open {
+  color: var(--ink);
+  text-decoration: none;
 }
 
-.prq-set {
+.prq-open:hover,
+.prq-open:focus-visible {
+  text-decoration: underline;
+}
+
+.prq-state {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
 }
 
-.prq-actions {
-  gap: 8px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+.prq-next {
+  font-size: 19px;
+  line-height: 1.15;
 }

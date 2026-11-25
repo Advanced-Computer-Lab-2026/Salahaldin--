@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
+import Stamp, { STAMP_TONES } from '../../components/paper/Stamp.jsx';
 import { LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
 import DecisionPanel from '../../components/requests/DecisionPanel.jsx';
 import WithdrawExtraHoursModal from '../../components/requests/WithdrawExtraHoursModal.jsx';
@@ -12,7 +14,7 @@ import ExtraHoursStatusHistory from '../../components/requests/ExtraHoursStatusH
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
-import { WITHDRAWABLE, formatMoney, normalizeExtraHoursDetail, withEstimate } from '../../utils/extraHours.js';
+import { WITHDRAWABLE, extraHoursState, formatMoney, normalizeExtraHoursDetail, withEstimate } from '../../utils/extraHours.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime } from '../../utils/formatDate.js';
 import './ExtraHoursRequestPage.css';
@@ -46,7 +48,7 @@ const COST_COLUMNS = [
     width: 'minmax(0, 1fr)',
     render: (c) => (
       <>
-        <b className="u-fw-400">{c.code}</b>
+        <span className="nm">{c.code}</span>
         <span className="sub">{c.name}</span>
       </>
     )
@@ -109,6 +111,9 @@ export default function ExtraHoursRequestPage() {
     );
   };
 
+  const advisorState = request ? extraHoursState(request) : null;
+  const myId = String(user?.id ?? user?._id ?? '');
+
   return (
     <Shell
       path={viewer.path}
@@ -122,6 +127,21 @@ export default function ExtraHoursRequestPage() {
     >
       <PageHead
         title="Extra-hours request"
+        chip={!isCoordinator && advisorState ? <span className={statusChipClass(advisorState.label)}>{advisorState.label}</span> : undefined}
+        actions={
+          !isCoordinator && request ? (
+            WITHDRAWABLE(request) ? (
+              <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => setWithdrawing(true)}>
+                Withdraw…
+              </button>
+            ) : ['Withdrawn', 'Rejected'].includes(request.decision) && student?.id ? (
+              <Link className="btn" to={`/advisor/students/${student.id}/extra-hours/new`}>
+                New request →
+              </Link>
+            ) : undefined
+          ) : undefined
+        }
+        box={!isCoordinator && advisorState ? <NextBox turn={false}>{advisorState.text}</NextBox> : undefined}
         subtitle={
           request
             ? `${student?.fullName || 'Unknown student'} · ${student?.studentId || 'no student ID'} · requested by ${request.advisor?.fullName || 'an unknown advisor'}${
@@ -136,6 +156,49 @@ export default function ExtraHoursRequestPage() {
 
       {view.status === 'ready' && (
         <>
+          {!isCoordinator && (
+            <div className="cform ehr-copy">
+              {STAMP_TONES[request.decision] && <Stamp drop status={request.decision} />}
+              <div className="cf-head">
+                <b>Extra-hours request</b>
+                <span>Advisor&apos;s copy</span>
+              </div>
+              <div className="cf-row">
+                <span className="cf-k">Student</span>
+                <span>{[student?.fullName, student?.studentId].filter(Boolean).join(' · ') || 'Unknown student'}</span>
+              </div>
+              <div className="cf-row">
+                <span className="cf-k">Hours requested</span>
+                <span>
+                  {plural(request.hours, 'hour', 'hours')} · {request.courses.map((c) => c.code).join(', ') || 'no courses'}
+                </span>
+              </div>
+              <div className="cf-row">
+                <span className="cf-k">Settlement</span>
+                <span>{request.status || (request.decision === 'Pending' ? 'None yet (after approval)' : '—')}</span>
+              </div>
+              <div className="cf-sign">
+                <span>
+                  <span className="mut">Requested by</span>
+                  {request.advisor?.fullName || 'an advisor'}
+                  {request.advisor?.id && request.advisor.id === myId ? ' (you)' : ''}
+                </span>
+                <span>
+                  <span className="mut">Date</span>
+                  {request.submittedAt ? formatDateTime(request.submittedAt) : '—'}
+                </span>
+                <span>
+                  <span className="mut">Decision</span>
+                  {request.decision === 'Pending'
+                    ? 'Not decided yet'
+                    : request.decision === 'Withdrawn'
+                      ? 'None: withdrawn'
+                      : `${request.decision}${request.respondedBy?.fullName ? ` by ${request.respondedBy.fullName}` : ''}${request.respondedAt ? ` · ${formatDate(request.respondedAt)}` : ''}`}
+                </span>
+              </div>
+            </div>
+          )}
+
           <div className="row ehr-chips">
             <span className="lbl">Decision</span>
             <span className={statusChipClass(request.decision)}>{request.decision}</span>
@@ -185,7 +248,7 @@ export default function ExtraHoursRequestPage() {
               }
             >
               {request.checks.length === 0 ? (
-                <p className="help u-m-0">
+                <p className="help ehr-m0">
                   No checks were saved with this request.
                 </p>
               ) : (
@@ -260,7 +323,7 @@ export default function ExtraHoursRequestPage() {
           {notice && (
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col ehr-g6">
                 <b className="px">The request changed while you were reading</b>
                 <span>{notice}</span>
                 <span>Nothing was saved. The page now shows its latest status.</span>
@@ -306,22 +369,6 @@ export default function ExtraHoursRequestPage() {
             />
           )}
 
-          {!isCoordinator && WITHDRAWABLE(request) && (
-            <Window title="Your request" icon="clock" bodyClassName="win-b col" footer={
-              <>
-                <span className="mut">Only possible while the coordinator hasn't decided.</span>
-                <span className="sp" />
-                <button type="button" className="btn out-dan" onClick={() => setWithdrawing(true)}>
-                  <i className="ic ic-x" aria-hidden="true" />
-                  Withdraw request
-                </button>
-              </>
-            }>
-              <span>
-                The coordinator hasn't decided yet. {first}'s schedule is Pending Approval and can't be edited until then.
-              </span>
-            </Window>
-          )}
         </>
       )}
 

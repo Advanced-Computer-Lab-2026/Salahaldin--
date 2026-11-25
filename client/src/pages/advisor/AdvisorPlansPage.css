@@ -1,0 +1,31 @@
+.agp-table {
+  border-width: 0;
+}
+
+.agp-table .tr {
+  align-items: start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.agp-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.agp-day {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.agp-wait {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.agp-fail {
+  gap: 12px;
+}
