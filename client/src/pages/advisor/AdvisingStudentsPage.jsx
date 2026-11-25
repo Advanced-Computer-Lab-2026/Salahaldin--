@@ -1,53 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import Toast from '../../components/ui/Toast.jsx';
+import StatusCell from '../../components/status/StatusCell.jsx';
 import Floppy from '../../components/ui/Floppy.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
+import { getRoleKey } from '../../config/navigation.js';
 import { fetchAdvisingStudents } from '../../services/advisingStudentsApi.js';
 import { advisorsApi } from '../../services/advisorsApi.js';
-import { BLOCKER_TONES, splitBlockingStep, statusOrder } from '../../config/advisingWorkflow.js';
+import { statusOrder } from '../../config/advisingWorkflow.js';
 import { ADVISING_FILTER_FIELDS, ADVISOR_ME, ADVISOR_NONE, readAdvisingFilters } from '../../config/advisingFilters.js';
-import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDateTime, formatRelative } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import { formatDate, formatTime } from '../../utils/formatDate.js';
 import './AdvisingStudentsPage.css';
 
 const SORTERS = {
   fullName: (student) => (student.fullName || '').toLowerCase(),
   advisor: (student) => (student.assignedAdvisor?.fullName || '').toLowerCase(),
+  advisingReason: (student) => (student.advisingReason || '').toLowerCase(),
   workflowStatus: (student) => statusOrder(student.workflowStatus),
   lastUpdate: (student) => (student.lastUpdate ? new Date(student.lastUpdate).getTime() : 0)
-};
-
-const SORT_LABELS = {
-  fullName: 'student name',
-  advisor: 'assigned advisor',
-  workflowStatus: 'workflow status',
-  lastUpdate: 'last update'
 };
 
 const SEARCH_DELAY = 300;
 const NO_MATCHES = { status: 'idle', students: [], error: '' };
 
-function describeSort({ sortBy, sortDir }) {
-  if (sortBy === 'lastUpdate') return sortDir === 'desc' ? 'newest first' : 'oldest first';
-  if (sortBy === 'workflowStatus') return sortDir === 'asc' ? 'earliest step first' : 'latest step first';
-  return sortDir === 'asc' ? 'A to Z' : 'Z to A';
-}
-
-function splitEmail(email = '') {
-  const at = email.indexOf('@');
-  return at < 0 ? [email, ''] : [email.slice(0, at), email.slice(at)];
-}
-
 export default function AdvisingStudentsPage() {
   const { user } = useAuth();
   const myId = user?.id ?? user?._id;
-  const navigate = useNavigate();
+  const viewer = useMemo(() => ({ id: myId, role: getRoleKey(user) }), [myId, user]);
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => readAdvisingFilters(searchParams), [searchParams]);
   const hasFilters = Object.values(filters).some(Boolean);
@@ -55,46 +39,31 @@ export default function AdvisingStudentsPage() {
   const [students, setStudents] = useState([]);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState('loading');
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [loadKey, setLoadKey] = useState(0);
   const [matches, setMatches] = useState(NO_MATCHES);
   const [matchesKey, setMatchesKey] = useState(0);
   const [advisors, setAdvisors] = useState({ status: 'loading', list: [] });
   const [searchText, setSearchText] = useState(filters.search);
   const [sort, setSort] = useState({ sortBy: 'lastUpdate', sortDir: 'desc' });
-  const [lastLoaded, setLastLoaded] = useState(null);
-  const [toast, setToast] = useState('');
-
-  const load = useCallback(async ({ signal, successMessage, keepRows = false } = {}) => {
-    if (keepRows) setRefreshing(true);
-    else setStatus('loading');
-    setError('');
-    try {
-      const result = await fetchAdvisingStudents({}, { signal });
-      setStudents(result.students);
-      setTotal(result.total);
-      setLastLoaded(new Date());
-      setStatus('ready');
-      if (successMessage) setToast(successMessage);
-    } catch (err) {
-      if (err.name === 'AbortError') return;
-      if (keepRows) {
-        setToast('');
-        setError(err.message);
-      } else {
-        setError(err.message);
-        setStatus('error');
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    load({ signal: controller.signal });
+    setStatus('loading');
+    setError('');
+    fetchAdvisingStudents({}, { signal: controller.signal })
+      .then((result) => {
+        setStudents(result.students);
+        setTotal(result.total);
+        setStatus('ready');
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        setError(cleanMessage(err.message));
+        setStatus('error');
+      });
     return () => controller.abort();
-  }, [load]);
+  }, [loadKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -117,7 +86,7 @@ export default function AdvisingStudentsPage() {
     fetchAdvisingStudents(filters, { signal: controller.signal })
       .then((result) => setMatches({ status: 'ready', students: result.students, error: '' }))
       .catch((err) => {
-        if (err.name !== 'AbortError') setMatches({ status: 'error', students: [], error: err.message });
+        if (err.name !== 'AbortError') setMatches({ status: 'error', students: [], error: cleanMessage(err.message) });
       });
     return () => controller.abort();
   }, [filters, hasFilters, matchesKey]);
@@ -149,27 +118,15 @@ export default function AdvisingStudentsPage() {
     setSearchParams({}, { replace: true });
   }, [setSearchParams]);
 
-  const refresh = () => {
-    if (status !== 'ready') {
-      load({ successMessage: 'Advising students loaded.' });
-      return;
-    }
-    load({ keepRows: true, successMessage: 'List refreshed. Showing the latest workflow statuses.' });
-    if (hasFilters) setMatchesKey((key) => key + 1);
-  };
-
   const otherAdvisors = useMemo(() => advisors.list.filter((advisor) => advisor.id !== myId), [advisors.list, myId]);
   const advisorValue = filters.advisor && filters.advisor === myId ? ADVISOR_ME : filters.advisor;
   const advisorIsListed =
-    !advisorValue ||
-    advisorValue === ADVISOR_ME ||
-    advisorValue === ADVISOR_NONE ||
-    otherAdvisors.some((advisor) => advisor.id === advisorValue);
+    !advisorValue || advisorValue === ADVISOR_ME || advisorValue === ADVISOR_NONE || otherAdvisors.some((advisor) => advisor.id === advisorValue);
 
   const filterDefs = useMemo(() => {
     const advisorOptions = [
       { value: ADVISOR_ME, label: 'My assigned students' },
-      { value: ADVISOR_NONE, label: 'No advisor assigned' },
+      { value: ADVISOR_NONE, label: 'No advisor' },
       ...(!advisorIsListed ? [{ value: advisorValue, label: 'Selected advisor' }] : []),
       ...otherAdvisors.map((advisor) => ({ value: advisor.id, label: advisor.inAdvisingSystem ? advisor.fullName : `${advisor.fullName} (not in the system)` }))
     ];
@@ -183,7 +140,15 @@ export default function AdvisingStudentsPage() {
       onChange: (value) => updateFilter(key, value)
     });
     return [
-      { key: 'advisor', label: 'Advisor', inline: true, value: advisorValue, options: advisorOptions, chip: () => advisorOptions.find((o) => o.value === advisorValue)?.label || 'Selected advisor', onChange: (value) => updateFilter('advisor', value) },
+      {
+        key: 'advisor',
+        label: 'Advisor',
+        inline: true,
+        value: advisorValue,
+        options: advisorOptions,
+        chip: () => advisorOptions.find((o) => o.value === advisorValue)?.label || 'Selected advisor',
+        onChange: (value) => updateFilter('advisor', value)
+      },
       field('scheduleStatus', true),
       field('major', false),
       field('advisingReason', false),
@@ -205,15 +170,7 @@ export default function AdvisingStudentsPage() {
     });
   }, [visibleStudents, sort]);
 
-  const counts = useMemo(
-    () => ({
-      total,
-      mine: students.filter((student) => myId && student.assignedAdvisor?.id === myId).length,
-      waitingOnAdvisor: students.filter((student) => splitBlockingStep(student.blockingStep).who === 'Advisor').length,
-      processed: students.filter((student) => student.workflowStatus === 'Processed').length
-    }),
-    [students, total, myId]
-  );
+  const mineCount = useMemo(() => students.filter((student) => myId && student.assignedAdvisor?.id === myId).length, [students, myId]);
 
   const changeSort = (field) =>
     setSort((current) =>
@@ -222,39 +179,18 @@ export default function AdvisingStudentsPage() {
         : { sortBy: field, sortDir: field === 'lastUpdate' ? 'desc' : 'asc' }
     );
 
-  const closeToast = useCallback(() => setToast(''), []);
-
   const columns = useMemo(
     () => [
       {
         key: 'student',
-        header: 'Student',
-        width: 'minmax(0, 1.3fr)',
+        header: 'Student · major',
+        width: 'minmax(0, 1.2fr)',
         sortKey: 'fullName',
-        render: (student) => {
-          const [emailUser, emailDomain] = splitEmail(student.gucEmail);
-          return (
-            <>
-              <b className="u-fw-400">{student.fullName}</b>
-              <span className="sub">{student.studentId}</span>
-              <span className="sub">
-                {emailUser}
-                <wbr />
-                {emailDomain}
-              </span>
-            </>
-          );
-        }
-      },
-      {
-        key: 'program',
-        header: 'Program',
-        width: '100px',
         render: (student) => (
-          <>
-            {student.major}
-            <span className="sub">Semester {student.currentSemester}</span>
-          </>
+          <span className="as-who">
+            <span className="nm">{student.fullName}</span>
+            <span className="sub">{[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}</span>
+          </span>
         )
       },
       {
@@ -262,60 +198,41 @@ export default function AdvisingStudentsPage() {
         header: 'Assigned advisor',
         width: '170px',
         sortKey: 'advisor',
-        render: (student) => (
-          <span className="col u-gap-6 u-ai-flex-start">
-            {student.assignedAdvisor?.fullName || <span className="mut">Not assigned</span>}
-            {Boolean(myId) && student.assignedAdvisor?.id === myId && <span className="chip ink">You</span>}
-          </span>
-        )
+        render: (student) =>
+          student.assignedAdvisor?.fullName ? (
+            <span>
+              {student.assignedAdvisor.fullName}
+              {Boolean(myId) && student.assignedAdvisor.id === myId && <span className="mut"> (you)</span>}
+            </span>
+          ) : (
+            <span className="mut">No advisor</span>
+          )
       },
-      { key: 'advisingReason', header: 'Advising reason', width: '146px' },
+      { key: 'advisingReason', header: 'Advising reason', width: '150px', sortKey: 'advisingReason' },
       {
         key: 'workflow',
-        header: 'Workflow status · blocking step',
-        width: 'minmax(0, 1.5fr)',
+        header: 'Status · blocking step',
+        width: 'minmax(0, 2fr)',
         sortKey: 'workflowStatus',
-        render: (student) => {
-          const step = splitBlockingStep(student.blockingStep);
-          const pending = [...new Set(Array.isArray(student.pendingRequestTypes) ? student.pendingRequestTypes : [])];
-          return (
-            <span className="col u-gap-8 u-ai-flex-start">
-              <span className={`${statusChipClass(student.workflowStatus)} advising-status`}>{student.workflowStatus}</span>
-              <span className="row u-gap-8 u-ai-flex-start">
-                {step.who && <span className={`chip plain advising-who ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
-                <span className={`advising-step ${step.who ? '' : 'mut'}`}>{step.action}</span>
-              </span>
-              {pending.length > 0 && (
-                <span className="row wrap advising-pending">
-                  <span className="mut">Pending:</span>
-                  {pending.map((type) => (
-                    <span key={type} className="chip amber">
-                      {type}
-                    </span>
-                  ))}
-                </span>
-              )}
-            </span>
-          );
-        }
+        render: (student) => <StatusCell student={student} viewer={viewer} />
       },
       {
         key: 'lastUpdate',
         header: 'Last update',
-        width: '150px',
+        width: '124px',
         sortKey: 'lastUpdate',
         render: (student) =>
           student.lastUpdate ? (
-            <>
-              {formatRelative(student.lastUpdate)}
-              <span className="sub">{formatDateTime(student.lastUpdate)}</span>
-            </>
+            <span className="as-upd">
+              {formatDate(student.lastUpdate)}
+              <span className="sub">{formatTime(student.lastUpdate)}</span>
+            </span>
           ) : (
             <span className="mut">No activity yet</span>
           )
       }
     ],
-    [myId]
+    [myId, viewer]
   );
 
   const isReady = status === 'ready';
@@ -323,80 +240,34 @@ export default function AdvisingStudentsPage() {
   const matchesFailed = hasFilters && matches.status === 'error';
   const matchesLoading = hasFilters && (matches.status === 'loading' || matches.status === 'idle');
   const showTable = hasStudents && !matchesFailed;
-  const show = (value) => (isReady ? value : '–');
-
-  const footerText = () => {
-    if (status === 'loading' || (isReady && matchesLoading)) return 'Loading…';
-    if (!isReady || matchesFailed) return 'Showing 0 advising students';
-    return `Showing ${sortedStudents.length} of ${total} advising students`;
-  };
-
-  const footer = (
-    <>
-      <span aria-live="polite">{footerText()}</span>
-      <span className="sp" />
-      {showTable && sortedStudents.length > 0 && (
-        <span className="mut">
-          Sorted by {SORT_LABELS[sort.sortBy]}, {describeSort(sort)}
-        </span>
-      )}
-    </>
-  );
+  const mineOn = advisorValue === ADVISOR_ME;
+  const views = [
+    { key: '', label: 'All', count: total },
+    { key: ADVISOR_ME, label: 'My students', count: mineCount }
+  ];
 
   return (
-    <Shell
-      path={['ADVISOR', 'ADVISING_STUDENTS']}
-      showBack={false}
-      help="Pick any student to open their advising details. Rows marked YOU are your assigned students."
-    >
+    <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Students marked Your turn are waiting on you. Open any row to see that student. My students shows only the ones assigned to you.">
       <PageHead
         title="Advising students"
-        subtitle="Every advising student this term, including students assigned to other advisors."
         actions={
-          <>
-            {lastLoaded && <span className="help">Last refreshed {formatRelative(lastLoaded).toLowerCase()}</span>}
-            <button type="button" className="btn" onClick={refresh} disabled={status === 'loading' || refreshing}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              {refreshing ? 'Refreshing…' : 'Refresh'}
-            </button>
-          </>
+          hasStudents && (
+            <div className="qseg" role="group" aria-label="Show">
+              {views.map((view) => {
+                const on = view.key === ADVISOR_ME ? mineOn : !advisorValue;
+                return (
+                  <button key={view.label} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => updateFilter('advisor', view.key)}>
+                    {view.label}
+                    {view.count > 0 && <span className="c">{view.count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )
         }
       />
 
-      <div className="facts n4">
-        <span>
-          <span className="k">Advising students</span>
-          <b className="v big">{show(counts.total)}</b>
-          <small className="sm">This term</small>
-        </span>
-        <span>
-          <span className="k">Assigned to you</span>
-          <b className="v big">{show(counts.mine)}</b>
-          <small className="sm">{user?.fullName}</small>
-        </span>
-        <span>
-          <span className="k">Waiting on an advisor</span>
-          <b className="v big">{show(counts.waitingOnAdvisor)}</b>
-          <small className="sm">Blocking step is an advisor action</small>
-        </span>
-        <span>
-          <span className="k">Processed</span>
-          <b className="v big">{show(counts.processed)}</b>
-          <small className="sm">Schedule is final</small>
-        </span>
-      </div>
-
-      {isReady && error && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-6">
-            <b className="px">Could not refresh the list</b>
-            <span>{error} The list below is from {formatRelative(lastLoaded).toLowerCase()}.</span>
-          </div>
-        </div>
-      )}
-
-      <Window label="Advising students" bodyClassName={null} footer={footer}>
+      <Window label="Advising students" bodyClassName={null}>
         {hasStudents && (
           <>
             <FilterBar
@@ -410,65 +281,60 @@ export default function AdvisingStudentsPage() {
               filters={filterDefs}
               onClearAll={clearFilters}
             />
-            {advisors.status === 'error' && <p className="help advising-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}
-            {showTable && <ResultCaption loading={matchesLoading} shown={sortedStudents.length} total={students.length} noun="students" />}
+            {advisors.status === 'error' && <p className="help as-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}
+            {showTable && <ResultCaption loading={matchesLoading} shown={sortedStudents.length} total={total} noun="advising students" />}
           </>
         )}
+
         {status === 'loading' && (
-          <div className="win-b col advising-state u-ai-center" role="status">
-            <p className="px u-m-0 u-fs-13">
+          <div className="win-b as-state" role="status">
+            <p className="px as-load">
               Loading advising students
-              <span className="cur u-ml-8" />
+              <span className="cur" />
             </p>
-            <span className="mut">Reading this term's advising records.</span>
           </div>
         )}
 
         {status === 'error' && (
-          <div className="win-b col advising-state">
+          <div className="win-b as-state as-fail">
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col">
                 <b className="px">Could not load advising students</b>
                 <span>{error}</span>
               </div>
             </div>
-            <div className="row">
-              <button type="button" className="btn pri" onClick={() => load({ successMessage: 'Advising students loaded.' })}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
-            </div>
+            <button type="button" className="btn" onClick={() => setLoadKey((key) => key + 1)}>
+              <i className="ic ic-clock" aria-hidden="true" />
+              Try again
+            </button>
           </div>
         )}
 
         {isReady && students.length === 0 && (
-          <div className="win-b col advising-state u-ai-center u-ta-center">
+          <div className="win-b as-state as-none">
             <Floppy size={96} />
-            <b className="px u-fs-13">No advising students yet</b>
-            <span className="u-maxw-520">
-              No students are marked as advising students this term. Once the coordinator assigns them, they will appear here.
-            </span>
+            <b className="px">No advising students yet</b>
+            <span>No students are marked as advising students this term. Once the coordinator assigns them, they appear here.</span>
           </div>
         )}
 
         {hasStudents && matchesFailed && (
-          <div className="win-b col advising-state">
+          <div className="win-b as-state as-fail">
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col">
                 <b className="px">Could not load the results</b>
                 <span>{matches.error}</span>
               </div>
             </div>
             <div className="row">
-              <button type="button" className="btn pri" onClick={() => setMatchesKey((key) => key + 1)}>
+              <button type="button" className="btn" onClick={() => setMatchesKey((key) => key + 1)}>
                 <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
               <button type="button" className="btn" onClick={clearFilters}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Clear filters
+                Clear all
               </button>
             </div>
           </div>
@@ -477,20 +343,20 @@ export default function AdvisingStudentsPage() {
         {showTable && (
           <DataTable
             label="Advising students"
-            className="advising-table"
+            className="as-table"
             columns={columns}
             rows={sortedStudents}
             getRowKey={(student) => student.id}
-            onRowClick={(student) => navigate(`/advisor/students/${student.id}`)}
-            getRowLabel={(student) => `Open advising details for ${student.fullName}`}
+            getRowHref={(student) => `/advisor/students/${student.id}`}
+            getRowLabel={(student) => `Open ${student.fullName}'s advising details`}
             sort={sort}
             onSort={changeSort}
-            loading={refreshing || matchesLoading}
+            loading={matchesLoading}
             emptyTitle="No matches"
             emptyMessage={
               <>
-                No advising student matches this search and these filters.
-                <span className="advising-empty-action">
+                No advising student matches these filters.
+                <span className="as-empty">
                   <button type="button" className="btn sm" onClick={clearFilters}>
                     Clear all
                   </button>
@@ -500,8 +366,6 @@ export default function AdvisingStudentsPage() {
           />
         )}
       </Window>
-
-      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

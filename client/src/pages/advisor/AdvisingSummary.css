@@ -1,87 +1,69 @@
-.as-wrap {
-  gap: 16px;
-}
-
-.as-loading {
+.asum-wait {
   margin: 0;
   font-size: 13px;
 }
 
-.facts .v.as-kpi-text {
-  font-size: 15px;
-  line-height: 1.3;
+.asum-gap {
+  gap: 8px;
 }
 
-.as-body {
-  gap: 14px;
+.asum-body {
+  gap: 18px;
 }
 
-.as-allowed {
-  font: 400 14px/1.4 var(--px);
+.asum-n {
+  font-weight: 400;
 }
 
-.as-rule {
-  margin: 0;
+.asum-more {
+  align-items: start;
 }
 
-.as-table {
+.asum-tbl {
   list-style: none;
   margin: 0;
   padding: 0;
   border: 3px solid var(--ink);
 }
 
-.as-table li {
+.asum-tbl li {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   padding: 6px 12px;
 }
 
-.as-table li + li {
+.asum-tbl li + li {
   border-top: 2px solid var(--ink);
 }
 
-.as-table li b {
+.asum-tbl li b {
   font-weight: 400;
 }
 
-.as-table li.on {
+.asum-tbl li.on {
   background: var(--ink);
   color: var(--paper);
 }
 
-.as-english,
-.as-unfinished {
-  gap: 8px;
-}
-
-.as-unfinished .lbl b {
-  font-weight: 400;
-  background: var(--ink);
-  color: var(--paper);
-  padding: 3px 6px;
-  margin-left: 8px;
-}
-
-.as-chips {
+.asum-chips {
   list-style: none;
   margin: 0;
   padding: 0;
   gap: 6px;
 }
 
-.as-courses .tr .chip {
+.asum-courses .tr .chip {
   white-space: nowrap;
 }
 
 @media (max-width: 600px) {
-  .tbl.as-courses {
+  .tbl.asum-courses {
     overflow-x: auto;
   }
 
-  .tbl.as-courses .th,
-  .tbl.as-courses .tr {
+  .tbl.asum-courses .th,
+  .tbl.asum-courses .tr {
     min-width: 420px;
   }
 }

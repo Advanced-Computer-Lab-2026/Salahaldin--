@@ -110,7 +110,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
 
         <ErrorSummary ref={summaryRef} fieldErrors={fieldErrors} />
 
-        <div className="col u-gap-8">
+        <div className="col details-g8">
           <Field
             id="removal-course"
             label="Course"
@@ -173,7 +173,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
           )}
         </fieldset>
 
-        <div className="col u-gap-4">
+        <div className="col details-g4">
           <Field
             id="removal-reason"
             label="Reason for the coordinator"
@@ -195,7 +195,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
 
         <div className="alert warn">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-6">
+          <div className="col details-g6">
             <b className="px">What happens</b>
             <span>
               The request goes to a coordinator. {course ? course.code : 'The course'} stays mandatory until a coordinator approves it. If it is
@@ -207,7 +207,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
         {serverError && (
           <div className="alert" role="alert" tabIndex={-1} ref={serverRef}>
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
+            <div className="col details-g6">
               <b className="px">Could not send the request</b>
               <span>{serverError}</span>
               <span>Nothing was sent. Your answers are kept, so you can try again.</span>
@@ -215,7 +215,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
           </div>
         )}
 
-        <div className="row u-gap-12">
+        <div className="row details-g12">
           <button type="button" className="btn" onClick={onClose} disabled={sending}>
             Cancel
           </button>

@@ -1,0 +1,23 @@
+.rf-folds {
+  gap: 18px;
+}
+
+.rf-body {
+  gap: 10px;
+}
+
+.rf-search {
+  max-width: 420px;
+}
+
+.rf-season {
+  max-width: 260px;
+}
+
+.rf-pair {
+  align-items: start;
+}
+
+.rf-table .tr {
+  align-items: start;
+}

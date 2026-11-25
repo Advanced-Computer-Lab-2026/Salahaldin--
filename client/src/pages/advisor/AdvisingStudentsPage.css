@@ -1,45 +1,61 @@
-.advising-table {
+.as-table {
   border-width: 0;
 }
 
-.advising-table .tr {
+.as-table .tr {
   align-items: start;
   padding-top: 12px;
   padding-bottom: 12px;
 }
 
-.advising-status {
-  white-space: normal;
-  text-align: left;
-  line-height: 1.6;
+.as-who,
+.as-upd {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.advising-step {
+.as-upd {
   font-size: 19px;
   line-height: 1.1;
 }
 
-.advising-state {
-  min-height: 360px;
+.as-state {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 320px;
   justify-content: center;
 }
 
-.tbl .tr .chip.advising-who {
-  white-space: nowrap;
-}
-.advising-pending {
-  gap: 6px;
+.as-none {
   align-items: center;
+  text-align: center;
 }
 
-.tbl .tr .advising-pending .chip {
-  white-space: nowrap;
+.as-none span {
+  max-width: 520px;
 }
-.advising-opts {
+
+.as-fail {
+  align-items: flex-start;
+}
+
+.as-load {
+  margin: 0;
+  font-size: 13px;
+  align-self: center;
+}
+
+.as-load .cur {
+  margin-left: 8px;
+}
+
+.as-opts {
   margin: 8px 14px 0;
 }
 
-.advising-empty-action {
+.as-empty {
   display: block;
   margin-top: 12px;
 }

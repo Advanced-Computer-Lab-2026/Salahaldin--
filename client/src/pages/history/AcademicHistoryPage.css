@@ -110,3 +110,15 @@
     min-width: 620px;
   }
 }
+.history-gap {
+  gap: 8px;
+}
+
+.history-wait {
+  margin: 0;
+  font-size: 13px;
+}
+
+.history-wait .cur {
+  margin-left: 8px;
+}
