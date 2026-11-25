@@ -3,6 +3,7 @@ const { Request, Schedule, Term, Course, Offering, User, Settlement, Ledger, Eli
 
 async function choose(user, id, option) {
   if (!["Pay Now", "Next Installment"].includes(option)) throw httpError(400, "option must be Pay Now or Next Installment");
+  await require("./ExtraHoursGatewayService").reconcileOwn(user,id); // an expired card attempt must not keep blocking the choice
   return transaction(async session => {
     const request = await owned(id,user,session); unsettled(request); await price(request,session);
     if (await Settlement.exists({ request: id, status: "Pending" }).session(session)) throw httpError(409, "A gateway payment is still pending");

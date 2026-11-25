@@ -24,6 +24,12 @@ const extraHoursSettlementSchema = new Schema(
     transactionReference: String,
     deferredChargeReference: String,
     installmentLabel: String, // plain label, not a modeled Installment entity
+    // added — req 91/93, card attempts only. select: false keeps them out of every read that doesn't ask for them: the
+    // return token and the checkout address must never reach a response.
+    gatewaySessionId: { type: String, select: false }, // the gateway's id for the checkout page
+    gatewayReturnToken: { type: String, select: false }, // random; proves a return address is one we made
+    gatewayCheckoutUrl: { type: String, select: false }, // to go back to a page that is still open
+    failureReason: String, // why an attempt Failed, when we know
     // added "Pending" (gateway attempt in progress) and "Deferred" (outstanding charge on the
     // next installment, req 92): without them a deferred charge would have to be stored as
     // "Paid", which req 94 forbids.

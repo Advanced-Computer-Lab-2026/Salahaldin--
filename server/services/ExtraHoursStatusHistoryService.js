@@ -2,6 +2,8 @@
 const { Request, Schedule, Term, Course, Offering, User, Settlement, Ledger, Eligibility, Dependencies, Notifications, crypto, httpError, requireObjectId, readDecision, event, transaction, owned, scope, price, approved, unsettled } = require("./ExtraHoursWorkflowCommonService");
 
 async function history(user,id) {
+  await owned(id,user,null,true); // authorize before the gateway is asked anything
+  await require("./ExtraHoursGatewayService").reconcile(id);
   const request=await owned(id,user,null,true);
   const settlements=await Settlement.find({request:id,student:request.student}).select("method status amount transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt").sort({createdAt:1,_id:1}).lean();
   // Events are pushed where each change happens: submit (req 83), decision (req 87), withdrawal (req 96), payment choice
