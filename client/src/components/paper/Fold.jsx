@@ -1,6 +1,7 @@
 import { useId } from 'react';
+import { setAllFolds, useFold, useFoldPage } from '../../state/folds.js';
 
-export default function Fold({ title, summary, open, onToggle, right, level = 'h3', children }) {
+function FoldView({ title, summary, open, onToggle, right, level = 'h3', children }) {
   const bodyId = useId();
   const Heading = level;
   return (
@@ -22,15 +23,37 @@ export default function Fold({ title, summary, open, onToggle, right, level = 'h
   );
 }
 
-export function CollapseAll({ anyOpen, onToggle }) {
-  return (
-    <div className="fabar">
-      <button type="button" className="disc" onClick={onToggle}>
-        <span className="bx" aria-hidden="true">
-          {anyOpen ? '−' : '+'}
-        </span>
-        {anyOpen ? 'Collapse all' : 'Expand all'}
-      </button>
-    </div>
-  );
+function RememberedFold({ id, defaultOpen = true, ...props }) {
+  const [open, toggle] = useFold(id, defaultOpen);
+  return <FoldView {...props} open={open} onToggle={toggle} />;
 }
+
+export default function Fold({ id, defaultOpen, ...props }) {
+  if (id) return <RememberedFold id={id} defaultOpen={defaultOpen} {...props} />;
+  return <FoldView {...props} />;
+}
+
+function AllButton({ anyOpen, onToggle, bar }) {
+  const button = (
+    <button type="button" className="disc" aria-expanded={anyOpen} onClick={onToggle}>
+      <span className="bx" aria-hidden="true">
+        {anyOpen ? '−' : '+'}
+      </span>
+      {anyOpen ? 'Collapse all' : 'Expand all'}
+    </button>
+  );
+  return bar ? <div className="fabar">{button}</div> : button;
+}
+
+export function FoldAll({ bar = true, min = 3 }) {
+  const { ids, anyOpen } = useFoldPage();
+  if (ids.length < min) return null;
+  return <AllButton bar={bar} anyOpen={anyOpen} onToggle={() => setAllFolds(!anyOpen)} />;
+}
+
+export function CollapseAll({ anyOpen, onToggle, count = 3, bar = true }) {
+  if (count < 3) return null;
+  return <AllButton bar={bar} anyOpen={anyOpen} onToggle={onToggle} />;
+}
+
+export { useFold };
