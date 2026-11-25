@@ -62,17 +62,13 @@ function downloadSample() {
   URL.revokeObjectURL(url);
 }
 
-// Administrator "Import courses" (req 128): add or update many catalogue courses from one CSV file.
-// The file is checked here row by row with the server's rules (utils/courseImport.js) before anything is sent.
-// New course codes are created and existing ones updated; if any row is wrong nothing is imported, here or on
-// the server (POST /api/courses/import runs everything in one transaction).
 export default function ImportCoursesPage() {
   const navigate = useNavigate();
   const fileRef = useRef(null);
   const summaryRef = useRef(null);
   const [catalogue, setCatalogue] = useState({ status: 'loading', courses: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
-  const [file, setFile] = useState(null); // { name, text }
+  const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState('');
   const [submit, setSubmit] = useState({ status: 'idle', errors: [] });
 
@@ -105,10 +101,9 @@ export default function ImportCoursesPage() {
       ]
     : submit.errors;
 
-  // Show the problems as soon as a file with problems is checked, and after a failed import.
   useEffect(() => {
     if (summaryMessages.length > 0) requestAnimationFrame(() => summaryRef.current?.focus());
-  }, [file, submit.errors]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [file, submit.errors]);
 
   const chooseFile = (event) => {
     const chosen = event.target.files?.[0];
@@ -158,12 +153,7 @@ export default function ImportCoursesPage() {
     <Shell
       path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'IMPORT_CSV']}
       backTo="/admin/courses"
-      tip="Check every row before importing. If any row has a problem, nothing is imported until you fix the file."
-      keybar={[
-        { label: 'FILE', value: file ? file.name : 'None' },
-        { label: 'ROWS', value: checked ? `${rows.length}` : '–' },
-        { label: 'PROBLEMS', value: checked ? `${checked.fileProblems.length + badRows.length}` : '–' }
-      ]}
+      help="Check every row before importing. If any row has a problem, nothing is imported until you fix the file."
     >
       <PageHead
         title="Import courses"

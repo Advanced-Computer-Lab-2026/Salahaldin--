@@ -10,8 +10,6 @@ import { coursesApi } from '../../services/coursesApi.js';
 import { COURSE_TYPES, MAJORS, SEASONS, SEMESTERS, TYPE_STYLE, readCatalogueView, saveCatalogueView } from '../../utils/courses.js';
 import './CoursesPage.css';
 
-// Filters and sort live in the URL (?search=&type=&major=&semester=&season=&sort=&dir=),
-// so Back from a course's details page returns to the same filtered list.
 const FILTER_KEYS = ['search', 'type', 'major', 'semester', 'season'];
 const DEFAULT_SORT = 'recommendedSemester';
 
@@ -73,8 +71,6 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin "Course catalogue" page. req 19: list the catalogue; a row opens the course's own details page
-// (CourseDetailsPage), where it can be edited (req 20) or deleted (req 21). New course (req 18) opens CourseFormPage.
 export default function CoursesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -88,14 +84,12 @@ export default function CoursesPage() {
   const sortBy = SORTERS[searchParams.get('sort')] ? searchParams.get('sort') : DEFAULT_SORT;
   const sort = { sortBy, sortDir: searchParams.get('dir') === 'desc' ? 'desc' : 'asc' };
 
-  // Set by the details page after a delete.
   useEffect(() => {
     if (!location.state?.toast) return;
     setToast(location.state.toast);
     navigate({ search: location.search }, { replace: true, state: null });
   }, [location.state, location.search, navigate]);
 
-  // The whole catalogue. It is small enough to search, filter and sort in the browser.
   useEffect(() => {
     const controller = new AbortController();
     setList((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -109,16 +103,13 @@ export default function CoursesPage() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  // Coming back from a course's details page: put the admin back on the row they opened.
   useEffect(() => {
     if (list.status !== 'ready') return;
     const { lastOpened } = readCatalogueView();
     if (!lastOpened) return;
     saveCatalogueView({ search: location.search });
     const course = list.data.find((c) => c._id === lastOpened);
-    // The rows are already rendered when this effect runs; focusing the row also scrolls it into view.
     if (course) document.querySelector(`[aria-label="Open ${course.courseCode} details"]`)?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.status]);
 
   const updateParams = (changes) => {
@@ -141,7 +132,6 @@ export default function CoursesPage() {
   const courses = list.data;
 
   const shown = useMemo(() => {
-    // "csen501" finds "CSEN 501" too.
     const query = filters.search.trim().toLowerCase().replace(/\s+/g, '');
     const pick = SORTERS[sort.sortBy];
     const factor = sort.sortDir === 'asc' ? 1 : -1;
@@ -158,7 +148,6 @@ export default function CoursesPage() {
         if (first < second) return -factor;
         return String(a.courseCode).localeCompare(String(b.courseCode));
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courses, searchParams]);
 
   const activeFilters = [
@@ -178,12 +167,7 @@ export default function CoursesPage() {
   return (
     <Shell
       path={['ADMINISTRATOR', 'COURSE_CATALOGUE']}
-      tip="Search or filter the catalogue, then open a course to see, edit or delete it."
-      keybar={[
-        { label: 'RESULTS', value: loadFailed ? 'Not loaded' : `${shown.length} of ${courses.length} courses` },
-        { label: 'TYPES', value: list.status === 'ready' ? typeCounts : '–' },
-        { label: 'HELP', value: 'A course that is still in use cannot be deleted' }
-      ]}
+      help="Search or filter the catalogue, then open a course to see, edit or delete it."
     >
       <PageHead
         title="Course catalogue"

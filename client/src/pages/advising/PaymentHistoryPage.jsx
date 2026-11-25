@@ -12,14 +12,8 @@ import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import './PaymentHistoryPage.css';
 
-// req 97 (Advising Student): my extra-hours payment and deferred-charge history, "Wallet & extra hours" >
-// "Payment history" (/advising/wallet/history). One record per payment attempt or deferred charge, newest first, each
-// with its settlement option (Pay Now or Next Installment) and status. Only the signed-in student's own records: the
-// server takes the student from the session, never from the address.
-
 const METHODS = { Wallet: 'From my wallet', Gateway: 'By card (payment gateway)', Deferred: 'Added to an installment' };
 
-// What a status means for the student, under its chip.
 const MEANING = {
   Pending: 'The payment is still going through.',
   Paid: 'Paid. The hours are on your schedule.',
@@ -87,7 +81,6 @@ const COLUMNS = [
   }
 ];
 
-// "4 records · 1 paid · 1 deferred …". No money total: it would add paid, failed and refunded amounts together.
 const STATUS_ORDER = ['Pending', 'Paid', 'Deferred', 'Failed', 'Cancelled', 'Refunded'];
 function summary(records) {
   const counts = STATUS_ORDER.map((s) => [s, records.filter((r) => r.status === s).length]).filter(([, n]) => n > 0);
@@ -127,13 +120,7 @@ export default function PaymentHistoryPage() {
     <Shell
       path={['ADVISING_STUDENT', 'WALLET', 'PAYMENT_HISTORY']}
       backTo={openedDirectly ? '/advising/overview' : undefined}
-      tip="Every time you paid for extra hours, tried to, or added them to an installment, newest first."
-      keybar={[
-        { label: 'ROLE', value: 'Advising Student' },
-        { label: 'RECORDS', value: ready ? String(records.length) : '–' },
-        { label: 'PAID', value: ready ? String(count('Paid')) : '–' },
-        { label: 'DEFERRED', value: ready ? String(count('Deferred')) : '–' }
-      ]}
+      help="Every time you paid for extra hours, tried to, or added them to an installment, newest first."
     >
       <PageHead title="Payment history" subtitle="Your extra-hours payments and deferred charges, with how you chose to settle each one and its status." />
       <WalletTabs current="history" waiting={waiting} />

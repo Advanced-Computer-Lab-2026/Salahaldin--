@@ -96,12 +96,7 @@ export default function ExtraHoursListPage() {
     <Shell
       path={['ADVISING_STUDENT', 'WALLET', 'EXTRA_HOURS']}
       backTo={openedDirectly ? '/advising/overview' : undefined}
-      tip="Approved extra hours wait here until you pay them or add them to your next installment."
-      keybar={[
-        { label: 'ROLE', value: 'Advising Student' },
-        { label: 'APPROVED', value: view.status === 'ready' ? plural(view.rows.length, 'request', 'requests') : '–' },
-        { label: 'NEEDS YOUR CHOICE', value: view.status === 'ready' ? String(needing.length) : '–' }
-      ]}
+      help="Approved extra hours wait here until you pay them or add them to your next installment."
     >
       <PageHead title="Extra hours" subtitle="Extra hours your advisor asked for and the Coordinator approved, and how you settled them." />
       <WalletTabs current="extraHours" waiting={needing.length} />

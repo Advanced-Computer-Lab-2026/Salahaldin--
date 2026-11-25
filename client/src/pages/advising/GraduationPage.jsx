@@ -11,13 +11,6 @@ import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { formatDate, formatDateTime } from '../../utils/formatDate.js';
 import '../../components/requests/ReviewList.css';
 
-/*
- * Advising student: "Graduation plan" (under Academic history).
- *   req 114  my accepted graduation plan. It shows only after the Coordinator accepts it; drafts and
- *            submitted plans are never sent to the student.
- *   req 115  the status and Coordinator response of every exit-exam request submitted for me.
- */
-
 const EXIT_COLUMNS = [
   { key: 'course', header: 'Course', width: 'minmax(0, 1fr)', render: (r) => courseCell(r.course) },
   { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', render: (r) => r.advisor?.fullName || '—' },
@@ -89,12 +82,7 @@ export default function GraduationPage() {
     <Shell
       path={['ADVISING_STUDENT', 'ACADEMIC_HISTORY', 'GRADUATION_PLAN']}
       backTo="/advising/history"
-      tip="Your plan appears here once the Coordinator accepts it. Ask your advisor about any change."
-      keybar={[
-        { label: 'ROLE', value: 'Advising Student' },
-        { label: 'PLAN', value: plan.status === 'ready' ? (accepted ? 'Accepted' : 'Not accepted yet') : '–' },
-        { label: 'EXIT EXAM', value: exits.status === 'ready' ? (latest ? `${latest.course?.courseCode} · ${latest.status}` : 'None') : '–' }
-      ]}
+      help="Your plan appears here once the Coordinator accepts it. Ask your advisor about any change."
     >
       <PageHead title="Graduation plan" subtitle="Your accepted plan to finish the remaining graduation requirements, and your exit-exam requests." />
 

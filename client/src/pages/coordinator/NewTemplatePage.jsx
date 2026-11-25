@@ -33,7 +33,6 @@ const BODY_FIELD = { Lecture: 'lectureGroup', Tutorial: 'tutorialGroup', Lab: 'l
 const pickId = (offeringId, type) => `tpl-${offeringId}-${type}`;
 const isWholeNumber = (value) => /^\d+$/.test(String(value).trim());
 
-// "Group 2: Sat 08:15, Mon 10:00" / "Tutorial 23: Sun 11:45 (group 2)"
 function optionText(offering, type, number) {
   const sessions = sessionsOf(offering, type, number);
   const times = sessions.map((s) => `${String(s.day).slice(0, 3)} ${s.startTime}`).join(', ');
@@ -42,7 +41,6 @@ function optionText(offering, type, number) {
   return `${name}: ${times}${linked ? ` (group ${linked.lectureGroup})` : ''}`;
 }
 
-// An error that belongs to a group of controls (e.g. "choose at least one course") rather than one field.
 function InlineError({ text }) {
   if (!text) return null;
   return (
@@ -53,7 +51,6 @@ function InlineError({ text }) {
   );
 }
 
-// A template's courses in the request-body form, sorted, so a saved template and the form compare as text.
 const coursesKey = (courses) =>
   JSON.stringify(
     [...courses]
@@ -61,13 +58,11 @@ const coursesKey = (courses) =>
       .sort((a, b) => a[0].localeCompare(b[0]))
   );
 
-// The saved template (GET /scheduleTemplates/:id) as request-body courses.
 const savedCourses = (template) =>
   (template?.courses || [])
     .filter((c) => c.offering)
     .map((c) => ({ offering: String(c.offering), lectureGroup: c.groups?.lecture, tutorialGroup: c.groups?.tutorial, labGroup: c.groups?.lab }));
 
-// Every problem the server would reject, keyed by the id of the control to fix.
 function validate({ termId, form, ctx, ready, chosenCourses, clashes, duplicate, term }) {
   const errors = {};
   if (!termId) errors['tpl-term'] = 'Choose the term this template is for.';
@@ -92,7 +87,6 @@ function validate({ termId, form, ctx, ready, chosenCourses, clashes, duplicate,
       }
     }
   }
-  // A clash is reported on the later of the two controls, so its summary link jumps to a choice that fixes it.
   for (const [a, b] of clashes) {
     const id = pickId(b.offeringId, b.slot.type);
     if (errors[id]) continue;
@@ -103,12 +97,6 @@ function validate({ termId, form, ctx, ready, chosenCourses, clashes, duplicate,
   return errors;
 }
 
-// Coordinator template form. req 28: create a standard schedule template for normal students by
-// major, semester and study group: the courses they take and, per course, the lecture group, tutorial
-// and lab they attend. Only published offerings open to that major and semester can be used.
-// req 29 (/coordinator/templates/:templateId/edit): the same form, filled with a saved template; only
-// the changes are sent. Its "Assign students" button opens req 30 for this group. While students are assigned, the group itself (term, major, semester, number)
-// is locked, but its courses can change.
 export default function NewTemplatePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -124,15 +112,12 @@ export default function NewTemplatePage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [form, setForm] = useState({ major: '', semester: '', groupNumber: '' });
-  // null until the Coordinator ticks a box: then every course open to the group is ticked.
   const [selected, setSelected] = useState(null);
-  // Per offering, the group numbers picked by hand ({ Tutorial: '23' }); the rest use the defaults.
   const [chosen, setChosen] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
 
-  // Terms: the one in the URL (from the list page), else the current term.
   useEffect(() => {
     const controller = new AbortController();
     setTerms((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -141,7 +126,6 @@ export default function NewTemplatePage() {
       .then((data) => {
         const sorted = sortTerms(data || []);
         setTerms({ status: 'ready', data: sorted, error: '' });
-        // Edit mode takes the term from the saved template instead.
         if (isEdit) return;
         setTermId((prev) => {
           if (prev) return prev;
@@ -154,10 +138,8 @@ export default function NewTemplatePage() {
         setTerms({ status: 'error', data: [], error: err.message });
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  // Edit mode: the saved template fills the form (its term, group and, per course, the chosen groups).
   useEffect(() => {
     if (!isEdit) return undefined;
     const controller = new AbortController();
@@ -194,7 +176,6 @@ export default function NewTemplatePage() {
     return () => controller.abort();
   }, [isEdit, templateId, reloadKey]);
 
-  // The term's published offerings (the only ones a Coordinator can see) and its templates (to catch a duplicate group).
   useEffect(() => {
     if (!termId) return undefined;
     const controller = new AbortController();
@@ -233,7 +214,6 @@ export default function NewTemplatePage() {
   const closedCount = ready ? offerings.data.length - open.length : 0;
   const selectedIds = (selected ?? open.map((o) => o._id)).filter((id) => open.some((o) => o._id === id));
 
-  // Per ticked course: the picked group numbers, their sessions and any warnings.
   const chosenCourses = open
     .filter((o) => selectedIds.includes(o._id))
     .map((offering) => {
@@ -253,7 +233,6 @@ export default function NewTemplatePage() {
       (t) => t._id !== templateId && t.major === form.major && t.semester === Number(form.semester) && t.groupNumber === Number(form.groupNumber)
     );
 
-  // Edit mode: what differs from the saved template (only that is sent), and whether the group is locked.
   const courseBody = chosenCourses.map(({ offering, picks }) => ({
     offering: offering._id,
     ...Object.fromEntries(Object.entries(picks).map(([type, number]) => [BODY_FIELD[type], number]))
@@ -271,7 +250,6 @@ export default function NewTemplatePage() {
     }
   }
   const unchanged = isEdit && Object.keys(changes).length === 0;
-  // Saved courses the form can't show: their offering is no longer published or open to this group.
   const dropped =
     isEdit && saved.data && offerings.status === 'ready'
       ? (saved.data.courses || []).filter((c) => !open.some((o) => o._id === String(c.offering)))
@@ -281,7 +259,6 @@ export default function NewTemplatePage() {
 
   const setField = (name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }));
-    // Another major or semester has other courses: start again from all the courses open to it.
     if (name === 'major' || name === 'semester') {
       setSelected(null);
       setChosen({});
@@ -318,7 +295,6 @@ export default function NewTemplatePage() {
       try {
         const updated = await templatesApi.update(templateId, changes);
         const notes = updated?.warnings?.length ? ` Check: ${updated.warnings.join(' ')}` : '';
-        // The server keeps assigned students on the schedule they were given until they are reassigned (req 30).
         const keep =
           changes.courses && assigned > 0
             ? ` Its ${assigned} assigned ${assigned === 1 ? 'student keeps' : 'students keep'} their current schedule until you reassign them.`
@@ -341,7 +317,6 @@ export default function NewTemplatePage() {
     try {
       const created = await templatesApi.create(body);
       const notes = created?.warnings?.length ? ` Check: ${created.warnings.join(' ')}` : '';
-      // Back to the list with the new row selected; replace, so Back from there does not reopen this form.
       navigate(`/coordinator/templates?term=${termId}`, {
         replace: true,
         state: {
@@ -356,7 +331,6 @@ export default function NewTemplatePage() {
     }
   };
 
-  // Summary links follow the page order: the group, then each course's choices.
   const errorOrder = [
     'tpl-term',
     'tpl-major',
@@ -382,16 +356,11 @@ export default function NewTemplatePage() {
       onBack={unsaved.guard}
       path={['COORDINATOR', 'SCHEDULE_TEMPLATES', isEdit ? 'EDIT_TEMPLATE' : 'NEW_TEMPLATE']}
       backTo={backTo}
-      tip={
+      help={
         isEdit
           ? 'Change the courses or the groups they attend. The weekly preview shows the result before you save.'
           : 'Pick the study group first. Its tutorials and labs with the same number are chosen for you, and you can change any of them.'
       }
-      keybar={[
-        { label: 'TERM', value: termLabel(term) },
-        { label: 'GROUP', value: groupReady ? templateName({ ...form, groupNumber: ctx.groupNumber }) : 'Not chosen' },
-        { label: 'LOAD', value: `${chosenCourses.length} ${chosenCourses.length === 1 ? 'course' : 'courses'} · ${totalHours} credit hours` }
-      ]}
     >
       <PageHead
         title={isEdit ? 'Edit schedule template' : 'New schedule template'}
@@ -436,7 +405,6 @@ export default function NewTemplatePage() {
         </div>
       )}
 
-      {/* A template that could not be loaded has nothing to edit: only the alert above and a way back. */}
       {isEdit && saved.status === 'error' ? (
         <div>
           <Link className="btn" to={backTo}>

@@ -13,14 +13,6 @@ import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime, formatRelative } from '../../utils/formatDate.js';
 import './PendingWorkPage.css';
 
-/*
- * Coordinator "Pending work" (req 122): every student's workflow status, blocking step and requests
- * awaiting action, grouped by student type, request type or Advisor. Every status is computed by the
- * server from completed actions (WorkflowStatusService), so nothing here can be edited by hand.
- * Search and filters narrow the students in every grouping; a row opens the student's details.
- * The Normal students group also counts this term's group swaps by status (open and completed, as req 122 asks).
- */
-
 const swapLine = (swaps = []) => {
   const count = (status) => swaps.find((s) => s.status === status)?.count || 0;
   return ` · group swaps this term: ${count('Open')} open, ${count('Completed')} completed`;
@@ -34,7 +26,6 @@ const GROUPINGS = [
 
 const WAITING_TONES = { Coordinator: 'violet', Advisor: 'green', Student: 'amber', 'Swap partner': 'blue' };
 
-// Where the Coordinator acts on a request of this type, when that page exists.
 const REQUEST_LINKS = {
   'Mandatory Course Removal': (id) => `/coordinator/inbox/removals/${id}`,
   'Exit Exam': (id) => `/coordinator/inbox/exit-exams/${id}`,
@@ -152,7 +143,6 @@ export default function PendingWorkPage() {
     return () => controller.abort();
   }, [load]);
 
-  // One URL update for several parameters: two setSearchParams calls in a row would overwrite each other.
   const setParams = useCallback(
     (values) =>
       setSearchParams(
@@ -276,12 +266,7 @@ export default function PendingWorkPage() {
     <Shell
       path={['COORDINATOR', 'PENDING_WORK']}
       showBack={false}
-      tip="Statuses come from what was actually done, so no one can change them by hand. Open a row to see the student."
-      keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
-        { label: 'TERM', value: data?.academicTerm?.label || '–' },
-        { label: 'WAITING ON YOU', value: show(kpis.mine) }
-      ]}
+      help="Statuses come from what was actually done, so no one can change them by hand. Open a row to see the student."
     >
       <PageHead
         title="Pending work"
@@ -515,8 +500,6 @@ export default function PendingWorkPage() {
                 }
                 rows={group.rows}
                 getRowKey={(s) => s.id}
-                // Rows that hold request links cannot be one big button, so they open on a click outside the links
-                // and keep the links reachable by keyboard; every other row is a real button (THEME.md 7.9).
                 {...(group.requestType && REQUEST_LINKS[group.requestType]
                   ? { onRowPick: (s) => navigate(`/coordinator/people/${s.id}`) }
                   : {

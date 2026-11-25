@@ -48,7 +48,6 @@ const COLUMNS = [
       return <span className={`chip ${status.chip}`.trim()}>{status.label}</span>;
     }
   },
-  // The whole row is the button (THEME 7.9); this only shows what clicking it does.
   {
     key: 'edit',
     header: '',
@@ -80,8 +79,6 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin "Academic terms" page: every term with its six dates. New term (req 16) and a row click (req 17, edit)
-// both open TermFormPage.
 export default function AcademicTermsPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -93,7 +90,6 @@ export default function AcademicTermsPage() {
   const [toast, setToast] = useState('');
   const [createdId, setCreatedId] = useState(undefined);
 
-  // Set by TermFormPage after a save: confirm it and highlight the new term.
   useEffect(() => {
     if (!location.state?.toast) return;
     setToast(location.state.toast);
@@ -145,12 +141,7 @@ export default function AcademicTermsPage() {
     <Shell
       path={['ADMINISTRATOR', 'ACADEMIC_TERMS']}
       showBack={false}
-      tip="Create a term before adding its course offerings. Its deadlines decide when students can still make changes."
-      keybar={[
-        { label: 'CURRENT', value: current ? termName(current) : 'No current term' },
-        { label: 'RESULTS', value: loadFailed ? 'Not loaded' : `${shown.length} of ${terms.length} terms` },
-        { label: 'HELP', value: 'Actions are blocked after their deadline' }
-      ]}
+      help="Create a term before adding its course offerings. Its deadlines decide when students can still make changes."
     >
       <PageHead
         title="Academic terms"

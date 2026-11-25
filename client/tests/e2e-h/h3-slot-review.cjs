@@ -156,7 +156,7 @@ const LIST_URL = '/coordinator/inbox/slot-changes';
       await page.getByRole('link', { name: `Open the request from ${r.student.fullName}` }).click();
       await seen(page, 'Slot-change request');
       expect(page.url().endsWith(`/slot-changes/${r.id}`), 'request URL');
-      await page.locator('.pagehead .chip', { hasText: r.status }).waitFor();
+      await page.locator('.ph .chip', { hasText: r.status }).waitFor();
     });
   }
 

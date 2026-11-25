@@ -311,12 +311,7 @@ export default function ExtraHoursPaymentPage() {
       path={['ADVISING_STUDENT', 'WALLET', 'EXTRA_HOURS', 'REQUEST']}
       backTo={LIST}
       onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
-      tip="Pick how to settle first. Nothing is charged until you confirm."
-      keybar={[
-        { label: 'ROLE', value: 'Advising Student' },
-        { label: 'WALLET', value: wallet.status === 'ready' ? formatMoney(balance) : '–' },
-        { label: 'REQUEST', value: request ? `#${requestNumber(request.id)} · ${statusText}` : '–' }
-      ]}
+      help="Pick how to settle first. Nothing is charged until you confirm."
     >
       <PageHead
         title={request ? `Extra hours · ${courses || 'no courses'}` : 'Extra hours'}
@@ -654,7 +649,6 @@ export default function ExtraHoursPaymentPage() {
             </div>
           )}
 
-          {/* req 95: every step so far, reloaded with the page after a payment or a deferral. */}
           <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
         </>
       )}

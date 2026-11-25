@@ -23,12 +23,11 @@ export default function PlansRequestsPage() {
   const [withdrawing, setWithdrawing] = useState(null);
   const [toast, setToast] = useState(location.state?.toast || '');
   const closeToast = useCallback(() => setToast(''), []);
-  // req 43: the Slot changes tab's pending count.
   const tabCounts = usePlansCounts(reloadKey);
 
   useEffect(() => {
     if (location.state?.toast) navigate(location.pathname, { replace: true, state: null });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,12 +100,7 @@ export default function PlansRequestsPage() {
   return (
     <Shell
       path={['ADVISOR', 'PLANS_AND_REQUESTS', 'EXTRA_HOURS']}
-      navCounts={{ '/advisor/plans': pending + tabCounts.slotChanges }}
-      tip="Every extra-hours request you sent. Withdraw one while the coordinator hasn't decided."
-      keybar={[
-        { label: 'ROLE', value: 'Advisor' },
-        { label: 'WAITING', value: ready ? `${pending} pending` : '–' }
-      ]}
+      help="Every extra-hours request you sent. Withdraw one while the coordinator hasn't decided."
     >
       <PageHead title="Plans & requests" subtitle="Requests you sent, and requests from your advising students." />
       <PlansTabs current="extraHours" counts={{ extraHours: pending, slotChanges: tabCounts.slotChanges }} />

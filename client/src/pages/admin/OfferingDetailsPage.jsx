@@ -17,7 +17,6 @@ const SLOT_COLUMNS = [
     width: '96px',
     render: (s) => <span className={`chip plain ${SLOT_STYLE[s.type]?.chip || ''}`}>{SLOT_STYLE[s.type]?.tag || s.type}</span>
   },
-  // A lecture is named by its group, a tutorial or lab by its number plus the group it belongs to.
   {
     key: 'group',
     header: 'Group / number',
@@ -47,13 +46,10 @@ const SLOT_COLUMNS = [
   { key: 'left', header: 'Left', width: '72px', render: (s) => slotLeft(s) }
 ];
 
-// "group 2 lecture", "tutorial 23": lectures are named by their group, tutorials and labs by their number.
 const slotName = (s) => (s.type === 'Lecture' ? `group ${s.groupNumber} lecture` : `${s.type.toLowerCase()} ${s.groupNumber}`);
 const slotWhen = (s) => `${s.day} ${s.startTime}–${s.endTime}`;
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// Why a slot can't be deleted, as far as the page can tell (the server also checks schedules, templates and
-// the group links), or '' when it can be tried.
 function slotDeleteBlock(slot, slotCount) {
   if ((slot.assignedCount ?? 0) > 0) return `${slot.assignedCount} student(s) are assigned to this session. Move them first.`;
   if (slotCount <= 1) return "An offering keeps at least one session. Delete the whole offering instead.";
@@ -62,7 +58,6 @@ function slotDeleteBlock(slot, slotCount) {
 
 function SeatBar({ assigned, max }) {
   const percent = max > 0 ? Math.min(100, Math.round((assigned / max) * 100)) : 0;
-  // Amber once a slot is 80% full, red when it is full (THEME.md 7.12 .bar.w / .bar.d).
   const tone = percent >= 100 ? 'd' : percent >= 80 ? 'w' : '';
   return (
     <span className="col od-seats">
@@ -96,9 +91,6 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin offering details page (/admin/offerings/:offeringId). req 23: one offering with all its slots.
-// req 25: Edit offering. req 26: delete the offering or one of its slots, after a confirmation.
-// req 27: publish or unpublish the offering, after a confirmation.
 export default function OfferingDetailsPage() {
   const { offeringId } = useParams();
   const location = useLocation();
@@ -106,18 +98,14 @@ export default function OfferingDetailsPage() {
   const [detail, setDetail] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState('');
-  // What the admin still has to do after an edit (req 25), e.g. assign a group's students again (req 30).
   const [notices, setNotices] = useState([]);
-  // req 26: what the confirmation popup is about: { kind: 'offering' } or { kind: 'slot', slot }.
   const [confirming, setConfirming] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  // req 27: the publish / unpublish confirmation: the status to set, or null.
   const [publishTo, setPublishTo] = useState(null);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState('');
 
-  // Set by the new offering form (req 22) or the edit form (req 25) after a successful save.
   useEffect(() => {
     if (!location.state?.toast) return;
     setToast(location.state.toast);
@@ -125,7 +113,6 @@ export default function OfferingDetailsPage() {
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
 
-  // A new page starts at the top.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [offeringId]);
@@ -154,7 +141,6 @@ export default function OfferingDetailsPage() {
     setDeleteError('');
   }, []);
 
-  // req 26: delete the whole offering, or one slot. A refusal (409) stays in the popup; nothing changes.
   const confirmDelete = async () => {
     if (!confirming || deleting || !detail.data) return;
     const current = detail.data;
@@ -184,7 +170,6 @@ export default function OfferingDetailsPage() {
     setPublishError('');
   }, []);
 
-  // req 27: publish or unpublish this offering. A refusal (409) stays in the popup; nothing changes.
   const confirmPublish = async () => {
     if (!publishTo || publishing || !detail.data) return;
     const code = detail.data.course?.courseCode || 'The offering';
@@ -208,12 +193,10 @@ export default function OfferingDetailsPage() {
 
   const offering = detail.data;
   const termId = offering?.academicTerm?._id || offering?.academicTerm;
-  // Back returns to this offering's term; the list restores its filters and focuses this row.
   const listPath = termId ? `/admin/offerings?term=${termId}` : '/admin/offerings';
   const slots = sortSlots(offering?.slots);
   const groups = offering?.eligibleGroups || [];
   const assignedTotal = slots.reduce((sum, slot) => sum + (slot.assignedCount ?? 0), 0);
-  // The slots table with a Delete button per session (req 26).
   const slotColumns = [
     ...SLOT_COLUMNS,
     {
@@ -243,12 +226,7 @@ export default function OfferingDetailsPage() {
     <Shell
       path={['ADMINISTRATOR', 'OFFERINGS', 'OFFERING_DETAILS']}
       backTo={listPath}
-      tip="Each row is one lecture, tutorial or lab group, with its time, room and seats."
-      keybar={[
-        { label: 'TERM', value: termLabel(offering?.academicTerm) },
-        { label: 'SLOTS', value: offering ? `${slots.length}` : '–' },
-        { label: 'SEATS LEFT', value: offering ? seatsLeftByType(slots) : '–' }
-      ]}
+      help="Each row is one lecture, tutorial or lab group, with its time, room and seats."
     >
       <PageHead
         actions={

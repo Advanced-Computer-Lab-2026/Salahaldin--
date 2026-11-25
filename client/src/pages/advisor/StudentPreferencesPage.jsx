@@ -149,12 +149,7 @@ export default function StudentPreferencesPage() {
     <Shell
       path={viewer.path}
       backTo={openedDirectly ? viewer.backTo(studentId) : undefined}
-      tip="Number 1 matters most to the student. Follow what you can; the rules always come first."
-      keybar={[
-        { label: 'ROLE', value: ROLE_LABELS[roleKey] },
-        { label: 'STUDENT', value: studentLine },
-        { label: 'UPDATED', value: isReady && term ? updated : '–' }
-      ]}
+      help="Number 1 matters most to the student. Follow what you can; the rules always come first."
     >
       <PageHead
         title={isReady ? `Preferences · ${student.fullName}` : 'Scheduling preferences'}

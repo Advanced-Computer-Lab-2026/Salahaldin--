@@ -18,34 +18,18 @@ import { hoursLabel } from '../../utils/courses.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import './RequestsToAcceptPage.css';
 
-/*
- * Normal Student "Group swap", Requests to accept tab.
- * The list (req 36, GET /api/swapRequests/open, built on the server): other students' Open whole-schedule swap requests
- * that this student could complete. The server already keeps only the ones where this student's group is one of the
- * desired groups, with exactly the same subjects and term, and both schedules processed. The requester stays anonymous:
- * only their current group, their complete schedule and the groups they asked for are shown. Oldest first.
- * req 37: "Complete swap …" on an opened request, confirmed in a window, moves this student into the requester's
- * current group (and the requester into this student's group), with every lecture, tutorial and lab slot.
- * POST /api/swapRequests/:id/complete still answers 501 on the server, so the window says "not available yet" and
- * nothing changes until a teammate builds it (expected answer: services/swapRequestsApi.js).
- * The opened request is kept in the URL (?request=<id>), so a reload or Back keeps it.
- * Layout follows THEME.md v1.8: clickable rows with the › box (7.21), the swap drawn as a ticket (7.27), no KPI tiles.
- */
-
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const groupText = (n) => (n == null ? null : `Group ${n}`);
 const groupsText = (list = []) => (list.length ? `${list.length === 1 ? 'Group' : 'Groups'} ${list.join(', ')}` : null);
 const sessionGroup = (slot) => (slot.type === 'Lecture' ? `Group ${slot.groupNumber}` : `${slot.type} ${slot.groupNumber}`);
 const sessionKey = (s) => String(s.slotId ?? `${s.code}-${s.type}-${s.groupNumber}-${s.day}-${s.startTime}`);
 
-// Oldest first on the page, whatever order the server sends: the request waiting longest comes first.
 const time = (r) => {
   const t = Date.parse(r?.submittedAt);
   return Number.isNaN(t) ? Infinity : t;
 };
 const oldestFirst = (rows) => [...rows].sort((a, b) => time(a) - time(b));
 
-// Every session of the requester's schedule, one row each, in week order.
 const sessionsOf = (schedule) =>
   (schedule?.courses || [])
     .flatMap((c) => (c.slots || []).map((slot) => ({ ...slot, code: c.course?.courseCode, name: c.course?.courseName })))
@@ -60,17 +44,7 @@ const COLUMNS = [
   { key: 'group', header: 'Their group', width: '140px', render: (r) => <b className="nm">{groupText(r.requesterGroup) || '—'}</b> },
   { key: 'asked', header: 'Groups they asked for', width: 'minmax(180px, 1fr)', render: (r) => groupsText(r.desiredGroupNumbers) || '—' },
   { key: 'courses', header: 'Courses', width: '110px', render: (r) => (r.schedule?.courses || []).length },
-  { key: 'submitted', header: 'Submitted ▴', width: '170px', render: (r) => dateCell(r.submittedAt) },
-  {
-    key: 'go',
-    header: '',
-    width: 'max-content',
-    render: () => (
-      <span className="go" aria-hidden="true">
-        <i className="ic ic-up" />
-      </span>
-    )
-  }
+  { key: 'submitted', header: 'Submitted ▴', width: '170px', render: (r) => dateCell(r.submittedAt) }
 ];
 
 const SESSION_COLUMNS = [
@@ -87,8 +61,6 @@ const SESSION_COLUMNS = [
   { key: 'room', header: 'Room', width: '110px', render: (s) => s.room || '—' }
 ];
 
-// The opened request: a ticket (you leave your group → you move into theirs), its facts, the requester's complete
-// schedule (the one this student would get) and the Complete swap action.
 function RequestDetails({ request, myGroup, onClose, onComplete, headingRef }) {
   const schedule = request.schedule || {};
   const sessions = sessionsOf(schedule);
@@ -189,7 +161,7 @@ export default function RequestsToAcceptPage() {
   const openId = searchParams.get('request') || '';
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [loadKey, setLoadKey] = useState(0);
-  const [completing, setCompleting] = useState(null); // the request in the confirm window (req 37)
+  const [completing, setCompleting] = useState(null);
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
   const [formKey, setFormKey] = useState(0);
@@ -204,7 +176,6 @@ export default function RequestsToAcceptPage() {
       .then((data) => setView({ status: 'ready', data, error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        // 404: no schedule this term, so there is nothing this student could complete.
         setView({ status: err.status === 404 ? 'none' : 'error', data: null, error: err.message });
       });
     return () => controller.abort();
@@ -216,16 +187,14 @@ export default function RequestsToAcceptPage() {
   const myGroup = data?.myGroup ?? null;
   const opened = ready ? rows.find((r) => String(r.id) === openId) || null : null;
 
-  // Opening a request moves focus (and the scroll) to its details.
   useEffect(() => {
     if (opened) headingRef.current?.focus();
-  }, [openId, Boolean(opened)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openId, Boolean(opened)]);
 
   const retry = () => setLoadKey((k) => k + 1);
   const setOpen = (id, push = true) => setSearchParams(id ? { request: id } : {}, { replace: !push });
   const toggleRequest = (r) => setOpen(String(r.id) === openId ? '' : String(r.id));
 
-  // req 37: the swap is done. Close the request, say where the student is now, and reload: the list depends on the group.
   const onCompleted = (result) => {
     const to = result?.myGroup ?? completing.requesterGroup;
     setToast(`Swap completed. You are now in ${groupText(to) || 'the new group'}.`);
@@ -235,7 +204,6 @@ export default function RequestsToAcceptPage() {
     retry();
   };
 
-  // A refused completion (taken by another student, withdrawn, expired...): close the request and reload the list.
   const onRefused = () => {
     setOpen('', false);
     retry();

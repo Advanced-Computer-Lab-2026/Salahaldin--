@@ -7,15 +7,6 @@ import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.j
 import { advisorCell, dateCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 
-/*
- * Coordinator "Requests inbox", Graduation plans tab.
- *   req 110  every submitted graduation plan and its status (Submitted or Accepted). Private drafts never appear:
- *            the server does not send them to a Coordinator.
- *   req 111  filter by status, Advisor and submission date
- *   req 112  search by student ID, or the Advisor's name or GUC email
- * Opening a row shows the plan by term, where a Submitted plan is accepted or rejected (req 113).
- */
-
 export function planSummary(plan) {
   const parts = [`${plan.courseCount} ${plan.courseCount === 1 ? 'course' : 'courses'}`, `${plan.totalHours} h`];
   if (plan.exitExamCourse) parts.push(`exit exam ${plan.exitExamCourse.courseCode}`);
@@ -46,12 +37,7 @@ export default function PlansInboxPage() {
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX', 'GRADUATION_PLANS']}
       showBack={false}
-      navCounts={{ '/coordinator/inbox': total }}
-      tip="Search by student ID, or the advisor's name or GUC email. Filter by status, advisor or submission date. Drafts stay private to their advisor."
-      keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
-        { label: 'WAITING', value: `${counts.plans} submitted` }
-      ]}
+      help="Search by student ID, or the advisor's name or GUC email. Filter by status, advisor or submission date. Drafts stay private to their advisor."
     >
       <PageHead title="Requests inbox" subtitle="Requests from advisors that need a coordinator's decision." />
       <InboxTabs current="plans" counts={counts} />

@@ -174,15 +174,7 @@ export default function WalletPage() {
     <Shell
       path={['ADVISING_STUDENT', 'WALLET']}
       backTo={openedDirectly ? '/advising/overview' : undefined}
-      tip="Refunds of extra-hours payments land here, and you can pay for approved extra hours with them. It is not a bank card."
-      keybar={[
-        { label: 'ROLE', value: 'Advising Student' },
-        { label: 'BALANCE', value: isReady ? balance : '–' },
-        {
-          label: 'TRANSACTIONS',
-          value: isReady ? `${plural(counts.credits, 'refund credit')} · ${plural(counts.debits, 'payment debit')}` : '–'
-        }
-      ]}
+      help="Refunds of extra-hours payments land here, and you can pay for approved extra hours with them. It is not a bank card."
     >
       <PageHead title="My wallet" subtitle="Your balance and every refund and payment that changed it." />
       <WalletTabs current="wallet" waiting={waiting} />

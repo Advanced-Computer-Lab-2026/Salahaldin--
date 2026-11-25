@@ -15,18 +15,9 @@ import { studentsApi } from '../../services/studentsApi.js';
 import { saveFile } from '../../utils/saveFile.js';
 import './ActivityHistoryPage.css';
 
-// req 123 (Coordinator, Administrator): the automatically recorded history of schedule processing and reopening,
-// filtered by action and date range (req 124), searched by student ID or staff name or GUC email (req 125) and
-// exported as a PDF of what is shown (req 126).
-//   /coordinator/history, /admin/history                       every advising student ("History & finance")
-//   /coordinator/people/:studentId/activity, /admin/...        one student, from their advising details tabs
-
-// req 124: filter by action and by a date range; req 125: search by student ID or staff name or GUC email. They live
-// in the address (?search=&action=&from=&to=), so Back, a reload or a shared link keeps them, and the server does the
-// filtering. A value the page does not offer (typed into the address) is ignored rather than sent.
 const ACTIONS = ['Processed', 'Reopened'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const SEARCH_DELAY = 300; // search a moment after the last key press, not on every letter
+const SEARCH_DELAY = 300;
 const readFilters = (params) => {
   const action = params.get('action') || '';
   const from = params.get('from') || '';
@@ -39,7 +30,6 @@ const readFilters = (params) => {
   };
 };
 
-// Newest first by date, as the page promises. Entries without a date go last.
 const newestFirst = (entries) => [...entries].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
 
 const VIEWERS = {
@@ -63,7 +53,6 @@ export default function ActivityHistoryPage() {
   const [searchText, setSearchText] = useState(search);
   const dateError = from && to && from > to ? 'The "from" date must be on or before the "to" date.' : '';
 
-  // One address update for any number of filters, so two quick changes never overwrite each other.
   const setFilters = useCallback(
     (changes) => {
       setSearchParams(
@@ -82,7 +71,6 @@ export default function ActivityHistoryPage() {
     setFilters({ search: '', action: '', from: '', to: '' });
   };
 
-  // req 125: the typed text becomes ?search= after a short pause; Enter searches at once and Esc clears it.
   useEffect(() => {
     const typed = searchText.trim();
     if (typed === search) return undefined;
@@ -90,7 +78,6 @@ export default function ActivityHistoryPage() {
     return () => clearTimeout(timer);
   }, [searchText, search, setFilters]);
 
-  // Keep the box in step when the address changes from outside (Back, Clear filters).
   useEffect(() => {
     setSearchText((typed) => (typed.trim() === search ? typed : search));
   }, [search]);
@@ -106,7 +93,6 @@ export default function ActivityHistoryPage() {
     setFilters({ search: '' });
   };
 
-  // The student's name and type, for the heading and their record tabs. Not reloaded when the filters change.
   useEffect(() => {
     if (!isStudentView) return undefined;
     const controller = new AbortController();
@@ -118,37 +104,30 @@ export default function ActivityHistoryPage() {
   }, [isStudentView, studentId]);
 
   useEffect(() => {
-    // A reversed range cannot match anything: say so at the dates instead of asking the server.
     if (dateError) return undefined;
     const controller = new AbortController();
     const signal = controller.signal;
     const filters = { search, action, from, to };
     setHistory((prev) => ({ ...prev, status: 'loading', error: '' }));
     (isStudentView ? activityHistoryApi.forStudent(studentId, filters, { signal }) : activityHistoryApi.all(filters, { signal }))
-      // activityHistoryApi already read the agreed shape (or threw); newest first is decided here, not by the server.
       .then((entries) => setHistory({ status: 'ready', data: newestFirst(entries), error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        // 501 = the endpoint is not built yet: explain it instead of offering a retry that cannot help.
         setHistory({ status: err.status === 501 ? 'unavailable' : 'error', data: [], error: err.message });
       });
     return () => controller.abort();
   }, [isStudentView, studentId, reloadKey, search, action, from, to, dateError]);
 
-  // Nothing is shown for a reversed range: the old list would look like the answer to it.
   const entries = dateError ? [] : history.data;
   const ready = history.status === 'ready' && !dateError;
   const processed = entries.filter((e) => e.action === 'Processed').length;
   const reopened = entries.filter((e) => e.action === 'Reopened').length;
 
-  // req 126: export what the page shows, as a PDF: the same filters and search, for this student when on their tab.
-  // Only once the list is loaded and matches the box: while a typed search has not been applied yet, the PDF would
-  // differ from the list on screen.
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
-  useEffect(() => setExportError(''), [search, action, from, to]); // an old failure is not about the new list
+  useEffect(() => setExportError(''), [search, action, from, to]);
   const searchPending = searchText.trim() !== search;
   const exportBlocked = !ready
     ? ''
@@ -164,7 +143,7 @@ export default function ActivityHistoryPage() {
     setExportError('');
     try {
       const blob = await activityHistoryApi.exportPdf({ search, action, from, to }, isStudentView ? studentId : undefined);
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()); // 2026-11-15
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
       const who = isStudentView && student?.studentId ? `-${student.studentId}` : '';
       saveFile(blob, `schedule-activity-history${who}-${today}.pdf`);
       setToast(`The ${filtered ? 'filtered ' : ''}history was exported as a PDF (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}).`);
@@ -179,16 +158,11 @@ export default function ActivityHistoryPage() {
     <Shell
       path={isStudentView ? [viewer.segment, 'PEOPLE', 'SCHEDULE_HISTORY'] : [viewer.segment, 'HISTORY']}
       backTo={isStudentView ? viewer.peopleTo(studentId) : undefined}
-      tip={
+      help={
         isStudentView
           ? 'Every time this student’s schedule was processed or reopened, with who did it and why.'
           : 'Every processing and reopening of an advising schedule, recorded automatically, newest first.'
       }
-      keybar={[
-        { label: filtered ? 'MATCHING' : 'ENTRIES', value: ready ? `${entries.length}` : '–' },
-        { label: 'PROCESSED', value: ready ? `${processed}` : '–' },
-        { label: 'REOPENED', value: ready ? `${reopened}` : '–' }
-      ]}
     >
       <PageHead
         title={isStudentView ? 'Schedule history' : 'History & finance'}

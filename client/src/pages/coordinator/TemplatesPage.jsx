@@ -92,13 +92,10 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Coordinator "Schedule templates": the standard schedule templates of a term, one per major,
-// semester and study group. req 28 adds them from here ("New template"); req 29 edits one (click its row).
 export default function TemplatesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  // A message from the page that sent the Coordinator here (shown once, then cleared).
   const toast = location.state?.toast || '';
   const createdId = location.state?.createdId;
   const closeToast = useCallback(() => navigate({ search: location.search }, { replace: true, state: null }), [navigate, location.search]);
@@ -110,7 +107,6 @@ export default function TemplatesPage() {
   const [sort, setSort] = useState({ sortBy: 'group', sortDir: 'asc' });
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Terms for the picker. With no term (or an unknown one) in the URL, open the current term.
   useEffect(() => {
     const controller = new AbortController();
     setTerms((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -127,10 +123,8 @@ export default function TemplatesPage() {
         setTerms({ status: 'error', data: [], error: err.message });
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  // Templates of the chosen term.
   useEffect(() => {
     if (!termId) {
       setList({ status: 'idle', data: [], error: '' });
@@ -171,19 +165,13 @@ export default function TemplatesPage() {
   const hasFilters = activeFilters.length > 0;
   const currentTerm = terms.data.find((t) => t._id === termId);
   const isLoading = list.status === 'loading';
-  // When loading fails, the alert explains it; the table must not also claim the term has no templates.
   const loadFailed = list.status === 'error' || (terms.status === 'error' && !termId);
   const assignedTotal = templates.reduce((sum, t) => sum + (t.assignedStudents || 0), 0);
 
   return (
     <Shell
       path={['COORDINATOR', 'SCHEDULE_TEMPLATES']}
-      tip="Each study group of normal students gets one standard schedule per term. Click a template to change it."
-      keybar={[
-        { label: 'TERM', value: termLabel(currentTerm) },
-        { label: 'TEMPLATES', value: loadFailed ? 'Not loaded' : `${shown.length} of ${templates.length}` },
-        { label: 'STUDENTS', value: loadFailed ? 'Not loaded' : `${assignedTotal} assigned` }
-      ]}
+      help="Each study group of normal students gets one standard schedule per term. Click a template to change it."
     >
       <PageHead
         title="Schedule templates"

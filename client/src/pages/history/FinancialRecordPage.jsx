@@ -15,11 +15,6 @@ import { formatMoney } from '../../utils/extraHours.js';
 import { FINANCE_VIEWERS, METHOD_LABELS, shortId } from '../../utils/financialRecords.js';
 import './FinancialRecordsPage.css';
 
-// req 101 (Coordinator, Administrator): one extra-hours financial record, opened with Details from the records list
-// (search and filter results). /coordinator/history/finance/:recordId, /admin/history/finance/:recordId
-// Shows the record, the extra-hours request it settles, and the wallet movements it caused.
-// ?list= holds the list's search and filters, so "Back to the records" returns to the same results.
-
 const WALLET_TYPES = {
   Credit: { label: 'Into the wallet', chip: 'green' },
   Debit: { label: 'Out of the wallet', chip: 'amber' }
@@ -54,7 +49,6 @@ const COURSE_COLUMNS = [
   { key: 'cost', header: 'Cost', width: '120px', render: (c) => (Number.isFinite(c.subtotal) ? formatMoney(c.subtotal) : '—') }
 ];
 
-// The courses with their cost, matched from the itemized cost (same course).
 function coursesWithCost(request) {
   const costs = request?.itemizedCost || [];
   return (request?.courses || []).map((c, i) => ({
@@ -93,7 +87,6 @@ export default function FinancialRecordPage() {
   const closeToast = useCallback(() => setToast(''), []);
   const [notice, setNotice] = useState('');
 
-  // req 102: the reply is the record's details again, so the page shows the result without loading it again.
   const reversed = (details) => {
     setNotice('');
     const { removedFromSchedule, ...rest } = details;
@@ -114,13 +107,11 @@ export default function FinancialRecordPage() {
     setReloadKey((k) => k + 1);
   };
 
-  // Back to the same results: the list's own query, carried in ?list=, on the fixed list path.
   const listQuery = params.get('list') || '';
   const backTo = `${viewer.base}/finance${listQuery ? `?${new URLSearchParams(listQuery).toString()}` : ''}`;
 
   useEffect(() => {
     const controller = new AbortController();
-    // A reload after a refused reversal keeps the page on screen while it refreshes.
     setView((prev) => (prev.status === 'ready' ? prev : { status: 'loading', data: null, error: null }));
     financialRecordsApi
       .detail(recordId, { signal: controller.signal })
@@ -144,12 +135,7 @@ export default function FinancialRecordPage() {
     <Shell
       path={[viewer.segment, 'HISTORY', 'FINANCIAL_RECORDS', 'RECORD']}
       backTo={backTo}
-      tip="One payment attempt or deferred charge, the request it settles, and what it moved in the student's wallet."
-      keybar={[
-        { label: 'STUDENT', value: record?.student ? [record.student.fullName, record.student.studentId].filter(Boolean).join(' · ') : '–' },
-        { label: 'AMOUNT', value: record ? formatMoney(record.amount) : '–' },
-        { label: 'STATUS', value: record?.status || '–' }
-      ]}
+      help="One payment attempt or deferred charge, the request it settles, and what it moved in the student's wallet."
     >
       <PageHead
         title="Financial record"
@@ -298,7 +284,6 @@ export default function FinancialRecordPage() {
             </Window>
           </div>
 
-          {/* req 102: refund a paid charge or cancel a deferred one, for an approved request being cancelled. */}
           <ReverseChargePanel record={record} request={request} onReversed={reversed} onChanged={changed} />
 
           {request && (

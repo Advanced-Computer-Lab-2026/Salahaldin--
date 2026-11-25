@@ -114,16 +114,11 @@ export default function ExtraHoursRequestPage() {
       path={viewer.path}
       backTo={viewer.back}
       onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
-      tip={
+      help={
         isCoordinator
           ? 'Read the checks and the cost, then approve or reject with a note. Approval alone does not activate the hours.'
           : 'Your request as the coordinator sees it. Withdraw it while it is still pending.'
       }
-      keybar={[
-        { label: 'ROLE', value: viewer.role },
-        { label: 'STUDENT', value: student ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        { label: 'DECISION', value: request ? request.decision : '–' }
-      ]}
     >
       <PageHead
         title="Extra-hours request"
@@ -260,7 +255,6 @@ export default function ExtraHoursRequestPage() {
             <p className="help ehr-help">{settlementHelp(request)}</p>
           </Window>
 
-          {/* req 95: every step so far, reloaded with the page after a decision or a withdrawal. */}
           <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
 
           {notice && (

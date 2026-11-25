@@ -13,13 +13,8 @@ export default function AlertsPage() {
 
   return (
     <Shell
-      unread={unread}
       path={[(ROLE_LABELS[roleKey] || 'USER').toUpperCase().replace(/ /g, '_'), 'ALERTS']}
-      tip="Mark a notification read once you have seen it. The bell at the top shows how many are left."
-      keybar={[
-        { label: 'ROLE', value: ROLE_LABELS[roleKey] || '–' },
-        { label: 'UNREAD', value: `${unread}` }
-      ]}
+      help="Mark a notification read once you have seen it. The bell at the top shows how many are left."
     >
       <PageHead title="Alerts" subtitle="Your notifications, newest first." />
       <AlertsPanel />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -61,6 +61,8 @@ const COLUMNS = [
 
 export default function ScheduleBuilderListPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const yourTurn = searchParams.get('view') === 'turn';
   const term = useCurrentTerm();
   const [list, setList] = useState({ status: 'loading', students: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -77,16 +79,12 @@ export default function ScheduleBuilderListPage() {
   }, [reloadKey]);
 
   const drafts = list.students.filter((student) => EDITABLE.includes(student.workflowStatus)).length;
+  const rows = yourTurn ? list.students.filter((student) => splitBlockingStep(student.blockingStep).who === 'Advisor') : list.students;
 
   return (
     <Shell
       path={['ADVISOR', 'SCHEDULE_BUILDER']}
-      tip="Open a student to build or continue their draft schedule."
-      keybar={[
-        { label: 'ROLE', value: 'Advisor' },
-        { label: 'STUDENTS', value: list.status === 'ready' ? String(list.students.length) : '–' },
-        { label: 'OPEN DRAFTS', value: list.status === 'ready' ? String(drafts) : '–' }
-      ]}
+      help="Open a student to build or continue their draft schedule."
     >
       <PageHead
         title="Schedule builder"
@@ -125,13 +123,17 @@ export default function ScheduleBuilderListPage() {
             label="My assigned advising students"
             className="sbl-table"
             columns={COLUMNS}
-            rows={list.students}
+            rows={rows}
             loading={list.status === 'loading'}
             getRowKey={(student) => student.id}
             onRowClick={(student) => navigate(`/advisor/students/${student.id}/builder`)}
             getRowLabel={(student) => `Open the schedule builder for ${student.fullName}`}
-            emptyTitle="No assigned students"
-            emptyMessage="No advising student is assigned to you yet. A coordinator assigns them on Assign advisor."
+            emptyTitle={yourTurn && list.students.length > 0 ? 'Nothing waiting on you' : 'No assigned students'}
+            emptyMessage={
+              yourTurn && list.students.length > 0
+                ? 'None of your students is waiting for you right now.'
+                : 'No advising student is assigned to you yet. A coordinator assigns them on Assign advisor.'
+            }
           />
         </Window>
       )}

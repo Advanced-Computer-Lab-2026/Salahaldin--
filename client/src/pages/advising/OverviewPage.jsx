@@ -60,12 +60,7 @@ export default function OverviewPage() {
     <Shell
       path={['ADVISING_STUDENT', 'OVERVIEW']}
       showBack={false}
-      tip="Your advisor's name and GUC email are always here on your overview."
-      keybar={[
-        { label: 'ROLE', value: 'Advising Student' },
-        { label: 'ADVISOR', value: isReady ? advisor?.fullName || 'None yet' : '–' },
-        { label: 'STATUS', value: isReady ? me.workflowStatus || '–' : '–' }
-      ]}
+      help="Your advisor's name and GUC email are always here on your overview."
     >
       <PageHead title="Overview" subtitle="Your advisor and where your schedule stands this term." />
 
@@ -166,13 +161,11 @@ export default function OverviewPage() {
               <dt>Last update</dt>
               <dd>{me.lastUpdate ? formatDateTime(me.lastUpdate) : 'No activity yet'}</dd>
             </dl>
-            {/* req 31-33: the weekly schedule, registered courses and course details (the sidebar has no schedule item). */}
             <div className="row wrap" style={{ marginTop: 16 }}>
               <Link className="btn" to="/advising/schedule">
                 <i className="ic ic-cal" aria-hidden="true" />
                 My schedule
               </Link>
-              {/* req 114-115: my accepted graduation plan and my exit-exam requests */}
               <Link className="btn" to="/advising/history/graduation">
                 <i className="ic ic-grad" aria-hidden="true" />
                 Graduation plan

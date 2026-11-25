@@ -216,12 +216,7 @@ export default function PreferencesPage() {
     <Shell
       path={['ADVISING_STUDENT', 'PREFERENCES']}
       backTo={openedDirectly ? '/advising/overview' : undefined}
-      tip="Order matters: put what you care about most at the top of each list."
-      keybar={[
-        { label: 'TERM', value: isReady ? termName(term) : '–' },
-        { label: 'DEADLINE', value: isReady ? `${deadlineText || 'Not set'}${deadline === 'passed' ? ' (passed)' : ''}` : '–' },
-        { label: 'STATUS', value: status }
-      ]}
+      help="Order matters: put what you care about most at the top of each list."
     >
       <PageHead
         title="Scheduling preferences"

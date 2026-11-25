@@ -10,14 +10,6 @@ import { removalRequestsApi } from '../../services/requestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 
-/*
- * One mandatory-course removal request, opened from the Requests inbox search or filter results (req 68):
- * the course, the advisor's reason, the student, and the Coordinator's decision once there is one.
- * While it is Pending, the Coordinator approves or rejects it with a response note (req 69).
- * Approval takes the course off the mandatory list and out of every unprocessed schedule;
- * rejection leaves it mandatory.
- */
-
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default function RemovalRequestPage() {
@@ -28,8 +20,6 @@ export default function RemovalRequestPage() {
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
-  // Opened from the inbox: Back goes back in history, so the inbox keeps its search and filters.
-  // Opened from a link or a reload: there is no inbox page behind it, so Back opens the inbox.
   const [cameFromApp] = useState(location.key !== 'default');
 
   useEffect(() => {
@@ -56,7 +46,6 @@ export default function RemovalRequestPage() {
     try {
       result = await removalRequestsApi.decide(requestId, { decision, responseNote });
     } catch (err) {
-      // Another coordinator decided it first: show their decision instead of the form.
       if (err.status === 409) {
         setNotice(err.message);
         setReloadKey((k) => k + 1);
@@ -89,11 +78,7 @@ export default function RemovalRequestPage() {
       path={['COORDINATOR', 'REQUESTS_INBOX', 'REMOVAL_REQUEST']}
       backTo="/coordinator/inbox"
       onBack={(goToInbox) => (cameFromApp ? navigate(-1) : goToInbox())}
-      tip="Back returns to the inbox with your search and filters as you left them."
-      keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
-        { label: 'REQUEST', value: request ? `${courseCode} · ${request.status}` : '–' }
-      ]}
+      help="Back returns to the inbox with your search and filters as you left them."
     >
       <PageHead
         title={request ? `Remove ${courseCode}` : 'Removal request'}

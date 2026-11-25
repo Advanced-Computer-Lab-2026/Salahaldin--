@@ -13,15 +13,6 @@ import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 
-/*
- * One graduation plan with its courses grouped by term.
- *   Coordinator (Requests inbox > Graduation plans): accept or reject a submitted plan with a note (req 113).
- *     Accepting confirms the student can finish within one year; the server re-checks the plan against today's
- *     terms and records first, and the page shows anything that would stop an acceptance.
- *     Rejecting sends the plan back to its Advisor as a private draft, so the Coordinator no longer sees it.
- *   Advisor (Plans & requests > Graduation plans): read-only view of a submitted or accepted plan they created (req 110).
- */
-
 const VIEWERS = {
   coordinator: { path: ['COORDINATOR', 'REQUESTS_INBOX', 'GRADUATION_PLAN'], back: '/coordinator/inbox/plans', backLabel: 'Requests inbox' },
   advisor: { path: ['ADVISOR', 'PLANS_AND_REQUESTS', 'GRADUATION_PLAN'], back: '/advisor/plans/graduation', backLabel: 'Plans & requests' }
@@ -55,7 +46,6 @@ export default function GraduationPlanReviewPage() {
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
-  // Opened from a list: Back keeps its search and filters. Opened from a link: Back opens the list.
   const [cameFromApp] = useState(location.key !== 'default');
 
   useEffect(() => {
@@ -79,7 +69,6 @@ export default function GraduationPlanReviewPage() {
     try {
       result = await graduationPlansApi.decide(planId, { decision, responseNote });
     } catch (err) {
-      // Decided by another Coordinator, or no longer acceptable: reload to show what stands now.
       if (err.status === 409 || err.status === 404) {
         setNotice(err.message);
         setReloadKey((k) => k + 1);
@@ -98,15 +87,11 @@ export default function GraduationPlanReviewPage() {
       path={viewer.path}
       backTo={viewer.back}
       onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
-      tip={
+      help={
         isCoordinator
           ? 'Accept only if the student can finish every remaining requirement within one year.'
           : 'Submitted plans are read-only while the Coordinator decides. A rejected plan comes back to you as a draft.'
       }
-      keybar={[
-        { label: 'ROLE', value: isCoordinator ? 'Coordinator' : 'Advisor' },
-        { label: 'PLAN', value: plan ? `${plan.status} · ${plan.totalHours} credit hours` : '–' }
-      ]}
     >
       <PageHead
         title={plan ? `Graduation plan: ${name}` : 'Graduation plan'}

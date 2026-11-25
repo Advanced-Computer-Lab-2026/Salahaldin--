@@ -1,0 +1,9 @@
+.prof-disp {
+  gap: 14px;
+  align-items: center;
+}
+
+.prof-disp-t {
+  flex: 1 1 320px;
+  max-width: 75ch;
+}

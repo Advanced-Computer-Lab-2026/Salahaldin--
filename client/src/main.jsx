@@ -5,12 +5,18 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './state/AuthContext.jsx';
+import { MenuCountsProvider } from './state/MenuCounts.jsx';
+import { RecentStudentsProvider } from './state/RecentStudents.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <MenuCountsProvider>
+          <RecentStudentsProvider>
+            <App />
+          </RecentStudentsProvider>
+        </MenuCountsProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>

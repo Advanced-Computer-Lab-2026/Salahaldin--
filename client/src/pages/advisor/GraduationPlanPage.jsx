@@ -20,17 +20,6 @@ import { termName } from '../../utils/academicTerms.js';
 import { courseField, hoursByTerm, nextTerms, termField, termsFor, validatePlan } from '../../utils/graduationPlan.js';
 import './GraduationPlanPage.css';
 
-// req 103 (Advisor): create a graduation plan for one advising student, assigning every remaining course to the
-// next Winter, Spring or Summer term. Remaining courses come from the academic history (req 54) without the
-// electives (none is forced), the per-term credit-hour allowance from the advising summary (req 59), the terms
-// from the academic calendar, and an approved exit exam (req 108-109) from the exit-exam eligibility data.
-// The server (GraduationPlanService) checks the same rules again when the plan is saved.
-// The first Save creates a private draft; opening the page again reopens it and Save then updates it (req 104),
-// until the plan is submitted.
-// req 107: the saved, complete draft is submitted to the Coordinator (after a confirmation). From then on the plan is
-// read-only while it waits for the Coordinator's decision: every term choice and button is locked.
-// /advisor/students/:studentId/graduation-plan
-
 const PREREQ_CHIP = { passed: 'green', taking: 'blue', missing: 'amber' };
 const PREREQ_WORD = { passed: 'passed', taking: 'taking now', missing: 'still to take' };
 
@@ -64,36 +53,25 @@ export default function GraduationPlanPage() {
   const [openedDirectly] = useState(location.key === 'default');
   const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], exitExams: [], dropped: 0, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
-  // { [courseId]: termId } — the plan being built.
   const [assignments, setAssignments] = useState({});
-  // Whether the Advisor has tried to save yet: "not assigned yet" errors only show from then on.
   const [triedSave, setTriedSave] = useState(false);
   const [saving, setSaving] = useState(false);
-  // req 107: the plan once it is submitted (read-only from then on), the confirmation, and the case where the student
-  // already has a submitted plan this page could not load (draftFor only returns drafts).
   const [submittedPlan, setSubmittedPlan] = useState(null);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [lockedByExisting, setLockedByExisting] = useState('');
-  // req 105: deleting the saved draft, confirmed first.
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [serverError, setServerError] = useState('');
-  // The Advisor's saved draft for this student (req 104), or null before the first Save. Saving a plan that already
-  // exists updates it; the plan stays editable until it is submitted.
   const [draft, setDraft] = useState(null);
-  // What the draft holds right now, to tell "saved" from "changed since the last Save".
   const [savedAssignments, setSavedAssignments] = useState({});
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
   const isClean = sameAssignments(assignments, savedAssignments);
-  // While nothing has changed since the last Save the hook sees one fixed value, so "unsaved changes" only turns on
-  // when the plan really differs from what is saved.
   const unsaved = useUnsavedChanges(isClean ? 'saved' : assignments, 'this graduation plan');
   const summaryRef = useRef(null);
-  // Bumped after every failed Save; focusing in an effect waits until the summary has rendered.
   const [failedSaves, setFailedSaves] = useState(0);
   useEffect(() => {
     if (failedSaves) summaryRef.current?.focus();
@@ -113,8 +91,6 @@ export default function GraduationPlanPage() {
       .then(([history, summary, terms, exitExam, savedDraft]) => {
         const normalized = normalizeHistory(history);
         const planTerms = Array.isArray(terms) ? terms : [];
-        // Reopen the saved draft: keep each assignment whose course still needs a term and whose term is still
-        // one of the next ones. The rest start unassigned again so the Advisor places them.
         const termIds = new Set(nextTerms(planTerms).map((t) => String(t._id)));
         const courseIds = new Set(normalized.remaining.filter((c) => c.type !== 'Elective').map((c) => c.id));
         const kept = {};
@@ -138,8 +114,6 @@ export default function GraduationPlanPage() {
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        // Both the academic history (404 "Advising student not found") and the advising summary (400 "...advising
-        // students only") refuse normal students, whichever answers first: say so plainly instead.
         const notAdvising =
           (err.status === 404 && /advising student not found/i.test(err.message)) ||
           (err.status === 400 && /advising students only/i.test(err.message));
@@ -155,14 +129,9 @@ export default function GraduationPlanPage() {
     return () => controller.abort();
   }, [studentId, reloadKey]);
 
-  // Kept stable between renders, so validatePlan only runs again when the plan or the data changes.
-  // Everything not passed and not being taken, electives included: an elective can be a prerequisite.
   const unfinishedIds = useMemo(() => new Set((load.history?.remaining || []).map((c) => c.id)), [load.history]);
-  // Only the non-electives must be planned: the catalogue cannot say which electives count towards graduation.
   const remaining = useMemo(() => (load.history?.remaining || []).filter((c) => c.type !== 'Elective'), [load.history]);
   const terms = useMemo(() => nextTerms(load.terms), [load.terms]);
-  // An approved exit exam replaces the single failed course it covers, so that course needs no term (req 103).
-  // Only counts while the course is still one of the remaining ones.
   const approvedExitExam = useMemo(
     () => load.exitExams.find((r) => r.status === 'Approved' && remaining.some((c) => c.id === r.course?.id)) || null,
     [load.exitExams, remaining]
@@ -171,7 +140,6 @@ export default function GraduationPlanPage() {
   const limit = load.summary?.allowance?.allowedHours ?? null;
   const student = load.summary?.student || load.history?.student || {};
   const totals = hoursByTerm(remaining, assignments);
-  // The course an approved exit exam covers needs no term, so it is not counted as one still to place.
   const toPlaceCount = remaining.filter((c) => c.id !== exitExamCourseId).length;
   const assignedCount = remaining.filter((c) => assignments[c.id]).length;
   const remainingHours = remaining.reduce((sum, c) => sum + (c.hours || 0), 0);
@@ -180,21 +148,15 @@ export default function GraduationPlanPage() {
     () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds }),
     [remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds]
   );
-  // req 106: an unfinished plan can be saved as a private draft. Save only checks what is already placed (season,
-  // prerequisite order, over the allowance), as the server does with `unfinished: true`; these show at once and block
-  // Save. Courses with no term yet are not mistakes: they only keep the plan from being complete, which Submit needs.
   const errors = useMemo(
     () => validatePlan({ remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds, unfinished: true }),
     [remaining, assignments, terms, limit, exitExamCourseId, unfinishedIds]
   );
   const complete = Object.keys(allErrors).length === 0;
   const unplacedCount = toPlaceCount - remaining.filter((c) => c.id !== exitExamCourseId && assignments[c.id]).length;
-  // What else stands between this plan and a complete one, besides the courses with no term (e.g. a course whose
-  // prerequisite is an elective outside the plan).
   const toFinish = Object.entries(allErrors)
     .filter(([id]) => !errors[id] && !(id.startsWith('gp-course-') && !assignments[id.slice('gp-course-'.length)]))
     .map(([, text]) => text);
-  // Summary links follow the page order: the term cards come first, then the courses table.
   const summaryItems = [
     ...terms.map((t) => termField(t._id)),
     ...remaining.map((c) => courseField(c.id))
@@ -209,10 +171,7 @@ export default function GraduationPlanPage() {
         ? 'There are no upcoming terms to plan into yet.'
         : '';
 
-  // req 107: read-only once submitted, or when the student turns out to have a submitted plan already.
   const readOnly = Boolean(submittedPlan) || Boolean(lockedByExisting);
-  // Submitting sends the SAVED draft, so it has to be saved, unchanged since, and complete (every course assigned,
-  // or the one failed course covered by an approved exit exam). The server checks the same rules again.
   const submitBlockedReason = !draft
     ? 'Save the plan as a draft first.'
     : !isClean
@@ -234,21 +193,17 @@ export default function GraduationPlanPage() {
       setConfirmSubmit(false);
       setToast(`The graduation plan for ${student.fullName || 'this student'} was submitted to the Coordinator.`);
     } catch (err) {
-      // 409: the plan is no longer a draft (submitted from another tab) or the student already has a submitted or
-      // accepted plan. Either way nothing here can change any more, so lock the page the same way Save does on its 409.
       if (err.status === 409) {
         setConfirmSubmit(false);
         setLockedByExisting(err.message);
         return;
       }
-      // Shown in the confirmation, so the Advisor sees why it was refused (e.g. a rule broken since the last Save).
       setSubmitError(err.message);
     } finally {
       setSubmitting(false);
     }
   };
 
-  // req 105: after a delete (or when the draft turns out to be gone already), the page starts a new plan.
   const startOver = () => {
     setDraft(null);
     setAssignments({});
@@ -268,12 +223,9 @@ export default function GraduationPlanPage() {
       setToast(`The draft graduation plan for ${student.fullName || 'this student'} was deleted. You can start a new one.`);
     } catch (err) {
       if (err.status === 409) {
-        // Submitted meanwhile (e.g. from another tab): a submitted plan cannot be deleted and is read-only, so lock the
-        // page the same way Save and Submit do on their 409.
         setConfirmDelete(false);
         setLockedByExisting(err.message);
       } else if (err.status === 404) {
-        // Already deleted (another tab): the outcome the Advisor wanted, so start over and say so.
         setConfirmDelete(false);
         startOver();
         setToast('This draft had already been deleted. You can start a new plan.');
@@ -295,8 +247,6 @@ export default function GraduationPlanPage() {
     }
     setSaving(true);
     try {
-      // Only the courses that have a term are sent; an unfinished plan says so (req 106), so the server skips
-      // "every course is placed" and still checks everything else.
       const plan = {
         courseAssignments: remaining
           .filter((c) => c.id !== exitExamCourseId && assignments[c.id])
@@ -304,13 +254,12 @@ export default function GraduationPlanPage() {
         ...(exitExamCourseId ? { exitExamCourse: exitExamCourseId } : {}),
         ...(complete ? {} : { unfinished: true })
       };
-      // The first Save creates the draft (req 103); every later one updates it (req 104).
       const result = draft
         ? await graduationPlansApi.update(draft._id, plan)
         : await graduationPlansApi.create({ student: studentId, ...plan });
       setDraft(result || { _id: draft?._id, status: 'Draft' });
       setSavedAssignments({ ...assignments });
-      setLoad((prev) => ({ ...prev, dropped: 0 })); // the courses that no longer fit have been placed again
+      setLoad((prev) => ({ ...prev, dropped: 0 }));
       const name = student.fullName || 'this student';
       setToast(
         complete
@@ -318,13 +267,10 @@ export default function GraduationPlanPage() {
           : `The unfinished graduation plan for ${name} was ${draft ? 'updated' : 'saved as a private draft'}. Only you can see it until you submit it.`
       );
     } catch (err) {
-      // req 107: the student already has a submitted (or accepted) plan, which this page could not load. It stays
-      // read-only until the Coordinator decides, so lock the page and say so instead of showing a Save error.
       if (err.status === 409 && /already has a (submitted|accepted) graduation plan/i.test(err.message)) {
         setLockedByExisting(err.message);
         return;
       }
-      // The server lists every rule the plan breaks as one run of sentences: show each on its own line.
       setServerError(err.message.split(/(?<=\.)\s+(?=[A-Z])/).map((sentence, i) => (i === 0 ? `The plan was not saved. ${sentence}` : sentence)));
       setFailedSaves((n) => n + 1);
     } finally {
@@ -333,7 +279,6 @@ export default function GraduationPlanPage() {
   };
 
   const assign = (courseId, termId) => {
-    // A message from the last Save no longer applies once the plan changes.
     setServerError('');
     setAssignments((prev) => {
       const next = { ...prev };
@@ -423,16 +368,11 @@ export default function GraduationPlanPage() {
       path={['ADVISOR', 'ADVISING_STUDENTS', 'GRADUATION_PLAN']}
       backTo={openedDirectly ? `/advisor/students/${studentId}` : undefined}
       onBack={unsaved.guard}
-      tip={
+      help={
         readOnly
           ? 'This plan is submitted. It stays read-only while it waits for the Coordinator’s decision.'
           : 'Pick a term for every remaining course, save, then submit the plan to the Coordinator.'
       }
-      keybar={[
-        { label: 'STUDENT', value: student.studentId || '–' },
-        { label: 'ASSIGNED', value: load.status === 'ready' ? `${assignedCount} of ${toPlaceCount}` : '–' },
-        { label: 'ALLOWANCE', value: Number.isFinite(limit) ? `${limit} hrs a term` : '–' }
-      ]}
     >
       <PageHead
         title={readOnly ? 'Submitted graduation plan' : draft ? 'Edit graduation plan' : 'New graduation plan'}
@@ -500,7 +440,6 @@ export default function GraduationPlanPage() {
               <i className="ic ic-check lg" aria-hidden="true" />
               <div className="row wrap" style={{ gap: 12 }}>
                 <span className="stamp green">Draft</span>
-                {/* req 106: a draft is private to the Advisor who made it until it is submitted. */}
                 <span>
                   {!isClean
                     ? 'You have changes that are not saved yet. Save to keep them in the draft.'
@@ -512,7 +451,6 @@ export default function GraduationPlanPage() {
             </div>
           )}
 
-          {/* req 113: a plan the Coordinator rejected comes back as this draft, with their note. */}
           {draft && !readOnly && draft.respondedAt && draft.responseNote && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
@@ -647,7 +585,6 @@ export default function GraduationPlanPage() {
             )}
           </Window>
 
-          {/* Text never sits directly on the teal desktop (THEME 3.1), so the action bar is a paper strip. */}
           <div className="win">
             <div className="win-b row wrap gp-actions">
               <Link
@@ -657,7 +594,6 @@ export default function GraduationPlanPage() {
               >
                 Cancel
               </Link>
-              {/* req 105: only a saved draft can be deleted; a submitted plan is read-only. */}
               {draft && !readOnly && (
                 <button
                   type="button"
@@ -685,7 +621,6 @@ export default function GraduationPlanPage() {
                 </>
               )}
             </div>
-            {/* req 107: submit the saved, complete draft. Disabled with the reason until it can be submitted. */}
             {!readOnly && !blockedReason && (
               <div className="win-f gp-submit">
                 <span className="help">
@@ -722,7 +657,6 @@ export default function GraduationPlanPage() {
 
       {unsaved.dialog}
 
-      {/* req 107: submitting cannot be undone from here, so it is confirmed first (THEME 9). */}
       {confirmSubmit && (
         <Modal title="Submit graduation plan" icon="up" onClose={() => !submitting && setConfirmSubmit(false)} busy={submitting}>
           <p style={{ margin: 0 }}>
@@ -755,7 +689,6 @@ export default function GraduationPlanPage() {
         </Modal>
       )}
 
-      {/* req 105: deleting cannot be undone, so it is confirmed first (THEME 9). */}
       {confirmDelete && draft && (
         <Modal title="Delete draft graduation plan" icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
           <p style={{ margin: 0 }}>

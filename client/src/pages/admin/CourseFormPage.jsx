@@ -35,7 +35,6 @@ const EMPTY_FORM = {
   prerequisites: []
 };
 
-// Summary links follow the page order.
 const ERROR_ORDER = ['cf-code', 'cf-name', 'cf-hours', 'cf-type', 'cf-sem', 'cf-major-CS', 'cf-season-Winter', 'cf-prereq'];
 
 const isWholeNumber = (value) => /^\d+$/.test(String(value).trim());
@@ -54,7 +53,6 @@ function toForm(course) {
   };
 }
 
-// Every problem in the form, keyed by the id of the control to fix. Same rules as the server (req 18, 20).
 function validate(form, { courses, courseId }) {
   const errors = {};
   const code = normalizeCode(form.courseCode);
@@ -85,7 +83,6 @@ function validate(form, { courses, courseId }) {
   return errors;
 }
 
-// req 20 sends only what changed. codeOf turns a prerequisite id into its course code.
 function changedFields(form, saved, codeOf) {
   const changes = {};
   const code = normalizeCode(form.courseCode);
@@ -101,7 +98,6 @@ function changedFields(form, saved, codeOf) {
   return changes;
 }
 
-// An error that belongs to a group of controls (e.g. "choose at least one season") rather than one field.
 function InlineError({ text }) {
   if (!text) return null;
   return (
@@ -132,8 +128,6 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Admin course form. req 18: create a catalogue course (/admin/courses/new).
-// req 20: update one (/admin/courses/:courseId/edit), sending only the fields that changed.
 export default function CourseFormPage() {
   const { courseId } = useParams();
   const isEdit = Boolean(courseId);
@@ -151,7 +145,6 @@ export default function CourseFormPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // The catalogue (req 19): the prerequisite picker and the duplicate-code check need it.
   useEffect(() => {
     const controller = new AbortController();
     setCourses((prev) => ({ ...prev, status: 'loading', error: '' }));
@@ -168,7 +161,6 @@ export default function CourseFormPage() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  // Edit mode: the course as it is saved now, to fill the form and to see what changed.
   useEffect(() => {
     if (!isEdit) return undefined;
     const controller = new AbortController();
@@ -188,7 +180,6 @@ export default function CourseFormPage() {
 
   const context = useMemo(() => ({ courses: courses.data, courseId }), [courses.data, courseId]);
 
-  // After the first submit, errors update as the admin fixes them.
   useEffect(() => {
     if (submitted) setErrors(validate(form, context));
   }, [form, context, submitted]);
@@ -203,11 +194,9 @@ export default function CourseFormPage() {
   const shownCode = code || (isEdit ? saved.data?.courseCode || '–' : 'New course');
   const changes = isEdit && saved.data ? changedFields(form, saved.data, (id) => byId.get(id)?.courseCode) : null;
   const unchanged = isEdit && changes && Object.keys(changes).length === 0;
-  // Edit goes back to the course's details page; New goes back to the catalogue list as it was filtered.
   const listPath = `/admin/courses${readCatalogueView().search || ''}`;
   const backTo = isEdit ? `/admin/courses/${courseId}` : listPath;
 
-  // Courses that can still be added as a prerequisite, grouped by recommended semester.
   const choices = useMemo(() => {
     const groups = new Map();
     courses.data
@@ -256,7 +245,6 @@ export default function CourseFormPage() {
     try {
       if (isEdit) {
         const updated = await coursesApi.update(courseId, changes);
-        // replace: Back from the details page must not reopen this form.
         navigate(`/admin/courses/${courseId}`, { replace: true, state: { toast: `${updated?.courseCode || code} was updated.` } });
       } else {
         const created = await coursesApi.create({
@@ -275,7 +263,6 @@ export default function CourseFormPage() {
         });
       }
     } catch (err) {
-      // 409 = the code is taken (someone added it after this page loaded): show it on the code field.
       if (err.status === 409) setErrors((prev) => ({ ...prev, 'cf-code': err.message }));
       else setServerError(`${isEdit ? 'The changes were not saved.' : 'The course was not created.'} ${err.message}`);
       setSubmitting(false);
@@ -303,16 +290,11 @@ export default function CourseFormPage() {
       onBack={unsaved.guard}
       path={['ADMINISTRATOR', 'COURSE_CATALOGUE', isEdit ? 'EDIT_COURSE' : 'NEW_COURSE']}
       backTo={backTo}
-      tip={
+      help={
         isEdit
           ? 'Change what you need and save. Only the fields you change are sent.'
           : 'Fill in the course, then add its prerequisites from the catalogue.'
       }
-      keybar={[
-        { label: 'COURSE', value: shownCode },
-        { label: 'HOURS', value: isWholeNumber(form.creditHours) ? `${Number(form.creditHours)} hrs` : '–' },
-        { label: 'PREREQUISITES', value: `${form.prerequisites.length}` }
-      ]}
     >
       <PageHead
         title={isEdit ? 'Edit course' : 'New course'}
@@ -503,7 +485,6 @@ export default function CourseFormPage() {
               <ul className="cf-prereqs" aria-label="Chosen prerequisites">
                 {form.prerequisites.map((id) => {
                   const prereq = byId.get(id);
-                  // Prevent a likely mistake: a prerequisite is normally taken in an earlier semester.
                   const late = semester && prereq?.recommendedSemester && prereq.recommendedSemester >= semester;
                   return (
                     <li key={id} className="row wrap">

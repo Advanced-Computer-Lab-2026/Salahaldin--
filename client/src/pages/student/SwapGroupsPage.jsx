@@ -19,7 +19,6 @@ const lectureLabel = (g) => (g.lectureGroups?.length ? `${g.lectureGroups.length
 const sessionGroup = (slot) => (slot.type === 'Lecture' ? `Group ${slot.groupNumber}` : `${slot.type} ${slot.groupNumber}`);
 const sessionKey = (s) => String(s.slotId ?? `${s.code}-${s.type}-${s.groupNumber}-${s.day}-${s.startTime}`);
 
-// Every session of a group, one row each, in week order.
 const sessionsOf = (group) =>
   (group?.courses || [])
     .flatMap((c) => (c.slots || []).map((slot) => ({ ...slot, code: c.course?.courseCode, name: c.course?.courseName })))
@@ -51,10 +50,6 @@ const SESSION_COLUMNS = [
   { key: 'room', header: 'Room', width: '110px', render: (s) => s.room || '—' }
 ];
 
-// Normal Student "Group swap". req 34: the groups I could swap my whole schedule with, each with its complete
-// lecture, tutorial and lab schedule. The server (GET /normalSchedules/:id/swap-eligible-groups) returns only
-// standard groups of the same term and major whose course codes exactly match mine, without my own group.
-// The chosen group is kept in the URL (?group=<id>). Submitting a swap request is req 35.
 export default function SwapGroupsPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -75,7 +70,6 @@ export default function SwapGroupsPage() {
       .then((data) => setView({ status: 'ready', data, error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        // 404: no schedule this term yet, so there is nothing to swap.
         setView({ status: err.status === 404 ? 'none' : 'error', data: null, error: err.message });
       });
     return () => controller.abort();
@@ -95,20 +89,14 @@ export default function SwapGroupsPage() {
   const codesText = myCodes.join(', ');
   const noScheduleTerm = term ? termLabel(term) : currentTerm ? termName(currentTerm) : 'this term';
 
-  // Opening a group moves focus (and the scroll) to its schedule.
   useEffect(() => {
     if (selected) detailsRef.current?.focus();
-  }, [selectedKey, Boolean(selected)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedKey, Boolean(selected)]);
 
   return (
     <Shell
       path={['NORMAL_STUDENT', 'GROUP_SWAP']}
-      tip="You can swap your whole schedule only with a group that takes exactly your subjects. Select a group to see its week."
-      keybar={[
-        { label: 'TERM', value: term ? termLabel(term) : '–' },
-        { label: 'MY GROUP', value: myGroup != null ? `${myGroup}` : '–' },
-        { label: 'ELIGIBLE GROUPS', value: view.status === 'ready' ? `${groups.length}` : '–' }
-      ]}
+      help="You can swap your whole schedule only with a group that takes exactly your subjects. Select a group to see its week."
     >
       <SwapHead current="groups" form={form} acceptCount={acceptCount} />
 

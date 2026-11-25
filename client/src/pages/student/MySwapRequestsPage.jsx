@@ -15,22 +15,7 @@ import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import './MySwapRequestsPage.css';
 
-/*
- * Normal Student "Group swap", My swap requests tab. req 38: my submitted or completed whole-schedule swap requests,
- * their group details and statuses (Open, Completed, Withdrawn, Expired), newest first.
- * The full list is loaded once; the status filter and the search (group number or course code) run here in the
- * browser and live in the URL (?status=, ?search=), like the opened request (?request=<id>), so a reload or Back
- * keeps them. GET /api/swapRequests/mine still answers 501 on the server, so the page shows "not available yet"
- * until a teammate builds it (expected answer: services/swapRequestsApi.js).
- * req 39: the student withdraws their own Open request from its details ("Withdraw request …", confirmed in a
- * window). Completed, Withdrawn and Expired requests can't be withdrawn: the button is disabled with the reason.
- * DELETE /api/swapRequests/:id still answers 501, so the window says "not available yet" and nothing changes.
- * Layout follows THEME.md v1.8: filter toolbar inside the table window (7.22), clickable rows with the › box (7.21),
- * the request drawn as a ticket (7.27), no KPI tiles, no file-name titles.
- */
-
 const STATUSES = ['Open', 'Completed', 'Withdrawn', 'Expired'];
-// The same colours as the schedule statuses "Swap Request Open", "Swap Completed", ... (THEME.md section 8).
 const CHIP_STATUS = { Open: 'Swap Request Open', Completed: 'Swap Completed', Withdrawn: 'Swap Withdrawn', Expired: 'Swap Expired' };
 const chipClass = (status) => statusChipClass(CHIP_STATUS[status] ?? status);
 
@@ -39,9 +24,6 @@ const groupText = (n) => (n == null ? null : `Group ${n}`);
 const groupsText = (list = []) => (list.length ? `${list.length === 1 ? 'Group' : 'Groups'} ${list.join(', ')}` : null);
 const isCompleter = (r) => r.role === 'completer';
 
-// Which group the student was in, and which group they moved into, from their side of the request.
-// The requester starts in groupNumberAtSubmission and moves into completedGroupNumber; the student who completed it
-// does the opposite.
 function sides(r) {
   if (isCompleter(r)) {
     return { before: r.completedGroupNumber ?? null, after: r.status === 'Completed' ? (r.groupNumberAtSubmission ?? null) : null };
@@ -49,21 +31,15 @@ function sides(r) {
   return { before: r.groupNumberAtSubmission ?? null, after: r.status === 'Completed' ? (r.completedGroupNumber ?? null) : null };
 }
 
-// The date that matters to the student: when they submitted it, or, for a request they completed for another
-// student, when they completed it (the swap date). completedAt is expected from the server; until it sends it, the
-// last change of a completed request is the swap date.
 const dateOf = (r) => (isCompleter(r) ? (r.completedAt ?? r.updatedAt) : r.submittedAt);
 const dateLabel = (r) => (isCompleter(r) ? 'Completed on' : 'Submitted');
 
-// Newest first on the page, whatever order the server sends; requests without a date go last.
 const time = (r) => {
   const t = Date.parse(dateOf(r));
   return Number.isNaN(t) ? -Infinity : t;
 };
 const newestFirst = (rows) => [...rows].sort((a, b) => time(b) - time(a));
 
-// Search: a number finds that group in any group field and any course code holding it ("501" finds group 501 and
-// CSEN 501); text finds a course code ("csen 5" finds CSEN 501).
 const compact = (text) =>
   String(text ?? '')
     .replace(/\s+/g, '')
@@ -76,7 +52,6 @@ function matches(r, search) {
   return [before, after, ...(r.desiredGroupNumbers || [])].includes(Number(wanted));
 }
 
-// 501 (stub) or 404 (no route): the server part of this list is not on this server yet.
 const notBuiltYet = (err) => err?.status === 501 || err?.status === 404;
 
 const COLUMNS = [
@@ -105,20 +80,9 @@ const COLUMNS = [
       </>
     )
   },
-  { key: 'status', header: 'Status', width: '130px', render: (r) => <span className={chipClass(r.status)}>{r.status}</span> },
-  {
-    key: 'go',
-    header: '',
-    width: 'max-content',
-    render: () => (
-      <span className="go" aria-hidden="true">
-        <i className="ic ic-up" />
-      </span>
-    )
-  }
+  { key: 'status', header: 'Status', width: '130px', render: (r) => <span className={chipClass(r.status)}>{r.status}</span> }
 ];
 
-// The opened request: a ticket (you leave → you want any of / you moved into), then its facts.
 function ticketOf(request, completer, before, after, wanted) {
   if (request.status === 'Completed') {
     return { leftLabel: 'You left', rightLabel: 'You moved into', rightValue: groupText(after) || '—', tone: '' };
@@ -241,8 +205,8 @@ export default function MySwapRequestsPage() {
   const [searchText, setSearchText] = useState(search);
   const [view, setView] = useState({ status: 'loading', rows: [], error: '' });
   const [loadKey, setLoadKey] = useState(0);
-  const [withdrawing, setWithdrawing] = useState(null); // the request in the confirm window (req 39)
-  const [withdrawnId, setWithdrawnId] = useState(''); // shows "Request withdrawn" on that request's details
+  const [withdrawing, setWithdrawing] = useState(null);
+  const [withdrawnId, setWithdrawnId] = useState('');
   const headingRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -255,7 +219,7 @@ export default function MySwapRequestsPage() {
 
   useEffect(() => {
     if (location.state?.toast) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -273,7 +237,6 @@ export default function MySwapRequestsPage() {
     return () => controller.abort();
   }, [loadKey]);
 
-  // Keep the box in step when the URL changes from outside (Back, a removed chip, Clear all).
   useEffect(() => {
     setSearchText((typed) => (typed.trim() === search ? typed : search));
   }, [search]);
@@ -316,14 +279,12 @@ export default function MySwapRequestsPage() {
   const filtered = Boolean(status || search);
   const opened = ready ? view.rows.find((r) => String(r.id) === openId) || null : null;
 
-  // Opening a request moves focus (and the scroll) to its details.
   useEffect(() => {
     if (opened) headingRef.current?.focus();
-  }, [openId, Boolean(opened)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openId, Boolean(opened)]);
 
   const retry = () => setLoadKey((k) => k + 1);
 
-  // req 39: show the new status at once, then reload the list so every field matches the server.
   const onWithdrawn = (data) => {
     const id = String(withdrawing.id);
     setView((current) => ({
@@ -339,7 +300,6 @@ export default function MySwapRequestsPage() {
     headingRef.current?.focus();
   };
 
-  // The "Request withdrawn" note belongs to the request it was shown for.
   useEffect(() => {
     if (withdrawnId && withdrawnId !== openId) setWithdrawnId('');
   }, [openId, withdrawnId]);

@@ -1,42 +1,40 @@
+import { Link } from 'react-router-dom';
 import SortButton from './SortButton.jsx';
 
-/*
- * Shared list table (THEME.md 7.9). Header and rows share one gridTemplateColumns.
- *
- * <DataTable
- *   label="Academic terms"
- *   columns={[
- *     { key: 'name', header: 'Term', width: 'minmax(0,1fr)', sortKey: 'year' },
- *     { key: 'start', header: 'Starts', width: '160px', render: (t) => formatDate(t.termStart) }
- *   ]}
- *   rows={terms}
- *   getRowKey={(t) => t._id}
- *   onRowClick={(t) => open(t)}           // optional: whole row becomes a button
- *   getRowLabel={(t) => `Open ${t.name}`} // screen-reader name for clickable rows
- *   selectedKey={selectedId}
- *   sort={{ sortBy: 'year', sortDir: 'asc' }} onSort={(key) => toggleSort(key)}
- *   loading={status === 'loading'}
- *   emptyTitle="No terms" emptyMessage="Create the first term to get started."
- * />
- */
+const GO_WIDTH = '40px';
+
+function Go() {
+  return (
+    <span className="go" aria-hidden="true">
+      <i className="ic ic-up" />
+    </span>
+  );
+}
+
 export default function DataTable({
   label,
   columns,
   rows = [],
   getRowKey = (row) => row.id ?? row._id,
   onRowClick,
+  getRowHref,
   getRowLabel,
   onRowPick,
   isRowSelected,
+  isRowOff,
   selectedKey,
   sort,
   onSort,
+  totals,
   loading = false,
   emptyTitle = 'No matches',
   emptyMessage = 'Try clearing a filter.',
   className = ''
 }) {
-  const template = columns.map((col) => col.width || 'minmax(0,1fr)').join(' ');
+  const opens = Boolean(onRowClick || getRowHref);
+  const widths = columns.map((col) => col.width || 'minmax(0,1fr)');
+  const template = (opens ? [...widths, GO_WIDTH] : widths).join(' ');
+  const cellClass = (col) => (col.align === 'right' ? 'num' : undefined);
 
   return (
     <div className={`tbl ${className}`.trim()} role="group" aria-label={label} aria-busy={loading}>
@@ -49,11 +47,15 @@ export default function DataTable({
               active={sort?.sortBy === col.sortKey}
               direction={sort?.sortDir}
               onClick={() => onSort(col.sortKey)}
+              className={cellClass(col)}
             />
           ) : (
-            <span key={col.key}>{col.header}</span>
+            <span key={col.key} className={cellClass(col)}>
+              {col.header}
+            </span>
           )
         )}
+        {opens && <span aria-hidden="true" />}
       </div>
 
       {loading && rows.length === 0 && (
@@ -68,26 +70,44 @@ export default function DataTable({
       {rows.map((row) => {
         const key = getRowKey(row);
         const selected = (selectedKey !== undefined && key === selectedKey) || Boolean(isRowSelected?.(row));
-        const cells = columns.map((col) => <span key={col.key}>{col.render ? col.render(row) : row[col.key]}</span>);
-        const rowClass = `tr ${selected ? 'sel' : ''}`.trim();
+        const cells = columns.map((col) => (
+          <span key={col.key} className={cellClass(col)}>
+            {col.render ? col.render(row) : row[col.key]}
+          </span>
+        ));
+        const rowClass = ['tr', selected && 'sel', isRowOff?.(row) && 'offrow', onRowPick && 'lk'].filter(Boolean).join(' ');
+        const style = { gridTemplateColumns: template };
+        const href = getRowHref?.(row);
 
-        return onRowClick ? (
-          <button
-            key={key}
-            type="button"
-            className={rowClass}
-            style={{ gridTemplateColumns: template }}
-            onClick={() => onRowClick(row)}
-            aria-pressed={selected}
-            aria-label={getRowLabel?.(row)}
-          >
-            {cells}
-          </button>
-        ) : (
+        if (href) {
+          return (
+            <Link key={key} className={rowClass} style={style} to={href} aria-label={getRowLabel?.(row)} aria-current={selected ? 'true' : undefined}>
+              {cells}
+              <Go />
+            </Link>
+          );
+        }
+        if (onRowClick) {
+          return (
+            <button
+              key={key}
+              type="button"
+              className={rowClass}
+              style={style}
+              onClick={() => onRowClick(row)}
+              aria-pressed={selected}
+              aria-label={getRowLabel?.(row)}
+            >
+              {cells}
+              <Go />
+            </button>
+          );
+        }
+        return (
           <div
             key={key}
             className={rowClass}
-            style={{ gridTemplateColumns: template, ...(onRowPick ? { cursor: 'pointer' } : {}) }}
+            style={style}
             onClick={
               onRowPick
                 ? (event) => {
@@ -100,6 +120,17 @@ export default function DataTable({
           </div>
         );
       })}
+
+      {totals && rows.length > 0 && (
+        <div className="tr totr" style={{ gridTemplateColumns: template }}>
+          {columns.map((col) => (
+            <span key={col.key} className={cellClass(col)}>
+              {totals[col.key] ?? ''}
+            </span>
+          ))}
+          {opens && <span aria-hidden="true" />}
+        </div>
+      )}
 
       {!loading && rows.length === 0 && (
         <div className="empty">

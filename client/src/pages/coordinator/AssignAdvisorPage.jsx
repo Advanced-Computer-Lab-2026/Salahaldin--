@@ -213,12 +213,7 @@ export default function AssignAdvisorPage() {
     <Shell
       path={['COORDINATOR', 'PEOPLE', 'ASSIGN_ADVISOR']}
       backTo={openedDirectly ? `/coordinator/people/${studentId}` : undefined}
-      tip="Pick the new advisor from the list. Nothing else about the student changes."
-      keybar={[
-        { label: 'ROLE', value: 'Coordinator' },
-        { label: 'STUDENT', value: isReady ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        { label: 'ADVISOR', value: isReady ? current?.fullName || 'None yet' : '–' }
-      ]}
+      help="Pick the new advisor from the list. Nothing else about the student changes."
     >
       <PageHead title={isReady ? `Assign advisor · ${student.fullName}` : 'Assign advisor'} subtitle={subtitle} />
 

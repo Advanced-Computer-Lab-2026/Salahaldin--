@@ -36,7 +36,6 @@ function ErrorAlert({ title, message, onRetry }) {
   );
 }
 
-// Prerequisite codes that open that course's own details page.
 function CourseLinks({ courses, empty }) {
   if (!courses.length) return empty;
   return (
@@ -50,13 +49,10 @@ function CourseLinks({ courses, empty }) {
   );
 }
 
-// Admin course details page (/admin/courses/:courseId). req 19: view one catalogue course.
-// Links to the edit form (req 20) and deletes the course after a confirmation (req 21).
 export default function CourseDetailsPage() {
   const { courseId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  // Back returns to the catalogue list exactly as it was filtered.
   const listPath = `/admin/courses${readCatalogueView().search || ''}`;
 
   const [course, setCourse] = useState({ status: 'loading', data: null, error: '' });
@@ -67,14 +63,12 @@ export default function CourseDetailsPage() {
   const [deleteError, setDeleteError] = useState('');
   const [toast, setToast] = useState('');
 
-  // Set by the course form after a create (req 18) or an update (req 20).
   useEffect(() => {
     if (!location.state?.toast) return;
     setToast(location.state.toast);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
 
-  // A new page starts at the top, also when a prerequisite link opens another course.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [courseId]);
@@ -92,7 +86,6 @@ export default function CourseDetailsPage() {
     return () => controller.abort();
   }, [courseId, reloadKey]);
 
-  // The catalogue, to show which courses need this one as a prerequisite.
   useEffect(() => {
     const controller = new AbortController();
     setCatalogue((prev) => ({ ...prev, status: 'loading' }));
@@ -130,7 +123,6 @@ export default function CourseDetailsPage() {
   const data = course.data;
   const catalogueReady = catalogue.status === 'ready';
   const dependents = data ? requiredBy(data._id, catalogue.data) : [];
-  // Deleting a prerequisite would break the courses that need it, so say which ones before the admin tries.
   const deleteReason =
     dependents.length > 0
       ? `Cannot delete: ${codeList(dependents)} ${dependents.length === 1 ? 'lists' : 'list'} it as a prerequisite. Edit ${dependents.length === 1 ? 'that course' : 'those courses'} first.`
@@ -144,12 +136,7 @@ export default function CourseDetailsPage() {
     <Shell
       path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'COURSE_DETAILS']}
       backTo={listPath}
-      tip="Open a prerequisite to see that course. Edit or delete this course at the bottom."
-      keybar={[
-        { label: 'COURSE', value: data?.courseCode || '–' },
-        { label: 'HOURS', value: data?.creditHours != null ? `${data.creditHours} hrs` : '–' },
-        { label: 'PREREQUISITE OF', value: catalogueReady && data ? `${dependents.length} courses` : '–' }
-      ]}
+      help="Open a prerequisite to see that course. Edit or delete this course at the bottom."
     >
       <PageHead
         title={data?.courseCode || 'Course details'}

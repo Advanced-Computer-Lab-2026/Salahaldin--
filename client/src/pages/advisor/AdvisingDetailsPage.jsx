@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import StudentRecordTabs from '../../components/StudentRecordTabs.jsx';
+import { useStudentVisit } from '../../state/RecentStudents.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { BLOCKER_TONES, splitBlockingStep } from '../../config/advisingWorkflow.js';
@@ -28,7 +29,6 @@ const VIEWERS = {
     backTo: '/coordinator/people',
     assignTo: (id) => `/coordinator/people/${id}/advisor`
   },
-  // req 59: the Administrator sees the advising summary and the student's details, read only.
   administrator: {
     path: ['ADMINISTRATOR', 'PEOPLE', 'ADVISING_DETAILS'],
     backTo: '/admin/people',
@@ -161,7 +161,7 @@ export default function AdvisingDetailsPage() {
       .detail(studentId, { signal: controller.signal })
       .then((data) => setProfile({ status: 'ready', data, error: null }))
       .catch((err) => {
-        if (err.name !== 'AbortError') setProfile({ status: 'error', data: null, error: describeStudentError(err) });
+        if (err.name !== 'AbortError') setProfile({ status: 'error', data: null, error: describeStudentError(err), code: err.status });
       });
     return () => controller.abort();
   }, [studentId, profileKey]);
@@ -182,6 +182,7 @@ export default function AdvisingDetailsPage() {
   }, [studentId, mandatoryKey, showMandatory]);
 
   const student = profile.data;
+  useStudentVisit(studentId, profile.status === 'ready' ? student : null, profile.code);
   const isAdvising = student?.role === 'AdvisingStudent';
   const isReady = profile.status === 'ready' && isAdvising;
   const isMine = roleKey === 'advisor' && Boolean(myId) && student?.assignedAdvisor?.id === myId;
@@ -226,23 +227,13 @@ export default function AdvisingDetailsPage() {
     <Shell
       path={viewer.path}
       backTo={openedDirectly ? viewer.backTo : undefined}
-      tip={
+      help={
         isAdvisor
           ? 'A mandatory course can only leave the list when a coordinator approves your removal request.'
           : showMandatory
             ? "Mandatory courses are selected before any other course in this student's schedule."
             : 'The allowance, schedule status and bachelor-project eligibility are calculated by the system.'
       }
-      keybar={[
-        { label: 'ROLE', value: ROLE_LABELS[roleKey] },
-        { label: 'STUDENT', value: isReady ? [student.fullName, student.studentId].filter(Boolean).join(' · ') : '–' },
-        showMandatory
-          ? {
-              label: 'MANDATORY',
-              value: isReady && mandatoryReady ? `${plural(courses.candidates.length, 'course', 'courses')} · ${courses.hours} hours` : '–'
-            }
-          : { label: 'SEMESTER', value: isReady ? `${student.currentSemester ?? '–'}` : '–' }
-      ]}
     >
       <PageHead
         title={isReady ? student.fullName : 'Advising details'}

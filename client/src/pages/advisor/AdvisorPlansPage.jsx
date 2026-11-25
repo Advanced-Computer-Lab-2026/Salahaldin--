@@ -9,12 +9,6 @@ import { planSummary } from '../coordinator/PlansInboxPage.jsx';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 
-/*
- * Advisor "Plans & requests", Graduation plans tab (req 110): the graduation plans I created and their statuses.
- * Only my own plans are sent (my private drafts included, because only I can see them). A Submitted or Accepted plan
- * opens read-only; a Draft opens in the plan editor (req 104), including one the Coordinator sent back (req 113).
- */
-
 const COLUMNS = [
   { key: 'student', header: 'Student', width: 'minmax(0, 1fr)', render: (p) => studentCell(p.student) },
   { key: 'plan', header: 'Plan', width: 'minmax(0, 1.2fr)', render: planSummary },
@@ -42,11 +36,7 @@ export default function AdvisorPlansPage() {
     <Shell
       path={['ADVISOR', 'PLANS_AND_REQUESTS', 'GRADUATION_PLANS']}
       showBack={false}
-      tip="Drafts are private to you. A submitted plan is read-only until the Coordinator decides; a rejected one comes back here as a draft."
-      keybar={[
-        { label: 'ROLE', value: 'Advisor' },
-        { label: 'SENT BACK', value: `${counts.plans}` }
-      ]}
+      help="Drafts are private to you. A submitted plan is read-only until the Coordinator decides; a rejected one comes back here as a draft."
     >
       <PageHead title="Plans & requests" subtitle="Requests you sent for your advising students, and their graduation plans." />
       <PlansTabs current="plans" counts={counts} />
