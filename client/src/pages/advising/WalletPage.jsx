@@ -182,7 +182,7 @@ export default function WalletPage() {
       {wallet.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load your wallet</b>
             <span>{wallet.error}</span>
             <div>
@@ -202,30 +202,30 @@ export default function WalletPage() {
           term={term ? termName(term) : '–'}
           balance={balance}
         />
-        <div className="wallet-stats">
-          <div className="kpi">
-            <div className="col wallet-stat-text">
-              <span>Refunded to wallet</span>
-              <small>{isReady ? plural(counts.credits, 'refund credit') : ''}</small>
-            </div>
-            <b>{isReady ? egp(total(entries, 'Credit')) : '–'}</b>
-          </div>
-          <div className="kpi">
-            <div className="col wallet-stat-text">
-              <span>Paid from wallet</span>
-              <small>{isReady ? plural(counts.debits, 'payment debit') : ''}</small>
-            </div>
-            <b>{isReady ? egp(total(entries, 'Debit')) : '–'}</b>
-          </div>
-          <div className="kpi">
-            <div className="col wallet-stat-text">
-              <span>Last activity</span>
-              <small>
+        <div className="facts n3 wallet-stats">
+          <span>
+            <span className="col wallet-stat-text">
+              <span className="k">Refunded to wallet</span>
+              <small className="sm">{isReady ? plural(counts.credits, 'refund credit') : ''}</small>
+            </span>
+            <b className="v big">{isReady ? egp(total(entries, 'Credit')) : '–'}</b>
+          </span>
+          <span>
+            <span className="col wallet-stat-text">
+              <span className="k">Paid from wallet</span>
+              <small className="sm">{isReady ? plural(counts.debits, 'payment debit') : ''}</small>
+            </span>
+            <b className="v big">{isReady ? egp(total(entries, 'Debit')) : '–'}</b>
+          </span>
+          <span>
+            <span className="col wallet-stat-text">
+              <span className="k">Last activity</span>
+              <small className="sm">
                 {isReady ? (latest ? `${isCredit(latest) ? 'Refund credit' : 'Payment debit'} · ${formatTime(latest.date)}` : 'Nothing yet') : ''}
               </small>
-            </div>
-            <b>{isReady && latest ? formatDate(latest.date) : '–'}</b>
-          </div>
+            </span>
+            <b className="v big">{isReady && latest ? formatDate(latest.date) : '–'}</b>
+          </span>
         </div>
       </div>
 
@@ -249,7 +249,7 @@ export default function WalletPage() {
       </div>
 
       <Window
-        title="WALLET_HISTORY.DB"
+        title="Wallet history"
         icon="coin"
         className="wallet-history"
         footer={

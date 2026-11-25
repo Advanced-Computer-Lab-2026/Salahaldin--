@@ -4,15 +4,13 @@ import { decisionText } from './requestCells.jsx';
 import { formatDateTime } from '../../utils/formatDate.js';
 import './RequestParts.css';
 
-// Shared pieces of the request details pages (req 68, 69).
-
 export function LoadingWindow({ title, text }) {
   return (
     <Window title={title} icon="file">
       <div className="col request-state" role="status">
-        <p className="px" style={{ margin: 0, fontSize: 13 }}>
+        <p className="px u-m-0 u-fs-13">
           {text}
-          <span className="cur" style={{ marginLeft: 8 }} />
+          <span className="cur u-ml-8" />
         </p>
       </div>
     </Window>
@@ -24,7 +22,7 @@ export function LoadError({ error, onRetry, backTo, backLabel }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{missing ? 'Not found' : error.status === 403 ? 'You cannot open this' : 'Could not load this page'}</b>
         <span>{missing ? 'It does not exist or you are not allowed to see it. Go back and pick one from the list.' : error.message}</span>
         <div className="row">
@@ -49,8 +47,8 @@ export function DecisionResult({ item }) {
   const tone = item.status === 'Approved' || item.status === 'Accepted' ? 'green' : '';
   return (
     <Window title="Coordinator decision" icon="check">
-      <div className="col" style={{ gap: 14 }}>
-        <div className="row wrap" style={{ gap: 14 }}>
+      <div className="col u-gap-14">
+        <div className="row wrap u-gap-14">
           <span className={`stamp ${tone}`.trim()}>{item.status}</span>
           <span className="mut">{decisionText(item)}</span>
         </div>

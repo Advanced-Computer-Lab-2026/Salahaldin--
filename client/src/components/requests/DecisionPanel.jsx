@@ -4,21 +4,6 @@ import Field from '../ui/Field.jsx';
 import Modal from '../ui/Modal.jsx';
 import ErrorSummary from '../ui/ErrorSummary.jsx';
 
-/*
- * The Coordinator's decision box (req 69): a required response note, then one button per
- * decision. Each decision opens a confirmation modal that states its consequence (THEME.md 9:
- * irreversible actions are confirmed). The note is validated on submit, with the error summary
- * plus the inline message (THEME.md 7.5).
- *
- * Props:
- *   idPrefix
- *   options   [{ value, label, tone: 'ok' | 'dan', icon, consequence }]
- *   intro     one sentence above the note
- *   noteHelp  help text under the note, e.g. who will read it
- *   blocked   { value: reason } — a decision that cannot be made right now, with the reason shown
- *   onDecide(value, responseNote) -> Promise; rejects with an Error whose message is shown
- */
-
 const NOTE_MAX = 1000;
 
 export default function DecisionPanel({ idPrefix, options, intro, noteHelp = 'Required.', blocked = {}, onDecide }) {
@@ -107,7 +92,7 @@ export default function DecisionPanel({ idPrefix, options, intro, noteHelp = 'Re
         .map((option) => (
           <div key={option.value} className="alert warn" id={`${idPrefix}-${option.value}-why`} role="status">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">{option.label} is not possible</b>
               <span>{blocked[option.value]}</span>
             </div>
@@ -118,9 +103,9 @@ export default function DecisionPanel({ idPrefix, options, intro, noteHelp = 'Re
         <Modal title={`Confirm: ${confirming.label}`} icon="warn" onClose={() => setConfirming(null)} busy={busy}>
           <span>{confirming.consequence}</span>
           <div className="win in">
-            <div className="win-b col" style={{ gap: 6 }}>
+            <div className="win-b col u-gap-6">
               <span className="lbl">Your response note</span>
-              <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note.trim()}</span>
+              <span className="u-ws-pre-wrap u-ow-anywhere">{note.trim()}</span>
             </div>
           </div>
           <div className="row">

@@ -31,7 +31,7 @@ const COST_COLUMNS = [
     width: 'minmax(0, 1fr)',
     render: (c) => (
       <>
-        <b style={{ fontWeight: 400 }}>{c.code}</b>
+        <b className="u-fw-400">{c.code}</b>
         <span className="sub">{c.name}</span>
       </>
     )
@@ -108,7 +108,7 @@ function ServerAlert({ error, title }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 6 }}>
+      <div className="col u-gap-6">
         <b className="px">{notBuiltYet(error) ? "Paying isn't available yet" : title}</b>
         <span>
           {notBuiltYet(error)
@@ -324,12 +324,12 @@ export default function ExtraHoursPaymentPage() {
         }
       />
 
-      {view.status === 'loading' && <LoadingWindow title="EXTRA_HOURS_REQUEST.DB" text="Loading the request" />}
+      {view.status === 'loading' && <LoadingWindow title="Extra hours request" text="Loading the request" />}
 
       {view.status === 'error' && (
         <div className={`alert ${notApproved ? 'info' : ''}`.trim()} role={notApproved ? 'status' : 'alert'}>
           <i className={`ic ic-${notApproved ? 'clock' : 'warn'} lg`} aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">{notApproved ? "This request isn't approved yet" : missing ? 'Extra-hours request not found' : 'Could not load the request'}</b>
             <span>
               {notApproved
@@ -338,7 +338,7 @@ export default function ExtraHoursPaymentPage() {
                   ? 'The link may be wrong, or the request belongs to another student.'
                   : view.error.message}
             </span>
-            <div className="row" style={{ gap: 10 }}>
+            <div className="row u-gap-10">
               {!notApproved && !missing && (
                 <button type="button" className="btn sm" onClick={() => setReloadKey((key) => key + 1)}>
                   <i className="ic ic-clock" aria-hidden="true" />
@@ -366,9 +366,9 @@ export default function ExtraHoursPaymentPage() {
           {stage !== 'refunded' && stage !== 'cancelled' && <Steps stage={stage} option={option} />}
 
           <div className="ehp-top">
-            <Window title="COURSES_AND_COST" icon="coin" footer={<span>{plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}</span>}>
-              <div className="col" style={{ gap: 12 }}>
-                <div className="col" style={{ gap: 0 }}>
+            <Window title="Courses and cost" icon="coin" footer={<span>{plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}</span>}>
+              <div className="col u-gap-12">
+                <div className="col u-gap-0">
                   <DataTable
                     label="Courses and their cost"
                     className="ehp-cost"
@@ -386,7 +386,7 @@ export default function ExtraHoursPaymentPage() {
                 <span className="help">The price the Coordinator confirmed: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each.</span>
               </div>
             </Window>
-            <Window title="APPROVAL" icon="file">
+            <Window title="Approval" icon="file">
               <dl className="dl">
                 <dt>Approved by</dt>
                 <dd>
@@ -405,7 +405,7 @@ export default function ExtraHoursPaymentPage() {
 
           {stage === 'choose' && (
             <Window
-              title="HOW_TO_SETTLE"
+              title="How to settle"
               icon="check"
               footer={
                 <>
@@ -424,7 +424,7 @@ export default function ExtraHoursPaymentPage() {
                 </>
               }
             >
-              <div className="col" style={{ gap: 18 }}>
+              <div className="col u-gap-18">
                 <fieldset className="ehp-set">
                   <legend>1 · How do you want to settle {formatMoney(total)}?</legend>
                   <div className="ehp-opts">
@@ -510,7 +510,7 @@ export default function ExtraHoursPaymentPage() {
 
           {stage === 'waiting' && (
             <Window
-              title="PAYMENT_GATEWAY"
+              title="Payment gateway"
               icon="clock"
               footer={
                 <>
@@ -525,10 +525,10 @@ export default function ExtraHoursPaymentPage() {
             >
               <div className="alert info" role="status">
                 <i className="ic ic-clock lg" aria-hidden="true" />
-                <div className="col" style={{ gap: 6 }}>
+                <div className="col u-gap-6">
                   <b className="px">
                     Waiting for the payment gateway
-                    <span className="cur" style={{ marginLeft: 8 }} />
+                    <span className="cur u-ml-8" />
                   </b>
                   <span>
                     The gateway hasn't told us the result yet. Don't pay again: a second payment would charge you twice. This page checks every few seconds.
@@ -541,7 +541,7 @@ export default function ExtraHoursPaymentPage() {
 
           {stage === 'retry' && (
             <Window
-              title="PAYMENT_NOT_DONE"
+              title="Payment not done"
               icon="warn"
               footer={
                 <>
@@ -558,17 +558,17 @@ export default function ExtraHoursPaymentPage() {
                 </>
               }
             >
-              <div className="col" style={{ gap: 16 }}>
+              <div className="col u-gap-16">
                 <div className="alert" role="alert">
                   <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col" style={{ gap: 6 }}>
+                  <div className="col u-gap-6">
                     <b className="px">{latest?.status === 'Cancelled' ? 'Your card payment was cancelled' : "Your card payment didn't go through"}</b>
                     <span>Nothing was charged and {courses} isn't on your schedule yet.</span>
                   </div>
                 </div>
                 {pageError && <ServerAlert error={pageError} title="Could not open the gateway" />}
                 {attempts.length > 0 && (
-                  <div className="col" style={{ gap: 8 }}>
+                  <div className="col u-gap-8">
                     <span className="lbl">Attempts</span>
                     <DataTable label="Payment attempts" className="ehp-attempts" columns={ATTEMPT_COLUMNS} rows={attempts} getRowKey={(a) => a.id} />
                   </div>
@@ -601,10 +601,10 @@ export default function ExtraHoursPaymentPage() {
                 </>
               }
             >
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <div className="alert ok" role="status">
                   <i className="ic ic-check lg" aria-hidden="true" />
-                  <div className="col" style={{ gap: 6 }}>
+                  <div className="col u-gap-6">
                     <b className="px">{stage === 'paid' ? `Paid · ${courses} is on your schedule` : `Added to your next installment · ${courses} is on your schedule`}</b>
                     <span>
                       {stage === 'paid'
@@ -616,7 +616,7 @@ export default function ExtraHoursPaymentPage() {
                 {downloadError && (
                   <div className="alert" role="alert">
                     <i className="ic ic-warn lg" aria-hidden="true" />
-                    <div className="col" style={{ gap: 6 }}>
+                    <div className="col u-gap-6">
                       <b className="px">Could not download it</b>
                       <span>{notBuiltYet(downloadError) ? "The server can't make the PDF yet. Use Print for now." : downloadError.message}</span>
                     </div>
@@ -630,7 +630,7 @@ export default function ExtraHoursPaymentPage() {
           {(stage === 'refunded' || stage === 'cancelled') && (
             <div className="alert info" role="status">
               <i className={`ic ic-${stage === 'refunded' ? 'coin' : 'check'} lg`} aria-hidden="true" />
-              <div className="col" style={{ gap: 8 }}>
+              <div className="col u-gap-8">
                 <b className="px">{stage === 'refunded' ? 'Refunded to your wallet' : 'Taken off your installment'}</b>
                 <span>
                   {stage === 'refunded'
@@ -696,13 +696,13 @@ export default function ExtraHoursPaymentPage() {
                 : `You leave CAMPUS/OS to enter your card on the gateway's page, then come back here. ${hoursText} are added only after the payment goes through.`}
           </span>
           {modalError && <ServerAlert error={modalError} title={confirming === 'defer' ? 'Could not add it to your installment' : 'Could not pay'} />}
-          <div className="row" style={{ gap: 12 }}>
+          <div className="row u-gap-12">
             <button type="button" className="btn" onClick={closeConfirm} disabled={busy} data-autofocus>
               {modalError ? 'Close' : 'Cancel'}
             </button>
             <span className="sp" />
             {!modalError && (
-              <button type="button" className="btn ok" onClick={settle} disabled={busy}>
+              <button type="button" className="btn pri" onClick={settle} disabled={busy}>
                 <i className="ic ic-check" aria-hidden="true" />
                 {busy
                   ? 'Working…'

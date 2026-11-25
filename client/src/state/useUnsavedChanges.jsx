@@ -47,7 +47,7 @@ export function useUnsavedChanges(value, what = 'this form') {
 
   const dialog = pending ? (
     <Modal title="Discard changes?" icon="warn" onClose={() => setPending(null)}>
-      <p style={{ margin: 0 }}>Your changes to {what} are not saved. If you leave now, they are lost.</p>
+      <p className="u-m-0">Your changes to {what} are not saved. If you leave now, they are lost.</p>
       <div className="row">
         <button type="button" className="btn" onClick={() => setPending(null)} data-autofocus>
           Keep editing

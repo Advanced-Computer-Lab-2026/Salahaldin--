@@ -128,7 +128,7 @@ export default function PaymentHistoryPage() {
       {list.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load your payment history</b>
             <span>{list.error}</span>
             <div>
@@ -150,7 +150,7 @@ export default function PaymentHistoryPage() {
 
       {list.status !== 'error' && (
         <Window
-          title="PAYMENT_HISTORY.DB"
+          title="Payment history"
           icon="list"
           bodyClassName="win-b col"
           footer={

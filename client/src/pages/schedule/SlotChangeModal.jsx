@@ -5,18 +5,10 @@ import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { slotChangeRequestsApi } from '../../services/slotChangeRequestsApi.js';
 import { SLOT_STYLE } from '../../utils/offerings.js';
 
-// The server keeps up to 500 characters of the note (PREFERENCE_NOTE_MAX).
 const NOTE_MAX = 500;
 
-// "Group 1" for a lecture (its lecture group), "Tutorial 23" / "Lab 23" otherwise.
 const sessionGroup = (slot) => (slot.type === 'Lecture' ? `Group ${slot.groupNumber}` : `${slot.type} ${slot.groupNumber}`);
 
-// req 40: an Advising Student asks for one assigned lecture, tutorial or lab of their completed schedule to be
-// changed, with an optional note (for example a preferred group or day). This only sends the request: the slot
-// stays as it is until an Advisor or Coordinator approves a replacement.
-//
-// <SlotChangeModal course={{ _id, courseCode, courseName }} slot={{ slotId, type, groupNumber, day, startTime, endTime, room }}
-//                  termId={academicTermId} onClose={() => ...} onSent={(request) => ...} />
 export default function SlotChangeModal({ course, slot, termId, onClose, onSent }) {
   const [note, setNote] = useState('');
   const [serverError, setServerError] = useState('');
@@ -68,7 +60,7 @@ export default function SlotChangeModal({ course, slot, termId, onClose, onSent 
           </dd>
         </dl>
 
-        <div className="col" style={{ gap: 4 }}>
+        <div className="col u-gap-4">
           <Field
             id="sc-note"
             label="Preference note (optional)"

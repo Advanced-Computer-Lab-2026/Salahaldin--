@@ -46,7 +46,7 @@ const COST_COLUMNS = [
     width: 'minmax(0, 1fr)',
     render: (c) => (
       <>
-        <b style={{ fontWeight: 400 }}>{c.code}</b>
+        <b className="u-fw-400">{c.code}</b>
         <span className="sub">{c.name}</span>
       </>
     )
@@ -131,7 +131,7 @@ export default function ExtraHoursRequestPage() {
         }
       />
 
-      {view.status === 'loading' && <LoadingWindow title="EXTRA_HOURS_REQUEST.DB" text="Loading the request" />}
+      {view.status === 'loading' && <LoadingWindow title="Extra hours request" text="Loading the request" />}
       {view.status === 'error' && <LoadError error={view.error} onRetry={() => setReloadKey((key) => key + 1)} backTo={viewer.back} backLabel={viewer.backLabel} />}
 
       {view.status === 'ready' && (
@@ -144,7 +144,7 @@ export default function ExtraHoursRequestPage() {
           </div>
 
           <div className="g2 ehr-grid">
-            <Window title="REQUEST" icon="file">
+            <Window title="Request" icon="file">
               <dl className="dl">
                 <dt>Student</dt>
                 <dd>{[student?.fullName, student?.studentId].filter(Boolean).join(' · ') || 'Unknown student'}</dd>
@@ -171,7 +171,7 @@ export default function ExtraHoursRequestPage() {
             </Window>
 
             <Window
-              title="ELIGIBILITY_CHECKS"
+              title="Eligibility checks"
               icon="check"
               footer={
                 <>
@@ -185,7 +185,7 @@ export default function ExtraHoursRequestPage() {
               }
             >
               {request.checks.length === 0 ? (
-                <p className="help" style={{ margin: 0 }}>
+                <p className="help u-m-0">
                   No checks were saved with this request.
                 </p>
               ) : (
@@ -207,7 +207,7 @@ export default function ExtraHoursRequestPage() {
           </div>
 
           <Window
-            title="COURSES_AND_COST"
+            title="Courses and cost"
             icon="coin"
             footer={
               <>
@@ -245,7 +245,7 @@ export default function ExtraHoursRequestPage() {
             </div>
           </Window>
 
-          <Window title="SETTLEMENT" icon="coin">
+          <Window title="Settlement" icon="coin">
             <dl className="dl">
               <dt>Option</dt>
               <dd>{request.option || 'Not chosen yet'}</dd>
@@ -260,7 +260,7 @@ export default function ExtraHoursRequestPage() {
           {notice && (
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">The request changed while you were reading</b>
                 <span>{notice}</span>
                 <span>Nothing was saved. The page now shows its latest status.</span>
@@ -311,7 +311,7 @@ export default function ExtraHoursRequestPage() {
               <>
                 <span className="mut">Only possible while the coordinator hasn't decided.</span>
                 <span className="sp" />
-                <button type="button" className="btn dan" onClick={() => setWithdrawing(true)}>
+                <button type="button" className="btn out-dan" onClick={() => setWithdrawing(true)}>
                   <i className="ic ic-x" aria-hidden="true" />
                   Withdraw request
                 </button>

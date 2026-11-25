@@ -4,11 +4,8 @@ import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
 
-// The server allows 500 characters for the whole reason it stores, which is "<case prefix>: <typed text>".
 const REASON_MAX = 500;
-// How much the advisor may type for a case: 500 minus that case's prefix and the ": " after it.
 const typedMaxFor = (item) => REASON_MAX - (item.prefix.length + 2);
-// req 64: deferral for completed hours needs more than 157 completed credit hours (the server checks it too).
 const DEFERRAL_HOURS = 157;
 
 function casesFor(student, failedCount) {
@@ -59,7 +56,6 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
   const serverRef = useRef(null);
 
   const cases = casesFor(student, failedCount);
-  // Before a case is picked, assume the longest prefix, so the counter never promises more than the server takes.
   const chosenCase = cases.find((item) => item.id === caseId);
   const typedMax = chosenCase ? typedMaxFor(chosenCase) : Math.min(...cases.map(typedMaxFor));
   const course = candidates.find((item) => item.id === courseId);
@@ -114,7 +110,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
 
         <ErrorSummary ref={summaryRef} fieldErrors={fieldErrors} />
 
-        <div className="col" style={{ gap: 8 }}>
+        <div className="col u-gap-8">
           <Field
             id="removal-course"
             label="Course"
@@ -177,7 +173,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
           )}
         </fieldset>
 
-        <div className="col" style={{ gap: 4 }}>
+        <div className="col u-gap-4">
           <Field
             id="removal-reason"
             label="Reason for the coordinator"
@@ -199,7 +195,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
 
         <div className="alert warn">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">What happens</b>
             <span>
               The request goes to a coordinator. {course ? course.code : 'The course'} stays mandatory until a coordinator approves it. If it is
@@ -211,7 +207,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
         {serverError && (
           <div className="alert" role="alert" tabIndex={-1} ref={serverRef}>
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">Could not send the request</b>
               <span>{serverError}</span>
               <span>Nothing was sent. Your answers are kept, so you can try again.</span>
@@ -219,7 +215,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
           </div>
         )}
 
-        <div className="row" style={{ gap: 12 }}>
+        <div className="row u-gap-12">
           <button type="button" className="btn" onClick={onClose} disabled={sending}>
             Cancel
           </button>

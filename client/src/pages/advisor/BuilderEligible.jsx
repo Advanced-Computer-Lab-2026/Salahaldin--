@@ -55,7 +55,7 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
       width: 'minmax(0, 1fr)',
       render: (course) => (
         <>
-          <b style={{ fontWeight: 400 }}>{course.code}</b>
+          <b className="u-fw-400">{course.code}</b>
           <span className="sub">{course.name}</span>
         </>
       )
@@ -140,7 +140,7 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
       {error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col u-gap-6">
             <b className="px">Could not add the course</b>
             <span>{error}</span>
             <span>Nothing was changed.</span>
@@ -149,16 +149,16 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
       )}
 
       {view.status === 'loading' && (
-        <p className="px" role="status" style={{ margin: 0, fontSize: 13 }}>
+        <p className="px u-m-0 u-fs-13" role="status">
           Loading the eligible courses
-          <span className="cur" style={{ marginLeft: 8 }} />
+          <span className="cur u-ml-8" />
         </p>
       )}
 
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the eligible courses</b>
             <span>{view.error}</span>
             <div>

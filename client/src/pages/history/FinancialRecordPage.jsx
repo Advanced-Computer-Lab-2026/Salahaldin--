@@ -62,7 +62,7 @@ function NotFound({ message, backTo }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">Could not open this record</b>
         <span>{message}</span>
         <div>
@@ -149,8 +149,8 @@ export default function FinancialRecordPage() {
       />
 
       {view.status === 'loading' && (
-        <Window title="FINANCIAL_RECORD" icon="coin">
-          <p className="px" role="status" style={{ margin: 0 }}>
+        <Window title="Financial record" icon="coin">
+          <p className="px u-m-0" role="status">
             Loading
             <span className="cur" />
           </p>
@@ -166,7 +166,7 @@ export default function FinancialRecordPage() {
         ) : (
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 8 }}>
+            <div className="col u-gap-8">
               <b className="px">Could not load the record</b>
               <span>{view.error.message}</span>
               <div>
@@ -184,7 +184,7 @@ export default function FinancialRecordPage() {
           {notice && (
             <div className="alert info" role="status">
               <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">The record changed while you were reading</b>
                 <span>{/[.!?]$/.test(notice) ? notice : `${notice}.`}</span>
                 <span>Your refund or cancellation was not applied. The page now shows the record as it is.</span>
@@ -192,7 +192,7 @@ export default function FinancialRecordPage() {
             </div>
           )}
 
-          <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+          <div className="row wrap u-gap-10 u-ai-center">
             <span className="lbl">Status</span>
             <span className={statusChipClass(record.status)}>{record.status}</span>
             <span className="lbl">Settlement option</span>
@@ -200,7 +200,7 @@ export default function FinancialRecordPage() {
           </div>
 
           <div className="fin-detail-grid">
-            <Window title="RECORD" icon="coin">
+            <Window title="Record" icon="coin">
               <dl className="dl">
                 <dt>Student</dt>
                 <dd>
@@ -235,7 +235,7 @@ export default function FinancialRecordPage() {
             </Window>
 
             <Window
-              title="REQUEST"
+              title="Request"
               icon="file"
               footer={
                 request && viewer.requestTo ? (
@@ -287,7 +287,7 @@ export default function FinancialRecordPage() {
           <ReverseChargePanel record={record} request={request} onReversed={reversed} onChanged={changed} />
 
           {request && (
-            <Window title="COURSES" icon="book" bodyClassName="win-b col">
+            <Window title="Courses" icon="book" bodyClassName="win-b col">
               <DataTable
                 label="Courses in the request"
                 className="fin-detail-table"
@@ -300,7 +300,7 @@ export default function FinancialRecordPage() {
             </Window>
           )}
 
-          <Window title="WALLET_MOVEMENTS" icon="coin" bodyClassName="win-b col">
+          <Window title="Wallet movements" icon="coin" bodyClassName="win-b col">
             <DataTable
               label="Wallet movements caused by this record"
               className="fin-detail-table"

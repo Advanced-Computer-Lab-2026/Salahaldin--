@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -281,7 +282,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {onRetry && (
@@ -590,7 +591,7 @@ export default function NewOfferingPage() {
       )}
 
       {isEdit && saved.status === 'error' ? (
-        <div className="col" style={{ gap: 16 }}>
+        <div className="col u-gap-16">
           <ErrorAlert title="Could not open this offering" message={saved.error} onRetry={() => setReloadKey((k) => k + 1)} />
           <div>
             <Link className="btn" to="/admin/offerings">
@@ -611,7 +612,7 @@ export default function NewOfferingPage() {
         <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
 
         <Window title="Offering" icon="book">
-          <div className="col" style={{ gap: 16 }}>
+          <div className="col u-gap-16">
             <div className="g2 nof-grid">
               <Field
                 id="nof-term"
@@ -880,7 +881,7 @@ export default function NewOfferingPage() {
                   {slot.type === 'Lecture' && eligibleKeysOf(form).length > 0 && (
                     <fieldset className={`nof-attend ${errors[`${at}-elig`] ? 'err' : ''}`.trim()}>
                       <legend className="lbl">Eligible groups attending</legend>
-                      <div className="row wrap" style={{ gap: '4px 20px' }}>
+                      <div className="row wrap u-gap-4px-20px">
                         {eligibleKeysOf(form).map((groupId, i) => (
                           <Checkbox
                             key={groupId}
@@ -901,7 +902,7 @@ export default function NewOfferingPage() {
             );
           })}
 
-          <div className="row wrap" style={{ gap: 8 }}>
+          <div className="row wrap u-gap-8">
             {SLOT_TYPES.map((type) => (
               <button key={type} id={`nof-add-${type}`} type="button" className="btn sm" onClick={() => addSlot(type)}>
                 <i className="ic ic-plus" aria-hidden="true" />
@@ -917,9 +918,9 @@ export default function NewOfferingPage() {
             Cancel
           </Link>
           <span className="sp" />
-          {blocked && <span className="help">{blockedReason}</span>}
-          {!blocked && unchanged && <span className="help">No changes to save yet.</span>}
-          <button type="submit" className="btn pri" disabled={blocked || submitting || unchanged}>
+          {blocked && <ReasonBox id="newoffering-why-0">{blockedReason}</ReasonBox>}
+          {!blocked && unchanged && <ReasonBox id="newoffering-why-1">No changes to save yet.</ReasonBox>}
+          <button type="submit" className="btn pri" aria-describedby="newoffering-why-0 newoffering-why-1" disabled={blocked || submitting || unchanged}>
             <i className="ic ic-check" aria-hidden="true" />
             {isEdit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create offering'}
           </button>

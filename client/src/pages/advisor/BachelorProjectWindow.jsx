@@ -7,20 +7,9 @@ import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 import './BachelorProjectWindow.css';
 
-// req 60: the Advisor or Coordinator adds the bachelor project to an eligible student's draft and chooses whether
-// it is taken in Winter or Spring. In the draft's own season the student takes at most four courses with it:
-// at most two core courses and two humanities (German, Seminar, Introduction to Management, Project Management).
-// Only Core and Huma courses are allowed with the project, so an Elective in that term has to be removed.
-// Those courses are extra hours, so each needs an extra-hours request the Coordinator approves and the student pays
-// or defers. Saving calls PATCH /api/advisingSchedules/:studentId/bachelor-project, which a teammate builds; until
-// it exists the window says so and nothing changes. The server has the final say on every rule.
-//
-// <BachelorProjectWindow studentId draft={normalized draft} editable canEdit name onSaved={(nextDraft, message) => ...} />
-
 const SEASONS = ['Winter', 'Spring'];
 const LIMITS = { all: 4, core: 2, huma: 2 };
 
-// 501 (stub), or a 404 without the API's JSON reply (no such route yet): the server part isn't finished.
 const notBuiltYet = (err) => err?.status === 501 || (err?.status === 404 && /\(error 404\)/.test(err.message || ''));
 const NOT_BUILT = "The bachelor project can't be saved yet because the server part isn't finished. Try again once it is.";
 
@@ -36,8 +25,6 @@ function Count({ label, value, max }) {
   );
 }
 
-// The draft's courses split by catalogue type. The draft reply has no courseType, so it comes from the catalogue
-// (GET /api/courses); a course missing there keeps the type the draft gave it (humanities are known by name).
 function splitCourses(courses, types) {
   const typed = courses.map((c) => ({ ...c, kind: types[c.id] || c.type || 'Core' }));
   return {
@@ -47,7 +34,6 @@ function splitCourses(courses, types) {
   };
 }
 
-// What has to leave the draft before the project fits, one line each; empty when it fits.
 function overLimit({ core, huma, electives }) {
   const lines = [];
   if (electives.length > 0)
@@ -91,7 +77,6 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
     return () => controller.abort();
   }, [studentId, loadKey]);
 
-  // Keep the radio on the saved season after a save or a reload.
   useEffect(() => {
     if (project.season) setSeason(project.season);
   }, [project.season]);
@@ -101,7 +86,6 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
   const inThisTerm = season === termSeason;
   const problems = inThisTerm ? overLimit(groups) : [];
   const canChange = editable && canEdit && !busy;
-  // Why the buttons are greyed out, as the other builder windows say it.
   const blockedReason = !canEdit
     ? `Only ${name}'s assigned advisor or the coordinator can change the bachelor project.`
     : !editable
@@ -138,17 +122,17 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
   };
 
   return (
-    <Window title="BACHELOR_PROJECT.DB" icon="grad" bodyClassName="win-b col bp-body">
+    <Window title="Bachelor project" icon="grad" bodyClassName="win-b col bp-body">
       {info.status === 'loading' && (
-        <p className="px" role="status" style={{ margin: 0, fontSize: 13 }}>
+        <p className="px u-m-0 u-fs-13" role="status">
           Checking eligibility
-          <span className="cur" style={{ marginLeft: 8 }} />
+          <span className="cur u-ml-8" />
         </p>
       )}
       {info.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not check bachelor-project eligibility</b>
             <span>{info.error}</span>
             <div>
@@ -172,7 +156,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           {info.eligibility?.summary && <span className="help">{info.eligibility.summary}</span>}
 
           {!eligible && !project.included && (
-            <p className="mut" style={{ margin: 0 }}>
+            <p className="mut u-m-0">
               {name} can't take the bachelor project yet: every course of semesters 1–6 (one or two failed ones are allowed) and every
               English course including RPW must be complete.
             </p>
@@ -199,8 +183,8 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               </fieldset>
 
               {inThisTerm ? (
-                <div className="col" style={{ gap: 8 }}>
-                  <div className="row wrap" style={{ gap: 8 }} aria-label="Courses with the bachelor project">
+                <div className="col u-gap-8">
+                  <div className="row wrap u-gap-8" aria-label="Courses with the bachelor project">
                     <Count label="Courses" value={draft.courses.length} max={LIMITS.all} />
                     <Count label="Core" value={groups.core.length} max={LIMITS.core} />
                     <Count label="Humanities" value={groups.huma.length} max={LIMITS.huma} />
@@ -209,7 +193,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                   {problems.length > 0 ? (
                     <div className="alert warn" role="status">
                       <i className="ic ic-warn lg" aria-hidden="true" />
-                      <div className="col" style={{ gap: 6 }}>
+                      <div className="col u-gap-6">
                         <b className="px">
                           {project.included ? 'The draft breaks the bachelor-project limit' : 'The project can’t be added yet'}
                         </b>
@@ -231,7 +215,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                   )}
                 </div>
               ) : (
-                <p className="help" style={{ margin: 0 }}>
+                <p className="help u-m-0">
                   This draft is for {termSeason || 'another term'}, so the four-course limit applies in the {season} term, not here.
                 </p>
               )}
@@ -239,7 +223,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               {error && (
                 <div className="alert" role="alert">
                   <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col" style={{ gap: 6 }}>
+                  <div className="col u-gap-6">
                     <b className="px">Nothing was changed</b>
                     <span>{error}</span>
                   </div>
@@ -294,7 +278,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           </dl>
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>
                 The bachelor project leaves {name}'s draft. The courses in the draft stay as they are. You can add the project again later
@@ -305,14 +289,14 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           {removeError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not take the project off</b>
                 <span>{removeError}</span>
                 <span>Nothing was changed.</span>
               </div>
             </div>
           )}
-          <div className="row" style={{ gap: 12 }}>
+          <div className="row u-gap-12">
             <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy === 'remove'} data-autofocus>
               Cancel
             </button>

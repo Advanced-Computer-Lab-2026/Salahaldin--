@@ -45,7 +45,7 @@ export default function PlansInboxPage() {
       <ReviewList
         idPrefix="inbox-plans"
         label="Submitted graduation plans"
-        title="GRADUATION_PLANS.DB"
+        title="Graduation plans"
         noun={['plan', 'plans']}
         load={load}
         rowsKey="plans"

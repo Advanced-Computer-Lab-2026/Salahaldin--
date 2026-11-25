@@ -21,24 +21,24 @@ export default function BuilderHours({ studentId, termId, refreshKey, onLoaded }
         if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: err.message });
       });
     return () => controller.abort();
-  }, [studentId, termId, refreshKey, retryKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [studentId, termId, refreshKey, retryKey]);
 
   const hours = view.data;
   const cap = hours ? hours.allowed + hours.extra : 0;
   const used = hours && cap > 0 ? Math.min(100, Math.round((hours.selected / cap) * 100)) : 0;
 
   return (
-    <Window title="CREDIT_HOURS" icon="clock">
+    <Window title="Credit hours" icon="clock">
       {view.status === 'loading' && (
-        <p className="px" role="status" style={{ margin: 0, fontSize: 13 }}>
+        <p className="px u-m-0 u-fs-13" role="status">
           Loading the credit hours
-          <span className="cur" style={{ marginLeft: 8 }} />
+          <span className="cur u-ml-8" />
         </p>
       )}
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the credit hours</b>
             <span>{view.error}</span>
             <div>

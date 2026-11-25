@@ -17,22 +17,28 @@ function cairoParts(value) {
 }
 
 const pad = (number) => String(number).padStart(2, '0');
+const NONE = '—';
+const isDate = (value) => value != null && value !== '' && !Number.isNaN(new Date(value).getTime());
 
 export function formatDate(value) {
+  if (!isDate(value)) return NONE;
   const { year, month, day } = cairoParts(value);
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
 export function formatTime(value) {
+  if (!isDate(value)) return NONE;
   const { hour, minute } = cairoParts(value);
   return `${pad(hour)}:${pad(minute)}`;
 }
 
 export function formatDateTime(value) {
+  if (!isDate(value)) return NONE;
   return `${formatDate(value)} · ${formatTime(value)}`;
 }
 
 export function formatRelative(value, now = new Date()) {
+  if (!isDate(value)) return NONE;
   const then = cairoParts(value);
   const today = cairoParts(now);
   const days = Math.round(

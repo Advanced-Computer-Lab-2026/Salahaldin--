@@ -8,10 +8,8 @@ import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import './ResetPasswordPage.css';
 
-// req 2: reset a forgotten password with a one-time code sent to the GUC email. Works for every role.
-
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
-const CODE_MINUTES = 10; // OtpService: a code expires 10 minutes after it is sent.
+const CODE_MINUTES = 10;
 const MIN_PASSWORD = 8;
 
 const STEPS = ['GUC email', 'Code and new password', 'Done'];
@@ -140,7 +138,7 @@ export default function ResetPasswordPage() {
 
       <main className="main reset-main">
         <div className="col reset-intro">
-          <div className="row" style={{ gap: 20, alignItems: 'flex-end' }}>
+          <div className="row u-gap-20 u-ai-flex-end">
             <Floppy size={96} />
             <div className="bubble">{TIPS[step]}</div>
           </div>
@@ -184,7 +182,7 @@ export default function ResetPasswordPage() {
 
             {step === 0 && (
               <form className="col reset-form" onSubmit={handleEmailSubmit} noValidate aria-label="Send a reset code">
-                <p className="mut" style={{ margin: 0 }}>
+                <p className="mut u-m-0">
                   We will email a 6-digit code to your GUC email. It works for students and staff.
                 </p>
                 <Field
@@ -197,7 +195,7 @@ export default function ResetPasswordPage() {
                   help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
                   error={errors['rp-email']}
                 />
-                <div className="row" style={{ marginTop: 4 }}>
+                <div className="row u-mt-4">
                   <Link to="/login">Back to sign in</Link>
                   <span className="sp" />
                   <button type="submit" className="btn pri" disabled={busy}>
@@ -263,7 +261,7 @@ export default function ResetPasswordPage() {
                   error={errors['rp-confirm']}
                 />
 
-                <div className="row wrap" style={{ marginTop: 4 }}>
+                <div className="row wrap u-mt-4">
                   <button type="button" className="btn sm" onClick={changeEmail} disabled={busy}>
                     <i className="ic ic-left" aria-hidden="true" />
                     Change email
@@ -284,7 +282,7 @@ export default function ResetPasswordPage() {
             {step === 2 && (
               <div className="col reset-done" role="status">
                 <span className="stamp green">Password changed</span>
-                <p style={{ margin: 0 }}>Your password was changed. The code you used no longer works.</p>
+                <p className="u-m-0">Your password was changed. The code you used no longer works.</p>
                 <div className="row">
                   <span className="sp" />
                   <Link className="btn pri" to="/login" state={{ email: email.trim() }}>

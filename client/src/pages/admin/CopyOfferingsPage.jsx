@@ -180,7 +180,7 @@ export default function CopyOfferingsPage() {
       {terms.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load the academic terms</b>
             <span>{terms.error}</span>
             <div>
@@ -365,7 +365,7 @@ export default function CopyOfferingsPage() {
           {result.conflicts?.length > 0 && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">{plural(result.conflicts.length, 'clash to fix', 'clashes to fix')}</b>
                 {result.conflicts.map((c) => (
                   <span key={c.message}>
@@ -379,7 +379,7 @@ export default function CopyOfferingsPage() {
           {result.skipped?.length > 0 && (
             <div className="alert info" role="status">
               <i className="ic ic-file lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">{plural(result.skipped.length, 'offering skipped', 'offerings skipped')}</b>
                 {result.skipped.map((s, i) => (
                   <span key={`${s.courseCode}-${i}`}>{s.reason}</span>

@@ -20,7 +20,7 @@ function ErrorAlert({ title, message, onRetry }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col" style={{ gap: 8 }}>
+      <div className="col u-gap-8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {onRetry && (
@@ -39,7 +39,7 @@ function ErrorAlert({ title, message, onRetry }) {
 function CourseLinks({ courses, empty }) {
   if (!courses.length) return empty;
   return (
-    <span className="row wrap" style={{ gap: 8 }}>
+    <span className="row wrap u-gap-8">
       {courses.map((c) => (
         <Link key={c._id} className="tag" to={`/admin/courses/${c._id}`} title={c.courseName} aria-label={`Open ${c.courseCode}, ${c.courseName}`}>
           {c.courseCode}
@@ -144,7 +144,7 @@ export default function CourseDetailsPage() {
       />
 
       {course.status === 'error' && (
-        <div className="col" style={{ gap: 16 }}>
+        <div className="col u-gap-16">
           <ErrorAlert title="Could not open this course" message={course.error} onRetry={() => setReloadKey((k) => k + 1)} />
           <div>
             <Link className="btn" to={listPath}>
@@ -173,7 +173,7 @@ export default function CourseDetailsPage() {
             <div className="row wrap cd-actions">
               {deleteReason && <span className="help">{deleteReason}</span>}
               <span className="sp" />
-              <button type="button" className="btn dan" onClick={() => setConfirming(true)} disabled={Boolean(deleteReason)}>
+              <button type="button" className="btn out-dan" onClick={() => setConfirming(true)} disabled={Boolean(deleteReason)}>
                 <i className="ic ic-x" aria-hidden="true" />
                 Delete course
               </button>
@@ -184,8 +184,8 @@ export default function CourseDetailsPage() {
             </div>
           }
         >
-          <div className="col" style={{ gap: 16 }}>
-            <div className="row wrap" style={{ gap: 12 }}>
+          <div className="col u-gap-16">
+            <div className="row wrap u-gap-12">
               <h2 className="h2">{data.courseCode}</h2>
               <TypeChip type={data.courseType} />
             </div>
@@ -200,7 +200,7 @@ export default function CourseDetailsPage() {
               <dt>Faculty / major</dt>
               <dd>
                 {data.facultyMajor?.length ? (
-                  <span className="row wrap" style={{ gap: 8 }}>
+                  <span className="row wrap u-gap-8">
                     {data.facultyMajor.map((major) => (
                       <span key={major} className="tag">
                         {major}
@@ -216,7 +216,7 @@ export default function CourseDetailsPage() {
               <dt>Offered in</dt>
               <dd>
                 {data.offeringSeason?.length ? (
-                  <span className="row wrap" style={{ gap: 8 }}>
+                  <span className="row wrap u-gap-8">
                     {data.offeringSeason.map((season) => (
                       <span key={season} className="tag">
                         {season}
@@ -259,7 +259,7 @@ export default function CourseDetailsPage() {
           </dl>
           <div className="alert warn">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col" style={{ gap: 6 }}>
+            <div className="col u-gap-6">
               <b className="px">What happens</b>
               <span>{data.courseCode} will be removed from the course catalogue. This cannot be undone.</span>
               <span>A course that offerings, schedules, transcripts or requests still use cannot be deleted. The system checks this first.</span>
@@ -268,7 +268,7 @@ export default function CourseDetailsPage() {
           {deleteError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col" style={{ gap: 6 }}>
+              <div className="col u-gap-6">
                 <b className="px">Could not delete the course</b>
                 <span className="cd-break">{deleteError}</span>
                 <span>Nothing was changed.</span>

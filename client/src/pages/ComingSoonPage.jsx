@@ -24,13 +24,13 @@ export default function ComingSoonPage({ path }) {
     >
       <PageHead title={page.title} subtitle="Coming in a later sprint." />
       <Window title={`${slug}.DB`} icon="clock">
-        <div className="col" style={{ minHeight: 260, justifyContent: 'center', alignItems: 'center', textAlign: 'center', gap: 14, padding: 16 }}>
+        <div className="col u-minh-260 u-jc-center u-ai-center u-ta-center u-gap-14 u-p-16">
           <Floppy size={96} />
-          <b className="px" style={{ fontSize: 13 }}>
+          <b className="px u-fs-13">
             Not built yet
           </b>
-          <span style={{ maxWidth: 560 }}>{page.what}</span>
-          <div className="row wrap" style={{ gap: 12, justifyContent: 'center' }}>
+          <span className="u-maxw-560">{page.what}</span>
+          <div className="row wrap u-gap-12 u-jc-center">
             {page.links.map((link, index) => (
               <Link key={link.to} className={`btn ${index === 0 ? 'pri' : ''}`.trim()} to={link.to}>
                 <i className={`ic ic-${link.icon}`} aria-hidden="true" />

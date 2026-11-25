@@ -67,7 +67,7 @@ export default function OverviewPage() {
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col" style={{ gap: 8 }}>
+          <div className="col u-gap-8">
             <b className="px">Could not load your overview</b>
             <span>{view.error}</span>
             <div>
@@ -81,11 +81,11 @@ export default function OverviewPage() {
       )}
 
       {view.status === 'loading' && (
-        <Window title="MY_ADVISOR.DB" icon="user">
+        <Window title="My advisor" icon="user">
           <div className="col overview-state" role="status">
-            <p className="px" style={{ margin: 0, fontSize: 13 }}>
+            <p className="px u-m-0 u-fs-13">
               Loading your overview
-              <span className="cur" style={{ marginLeft: 8 }} />
+              <span className="cur u-ml-8" />
             </p>
           </div>
         </Window>
@@ -94,7 +94,7 @@ export default function OverviewPage() {
       {isReady && (
         <div className="overview-layout">
           <Window
-            title="MY_ADVISOR.DB"
+            title="My advisor"
             icon="user"
             bodyClassName={advisor ? 'win-b col overview-advisor' : 'win-b col overview-state'}
             footer={advisor && <span className="mut">Your advisor is assigned by the coordinator.</span>}
@@ -140,17 +140,17 @@ export default function OverviewPage() {
             ) : (
               <>
                 <Floppy size={96} />
-                <b className="px" style={{ fontSize: 13 }}>
+                <b className="px u-fs-13">
                   No advisor yet
                 </b>
-                <span style={{ maxWidth: 460 }}>
+                <span className="u-maxw-460">
                   The coordinator has not assigned your advisor yet. Their name and GUC email will show here once they do.
                 </span>
               </>
             )}
           </Window>
 
-          <Window title="MY_SCHEDULE_STATUS.DB" icon="cal" bodyClassName="win-b overview-status">
+          <Window title="My schedule status" icon="cal" bodyClassName="win-b overview-status">
             <dl className="dl">
               <dt>Term</dt>
               <dd>{me.academicTerm || 'No current term'}</dd>
@@ -161,7 +161,7 @@ export default function OverviewPage() {
               <dt>Last update</dt>
               <dd>{me.lastUpdate ? formatDateTime(me.lastUpdate) : 'No activity yet'}</dd>
             </dl>
-            <div className="row wrap" style={{ marginTop: 16 }}>
+            <div className="row wrap u-mt-16">
               <Link className="btn" to="/advising/schedule">
                 <i className="ic ic-cal" aria-hidden="true" />
                 My schedule

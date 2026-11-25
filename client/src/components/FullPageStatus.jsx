@@ -9,13 +9,13 @@ export default function FullPageStatus({ title, message, loading = false, action
           CAMPUS/OS
         </div>
       </header>
-      <main className="main" style={{ alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <section className="win" style={{ width: 'min(560px, 100%)' }} role={loading ? 'status' : undefined}>
-          <div className="win-b col" style={{ gap: 16, alignItems: 'center', textAlign: 'center', padding: 28 }}>
+      <main className="main u-ai-center u-jc-center u-p-24">
+        <section className="win u-w-560max" role={loading ? 'status' : undefined}>
+          <div className="win-b col u-gap-16 u-ai-center u-ta-center u-p-28">
             <Floppy size={96} />
-            <b className="px" style={{ fontSize: 13 }}>
+            <b className="px u-fs-13">
               {title}
-              {loading && <span className="cur" style={{ marginLeft: 8 }} />}
+              {loading && <span className="cur u-ml-8" />}
             </b>
             {message && <span>{message}</span>}
             {action}
