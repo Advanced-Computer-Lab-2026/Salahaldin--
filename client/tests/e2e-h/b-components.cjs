@@ -99,10 +99,15 @@ function mySchedule(width) {
     await page.goto(`${BASE}/profile`);
     await page.getByRole('radio', { name: /Always collapsed/ }).click();
     await page.goto(`${BASE}/advisor/students/st1/schedule`);
+    const section = page.locator('#builder .rec-shd .fh');
+    await section.waitFor();
+    expect((await section.getAttribute('aria-expanded')) === 'false', 'collapsed mode shuts the section');
+    await section.click();
     await coursesFold(page).waitFor();
     expect((await coursesFold(page).getAttribute('aria-expanded')) === 'false', 'collapsed mode shuts it');
     await coursesFold(page).click();
     await page.reload();
+    await section.click();
     await coursesFold(page).waitFor();
     expect((await coursesFold(page).getAttribute('aria-expanded')) === 'false', 'collapsed mode does not remember a click');
   });
@@ -197,6 +202,15 @@ function mySchedule(width) {
     expect(near(sunday.x, first[0]) && near(sunday.x + sunday.width, first[1]), 'the 09:00 lab sits inside the 1st period');
     expect((await cal.locator('[role="cell"]', { hasText: 'Free' }).filter({ hasText: 'Free' }).count()) >= 4, 'Sunday keeps four free periods');
     if (width === 390) {
+      const off = cal.locator('.off', { hasText: 'Day off' }).first();
+      const start = await off.evaluate((el) => {
+        const cell = el.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        return { gap: text.left - cell.left, right: cell.right - text.right };
+      });
+      expect(start.gap < 16 && start.right > start.gap, `Day off sits at the start of the row on phones: ${JSON.stringify(start)}`);
       const fits = await page.evaluate(() => {
         const box = document.querySelector('.wk-scroll');
         return box.scrollWidth > box.clientWidth && getComputedStyle(box).overflowX !== 'visible';

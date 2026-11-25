@@ -85,7 +85,7 @@ function builder({ user = USERS.advisor, status = 'Draft', held = { 'c-csen601':
 
 const URL = '/advisor/students/st1/schedule';
 const slotsFor = async (page, code) => {
-  await page.locator('.sbc-grid', { hasText: code }).getByRole('button', { name: /Slots…/ }).click();
+  await page.locator('.sbc-grid', { hasText: code }).getByRole('button', { name: /Change slots…/ }).click();
   return page.getByRole('dialog');
 };
 
@@ -94,7 +94,7 @@ const slotsFor = async (page, code) => {
     await seen(page, 'CSEN 601');
     await page.locator('.sbc-grid', { hasText: 'HUMA 701' }).getByText('No lab').waitFor();
     await page.locator('.sbc-grid', { hasText: 'CSEN 601' }).getByText('Not chosen').first().waitFor();
-    await seen(page, 'Mark ready needs 4 missing slots.');
+    await seen(page, '(4 slots missing)');
     const dialog = await slotsFor(page, 'CSEN 601');
     await seen(dialog, 'Assign the lecture first: tutorials and labs come from its lecture group.');
     expect((await dialog.getByRole('radio', { name: /Tutorial/ }).count()) === 0, 'no tutorial rows');

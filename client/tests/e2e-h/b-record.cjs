@@ -89,7 +89,7 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
     expect((await current(page)) === 'Schedule', 'Schedule is open');
     await page.locator('.ph .sub', { hasText: '51-10601' }).waitFor();
     await page.locator('#builder .rec-shd h2', { hasText: 'Schedule builder' }).waitFor();
-    await page.locator('#builder .win#preferences', { hasText: 'Sunday' }).waitFor();
+    await page.locator('#builder .win#preferences .pl-d.ok', { hasText: 'Sun' }).waitFor();
     expect((await page.locator('#preferences').count()) === 1, 'preferences shown once');
     expect((await page.locator('.rec-sect h2', { hasText: /^Preferences$/ }).count()) === 0, 'no separate Preferences section');
     await page.locator('#week h2', { hasText: 'Registered schedule this term' }).waitFor();
@@ -100,7 +100,7 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
   await both('S13 advisor Records tab opens the transcript, whose Back returns to Records', () => record(), '/advisor/students/st1/records', async (page) => {
     await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
     expect((await current(page)) === 'Records', 'Records is open');
-    const link = page.getByRole('link', { name: 'Open transcript →' });
+    const link = page.getByRole('link', { name: 'View transcript →' });
     expect((await link.getAttribute('href')) === '/advisor/students/st1/transcript', 'transcript link');
     await link.click();
     await at(page, '/advisor/students/st1/transcript');
@@ -128,9 +128,9 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
       async (page) => {
         const section = page.locator('#exit-exam');
         await section.getByText('No remaining failed course').waitFor();
-        const boxes = section.locator('.alert.warn');
+        const boxes = section.locator('.why');
         expect((await boxes.count()) === (shown ? 1 : 0), `warning boxes: ${await boxes.count()}`);
-        for (const text of await section.locator('.alert').allTextContents()) expect(text.trim().length > 0, 'no empty alert');
+        for (const text of await section.locator('.alert, .why').allTextContents()) expect(text.trim().length > 0, 'no empty alert');
         if (shown) expect((await boxes.first().textContent()).trim() === 'Two failed courses remain.', 'reason shown without the requirement number');
       }
     );
