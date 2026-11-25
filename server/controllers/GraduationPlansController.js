@@ -16,6 +16,7 @@
 
 const mongoose = require("mongoose");
 const GraduationPlan = require("../models/GraduationPlan");
+const User = require("../models/User");
 const ExitExamService = require("../services/ExitExamService");
 const GraduationPlanService = require("../services/GraduationPlanService");
 const NotificationService = require("../services/NotificationService");
@@ -25,6 +26,8 @@ const PlanView = require("../services/GraduationPlanViewService");
 const ADVISOR_STATUSES = ["Draft", "Submitted", "Accepted"];
 const COORDINATOR_STATUSES = ["Submitted", "Accepted"]; // a private draft is never shown to a Coordinator (req 106, 110, 111)
 const DECISIONS = ["Accepted", "Rejected"];
+
+const NO_TERMS = "No upcoming Winter, Spring or Summer term exists yet";
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -49,10 +52,80 @@ function readPlanBody(body) {
 // breaks. An unfinished plan (req 106) skips only the "every course is placed" rules. Returns whether the plan is complete.
 async function assertPlanFollowsRules(student, courseAssignments, exitExamCourse, unfinished) {
   const ctx = await GraduationPlanService.loadContext(student);
-  if (ctx.terms.length === 0) fail(409, "No upcoming Winter, Spring or Summer term exists yet");
+  if (ctx.terms.length === 0) fail(409, NO_TERMS);
   const problems = GraduationPlanService.checkPlan(ctx, courseAssignments, exitExamCourse, { unfinished });
   if (problems.length) fail(400, problems.join(" "));
   return GraduationPlanService.isComplete(ctx, courseAssignments, exitExamCourse);
+}
+
+const isAssignedAdvisor = (student, user) =>
+  user.role === "Advisor" && String(student.assignedAdvisor?._id || "") === String(user._id);
+
+// Why `user` cannot start a new plan for this advising student: { statusCode, message }, or null. createPlan and the
+// status endpoint share it, so the page can never offer a create that the server then refuses for one of these.
+// `current` is the student's Submitted or Accepted plan; `ownDraft` the caller's own draft.
+function creationBlocker(student, user, { current, ownDraft }) {
+  if (!isAssignedAdvisor(student, user)) {
+    return { statusCode: 403, message: "Only the student's assigned advisor can create a graduation plan" };
+  }
+  if (current) return { statusCode: 409, message: `The student already has a ${current.status.toLowerCase()} graduation plan.` };
+  if (ownDraft) return { statusCode: 409, message: "You already have a draft plan for this student. Update it instead (req 104)." };
+  return null;
+}
+
+// The student's plans that decide what the caller can do: the live one (anyone's Submitted or Accepted) and the
+// caller's own draft. Another Advisor's draft is never read (req 106).
+async function livePlanAndOwnDraft(studentId, user) {
+  const [current, ownDraft] = await Promise.all([
+    GraduationPlan.findOne({ student: studentId, status: { $in: ["Submitted", "Accepted"] } })
+      .select("status createdBy submittedAt respondedAt")
+      .populate({ path: "createdBy", model: User, select: "fullName" })
+      .sort({ submittedAt: -1, _id: -1 })
+      .lean(),
+    user.role === "Advisor"
+      ? GraduationPlan.findOne({ student: studentId, createdBy: user._id, status: "Draft" }).select("responseNote respondedAt").lean()
+      : null,
+  ]);
+  return { current, ownDraft };
+}
+
+// GET /api/graduationPlans/status/:studentId — req 103-107 — Where the student's graduation plan stands, for the
+// student's Graduation tab, so the Advisor learns it before a Save is refused.
+// { current: { _id, status, createdBy: { _id, fullName }, submittedAt, respondedAt } | null, ownDraftId,
+//   returned: { responseNote, respondedAt } | null, isAssignedAdvisor, canCreate, reason }.
+// current is only ever a Submitted or Accepted plan (any Advisor's, its status and author, not its courses), never
+// somebody's draft. ownDraftId and returned are about the caller's own draft (null for a Coordinator); returned is the
+// Coordinator's note when that draft came back rejected (req 113). reason says why canCreate is false, else null.
+async function getPlanStatus(req, res) {
+  const student = await ExitExamService.findAdvisingStudent(req.params.studentId);
+  const { current, ownDraft } = await livePlanAndOwnDraft(student._id, req.user);
+
+  let reason = creationBlocker(student, req.user, { current, ownDraft })?.message ?? null;
+  // The two things createPlan would refuse later, while checking the plan itself.
+  if (!reason && !["CS", "DMET"].includes(student.major)) reason = "The student's major is not established";
+  if (!reason && (await ExitExamService.nextTerms()).length === 0) reason = NO_TERMS;
+
+  res.json({
+    success: true,
+    data: {
+      current: current
+        ? {
+            _id: current._id,
+            status: current.status,
+            createdBy: current.createdBy ? { _id: current.createdBy._id, fullName: current.createdBy.fullName } : null,
+            submittedAt: current.submittedAt ?? null,
+            respondedAt: current.respondedAt ?? null,
+          }
+        : null,
+      ownDraftId: ownDraft?._id ?? null,
+      // Only a rejection leaves an answer on a draft: submitting again clears it (submitPlan).
+      returned: ownDraft?.respondedAt ? { responseNote: ownDraft.responseNote ?? "", respondedAt: ownDraft.respondedAt } : null,
+      isAssignedAdvisor: isAssignedAdvisor(student, req.user),
+      canCreate: reason === null,
+      reason,
+    },
+    error: null,
+  });
 }
 
 // POST /api/graduationPlans — req 103 — Assign every remaining course to a future term.
@@ -63,22 +136,12 @@ async function createPlan(req, res) {
   const { courseAssignments, exitExamCourse, unfinished } = readPlanBody(req.body);
   const studentId = req.body.student;
 
-  // 2. The student (404 / 400 handled inside) and ownership → 403
+  // 2. The student (404 / 400 handled inside)
   const student = await ExitExamService.findAdvisingStudent(studentId);
-  if (String(student.assignedAdvisor?._id || "") !== String(req.user._id)) {
-    fail(403, "Only the student's assigned advisor can create a graduation plan");
-  }
 
-  // 3. One plan at a time → 409
-  const existing = await GraduationPlan.findOne({
-    student: student._id,
-    $or: [{ status: { $in: ["Submitted", "Accepted"] } }, { status: "Draft", createdBy: req.user._id }],
-  }).lean();
-  if (existing) {
-    fail(409, existing.status === "Draft"
-      ? "You already have a draft plan for this student. Update it instead (req 104)."
-      : `The student already has a ${existing.status.toLowerCase()} graduation plan.`);
-  }
+  // 3. Only the assigned advisor (403), and one plan at a time (409)
+  const blocked = creationBlocker(student, req.user, await livePlanAndOwnDraft(student._id, req.user));
+  if (blocked) fail(blocked.statusCode, blocked.message);
 
   // 4. The rules → 409 when there's nothing to plan into, 400 when the plan breaks a rule
   const complete = await assertPlanFollowsRules(student, courseAssignments, exitExamCourse, unfinished);
@@ -317,6 +380,7 @@ async function getMyAcceptedPlan(req, res) {
 
 module.exports = {
   createPlan,
+  getPlanStatus,
   getMyDraft,
   updatePlan,
   deletePlan,
