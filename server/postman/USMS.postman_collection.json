@@ -45178,7 +45178,7 @@
               }
             },
             {
-              "name": "Explanation too short -> 400 (req 108)",
+              "name": "Explanation missing -> 400 (req 108)",
               "event": [
                 {
                   "listen": "test",
@@ -45186,7 +45186,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
-                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"at least 20\"));",
+                      "pm.test('Error message', () => pm.expect(pm.response.json().error).to.include(\"Explain why\"));",
                       "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
                     ]
                   }
@@ -45209,10 +45209,10 @@
                     "exitExamRequests"
                   ]
                 },
-                "description": "At least 20 characters after trimming.",
+                "description": "An explanation is required; only spaces counts as missing.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"   Not offered.   \"\n}",
+                  "raw": "{\n  \"studentId\": \"{{eeStudentId}}\",\n  \"courseId\": \"{{eeCourseId}}\",\n  \"justification\": \"      \"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

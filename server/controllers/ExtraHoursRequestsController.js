@@ -120,10 +120,15 @@ async function getMyPaymentHistory(req, res) {
 // GET /api/extraHoursRequests/:id — req 88 — Full itemized breakdown once approved.
 async function getRequest(req, res) {
   const { readRequest } = require("../services/ExtraHoursRequestDetailsService");
-  const request = await readRequest(req.params.id, req.user);
+  let request = await readRequest(req.params.id, req.user); // authorizes, before the gateway is asked anything
+  // req 91/93: a card attempt that finished (or expired) is recorded now, so the page never waits on a closed tab.
+  if (await ExtraHoursSettlement.exists({ request: request._id, method: "Gateway", status: "Pending" })) {
+    await require("../services/ExtraHoursGatewayService").reconcile(String(request._id));
+    request = await readRequest(req.params.id, req.user);
+  }
   if (!request.student?._id) throw require("../services/RequestReviewService").httpError(409, "Request references a missing student");
   request.settlements = await ExtraHoursSettlement.find({ request: request._id, student: request.student._id })
-    .select("method status amount transactionReference deferredChargeReference installmentLabel createdAt updatedAt reversedAt")
+    .select("method status amount transactionReference deferredChargeReference installmentLabel failureReason createdAt updatedAt reversedAt")
     .sort({ createdAt: -1, _id: -1 }).lean();
   res.json({ success: true, data: { request }, error: null });
 }
@@ -222,6 +227,25 @@ async function choosePaymentPath(req, res) {
 }
 
 // POST /api/extraHoursRequests/:id/pay — req 91 — Wallet or gateway (sandbox) — activate hours only after success.
+// GET /api/extraHoursRequests/gateway/return?attempt=&token=[&cancelled=1] — req 91, 93 — Where the sandbox gateway
+// sends the student back. PUBLIC (no session needed): the attempt's random token proves the address is ours, and the
+// result is read from the gateway itself, never from the address. Always redirects to the request's page.
+async function gatewayReturn(req, res) {
+  const Gateway = require("../services/ExtraHoursGatewayService");
+  const config = require("../config");
+  const attempt = await Gateway.findReturningAttempt(req.query.attempt, req.query.token);
+  if (!attempt) return res.redirect(`${config.clientOrigin}/advising/extra-hours`);
+  // The one place a handler catches: this is the student's BROWSER coming back, so it must land on the page even when
+  // the gateway can't be reached just now. The page keeps checking, and GET /:id records the result later.
+  try {
+    if (req.query.cancelled === "1") await Gateway.cancel(attempt);
+    else await Gateway.sync(attempt);
+  } catch (error) {
+    console.error(`Could not record a gateway return for attempt ${attempt._id}: ${error.message}`);
+  }
+  // The address comes from our own record and the configured client, never from the request: no open redirect.
+  return res.redirect(`${config.clientOrigin}/advising/extra-hours/${attempt.request}`);
+}
 async function payNow(req, res) {
   if (!["Wallet", "Gateway"].includes(req.body?.method)) throw require("../services/RequestReviewService").httpError(400, "method must be Wallet or Gateway");
   const data = await require("../services/ExtraHoursSettlementService").settle(req.user, req.params.id, req.body.method);
@@ -273,6 +297,7 @@ module.exports = {
   decideRequest,
   withdrawRequest,
   choosePaymentPath,
+  gatewayReturn,
   payNow,
   deferToInstallment,
   retryPayment,

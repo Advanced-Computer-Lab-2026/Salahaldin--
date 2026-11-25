@@ -17,7 +17,7 @@
 require("dotenv").config({ quiet: true });
 
 const REQUIRED = ["MONGO_URI", "SESSION_SECRET"];
-const OPTIONAL = ["GMAIL_USER", "GMAIL_APP_PASSWORD", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI"];
+const OPTIONAL = ["GMAIL_USER", "GMAIL_APP_PASSWORD", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "STRIPE_SECRET_KEY"];
 
 const missing = REQUIRED.filter((name) => !process.env[name]);
 if (missing.length > 0) {
@@ -42,4 +42,7 @@ module.exports = {
   googleClientId: process.env.GOOGLE_CLIENT_ID,
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
   googleRedirectUri: process.env.GOOGLE_REDIRECT_URI,
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY, // req 91/93: a TEST key (sk_test_...) only
+  // This server's own address, where the payment gateway sends the student back to.
+  apiPublicUrl: (process.env.API_PUBLIC_URL || `http://localhost:${Number(process.env.PORT) || 5000}`).replace(/\/+$/, ""),
 };

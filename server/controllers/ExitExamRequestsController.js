@@ -24,7 +24,6 @@ const NotificationService = require("../services/NotificationService");
 
 const STATUSES = ["Pending", "Approved", "Rejected"];
 const DECISIONS = ["Approved", "Rejected"];
-const JUSTIFICATION_MIN = 20;
 const JUSTIFICATION_MAX = 1000;
 
 function requestRow(request) {
@@ -88,18 +87,16 @@ async function getEligibility(req, res) {
 // POST /api/exitExamRequests — req 108 — Advisor requests, with justification.
 // Body: { studentId, courseId, justification }. studentId is the student's User _id. Allowed only for the
 // student's assigned Advisor, when the student is active, has exactly one remaining failed course (courseId must be
-// that course) and has no Pending or Approved exit-exam request. The justification explains why the course cannot be
+// that course) and has no Pending or Approved exit-exam request. The justification is required (at most 1000 characters,
+// like every other required note) and explains why the course cannot be
 // placed in the next Winter, Spring or Summer term. The Coordinators are notified (req 120).
 async function createRequest(req, res) {
   const { studentId, courseId, justification } = req.body || {};
   ExitExamService.requireObjectId(studentId, "student id");
   ExitExamService.requireObjectId(courseId, "course id");
   const text = typeof justification === "string" ? justification.trim() : "";
-  if (text.length < JUSTIFICATION_MIN) {
-    throw Review.httpError(
-      400,
-      `Explain in at least ${JUSTIFICATION_MIN} characters why the course cannot be placed in the next Winter, Spring or Summer term`
-    );
+  if (!text) {
+    throw Review.httpError(400, "Explain why the course cannot be placed in the next Winter, Spring or Summer term");
   }
   if (text.length > JUSTIFICATION_MAX) {
     throw Review.httpError(400, `The explanation must be at most ${JUSTIFICATION_MAX} characters`);

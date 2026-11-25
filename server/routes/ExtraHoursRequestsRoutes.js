@@ -23,6 +23,10 @@ const controller = require("../controllers/ExtraHoursRequestsController");
 
 const router = express.Router();
 
+// PUBLIC, so it stays above authenticate: the payment gateway sends the student's browser here, possibly after the
+// session ran out. It trusts nothing in the address but the attempt's random token.
+router.get("/gateway/return", controller.gatewayReturn); // req 91, 93 — Record what the gateway says happened, then redirect to /advising/extra-hours/:id.
+
 router.use(authenticate);
 
 router.post("/", authorize("Advisor"), controller.createRequest); // req 83 — Advisor requests extra hours; server enforces probation/34-hour/graduating-within-year rules.

@@ -28,6 +28,7 @@ router.use(authenticate);
 router.get("/mine", authorize("AdvisingStudent"), controller.getMyAcceptedPlan); // req 114 — Student's own accepted plan (null until one is accepted). Literal path, so it stays above /:id.
 router.post("/", authorize("Advisor"), controller.createPlan); // req 103 — Assign every remaining course to a future term. req 106 — body `unfinished: true` saves an incomplete plan as a private draft.
 router.get("/draft/:studentId", authorize("Advisor"), controller.getMyDraft); // req 104 — The Advisor's own draft for a student (or null), so the plan page can reopen it. Literal path, so it stays above /:id.
+router.get("/status/:studentId", authorize("Advisor", "Coordinator"), controller.getPlanStatus); // req 103-107 — Where the student's plan stands: the Submitted/Accepted one, the caller's own draft and any rejection note, canCreate and why not. Never another Advisor's draft. Literal path, so it stays above /:id.
 router.patch("/:id", authorize("Advisor"), controller.updatePlan); // req 104 — Edit while still Draft; only its creator; a submitted plan is 409.
 router.delete("/:id", authorize("Advisor"), controller.deletePlan); // req 105 — Delete while still Draft; only its creator; a submitted plan is 409.
 router.post("/:id/submit", authorize("Advisor"), controller.submitPlan); // req 107 — Only when every course is assigned (or the one exception has an approved exit exam); only its creator; the plan is then read-only (update/delete 409) and the Coordinator is notified.
