@@ -89,7 +89,7 @@ function Failure({ title, message, onRetry, extra }) {
 function PreferencesWindow({ prefs, student, termLabel, onRetry }) {
   const form = prefs.data ? toForm(prefs.data) : null;
   return (
-    <Window title={`${firstName(student)}'s preferences`} icon="list">
+    <Window id="preferences" title={`${firstName(student)}'s preferences`} icon="list">
       {prefs.status === 'loading' && <Loading text="Loading the preferences" />}
       {prefs.status === 'error' && <Failure title="Could not load the preferences" message={prefs.error} onRetry={onRetry} />}
       {prefs.status === 'none' && (

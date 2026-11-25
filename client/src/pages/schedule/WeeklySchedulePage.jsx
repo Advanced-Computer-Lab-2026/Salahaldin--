@@ -12,7 +12,6 @@ import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import RecordTabs, { RecordSection } from '../../components/RecordTabs.jsx';
 import ScheduleBuilderPage from '../advisor/ScheduleBuilderPage.jsx';
-import StudentPreferencesPage from '../advisor/StudentPreferencesPage.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { schedulesApi } from '../../services/schedulesApi.js';
@@ -164,9 +163,6 @@ export default function WeeklySchedulePage() {
         <>
           <RecordSection title="Schedule builder" id="builder">
             <ScheduleBuilderPage />
-          </RecordSection>
-          <RecordSection title="Preferences" id="preferences">
-            <StudentPreferencesPage />
           </RecordSection>
           <div className="shd wk-head" id="week">
             <h2>Registered schedule this term</h2>

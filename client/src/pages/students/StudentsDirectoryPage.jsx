@@ -35,7 +35,7 @@ const TABLE_COLUMNS = [
     header: 'Type',
     width: '124px',
     render: (s) => (
-      <span className={`chip plain students-type ${s.studentType === 'Normal' ? 'blue' : 'amber'}`}>
+      <span className={`chip plain ${s.studentType === 'Normal' ? 'blue' : 'amber'}`}>
         {s.studentType}
       </span>
     )

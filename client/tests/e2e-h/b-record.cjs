@@ -63,12 +63,35 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
     expect((await page.locator('.ph .sub').count()) === 0, 'no facts line on Overview');
   });
 
-  await both('S13 advisor Schedule tab holds builder, preferences and the week', () => record(), '/advisor/students/st1/schedule', async (page) => {
+  const withDraft = (m) =>
+    m
+      .on(
+        'GET',
+        '/advisingSchedules/st1',
+        ok({
+          student: { _id: 'st1', fullName: 'Farah Hesham', studentId: '51-10601' },
+          academicTerm: { _id: TERM._id, year: 2026, season: 'Winter' },
+          status: 'Ready for Student Review',
+          isFinal: false,
+          version: 1,
+          bachelorProject: { included: false },
+          courses: [],
+          totalCreditHours: 0,
+          weekly: {}
+        })
+      )
+      .on('GET', /^\/advisingSchedules\/st1\/validation-issues/, ok({ isValid: true, issues: [] }))
+      .on('GET', /^\/advisingSchedules\/st1\/credit-hours/, ok({ selectedCreditHours: 0, allowedCreditHours: 34, remainingCreditHours: 34, maximumCreditHours: 34 }))
+      .on('GET', /^\/preferences\/st1/, ok({ preferences: { preferredDays: ['Sunday'], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [], preferredGroups: [], desiredDaysOff: [], note: '' } }));
+
+  await both('S13 advisor Schedule tab holds the builder with one preferences panel, then the week', () => record(USERS.advisor, withDraft), '/advisor/students/st1/schedule', async (page) => {
     await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
     expect((await current(page)) === 'Schedule', 'Schedule is open');
     await page.locator('.ph .sub', { hasText: '51-10601' }).waitFor();
     await page.locator('#builder .rec-shd h2', { hasText: 'Schedule builder' }).waitFor();
-    await page.locator('#preferences .rec-shd h2', { hasText: 'Preferences' }).waitFor();
+    await page.locator('#builder .win#preferences', { hasText: 'Sunday' }).waitFor();
+    expect((await page.locator('#preferences').count()) === 1, 'preferences shown once');
+    expect((await page.locator('.rec-sect h2', { hasText: /^Preferences$/ }).count()) === 0, 'no separate Preferences section');
     await page.locator('#week h2', { hasText: 'Registered schedule this term' }).waitFor();
     expect((await page.locator('.ph').count()) === 1, 'one page head');
     expect((await page.getByRole('navigation', { name: 'This student' }).count()) === 1, 'one tab row');
@@ -92,6 +115,26 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
     expect((await current(page)) === 'Graduation', 'Graduation is open');
     await page.locator('#exit-exam .rec-shd h2', { hasText: 'Exit exam' }).waitFor();
   });
+
+  for (const [label, reason, shown] of [
+    ['no reason', '', false],
+    ['a blank reason', '   ', false],
+    ['a reason', 'Two failed courses remain (req 39).', true]
+  ]) {
+    await one(
+      `S13 Graduation exit-exam section with ${label} ${shown ? 'shows' : 'has no'} warning box`,
+      () => record(USERS.advisor, (m) => withSummary(m).on('GET', /^\/exitExamRequests\/eligibility\/st\d$/, ok({ eligible: false, reason, failedCourses: [], requests: [] }))),
+      '/advisor/students/st1/graduation',
+      async (page) => {
+        const section = page.locator('#exit-exam');
+        await section.getByText('No remaining failed course').waitFor();
+        const boxes = section.locator('.alert.warn');
+        expect((await boxes.count()) === (shown ? 1 : 0), `warning boxes: ${await boxes.count()}`);
+        for (const text of await section.locator('.alert').allTextContents()) expect(text.trim().length > 0, 'no empty alert');
+        if (shown) expect((await boxes.first().textContent()).trim() === 'Two failed courses remain.', 'reason shown without the requirement number');
+      }
+    );
+  }
 
   await one('S13 tab row stays when a tab fails to load', () => record(USERS.advisor, (m) => m.on('GET', /^\/transcripts\/st\d$/, fail(500, 'Server error'))), '/advisor/students/st1/records', async (page) => {
     await seen(page, 'Could not load the academic history');

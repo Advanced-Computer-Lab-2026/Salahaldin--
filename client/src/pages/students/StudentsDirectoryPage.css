@@ -2,14 +2,6 @@
   transform: scaleX(-1);
 }
 
-.students-table .tr .chip {
-  white-space: normal;
-}
-
-.students-table .tr .chip.students-type {
-  white-space: nowrap;
-}
-
 .students-opts {
   margin: 8px 14px 0;
 }

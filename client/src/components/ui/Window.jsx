@@ -1,9 +1,9 @@
 import { useId } from 'react';
 
-export default function Window({ title, label, icon, controls = true, footer, bodyClassName = 'win-b', className = '', children }) {
+export default function Window({ id, title, label, icon, controls = true, footer, bodyClassName = 'win-b', className = '', children }) {
   const titleId = useId();
   return (
-    <section className={`win ${className}`.trim()} aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label}>
+    <section id={id} className={`win ${className}`.trim()} aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label}>
       {title && (
         <div className="win-t">
           <span className="t" id={titleId}>

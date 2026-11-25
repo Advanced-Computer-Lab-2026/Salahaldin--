@@ -9,6 +9,7 @@ import Toast from '../../components/ui/Toast.jsx';
 import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 
 const MIN = 20;
 const MAX = 1000;
@@ -49,7 +50,7 @@ export default function ExitExamPage() {
       .eligibility(studentId, { signal: controller.signal })
       .then((data) => setView({ status: 'ready', data, error: '' }))
       .catch((err) => {
-        if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: err.message });
+        if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: cleanMessage(err.message) });
       });
     return () => controller.abort();
   }, [studentId, reloadKey]);
@@ -158,10 +159,12 @@ export default function ExitExamPage() {
                   </span>
                 </div>
               ) : (
-                <div className="alert warn" role="status">
-                  <i className="ic ic-warn lg" aria-hidden="true" />
-                  <span>{data.reason}</span>
-                </div>
+                String(data.reason || '').trim() && (
+                  <div className="alert warn" role="status">
+                    <i className="ic ic-warn lg" aria-hidden="true" />
+                    <span>{cleanMessage(data.reason)}</span>
+                  </div>
+                )
               )}
             </div>
           </Window>
@@ -199,7 +202,7 @@ export default function ExitExamPage() {
                       <PlacementRow key={term.id} term={term} />
                     ))}
                   </dl>
-                  {data.placement && (
+                  {data.placement && placementText(course.courseCode, data.placement) && (
                     <div className={`alert ${data.placement.offeredInNextTerms ? 'warn' : 'info'}`} role="status">
                       <i className={`ic ${data.placement.offeredInNextTerms ? 'ic-warn' : 'ic-cal'} lg`} aria-hidden="true" />
                       <span>{placementText(course.courseCode, data.placement)}</span>

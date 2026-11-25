@@ -120,6 +120,33 @@ test('S11 WeeklyCalendar compact grid uses short day names and no course names',
   lacks(out, 'Computer Architecture', 'Sunday<');
 });
 
+test('S11 WeeklyCalendar: five period columns, off-period session inside its period, day off spans the row', () => {
+  const out = html(
+    h(WeeklyCalendar, {
+      label: 'Week',
+      sessions: [
+        { key: 'a', code: 'HUMA 701', type: 'Lab', day: 'Sunday', startTime: '09:00', endTime: '10:30', groupNumber: 2 },
+        { key: 'b', code: 'CSEN 601', type: 'Lecture', day: 'Saturday', startTime: '10:00', endTime: '11:30', groupNumber: 1 },
+        { key: 'c', code: 'DMET 503', type: 'Lab', day: 'Tuesday', startTime: '11:45', endTime: '15:15', groupNumber: 4 }
+      ]
+    })
+  );
+  lacks(out, 'wku-', 'wka-7', 'wkb-8');
+  if ((out.match(/role="columnheader"/g) || []).length !== 6) throw new Error('expected 6 column headers');
+  const cell = (code) => {
+    const m = out.match(new RegExp(`<span class="([^"]*)" role="cell"><span class="wk-s"><b>${code}`));
+    if (!m) throw new Error(`no cell for ${code}`);
+    return m[1];
+  };
+  has(cell('HUMA 701'), 'wka-2 wkb-3 wkr-3');
+  has(out, '09:00–10:30');
+  has(cell('CSEN 601'), 'wka-3 wkb-4 wkr-2');
+  has(cell('DMET 503'), 'wka-4 wkb-6 wkr-5');
+  has(out, 'off wka-2 wkb-7 wkr-4');
+  const sundayFree = out.match(/class="f [^"]*wkr-3"/g) || [];
+  if (sundayFree.length !== 4) throw new Error(`Sunday should keep 4 free periods, got ${sundayFree.length}`);
+});
+
 await server.close();
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed} passed, ${failed} failed`);

@@ -167,6 +167,35 @@ function mySchedule(width) {
     expect((await cal.locator('.f', { hasText: 'Free' }).count()) > 0, 'free periods');
     await cal.locator('.x', { hasText: 'Clash' }).first().waitFor();
     await cal.locator('.wk-t', { hasText: '09:00–10:30' }).waitFor();
+    const heads = await cal.getByRole('columnheader').allTextContents();
+    expect(heads.length === 6, `one day column and five periods, got ${heads.length}`);
+    const geo = await cal.evaluate((table) => {
+      const box = (el) => el.getBoundingClientRect();
+      const periods = [...table.querySelectorAll('[role="columnheader"]')].slice(1).map(box);
+      const rows = {};
+      let row = null;
+      for (const el of table.children) {
+        if (el.getAttribute('role') === 'rowheader') row = rows[el.textContent.trim()] = [];
+        else if (row && el.getAttribute('role') === 'cell') row.push(box(el));
+      }
+      return { periods: periods.map((b) => [b.left, b.right]), rows: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.map((b) => [b.left, b.right])])) };
+    });
+    const near = (a, b) => Math.abs(a - b) <= 1.5;
+    const [first] = geo.periods;
+    const lastP = geo.periods[geo.periods.length - 1];
+    for (const day of ['Monday', 'Wednesday', 'Thursday']) {
+      const cells = geo.rows[day];
+      expect(cells.length === 1 && near(cells[0][0], first[0]) && near(cells[0][1], lastP[1]), `${day} off fills all five periods: ${JSON.stringify(cells)}`);
+    }
+    for (const [day, cells] of Object.entries(geo.rows)) {
+      const sorted = [...cells].sort((a, b) => a[0] - b[0]);
+      expect(near(sorted[0][0], first[0]) && near(sorted[sorted.length - 1][1], lastP[1]), `${day} row covers the five periods`);
+      for (let i = 1; i < sorted.length; i += 1) expect(near(sorted[i][0], sorted[i - 1][1]), `${day} has no gap between cells`);
+      for (const [l, r] of cells) expect(geo.periods.some((p) => near(p[0], l)) && geo.periods.some((p) => near(p[1], r)), `${day} cell sits on period edges`);
+    }
+    const sunday = await cal.locator('[role="cell"]', { hasText: 'HUMA 701' }).boundingBox();
+    expect(near(sunday.x, first[0]) && near(sunday.x + sunday.width, first[1]), 'the 09:00 lab sits inside the 1st period');
+    expect((await cal.locator('[role="cell"]', { hasText: 'Free' }).filter({ hasText: 'Free' }).count()) >= 4, 'Sunday keeps four free periods');
     if (width === 390) {
       const fits = await page.evaluate(() => {
         const box = document.querySelector('.wk-scroll');

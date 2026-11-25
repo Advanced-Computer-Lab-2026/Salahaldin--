@@ -12,6 +12,7 @@ import { getRoleKey } from '../../config/navigation.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+import './GraduationPlanReviewPage.css';
 
 const VIEWERS = {
   coordinator: { path: ['COORDINATOR', 'REQUESTS_INBOX', 'GRADUATION_PLAN'], back: '/coordinator/inbox/plans', backLabel: 'Requests inbox' },
@@ -180,7 +181,7 @@ export default function GraduationPlanReviewPage() {
               <div className="col u-gap-6">
                 <b className="px">Cannot be accepted as it is</b>
                 <span>Checked against today's terms and records. Reject it with a note so the advisor can fix:</span>
-                <ul className="u-m-0 u-pl-18">
+                <ul className="gpr-problems">
                   {problems.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}
