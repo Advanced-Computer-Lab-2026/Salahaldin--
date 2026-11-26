@@ -31,6 +31,8 @@ import { cleanMessage } from '../../utils/cleanMessage.js';
 import './GraduationPlanPage.css';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+// A graduation plan is only for students in this semester or later (same rule as the server).
+const MIN_PLAN_SEMESTER = 9;
 
 function ErrorAlert({ title, message, onRetry }) {
   return (
@@ -175,8 +177,12 @@ export default function GraduationPlanPage() {
     .filter((id) => errors[id])
     .map((id) => ({ id, text: errors[id] }));
 
-  const blockedReason =
-    remaining.length === 0
+  // Team rule (the server enforces it too): graduation plans are for students in semester 9 or later.
+  const semesterNow = load.profile?.currentSemester ?? student.currentSemester;
+  const tooEarly = Number.isInteger(semesterNow) && semesterNow < MIN_PLAN_SEMESTER;
+  const blockedReason = tooEarly
+    ? `Graduation plans are for students in semester ${MIN_PLAN_SEMESTER} or later. ${(student.fullName || 'The student').split(' ')[0]} is in semester ${semesterNow}.`
+    : remaining.length === 0
       ? 'This student has no remaining courses, so there is nothing to plan.'
       : terms.length === 0
         ? 'There are no upcoming terms to plan into yet.'
@@ -186,7 +192,9 @@ export default function GraduationPlanPage() {
   const unplaced = remaining.filter((c) => c.id !== exitExamCourseId && !assignments[c.id]).map((c) => c.code);
   const unplacedCodes =
     unplaced.length > 3 ? `${unplaced.slice(0, 3).join(', ')} and ${unplaced.length - 3} more` : unplaced.join(', ').replace(/, ([^,]*)$/, ' and $1');
-  const submitBlockedReason = !draft
+  const submitBlockedReason = tooEarly
+    ? blockedReason
+    : !draft
     ? 'Save the plan as a draft first.'
     : !isClean
       ? 'Save your changes first: only the saved plan is submitted.'
@@ -490,7 +498,14 @@ export default function GraduationPlanPage() {
                   </Slip>
                 )}
 
-                {!showTree && (
+                {!showTree && tooEarly && (
+                  <div className="emp3 gp-none">
+                    <span>
+                      Not available yet. {blockedReason}
+                    </span>
+                  </div>
+                )}
+                {!showTree && !tooEarly && (
                   <div className="emp3 gp-none">
                     <span>
                       {first} has no graduation plan yet.
@@ -510,7 +525,7 @@ export default function GraduationPlanPage() {
                     </button>
                   </div>
                 )}
-                {!showTree && startWhy && <ReasonBox id="gp-start-why">{startWhy}</ReasonBox>}
+                {!showTree && !tooEarly && startWhy && <ReasonBox id="gp-start-why">{startWhy}</ReasonBox>}
 
                 {showTree && (
                   <>

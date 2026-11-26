@@ -264,15 +264,12 @@ async function run() {
   );
 
   await one(
-    'P30 Graduation: nothing to plan explains why New graduation plan is off',
+    'P30 Graduation: below semester 9 the plan is not available (no New graduation plan button, the reason is shown)',
     () => base(),
     '/advisor/students/st1/graduation',
     async (page) => {
-      const start = page.getByRole('button', { name: 'New graduation plan' });
-      await start.waitFor();
-      expect(await start.isDisabled(), 'disabled with no remaining courses');
-      const why = await start.getAttribute('aria-describedby');
-      await page.locator(`#${why}.why`).waitFor();
+      await page.locator('.gp-none', { hasText: 'semester 9 or later' }).waitFor();
+      expect((await page.getByRole('button', { name: 'New graduation plan' }).count()) === 0, 'no New graduation plan below semester 9');
       await seen(page, 'Exit exam');
       await page.locator('#exit-exam .chip', { hasText: 'Not possible' }).waitFor();
     }
