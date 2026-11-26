@@ -3961,6 +3961,34 @@ button.tr:hover .nm {
 .fpanel .field {
   min-width: 0;
 }
+/* FilterBar compact: always-visible slim bar; More filters as one row of dropdowns */
+.tbar-compact {
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom-width: 2px;
+}
+.tbar-compact .fb {
+  gap: 8px;
+  align-items: center;
+}
+.tbar-compact .ddw > .dd {
+  min-width: 0;
+}
+.fpanel-c {
+  align-self: flex-start;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  background: var(--paper-2);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.fpanel-c .mut {
+  font-size: 19px;
+}
 .emp3 {
   display: flex;
   gap: 14px;

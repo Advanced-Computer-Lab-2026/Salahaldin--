@@ -116,7 +116,11 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
           </div>
           {current && (
             <div className="sb-pf-msg" aria-live="polite">
-              <b>{`${current.name} · ${current.tone === 'red' ? 'blocks Mark ready' : current.tone === 'amb' ? 'note' : 'passed'}`}</b>
+              <b>
+                {current.name === 'Notes' && current.tone === 'amb'
+                  ? 'Notes'
+                  : `${current.name} · ${current.tone === 'red' ? 'blocks Mark ready' : current.tone === 'amb' ? 'note' : 'passed'}`}
+              </b>
               {current.items.length > 0 ? current.items.map((issue) => <span key={issue.key}>{lineOf(issue)}</span>) : <span>Nothing to fix here.</span>}
             </div>
           )}

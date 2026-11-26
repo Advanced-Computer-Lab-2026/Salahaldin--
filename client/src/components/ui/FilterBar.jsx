@@ -126,6 +126,8 @@ export function ResultCaption({ shown, total, noun, extra, loading, always }) {
   );
 }
 
+// compact: the search bar and filters are always shown (no Show/Hide filters button), and
+// More filters opens as one slim row of "Label: value" dropdowns instead of a labelled grid.
 export default function FilterBar({
   id,
   search,
@@ -137,6 +139,8 @@ export default function FilterBar({
   matchText,
   inlineCount = 2,
   hideable = true,
+  compact = false,
+  className = '',
   children
 }) {
   const baseId = useId();
@@ -152,7 +156,7 @@ export default function FilterBar({
   const moreSet = more.filter((f) => isSet(f.value)).length;
   const searching = Boolean(search && search.value && search.value.trim());
   const anything = active.length > 0 || searching || extraChips.length > 0;
-  const canHide = hideable && filters.length > 1;
+  const canHide = hideable && !compact && filters.length > 1;
   const hidden = canHide && hiddenSaved;
 
   const toggleHidden = () => {
@@ -163,7 +167,7 @@ export default function FilterBar({
   };
 
   return (
-    <div className={`tbar${phoneOpen ? ' ph-open' : ''}`}>
+    <div className={['tbar', compact && 'tbar-compact', phoneOpen && 'ph-open', className].filter(Boolean).join(' ')}>
       {views && !views.head && <QuickViews {...views} only="seg" />}
       {(filters.length > 0 || search || views) && (
         <div className="fb-ph">
@@ -214,7 +218,18 @@ export default function FilterBar({
           {children}
         </div>
       )}
-      {!hidden && panel && more.length > 0 && (
+      {!hidden && panel && more.length > 0 && compact && (
+        <div className="fpanel-c" id={panelId} role="group" aria-label="More filters">
+          {more.map((filter) => (
+            <FilterControl key={filter.key} filter={filter} inline baseId={baseId} />
+          ))}
+          {matchText && <span className="mut">{matchText}</span>}
+          <button type="button" className="btn sm" onClick={() => setPanel(false)}>
+            Done
+          </button>
+        </div>
+      )}
+      {!hidden && panel && more.length > 0 && !compact && (
         <div className="fpanel" id={panelId} role="group" aria-label="More filters">
           <div className="fh">
             <b>More filters</b>

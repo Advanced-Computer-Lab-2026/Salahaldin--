@@ -69,7 +69,10 @@ export default function ExtraHoursRequestFormPage() {
   const [openedDirectly] = useState(location.key === 'default');
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
-  const [picked, setPicked] = useState([]);
+  // ?courses=id,id (from the schedule builder's "Save and request extra hours") ticks those courses to start with.
+  const [picked, setPicked] = useState(() =>
+    (new URLSearchParams(location.search).get('courses') || '').split(',').map((id) => id.trim()).filter(Boolean)
+  );
   const [fieldError, setFieldError] = useState('');
   const [serverError, setServerError] = useState('');
   const [sending, setSending] = useState(false);
@@ -104,9 +107,24 @@ export default function ExtraHoursRequestFormPage() {
   const softCap = allowed !== null ? Math.min(allowed + ABOVE_ALLOWANCE, hardCap) : null;
   const remaining = allowed !== null ? Math.max(allowed - selected, 0) : 0;
 
+  // Req 60: with the bachelor project in this term every course with it is extra hours, so the courses already in the
+  // draft can be requested too, and the "doesn't fit the remaining hours" filter doesn't apply (the server agrees).
+  const project = Boolean(draft?.bachelorProject?.included && draft.bachelorProject.season && draft.bachelorProject.season === draft.term?.season);
+
   const candidates = useMemo(() => {
     if (!data || !draft) return [];
     const inDraft = new Set(draft.courses.map((course) => course.id));
+    const mandatoryIds = new Set(data.mandatory.map((course) => course.id));
+    const drafted = project
+      ? draft.courses.map((course) => ({
+          id: course.id,
+          code: course.code,
+          name: course.name,
+          hours: course.hours,
+          costType: mandatoryIds.has(course.id) ? 'Repeated' : 'New',
+          inDraft: true
+        }))
+      : [];
     const repeated = data.mandatory
       .filter((course) => !inDraft.has(course.id))
       .map((course) => ({ id: course.id, code: course.code, name: course.name, hours: course.hours, costType: 'Repeated' }));
@@ -114,15 +132,16 @@ export default function ExtraHoursRequestFormPage() {
     const fresh = data.eligible
       .filter((course) => !inDraft.has(course.id) && !repeatedIds.has(course.id))
       .map((course) => ({ id: course.id, code: course.code, name: course.name, hours: course.hours, costType: 'New' }));
-    return [...repeated, ...fresh]
-      .filter((course) => Number.isFinite(course.hours) && course.hours > remaining)
+    return [...drafted, ...repeated, ...fresh]
+      .filter((course) => Number.isFinite(course.hours) && (project || course.hours > remaining))
       .map((course) => ({ ...course, rate: RATES[course.costType], subtotal: RATES[course.costType] * course.hours }))
-      .sort((a, b) => a.code.localeCompare(b.code));
-  }, [data, draft, remaining]);
+      .sort((a, b) => Number(Boolean(b.inDraft)) - Number(Boolean(a.inDraft)) || a.code.localeCompare(b.code));
+  }, [data, draft, remaining, project]);
 
   const chosen = candidates.filter((course) => picked.includes(course.id));
   const requestedHours = chosen.reduce((sum, course) => sum + course.hours, 0);
-  const after = selected + requestedHours;
+  // A course already in the draft is counted in `selected`; only new ones add hours.
+  const after = selected + chosen.filter((course) => !course.inDraft).reduce((sum, course) => sum + course.hours, 0);
   const over = after > hardCap;
   const aboveSoft = softCap !== null && after > softCap && !over;
   const total = chosen.reduce((sum, course) => sum + course.subtotal, 0);
@@ -278,7 +297,7 @@ export default function ExtraHoursRequestFormPage() {
       render: (course) => (
         <>
           <span className="nm">{course.code}</span>
-          <span className="sub">{course.name}</span>
+          <span className="sub">{course.inDraft ? `${course.name} · in the draft` : course.name}</span>
         </>
       )
     },
@@ -416,7 +435,9 @@ export default function ExtraHoursRequestFormPage() {
                 </span>
               )}
               <p className="help ehf-pad">
-                Courses {first} can take this term that don't fit the remaining {plural(remaining, 'hour', 'hours')}, each with its full credit hours.
+                {project
+                  ? `${first} has the bachelor project this term, so every course with it is extra hours, including the ones already in the draft.`
+                  : `Courses ${first} can take this term that don't fit the remaining ${plural(remaining, 'hour', 'hours')}, each with its full credit hours.`}
                 Repeated-course hours cost {formatMoney(RATES.Repeated)} each and new-course hours {formatMoney(RATES.New)} each. The coordinator confirms the
                 itemized cost when approving.
               </p>

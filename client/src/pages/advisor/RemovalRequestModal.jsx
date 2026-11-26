@@ -15,33 +15,33 @@ function casesFor(student, failedCount) {
   return [
     {
       id: 'makeup',
-      label: 'Wrong designation: first- or second-makeup eligibility',
+      label: 'Wrong makeup status',
       prefix: 'Wrong designation (makeup eligibility)',
-      help: `Every student gets a first makeup. A second makeup is only for students with one or two failed courses. ${name} has ${failedCount} failed ${failedCount === 1 ? 'course' : 'courses'}.`
+      help: `${name} has ${failedCount} failed ${failedCount === 1 ? 'course' : 'courses'}. A second makeup needs 1 or 2.`
     },
     {
       id: 'hours',
-      label: 'Defer: the student completed more than 157 credit hours',
+      label: 'Defer: more than 157 hours done',
       prefix: 'Defer (more than 157 completed credit hours)',
       help:
         hours === null
-          ? 'Completed hours are not known for this student, so this case cannot be used.'
+          ? 'Completed hours unknown.'
           : hours > DEFERRAL_HOURS
-            ? `${name} has completed ${hours} credit hours.`
-            : `Not available: ${name} has completed ${hours} credit hours, and this needs more than ${DEFERRAL_HOURS}.`,
+            ? `${name} has ${hours} hours.`
+            : `Not available: ${name} has ${hours} hours.`,
       disabled: !(hours > DEFERRAL_HOURS)
     },
     {
       id: 'pairs',
-      label: 'Defer: it would put restricted CS, Math or Physics courses in the same term',
+      label: 'Defer: clashes with a restricted CS, Math or Physics course',
       prefix: 'Defer (restricted CS, Math or Physics pair in the same term)',
-      help: 'Name the courses it would clash with in the reason.'
+      help: 'Name the courses in the reason.'
     },
     {
       id: 'other',
       label: 'Another reason',
       prefix: 'Another reason',
-      help: 'Explain it fully in the reason.'
+      help: 'Explain in the reason.'
     }
   ];
 }
@@ -118,7 +118,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
             as="select"
             value={courseId}
             error={errors.course}
-            help="Courses that already have a pending request can't be picked again."
+            help="Courses with a pending request can't be picked."
             data-autofocus
             onChange={(event) => {
               setCourseId(event.target.value);
@@ -147,7 +147,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
         </div>
 
         <fieldset className={`details-cases ${errors.case ? 'err' : ''}`.trim()} aria-describedby={errors.case ? 'removal-case-err' : undefined}>
-          <legend>Why should it be removed?</legend>
+          <legend>Why?</legend>
           {cases.map((item, index) => (
             <label key={item.id} className={`details-case ${caseId === item.id ? 'on' : ''} ${item.disabled ? 'off' : ''}`.trim()}>
               <input
@@ -177,13 +177,13 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
         <div className="col details-g4">
           <Field
             id="removal-reason"
-            label="Reason for the coordinator"
+            label="Reason"
             as="textarea"
             value={reason}
             maxLength={typedMax}
             error={errors.reason}
-            help="Say what the coordinator needs to check: makeup results, completed hours or which courses clash."
-            placeholder="For example: the second makeup applies, so this course should not be mandatory this term."
+            help="What should the coordinator check?"
+            placeholder="For example: the second makeup applies."
             onChange={(event) => {
               setReason(event.target.value.slice(0, typedMax));
               clearError('reason');
@@ -199,8 +199,7 @@ export default function RemovalRequestModal({ student, candidates, failedCount, 
           <div className="col details-g6">
             <b className="px">What happens</b>
             <span>
-              The request goes to a coordinator. {course ? course.code : 'The course'} stays mandatory until a coordinator approves it. If it is
-              rejected, it stays mandatory.
+              {course ? course.code : 'The course'} stays mandatory unless the coordinator approves.
             </span>
           </div>
         </div>
