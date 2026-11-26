@@ -6,15 +6,7 @@ import { slotSummary, termLabel } from '../../utils/offerings.js';
 import { hoursLabel } from '../../utils/courses.js';
 import './RegisteredCourses.css';
 
-// The registered courses part of the "My schedule" page (WeeklySchedulePage), for students and staff alike.
-// req 32: the registered courses, the credit hours of each and the total registered credit hours.
-// req 33: select a registered course to open its own page with its lecture, tutorial and lab (RegisteredCoursePage).
-// Before opening it, the course is kept in this page's URL (?course=<id>), so Back (the page's or the browser's)
-// returns here with that course highlighted and in view.
-//
-// <RegisteredCourses schedule={data} isAdvising={kind === 'advising'} coursePath={(courseId) => '...'} />
-//   data: GET /api/{normal|advising}Schedules/:id
-export default function RegisteredCourses({ schedule, isAdvising, coursePath }) {
+export default function RegisteredCourses({ schedule, isAdvising, coursePath, bare = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const lastOpened = searchParams.get('course') || '';
@@ -29,7 +21,6 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath }) 
     navigate(coursePath(id));
   };
 
-  // Back from a course page: focus its row, which also scrolls it into view.
   useEffect(() => {
     if (last) document.querySelector(`[aria-label="${rowLabel(last)}"]`)?.focus();
   }, [Boolean(last)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -44,19 +35,45 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath }) 
             header: 'Type',
             width: '140px',
             render: (c) =>
-              c.isMandatory === true ? (
-                <span className="chip amber">Mandatory</span>
-              ) : c.isMandatory === false ? (
-                <span className="chip">Optional</span>
-              ) : (
-                '—'
-              )
+              c.isMandatory === true ? <span className="chip amber">Mandatory</span> : c.isMandatory === false ? <span className="chip">Optional</span> : '—'
           }
         ]
       : []),
     { key: 'sessions', header: 'Sessions', width: 'minmax(0,1fr)', render: (c) => slotSummary(c.slots) },
     { key: 'hours', header: 'Credit hours', width: '150px', render: (c) => c.course?.creditHours ?? '—' }
   ];
+
+  const table = (
+    <DataTable
+      label="Registered courses"
+      className="mc-table"
+      columns={columns}
+      rows={courses}
+      getRowKey={(c) => String(c.course?._id)}
+      onRowClick={openCourse}
+      getRowLabel={rowLabel}
+      selectedKey={last ? lastOpened : undefined}
+      emptyTitle="No courses"
+      emptyMessage="This schedule has no courses this term."
+    />
+  );
+  const project = isAdvising && schedule?.bachelorProject?.included && (
+    <div className="alert info" role="note">
+      <i className="ic ic-grad lg" aria-hidden="true" />
+      <span>
+        <b>Bachelor project</b> · taken in {schedule.bachelorProject.season}. Courses taken with it count as extra hours.
+      </span>
+    </div>
+  );
+
+  if (bare)
+    return (
+      <>
+        {table}
+        {project}
+        <div className="mc-tot">Total: {hoursLabel(total)}</div>
+      </>
+    );
 
   return (
     <Window
@@ -82,7 +99,6 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath }) 
         emptyTitle="No courses"
         emptyMessage="This schedule has no courses this term."
       />
-      {/* req 60: the bachelor project added by the advisor, with the season it is taken in */}
       {isAdvising && schedule?.bachelorProject?.included && (
         <div className="alert info" role="note">
           <i className="ic ic-grad lg" aria-hidden="true" />

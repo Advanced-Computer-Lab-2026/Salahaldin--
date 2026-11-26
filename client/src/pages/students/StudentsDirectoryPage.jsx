@@ -7,66 +7,55 @@ import DataTable from '../../components/ui/DataTable.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
 import FilterBar, { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
-import { statusChipClass } from '../../utils/statusChips.js';
-import { formatRelative } from '../../utils/formatDate.js';
+import { dayCell, nextCell } from '../../components/requests/requestCells.jsx';
+import { workflowNext } from '../../utils/workflowNext.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { readListView, saveListView } from '../../utils/listView.js';
+import '../../components/requests/ReviewList.css';
 import './StudentsDirectoryPage.css';
 
 const PAGE_SIZE = 10;
+const TURN = 'Your turn: ';
+const START = { studentType: 'AdvisingStudent' };
 const STUDENTS_VIEW_KEY = 'usms:students-directory-view';
 
 const TABLE_COLUMNS = [
-  { key: 'studentId', header: 'ID', width: '104px', sortKey: 'studentId', render: (s) => s.studentId || '—' },
   {
     key: 'fullName',
-    header: 'Student',
-    width: 'minmax(0,1.5fr)',
-    sortKey: 'fullName',
+    header: 'Student · GUC email',
+    width: 'minmax(0,1.4fr)',
     render: (s) => (
       <>
-        {s.fullName}
-        <span className="sub">{s.gucEmail}</span>
+        <b className="u-fw-400">{s.fullName}</b>
+        <span className="sub">{s.studentId || 'No student ID'}</span>
+        <span className="sub review-email">{s.gucEmail}</span>
+        {s.isActive === false && <span className="sdir-off">Account deactivated</span>}
       </>
     )
   },
   {
     key: 'studentType',
-    header: 'Type',
-    width: '124px',
+    header: 'Type · major · semester',
+    width: 'minmax(0,.9fr)',
     render: (s) => (
-      <span className={`chip plain ${s.studentType === 'Normal' ? 'blue' : 'amber'}`}>
-        {s.studentType}
-      </span>
+      <>
+        {s.studentType} student
+        <span className="sub">{[s.major || 'No major', s.currentSemester != null ? `Semester ${s.currentSemester}` : null].filter(Boolean).join(' · ')}</span>
+      </>
     )
   },
-  {
-    key: 'currentSemester',
-    header: 'Major · Sem',
-    width: '110px',
-    sortKey: 'currentSemester',
-    render: (s) => `${s.major || '—'} · S${s.currentSemester ?? '?'}`
-  },
-  {
-    key: 'advisor',
-    header: 'Advisor',
-    width: 'minmax(0,1fr)',
-    render: (s) => (s.assignedAdvisor ? s.assignedAdvisor.fullName : <span className="mut">—</span>)
-  },
+  { key: 'advisor', header: 'Assigned advisor', width: '140px', render: (s) => s.assignedAdvisor?.fullName || '—' },
   {
     key: 'workflowStatus',
-    header: 'Status',
-    width: 'minmax(0,1.1fr)',
-    sortKey: 'workflowStatus',
-    render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span>
+    header: 'Workflow status · blocking step',
+    width: 'minmax(0,1.8fr)',
+    render: (s) => {
+      const text = workflowNext({ blockingStep: s.blockingStep, workflowStatus: s.workflowStatus, advisorName: s.assignedAdvisor?.fullName });
+      const mine = text.startsWith(TURN);
+      return nextCell(s.workflowStatus, mine ? text.slice(TURN.length) : text, mine);
+    }
   },
-  {
-    key: 'blockingStep',
-    header: 'Blocking step',
-    width: 'minmax(0,1.2fr)',
-    render: (s) => (s.blockingStep === 'None' ? <span className="mut">None</span> : s.blockingStep)
-  },
-  { key: 'lastUpdate', header: 'Updated', width: '130px', sortKey: 'lastUpdate', render: (s) => formatRelative(s.lastUpdate) }
+  { key: 'lastUpdate', header: 'Last update', width: '96px', render: (s) => dayCell(s.lastUpdate) }
 ];
 
 const EMPTY_FILTERS = {
@@ -89,14 +78,15 @@ export default function StudentsDirectoryPage() {
     return view.lastOpened ? view : {};
   });
 
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...saved.filters }));
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...(saved.filters || START) }));
   const [debouncedSearch, setDebouncedSearch] = useState(() => (saved.filters?.search || '').trim());
-  const [sort, setSort] = useState(() => saved.sort || { sortBy: 'fullName', sortDir: 'asc' });
+  const sort = { sortBy: 'fullName', sortDir: 'asc' };
   const [page, setPage] = useState(() => saved.page || 1);
 
   const [options, setOptions] = useState(null);
   const [list, setList] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
+  const [all, setAll] = useState(null);
 
   const isAdmin = user?.role === 'Administrator';
   const roleSegment = isAdmin ? 'ADMINISTRATOR' : 'COORDINATOR';
@@ -142,10 +132,18 @@ export default function StudentsDirectoryPage() {
     filters.status,
     filters.blockingStep,
     filters.accountStatus,
-    sort,
     page,
     reloadKey
   ]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    studentsApi
+      .list({ limit: 1 }, { signal: controller.signal })
+      .then((data) => setAll(data?.total ?? null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [reloadKey]);
 
   useEffect(() => {
     if (list.status !== 'ready' || !saved.lastOpened) return;
@@ -165,13 +163,8 @@ export default function StudentsDirectoryPage() {
     setPage(1);
   };
 
-  const toggleSort = (field) => {
-    setSort((prev) => (prev.sortBy === field ? { sortBy: field, sortDir: prev.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: field, sortDir: 'asc' }));
-    setPage(1);
-  };
-
   const openStudent = (student) => {
-    saveListView(STUDENTS_VIEW_KEY, { filters, sort, page, lastOpened: student.id });
+    saveListView(STUDENTS_VIEW_KEY, { filters, page, lastOpened: student.id });
     navigate(`${basePath}/${student.id}`);
   };
 
@@ -219,14 +212,10 @@ export default function StudentsDirectoryPage() {
 
   return (
     <Shell
-      path={[roleSegment, 'STUDENTS']}
+      path={[roleSegment, 'PEOPLE', 'STUDENTS']}
       help="Search or filter the list, then pick a student to see their details."
     >
-      <PageHead
-        title="Students"
-        subtitle="All GUC students and where they are in the scheduling workflow."
-      />
-      <PeopleTabs />
+      <PageHead title="People" tabs={<PeopleTabs />} />
 
       {list.status === 'error' && (
         <div className="alert" role="alert">
@@ -279,7 +268,9 @@ export default function StudentsDirectoryPage() {
         <ResultCaption
           loading={isLoading}
           shown={total}
-          noun={total === 1 ? 'student' : 'students'}
+          total={all ?? total}
+          always
+          noun={(all ?? total) === 1 ? 'student' : 'students'}
           extra={list.status === 'ready' && totalPages > 1 ? `Page ${list.data.page} of ${totalPages}` : null}
         />
         {list.status === 'ready' && students.length === 0 && hasFilters ? (
@@ -287,15 +278,13 @@ export default function StudentsDirectoryPage() {
         ) : (
           <DataTable
             label="Students"
-            className="students-table"
+            className="students-table review-table"
             columns={TABLE_COLUMNS}
             rows={students}
             getRowKey={(student) => student.id}
             onRowClick={openStudent}
             getRowLabel={(student) => `Open details for ${student.fullName}`}
             isRowOff={(student) => student.isActive === false}
-            sort={sort}
-            onSort={toggleSort}
             loading={isLoading}
             emptyTitle="No students yet"
             emptyMessage="There are no students in the system yet."

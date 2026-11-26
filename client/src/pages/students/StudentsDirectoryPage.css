@@ -5,3 +5,9 @@
 .students-opts {
   margin: 8px 14px 0;
 }
+
+.sdir-off {
+  display: block;
+  font-size: 18px;
+  color: var(--tomato);
+}

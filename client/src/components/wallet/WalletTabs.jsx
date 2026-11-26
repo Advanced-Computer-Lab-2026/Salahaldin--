@@ -5,9 +5,8 @@ import { normalizeExtraHoursList } from '../../utils/extraHours.js';
 import '../requests/InboxTabs.css';
 
 const TABS = [
-  { key: 'wallet', label: 'Wallet', icon: 'coin', to: '/advising/wallet' },
+  { key: 'wallet', label: 'My wallet', icon: 'coin', to: '/advising/wallet' },
   { key: 'extraHours', label: 'Extra hours', icon: 'clock', to: '/advising/extra-hours' },
-  // req 97: every extra-hours payment attempt and deferred charge
   { key: 'history', label: 'Payment history', icon: 'list', to: '/advising/wallet/history' }
 ];
 
@@ -32,15 +31,9 @@ export function useWaitingExtraHours(refreshKey) {
 
 export default function WalletTabs({ current, waiting }) {
   return (
-    <nav className="tabs inbox-tabs" aria-label="Wallet and extra hours">
+    <nav className="rtabs ftabs" aria-label="Wallet and extra hours">
       {TABS.map((tab) => (
-        <Link
-          key={tab.key}
-          to={tab.to}
-          className={`tab ${tab.key === current ? 'on' : ''}`.trim()}
-          aria-current={tab.key === current ? 'page' : undefined}
-        >
-          <i className={`ic ic-${tab.icon}`} aria-hidden="true" />
+        <Link key={tab.key} to={tab.to} className={`tab ${tab.key === current ? 'on' : ''}`.trim()} aria-current={tab.key === current ? 'page' : undefined}>
           {tab.label}
           {tab.key === 'extraHours' && waiting > 0 && (
             <span className="n" aria-label={`${waiting} waiting for your choice`}>

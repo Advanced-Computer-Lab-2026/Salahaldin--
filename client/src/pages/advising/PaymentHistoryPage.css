@@ -1,9 +1,7 @@
-/* Extra-hours payment history (req 97). Only theme tokens and existing theme classes. */
 .ph-table .tr {
   align-items: start;
 }
 
-/* References are codes (TXN-2026-000731): never break them across lines. */
 .ph-ref {
   white-space: nowrap;
 }
@@ -17,4 +15,12 @@
   .ph-table .tr {
     min-width: 960px;
   }
+}
+
+.ph-in {
+  margin: 16px;
+}
+
+.ph-table {
+  border: 0;
 }

@@ -1,76 +1,111 @@
-/* Assign students to a study group (req 30). Only theme tokens and existing theme classes. */
-.as-tools {
-  gap: 12px 16px;
-  align-items: flex-start;
-}
-
-.as-search {
-  flex: 1 1 260px;
-}
-
-.as-paste {
-  flex: 1 1 320px;
-}
-
-.as-sessions {
+.as-win {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.as-sessions li {
+.as-bar {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.as-bar .srchw {
+  flex: 1;
+  min-width: 0;
+}
+
+.as-bar .srchin {
+  width: 100%;
+}
+
+.as-cap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.as-x {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
+  gap: 6px 22px;
+  margin-left: auto;
 }
 
-.as-actions {
-  gap: 12px;
+.as-x > span {
+  white-space: nowrap;
+}
+
+.as-x .cf-k {
+  margin-right: 6px;
+}
+
+.as-in {
+  margin: 16px;
+}
+
+.as-cols {
+  grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.as-row {
+  cursor: pointer;
+  position: relative;
+}
+
+.as-row.on {
+  background: var(--paper-2);
+}
+
+.as-sr {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.as-cb {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  font: 400 14px/1 var(--px);
+}
+
+.as-row.on .as-cb {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.as-row:focus-within .as-cb {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.as-row .nm,
+.as-row .sub {
+  display: block;
+}
+
+.as-foot {
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
-  position: sticky;
-  bottom: 12px;
-  z-index: 4;
+  gap: 12px;
   padding: 12px 16px;
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  border-top: 3px solid var(--ink);
+  background: var(--paper-2);
 }
 
-.as-note {
-  flex: 1 1 220px;
+.as-foot .sp {
+  flex: 1;
 }
 
-/* The tick column's checkboxes stay compact inside table rows. */
-.as-table .chk {
-  min-height: 0;
-}
-
-.as-table .tr .chip {
-  white-space: normal;
-  text-align: left;
-}
-
-@media (max-width: 860px) {
-  .as-table .th,
-  .as-table .tr {
-    min-width: 760px;
-  }
-}
-
-@media (max-width: 600px) {
-  .as-actions {
-    padding: 10px 12px;
-    gap: 8px;
-  }
-
-  .as-actions .btn {
-    white-space: normal;
-    flex: 1 1 auto;
-    text-align: center;
-  }
+.as-mgo {
+  justify-content: flex-end;
+  gap: 10px;
 }

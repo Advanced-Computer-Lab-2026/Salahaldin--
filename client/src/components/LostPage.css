@@ -1,0 +1,58 @@
+.lost-w {
+  max-width: 980px;
+}
+
+.lost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px;
+}
+
+.lost-dos {
+  min-height: 180px;
+  padding: 18px 20px;
+  border: 3px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 5px 5px 0 var(--muted);
+  font: 400 22px/1.4 var(--tx);
+}
+
+.lost-t {
+  color: var(--amber);
+  overflow-wrap: anywhere;
+}
+
+.lost-l {
+  margin-top: 10px;
+}
+
+.lost-b {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.lost-m {
+  max-width: 52ch;
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+.lost-solo {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--desk);
+}
+
+@media (max-width: 860px) {
+  .lost {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+}

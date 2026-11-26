@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import PageHead from '../../components/ui/PageHead.jsx';
+import Dropdown from '../../components/ui/Dropdown.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import Toast from '../../components/ui/Toast.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -19,6 +18,7 @@ export default function AlertsPanel() {
   const [reloadKey, setReloadKey] = useState(0);
   const [show, setShow] = useState('all');
   const [category, setCategory] = useState('');
+  const [order, setOrder] = useState('new');
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -40,9 +40,7 @@ export default function AlertsPanel() {
   const notifications = useMemo(() => list.data.map((n) => ({ ...n, ...describeNotification(n, roleKey) })), [list.data, roleKey]);
   const unreadCount = notifications.filter((n) => !n.isRead).length;
   const categories = Object.keys(CATEGORIES).filter((key) => notifications.some((n) => n.category === key));
-  const shown = notifications
-    .filter((n) => show !== 'unread' || !n.isRead)
-    .filter((n) => !category || n.category === category);
+  const shown = notifications.filter((n) => show !== 'unread' || !n.isRead).filter((n) => !category || n.category === category);
 
   const markRead = async (notification) => {
     setBusyId(notification._id);
@@ -52,7 +50,7 @@ export default function AlertsPanel() {
       setList((prev) => ({ ...prev, data: prev.data.map((n) => (n._id === notification._id ? { ...n, isRead: true } : n)) }));
       notifyNotificationsChanged();
     } catch (err) {
-      setError(`That notification was not marked as read. ${err.message}`);
+      setError(`That notification was not marked as read. ${cleanMessage(err.message)}`);
     } finally {
       setBusyId(null);
     }
@@ -68,73 +66,50 @@ export default function AlertsPanel() {
       const count = result?.markedAsRead ?? unreadCount;
       setToast(`${count} ${count === 1 ? 'notification' : 'notifications'} marked as read.`);
     } catch (err) {
-      setError(`Your notifications were not marked as read. ${err.message}`);
+      setError(`Your notifications were not marked as read. ${cleanMessage(err.message)}`);
     } finally {
       setBusyId(null);
     }
   };
 
-  const columns = [
-    {
-      key: 'state',
-      header: 'Status',
-      width: '120px',
-      render: (n) => <span className={`chip ${n.isRead ? '' : 'amber'}`.trim()}>{n.isRead ? 'Read' : 'Unread'}</span>
-    },
-    {
-      key: 'message',
-      header: 'Notification',
-      width: 'minmax(0,1fr)',
-      render: (n) => (
-        <span>
-          {n.message}
-          <span className="sub">
-            {n.label} · {CATEGORIES[n.category]}
-          </span>
-        </span>
-      )
-    },
-    {
-      key: 'when',
-      header: 'Received',
-      width: '190px',
-      render: (n) => <span title={formatDateTime(n.createdAt)}>{formatRelative(n.createdAt)}</span>
-    },
-    {
-      key: 'action',
-      header: '',
-      width: '230px',
-      render: (n) => (
-        <span className="row wrap alerts-actions">
-          {n.to && (
-            <Link className="btn sm" to={n.to} onClick={() => !n.isRead && notificationsApi.markRead(n._id).then(notifyNotificationsChanged, () => {})} aria-label={`Open: ${n.message}`}>
-              Open
-              <i className="ic ic-left alerts-next" aria-hidden="true" />
-            </Link>
-          )}
-          {!n.isRead && (
-            <button type="button" className="btn sm" onClick={() => markRead(n)} disabled={busyId !== null} aria-label={`Mark as read: ${n.message}`}>
-              <i className="ic ic-check" aria-hidden="true" />
-              {busyId === n._id ? 'Saving' : 'Mark read'}
-            </button>
-          )}
-          {n.isRead && !n.to && <span className="mut">—</span>}
-        </span>
-      )
-    }
-  ];
+  const ordered = [...shown].sort((x, y) => (Date.parse(y.createdAt) - Date.parse(x.createdAt)) * (order === 'old' ? -1 : 1));
+  const openLink = (n) => () => {
+    if (!n.isRead) notificationsApi.markRead(n._id).then(notifyNotificationsChanged, () => {});
+  };
 
   return (
     <>
+      <PageHead
+        title="Alerts"
+        subtitle="Your notifications"
+        actions={
+          <>
+            {list.status === 'ready' && unreadCount === 0 && (
+              <span className="why" id="alerts-mark-why">
+                {notifications.length > 0 ? 'Everything is already read' : 'Nothing to mark yet'}
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={markAllRead}
+              disabled={busyId !== null || unreadCount === 0}
+              aria-describedby={list.status === 'ready' && unreadCount === 0 ? 'alerts-mark-why' : undefined}
+            >
+              {busyId === 'all' ? 'Saving…' : 'Mark all read'}
+            </button>
+          </>
+        }
+      />
+
       {list.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col u-gap-8">
             <b className="px">Could not load your notifications</b>
-            <span>{list.error}</span>
+            <span>{cleanMessage(list.error)}</span>
             <div>
               <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
             </div>
@@ -143,84 +118,101 @@ export default function AlertsPanel() {
       )}
 
       {list.status !== 'error' && (
-        <Window
-          label="My notifications"
-          bodyClassName={null}
-          footer={
-            <>
-              <span className="sp" />
-              {list.status === 'ready' && unreadCount === 0 && (
-                <ReasonBox id="alerts-mark-why">{notifications.length > 0 ? 'Everything is already read' : 'Nothing to mark yet'}</ReasonBox>
-              )}
-              <button
-                type="button"
-                className="btn pri"
-                onClick={markAllRead}
-                disabled={busyId !== null || unreadCount === 0}
-                aria-describedby={list.status === 'ready' && unreadCount === 0 ? 'alerts-mark-why' : undefined}
-              >
-                <i className="ic ic-check" aria-hidden="true" />
-                {busyId === 'all' ? 'Saving…' : 'Mark all as read'}
-              </button>
-            </>
-          }
-        >
-          <FilterBar
-            id="alerts"
-            views={{
-              label: 'Show',
-              value: show,
-              options: [
-                { value: 'all', label: 'All', count: notifications.length },
-                { value: 'unread', label: 'Unread', count: unreadCount }
-              ],
-              onChange: setShow
-            }}
-            filters={
-              categories.length > 1
-                ? [
-                    {
-                      key: 'category',
-                      label: 'Type',
-                      inline: true,
-                      value: category,
-                      options: categories.map((key) => ({ value: key, label: `${CATEGORIES[key]} (${notifications.filter((n) => n.category === key).length})` })),
-                      chip: (value) => CATEGORIES[value],
-                      onChange: setCategory
-                    }
-                  ]
-                : []
-            }
-            onClearAll={() => setCategory('')}
-          />
-          {list.status !== 'loading' && <ResultCaption shown={shown.length} total={notifications.length} noun={notifications.length === 1 ? 'notification' : 'notifications'} extra={unreadCount ? `${unreadCount} unread` : null} />}
+        <section className="win" aria-label="My notifications">
+          <div className="rescap row wrap al-cap">
+            <div className="qseg" role="group" aria-label="Show">
+              {[
+                ['all', 'All', notifications.length],
+                ['unread', 'Unread', unreadCount]
+              ].map(([key, label, n]) => (
+                <button key={key} type="button" className={show === key ? 'on' : ''} aria-pressed={show === key} onClick={() => setShow(key)}>
+                  {label}
+                  {n > 0 && <span className="c">{n}</span>}
+                </button>
+              ))}
+            </div>
+            {categories.length > 1 && (
+              <Dropdown
+                id="alerts-type"
+                label="Type"
+                prefix
+                value={category}
+                options={categories.map((key) => ({ value: key, label: CATEGORIES[key] }))}
+                onChange={setCategory}
+              />
+            )}
+            <span className="sp" />
+            <span className="mut">Sort</span>
+            <div className="qseg" role="group" aria-label="Sort">
+              {[
+                ['new', 'Newest first'],
+                ['old', 'Oldest first']
+              ].map(([key, label]) => (
+                <button key={key} type="button" className={order === key ? 'on' : ''} aria-pressed={order === key} onClick={() => setOrder(key)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {error && (
-            <div className="win-b">
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div>{error}</div>
-              </div>
+            <div className="alert al-in" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div>{cleanMessage(error)}</div>
             </div>
           )}
 
-          <DataTable
-            label="My notifications"
-            className="alerts-table"
-            columns={columns}
-            rows={shown}
-            getRowKey={(n) => n._id}
-            loading={list.status === 'loading'}
-            emptyTitle={category ? 'Nothing here' : show === 'unread' && notifications.length ? 'All caught up' : 'No notifications'}
-            emptyMessage={
-              category
-                ? `No ${show === 'unread' ? 'unread ' : ''}${CATEGORIES[category].toLowerCase()} notifications. Clear the type to see the rest.`
+          {list.status === 'loading' && (
+            <p className="px al-in" role="status">
+              Loading
+              <span className="cur" />
+            </p>
+          )}
+
+          {list.status === 'ready' && ordered.length === 0 && (
+            <div className="empty al-in">
+              <b className="px">{category ? 'Nothing here' : show === 'unread' && notifications.length ? 'All caught up' : 'No notifications'}</b>
+              <br />
+              {category
+                ? 'Clear the type to see the rest.'
                 : show === 'unread' && notifications.length
                   ? 'You have read every notification. Switch to All to see them again.'
-                  : 'Updates about your schedule, requests and deadlines will appear here.'
-            }
-          />
-        </Window>
+                  : 'Updates about your schedule, requests and deadlines will appear here.'}
+            </div>
+          )}
+
+          {ordered.length > 0 && (
+            <div className="tapes">
+              {ordered.map((n) => (
+                <div key={n._id} className={n.isRead ? 'tape' : 'tape un'}>
+                  <span className="tp-dot" aria-label={n.isRead ? 'Read' : 'Unread'} />
+                  <div className="tp-b">
+                    {n.to ? (
+                      <Link className="tp-t" to={n.to} onClick={openLink(n)}>
+                        {n.label} →
+                      </Link>
+                    ) : (
+                      <b className="tp-t">{n.label}</b>
+                    )}
+                    <span>{n.message}</span>
+                  </div>
+                  <span className="tp-w" title={formatRelative(n.createdAt)}>
+                    {formatDateTime(n.createdAt)}
+                  </span>
+                  {n.isRead ? (
+                    <span />
+                  ) : (
+                    <span className="tp-a">
+                      <button type="button" className="btn sm" onClick={() => markRead(n)} disabled={busyId !== null} aria-label={`Mark as read: ${n.message}`}>
+                        {busyId === n._id ? 'Saving' : 'Mark read'}
+                      </button>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       <Toast message={toast} onClose={closeToast} />

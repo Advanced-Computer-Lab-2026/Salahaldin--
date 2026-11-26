@@ -81,6 +81,19 @@ export function twoLineCell(main, sub) {
   );
 }
 
+export function cutLineCell(main, sub) {
+  return (
+    <>
+      {main}
+      {sub && (
+        <span className="sub review-one" title={sub}>
+          {sub}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function nextCell(status, next, mine) {
   return (
     <span className="review-stc">

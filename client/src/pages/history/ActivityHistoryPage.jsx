@@ -2,34 +2,37 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import RangeFields from '../../components/ui/RangeFields.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { SEARCH_MAX, activityHistoryApi } from '../../services/activityHistoryApi.js';
 import { saveFile } from '../../utils/saveFile.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import { formatDate } from '../../utils/formatDate.js';
+import { rangeDays, rangeFilter, readDay, readRange, todayInCairo } from '../../utils/dateRange.js';
 import './ActivityHistoryPage.css';
 
 const ACTIONS = ['Processed', 'Reopened'];
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const SEARCH_DELAY = 300;
 const readFilters = (params) => {
   const action = params.get('action') || '';
-  const from = params.get('from') || '';
-  const to = params.get('to') || '';
   return {
     search: (params.get('search') || '').trim().slice(0, SEARCH_MAX),
     action: ACTIONS.includes(action) ? action : '',
-    from: DAY.test(from) ? from : '',
-    to: DAY.test(to) ? to : ''
+    range: readRange(params.get('range')),
+    from: readDay(params.get('from')),
+    to: readDay(params.get('to'))
   };
 };
 
 const newestFirst = (entries) => [...entries].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+const entriesText = (n) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
+export const describeRange = (from, to) =>
+  from && to ? `${formatDate(from)} to ${formatDate(to)}` : from ? `from ${formatDate(from)}` : to ? `to ${formatDate(to)}` : 'Custom range';
 
 const VIEWERS = {
   coordinator: { segment: 'COORDINATOR', base: '/coordinator/history' },
@@ -39,12 +42,14 @@ const VIEWERS = {
 export function useScheduleHistory(studentId, studentCode) {
   const isStudentView = Boolean(studentId);
   const [history, setHistory] = useState({ status: 'loading', data: [], error: '' });
+  const [total, setTotal] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
-  const { search, action, from, to } = readFilters(searchParams);
-  const filtered = Boolean(search || action || from || to);
+  const { search, action, range, from: pickedFrom, to: pickedTo } = readFilters(searchParams);
+  const { from, to } = rangeDays(range, pickedFrom, pickedTo);
+  const filtered = Boolean(search || action || range);
   const [searchText, setSearchText] = useState(search);
-  const dateError = from && to && from > to ? 'The "from" date must be on or before the "to" date.' : '';
+  const dateError = from && to && from > to ? 'The “from” date must be on or before the “to” date.' : '';
 
   const setFilters = useCallback(
     (changes) => {
@@ -61,8 +66,9 @@ export function useScheduleHistory(studentId, studentCode) {
   );
   const clearFilters = () => {
     setSearchText('');
-    setFilters({ search: '', action: '', from: '', to: '' });
+    setFilters({ search: '', action: '', range: '', from: '', to: '' });
   };
+  const setRange = (value) => setFilters(value === 'custom' ? { range: value, to: pickedTo || todayInCairo() } : { range: value, from: '', to: '' });
 
   useEffect(() => {
     const typed = searchText.trim();
@@ -85,15 +91,22 @@ export function useScheduleHistory(studentId, studentCode) {
       .then((entries) => setHistory({ status: 'ready', data: newestFirst(entries), error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setHistory({ status: err.status === 501 ? 'unavailable' : 'error', data: [], error: err.message });
+        setHistory({ status: err.status === 501 ? 'unavailable' : 'error', data: [], error: cleanMessage(err.message) });
       });
     return () => controller.abort();
   }, [isStudentView, studentId, reloadKey, search, action, from, to, dateError]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    (isStudentView ? activityHistoryApi.forStudent(studentId, {}, { signal }) : activityHistoryApi.all({}, { signal }))
+      .then((entries) => setTotal(entries.length))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isStudentView, studentId, reloadKey]);
+
   const entries = dateError ? [] : history.data;
   const ready = history.status === 'ready' && !dateError;
-  const processed = entries.filter((e) => e.action === 'Processed').length;
-  const reopened = entries.filter((e) => e.action === 'Reopened').length;
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
@@ -101,7 +114,7 @@ export function useScheduleHistory(studentId, studentCode) {
   const closeToast = useCallback(() => setToast(''), []);
   useEffect(() => setExportError(''), [search, action, from, to]);
   const searchPending = searchText.trim() !== search;
-  const exportBlocked = !ready ? '' : entries.length === 0 ? 'Nothing to export: no entries are shown' : searchPending ? 'Wait for the search to finish' : '';
+  const exportBlocked = !ready ? '' : entries.length === 0 ? 'No entries are shown' : searchPending ? 'Wait for the search to finish' : '';
   const canExport = ready && !exportBlocked && !exporting;
 
   const exportPdf = async () => {
@@ -109,33 +122,32 @@ export function useScheduleHistory(studentId, studentCode) {
     setExportError('');
     try {
       const blob = await activityHistoryApi.exportPdf({ search, action, from, to }, isStudentView ? studentId : undefined);
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
       const who = isStudentView && studentCode ? `-${studentCode}` : '';
-      saveFile(blob, `schedule-activity-history${who}-${today}.pdf`);
-      setToast(`The ${filtered ? 'filtered ' : ''}history was exported as a PDF (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}).`);
+      saveFile(blob, `schedule-activity-history${who}-${todayInCairo()}.pdf`);
+      setToast(`${entriesText(entries.length)} exported as a PDF.`);
     } catch (err) {
-      setExportError(err.message);
+      setExportError(cleanMessage(err.message));
     } finally {
       setExporting(false);
     }
   };
 
-  const summary = ready ? [processed ? `${processed} processed` : null, reopened ? `${reopened} reopened` : null].filter(Boolean).join(' · ') : '';
-
   return {
     isStudentView,
     history,
     entries,
+    total,
     ready,
     filtered,
     dateError,
-    summary,
     searchText,
     setSearchText,
     action,
-    from,
-    to,
+    range,
+    from: pickedFrom,
+    to: pickedTo,
     setFilters,
+    setRange,
     clearFilters,
     retry: () => setReloadKey((k) => k + 1),
     exportPdf,
@@ -148,22 +160,21 @@ export function useScheduleHistory(studentId, studentCode) {
   };
 }
 
-export function ExportHistoryButton({ h, main = true }) {
+export function ExportHistoryButton({ h }) {
   if (h.history.status === 'unavailable') return null;
   return (
-    <>
-      {h.exportBlocked && <ReasonBox id="history-export-why">{h.exportBlocked}</ReasonBox>}
-      <button
-        type="button"
-        className={main ? 'btn pri' : 'btn'}
-        onClick={h.exportPdf}
-        disabled={!h.canExport}
-        aria-describedby={h.exportBlocked ? 'history-export-why' : undefined}
-      >
+    <span className="ah-exp">
+      {h.exportBlocked && (
+        <span className="why" id="history-export-why">
+          <i className="ic ic-warn" aria-hidden="true" />
+          {h.exportBlocked}
+        </span>
+      )}
+      <button type="button" className="btn" onClick={h.exportPdf} disabled={!h.canExport} aria-describedby={h.exportBlocked ? 'history-export-why' : undefined}>
         <i className="ic ic-down" aria-hidden="true" />
-        {h.exporting ? 'Preparing PDF…' : h.filtered ? 'Export shown entries' : 'Export PDF'}
+        {h.exporting ? 'Preparing PDF…' : h.ready ? `Export ${h.entries.length} shown (PDF)` : 'Export (PDF)'}
       </button>
-    </>
+    </span>
   );
 }
 
@@ -189,7 +200,6 @@ export function ScheduleHistoryWindow({ h }) {
             <span>{h.history.error}</span>
             <div>
               <button type="button" className="btn sm" onClick={h.retry}>
-                <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
             </div>
@@ -205,12 +215,12 @@ export function ScheduleHistoryWindow({ h }) {
       )}
 
       {h.history.status !== 'error' && h.history.status !== 'unavailable' && (
-        <Window label={h.isStudentView ? 'Schedule history' : 'All schedule history'} bodyClassName={null}>
+        <section className="win" aria-label={h.isStudentView ? 'Schedule history' : 'All schedule history'}>
           <FilterBar
             id={h.isStudentView ? 'history-student' : 'history-all'}
             search={{
               label: h.isStudentView ? 'Search by staff name or GUC email' : 'Search by student ID, or staff name or GUC email',
-              placeholder: h.isStudentView ? 'Search by staff name or GUC email (part is enough)' : 'Search by student ID, or staff name or GUC email',
+              placeholder: h.isStudentView ? 'Staff name or GUC email' : 'Student ID, or staff name or email',
               value: h.searchText,
               onChange: (value) => h.setSearchText(value.slice(0, SEARCH_MAX))
             }}
@@ -223,11 +233,20 @@ export function ScheduleHistoryWindow({ h }) {
                 options: ACTIONS.map((a) => ({ value: a, label: a })),
                 onChange: (value) => h.setFilters({ action: value })
               },
-              { key: 'from', label: 'From', type: 'date', value: h.from, max: h.to || undefined, onChange: (value) => h.setFilters({ from: value }) },
-              { key: 'to', label: 'To (included)', type: 'date', value: h.to, min: h.from || undefined, onChange: (value) => h.setFilters({ to: value }) }
+              rangeFilter({ range: h.range, from: h.from, to: h.to, onChange: h.setRange, describe: describeRange })
             ]}
             onClearAll={h.clearFilters}
-          />
+          >
+            {h.range === 'custom' && (
+              <RangeFields
+                id="history-range"
+                from={h.from}
+                to={h.to}
+                onFrom={(value) => h.setFilters({ from: value })}
+                onTo={(value) => h.setFilters({ to: value })}
+              />
+            )}
+          </FilterBar>
           {h.dateError && (
             <div className="win-b">
               <div className="alert warn" role="status">
@@ -236,7 +255,14 @@ export function ScheduleHistoryWindow({ h }) {
               </div>
             </div>
           )}
-          {h.ready && <ResultCaption shown={h.entries.length} noun={h.entries.length === 1 ? 'entry' : 'entries'} extra={h.summary || null} />}
+          {h.ready && (
+            <ResultCaption
+              shown={h.entries.length}
+              total={h.total ?? undefined}
+              always={h.total != null}
+              noun={h.entries.length === 1 && h.total == null ? 'entry' : 'entries'}
+            />
+          )}
           <ActivityHistoryTable
             entries={h.entries}
             showStudent={!h.isStudentView}
@@ -252,7 +278,7 @@ export function ScheduleHistoryWindow({ h }) {
                     : 'No advising schedule has been processed or reopened yet.'
             }
           />
-        </Window>
+        </section>
       )}
     </>
   );
@@ -262,7 +288,7 @@ export function ScheduleHistorySection({ studentId, studentCode }) {
   const h = useScheduleHistory(studentId, studentCode);
   return (
     <>
-      <PageHead actions={<ExportHistoryButton h={h} main={false} />} />
+      <PageHead actions={<ExportHistoryButton h={h} />} />
       <ScheduleHistoryWindow h={h} />
       <Toast message={h.toast} onClose={h.closeToast} />
     </>
@@ -275,13 +301,14 @@ export default function ActivityHistoryPage() {
   const h = useScheduleHistory(null);
 
   return (
-    <Shell path={[viewer.segment, 'HISTORY']} help="Every processing and reopening of an advising schedule, recorded automatically, newest first.">
+    <Shell path={[viewer.segment, 'HISTORY_AND_FINANCE', 'SCHEDULE_HISTORY']} help="Search, filter, then Export takes exactly the rows shown.">
       <PageHead
         title="History & finance"
-        subtitle="The automatically recorded processing and reopening of every advising student’s schedule."
+        subtitle="Every schedule processed or reopened, recorded automatically"
+        subInline
         actions={<ExportHistoryButton h={h} />}
+        tabs={<HistoryTabs base={viewer.base} current="schedule" />}
       />
-      <HistoryTabs base={viewer.base} current="schedule" />
       <ScheduleHistoryWindow h={h} />
       <Toast message={h.toast} onClose={h.closeToast} />
     </Shell>

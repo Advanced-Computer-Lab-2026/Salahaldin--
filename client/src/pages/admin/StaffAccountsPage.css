@@ -1,0 +1,13 @@
+.staff-table {
+  border: 0;
+}
+
+.staff-table .nm,
+.staff-table .sub {
+  display: block;
+}
+
+.staff-mgo {
+  justify-content: flex-end;
+  gap: 10px;
+}

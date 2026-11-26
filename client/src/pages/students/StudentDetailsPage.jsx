@@ -11,8 +11,14 @@ import { studentsApi } from '../../services/studentsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import { useAuth } from '../../state/AuthContext.jsx';
+import CoordinatorStudentDetails from './CoordinatorStudentDetails.jsx';
 
 export default function StudentDetailsPage() {
+  const { user } = useAuth();
+  return user?.role === 'Coordinator' ? <CoordinatorStudentDetails /> : <AdminStudentDetails />;
+}
+
+function AdminStudentDetails() {
   const { user } = useAuth();
   const { studentId } = useParams();
   const [detail, setDetail] = useState({ status: 'loading', data: null, error: '' });
