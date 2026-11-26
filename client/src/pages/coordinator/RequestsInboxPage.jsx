@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReviewList from '../../components/requests/ReviewList.jsx';
 import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
-import { courseCell, dayCell, nextCell, studentCell, twoLineCell } from '../../components/requests/requestCells.jsx';
+import { courseCell, dayCell, nextCell, studentCell, cutLineCell } from '../../components/requests/requestCells.jsx';
 import { removalRequestsApi } from '../../services/requestsApi.js';
 
 const NEXT = { Pending: 'approve or reject removing this course.', Approved: 'Done.', Rejected: 'Done. The course stays mandatory.' };
@@ -16,7 +16,7 @@ const COLUMNS = [
     key: 'advisor',
     header: 'Requested by · reason',
     width: 'minmax(0, 1.2fr)',
-    render: (r) => twoLineCell(r.advisor?.fullName || 'Unknown advisor', r.reason || 'No reason given')
+    render: (r) => cutLineCell(r.advisor?.fullName || 'Unknown advisor', r.reason || 'No reason given')
   },
   { key: 'submitted', header: 'Submitted', width: '110px', render: (r) => dayCell(r.submittedAt) },
   { key: 'status', header: 'Status · next step', width: 'minmax(0, 1.3fr)', render: (r) => nextCell(r.status, NEXT[r.status], r.status === 'Pending') }

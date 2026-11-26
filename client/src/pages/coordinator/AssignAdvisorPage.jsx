@@ -1,78 +1,48 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
+import Rolodex from '../../components/paper/Rolodex.jsx';
+import { Pane, Split } from '../../components/requests/Decide.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { advisorsApi } from '../../services/advisorsApi.js';
+import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { normalizeAdvisorHistory } from '../../utils/advisorHistory.js';
-import { formatDateTime } from '../../utils/formatDate.js';
+import { useAdvisorLoads, studentsText } from '../../utils/useAdvisorLoads.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import { formatDate } from '../../utils/formatDate.js';
+import '../../components/requests/Decide.css';
 import './AssignAdvisorPage.css';
 
-const sameId = (first, second) => Boolean(first) && Boolean(second) && String(first) === String(second);
-
+const sameId = (a, b) => Boolean(a) && Boolean(b) && String(a) === String(b);
 const sortName = (advisor) => (advisor.fullName || '').replace(/^Dr\.?\s+/i, '').toLowerCase();
+const first = (name) => String(name || '').split(/\s+/)[0] || 'the student';
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-
-function splitEmail(email = '') {
-  const at = email.indexOf('@');
-  return at < 0 ? [email, ''] : [email.slice(0, at), email.slice(at)];
+function termOf(date, terms) {
+  if (!date) return null;
+  const t = new Date(date).getTime();
+  const hit = terms.find((term) => term.termStart && term.termEnd && new Date(term.termStart).getTime() <= t && t <= new Date(term.termEnd).getTime());
+  return hit ? `${hit.season} ${hit.year}` : null;
 }
 
-function describeLoadError(error) {
-  if (error.status === 404 || error.status === 400) {
-    return {
-      title: 'Student not found',
-      text: 'This student does not exist. Go back and pick a student from the list.',
-      canRetry: false
-    };
-  }
-  return { title: 'Could not load this page', text: error.message, canRetry: true };
+function span(from, to) {
+  const a = formatDate(from);
+  const b = formatDate(to);
+  const year = b.slice(-4);
+  return `${a.endsWith(year) ? a.slice(0, -5) : a} to ${b}`;
 }
-
-function AdvisorCell({ advisor }) {
-  const [user, domain] = splitEmail(advisor.gucEmail);
-  return (
-    <>
-      <b className="u-fw-400">{advisor.fullName}</b>
-      <span className="sub">
-        {user}
-        <wbr />
-        {domain}
-      </span>
-    </>
-  );
-}
-
-const HISTORY_COLUMNS = [
-  { key: 'advisor', header: 'Advisor', width: 'minmax(0, 1.4fr)', render: (entry) => <AdvisorCell advisor={entry} /> },
-  {
-    key: 'from',
-    header: 'From',
-    width: 'minmax(0, 1fr)',
-    render: (entry) => (entry.assignedAt ? formatDateTime(entry.assignedAt) : '—')
-  },
-  {
-    key: 'until',
-    header: 'Until',
-    width: 'minmax(0, 1fr)',
-    render: (entry) => (entry.unassignedAt ? formatDateTime(entry.unassignedAt) : <span className="chip green">Current</span>)
-  }
-];
 
 export default function AssignAdvisorPage() {
   const { studentId } = useParams();
-
+  const navigate = useNavigate();
   const [page, setPage] = useState({ status: 'loading', student: null, advisors: [], error: null });
+  const [terms, setTerms] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [history, setHistory] = useState([]);
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState({ sortBy: 'fullName', sortDir: 'asc' });
   const [selectedId, setSelectedId] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -84,7 +54,6 @@ export default function AssignAdvisorPage() {
     const options = { signal: controller.signal };
     setPage({ status: 'loading', student: null, advisors: [], error: null });
     setSelectedId('');
-    setSaveError('');
     Promise.all([studentsApi.detail(studentId, options), advisorsApi.list(options)])
       .then(([student, list]) => {
         const advisors = Array.isArray(list) ? list : [];
@@ -92,64 +61,43 @@ export default function AssignAdvisorPage() {
         setPage({ status: 'ready', student, advisors, error: null });
       })
       .catch((err) => {
-        if (err.name !== 'AbortError') setPage({ status: 'error', student: null, advisors: [], error: describeLoadError(err) });
+        if (err.name !== 'AbortError') setPage({ status: 'error', student: null, advisors: [], error: err });
       });
+    academicTermsApi
+      .list(options)
+      .then((list) => setTerms(Array.isArray(list) ? list : []))
+      .catch(() => {});
     return () => controller.abort();
   }, [studentId, reloadKey]);
 
   const { student, advisors } = page;
   const isAdvising = student?.role === 'AdvisingStudent';
-  const isReady = page.status === 'ready' && isAdvising;
-  const current = isReady ? student.assignedAdvisor : null;
+  const ready = page.status === 'ready' && isAdvising;
+  const current = ready ? student.assignedAdvisor : null;
   const currentId = current?.id;
+  const name = first(student?.fullName);
 
-  const assignable = useMemo(() => advisors.filter((advisor) => advisor.isActive && advisor.inAdvisingSystem), [advisors]);
-  const outsideCount = advisors.length - assignable.length;
-  const selected = assignable.find((advisor) => sameId(advisor.id, selectedId)) || null;
-  const currentRecord = advisors.find((advisor) => sameId(advisor.id, currentId));
-  const currentGone = Boolean(currentRecord) && !(currentRecord.isActive && currentRecord.inAdvisingSystem);
+  const assignable = useMemo(
+    () => advisors.filter((a) => a.isActive && a.inAdvisingSystem).sort((a, b) => sortName(a).localeCompare(sortName(b))),
+    [advisors]
+  );
+  const [loads] = useAdvisorLoads(assignable.map((a) => a.id), reloadKey);
+  const pastTerm = useMemo(() => {
+    const out = {};
+    (student?.advisorHistory || []).forEach((entry) => {
+      const id = entry.advisor?.id ?? entry.advisor?._id ?? entry.advisor;
+      if (entry.unassignedAt && id && !sameId(id, currentId)) out[String(id)] = termOf(entry.assignedAt, terms) || out[String(id)] || 'earlier';
+    });
+    return out;
+  }, [student, terms, currentId]);
 
   const shown = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const factor = sort.sortDir === 'asc' ? 1 : -1;
-    return assignable
-      .filter((advisor) => !query || `${advisor.fullName} ${advisor.gucEmail}`.toLowerCase().includes(query))
-      .sort((a, b) => sortName(a).localeCompare(sortName(b)) * factor);
-  }, [assignable, search, sort]);
-
-  const columns = useMemo(
-    () => [
-      {
-        key: 'advisor',
-        header: 'Advisor',
-        width: 'minmax(0, 1.4fr)',
-        sortKey: 'fullName',
-        render: (advisor) => <AdvisorCell advisor={advisor} />
-      },
-      {
-        key: 'state',
-        header: 'For this student',
-        width: '230px',
-        render: (advisor) => {
-          if (sameId(advisor.id, currentId)) return <span className="chip blue assign-current">Current advisor</span>;
-          if (sameId(advisor.id, selectedId)) return <span className="chip amber">New advisor</span>;
-          return <span className="mut">Click to choose</span>;
-        }
-      }
-    ],
-    [currentId, selectedId]
-  );
-
-  const pickAdvisor = (advisor) => {
-    if (saving || sameId(advisor.id, currentId)) return;
-    setSelectedId(advisor.id);
-    setSaveError('');
-  };
-
-  const clearPick = () => {
-    setSelectedId('');
-    setSaveError('');
-  };
+    const list = assignable.filter((a) => !query || `${a.fullName} ${a.gucEmail}`.toLowerCase().includes(query));
+    return [...list.filter((a) => !sameId(a.id, currentId)), ...list.filter((a) => sameId(a.id, currentId))];
+  }, [assignable, search, currentId]);
+  const canPick = assignable.length;
+  const selected = assignable.find((a) => sameId(a.id, selectedId)) || null;
 
   const closeConfirm = useCallback(() => {
     setConfirming(false);
@@ -158,84 +106,75 @@ export default function AssignAdvisorPage() {
 
   const save = async () => {
     if (!selected || saving) return;
-    const hadAdvisor = Boolean(current);
     setSaving(true);
     setSaveError('');
     try {
       const result = await advisorsApi.assign(student.id, selected.id);
-      const assignedAdvisor = result?.student?.assignedAdvisor || {
-        id: selected.id,
-        fullName: selected.fullName,
-        gucEmail: selected.gucEmail
-      };
-      setPage((prev) => ({ ...prev, student: { ...prev.student, assignedAdvisor } }));
-      if (Array.isArray(result?.advisorHistory)) setHistory(normalizeAdvisorHistory(result.advisorHistory, advisors));
+      const assignedAdvisor = result?.student?.assignedAdvisor || { id: selected.id, fullName: selected.fullName, gucEmail: selected.gucEmail };
+      const nextHistory = Array.isArray(result?.advisorHistory) ? result.advisorHistory : student.advisorHistory;
+      setPage((prev) => ({ ...prev, student: { ...prev.student, assignedAdvisor, advisorHistory: nextHistory } }));
+      setHistory(normalizeAdvisorHistory(nextHistory, advisors));
       setSelectedId('');
       setConfirming(false);
-      setToast(
-        `${assignedAdvisor.fullName} is now ${student.fullName}'s advisor.${
-          hadAdvisor ? ' The schedule, requests, plans and advisor history were kept.' : ''
-        }`
-      );
+      setToast(`${assignedAdvisor.fullName} is now ${name}'s advisor. Both advisors were emailed.`);
     } catch (err) {
-      setSaveError(err.message);
+      setSaveError(cleanMessage(err.message));
+      if (err.status === 409 || err.status === 404) setReloadKey((k) => k + 1);
     } finally {
       setSaving(false);
     }
   };
 
-  const start = () => {
-    if (!selected || saving) return;
-    setSaveError('');
-    if (current) setConfirming(true);
-    else save();
-  };
-
-  const changeSort = () => setSort((prev) => ({ ...prev, sortDir: prev.sortDir === 'asc' ? 'desc' : 'asc' }));
   const closeToast = useCallback(() => setToast(''), []);
-
-  const action = current ? 'Change advisor' : 'Assign advisor';
-  const hasSearch = Boolean(search.trim());
-  const subtitle = isReady
-    ? [
-        student.studentId,
-        student.major,
-        student.currentSemester != null ? `Semester ${student.currentSemester}` : '',
-        student.advisingReason
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : 'Choose the advisor of an advising student.';
+  const back = `/coordinator/people/${studentId}`;
+  const cards = history.map((entry) => ({
+    tab: entry.unassignedAt ? termOf(entry.assignedAt, terms) || 'Earlier' : 'Current',
+    title: entry.fullName,
+    lines: [entry.gucEmail],
+    when: entry.unassignedAt ? span(entry.assignedAt, entry.unassignedAt) : `Since ${formatDate(entry.assignedAt)} · now`
+  }));
 
   return (
-    <Shell
-      path={['COORDINATOR', 'PEOPLE', 'ASSIGN_ADVISOR']}
-      backTo={`/coordinator/people/${studentId}`}
-      help="Pick the new advisor from the list. Nothing else about the student changes."
-    >
-      <PageHead title={isReady ? `Assign advisor · ${student.fullName}` : 'Assign advisor'} subtitle={subtitle} />
+    <Shell path={['COORDINATOR', 'PEOPLE', student?.fullName || 'STUDENT', 'ADVISOR']} backTo={back} help="Pick the new advisor from the list. Nothing else about the student changes.">
+      <PageHead
+        title={current || !ready ? 'Change advisor' : 'Assign advisor'}
+        subtitle={
+          ready
+            ? [
+                student.fullName,
+                student.studentId,
+                [student.major, student.currentSemester].filter((v) => v != null).join(' '),
+                current ? `now advised by ${current.fullName}` : 'no advisor yet'
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : 'Choose the advisor of an advising student.'
+        }
+        box={
+          ready && (
+            <NextBox turn={false} icon="check">
+              Their schedule, requests, plans and advisor history are kept.
+            </NextBox>
+          )
+        }
+      />
 
       {page.status === 'loading' && (
-        <Window title="Assign an advisor" icon="user">
-          <div className="col assign-state" role="status">
-            <p className="px u-m-0 u-fs-13">
-              Loading the student and the advisors
-              <span className="cur u-ml-8" />
-            </p>
-          </div>
-        </Window>
+        <p className="px" role="status">
+          Loading the student and the advisors
+          <span className="cur" />
+        </p>
       )}
 
       {page.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col u-gap-8">
-            <b className="px">{page.error.title}</b>
-            <span>{page.error.text}</span>
-            {page.error.canRetry && (
+            <b className="px">{page.error.status === 404 || page.error.status === 400 ? 'Student not found' : 'Could not load this page'}</b>
+            <span>{cleanMessage(page.error.message)}</span>
+            {page.error.status !== 404 && page.error.status !== 400 && (
               <div>
-                <button type="button" className="btn sm" onClick={() => setReloadKey((key) => key + 1)}>
-                  <i className="ic ic-clock" aria-hidden="true" />
+                <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
                   Try again
                 </button>
               </div>
@@ -254,230 +193,123 @@ export default function AssignAdvisorPage() {
         </div>
       )}
 
-      {isReady && (
-        <>
-          {currentGone && (
-            <div className="alert warn" role="status">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">The current advisor can't advise any more</b>
-                <span>
-                  {current.fullName} {currentRecord.isActive ? 'is no longer in the advising system' : 'has a deactivated account'}.
-                  Pick a new advisor for this student.
-                </span>
-              </div>
+      {ready && (
+        <Split>
+          <section className="win aa-win" aria-label="New advisor">
+            <div className="tbar aa-bar">
+              <span className="srchw">
+                <i className="ic ic-search" aria-hidden="true" />
+                <input
+                  className="srchin"
+                  type="search"
+                  aria-label="Search advisors by name or GUC email"
+                  placeholder="Search advisors by name or GUC email"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </span>
             </div>
-          )}
-
-          <div className="assign-layout">
-            <Window
-              title="Advisors"
-              icon="list"
-              bodyClassName="win-b col assign-list"
-              footer={
-                <>
-                  <span aria-live="polite">
-                    Showing {shown.length} of {plural(assignable.length, 'advisor', 'advisors')}
-                  </span>
-                  <span className="sp" />
-                  <Link to="/coordinator/people/advisors">Manage advisors</Link>
-                </>
-              }
-            >
-              <Field
-                id="assign-search"
-                label="Search advisors"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Name or GUC email"
-                autoComplete="off"
-                help={`Only active advisors in the advising system are listed.${
-                  outsideCount > 0 ? ` ${outsideCount} ${outsideCount === 1 ? 'other is' : 'others are'} not.` : ''
-                }`}
-              />
-              <DataTable
-                label="Advisors that can be assigned"
-                className="assign-table"
-                columns={columns}
-                rows={shown}
-                getRowKey={(advisor) => advisor.id}
-                onRowClick={pickAdvisor}
-                getRowLabel={(advisor) =>
-                  sameId(advisor.id, currentId) ? `${advisor.fullName}, current advisor` : `Choose ${advisor.fullName}`
-                }
-                selectedKey={selected?.id}
-                sort={sort}
-                onSort={changeSort}
-                emptyTitle={hasSearch ? 'No matches' : 'No advisors to assign'}
-                emptyMessage={
-                  hasSearch
-                    ? 'Try another name or email.'
-                    : 'No active advisor is in the advising system yet. Add one with Manage advisors.'
-                }
-              />
-            </Window>
-
-            <Window title="Assign an advisor" icon="user" bodyClassName="win-b col assign-form">
-              <dl className="dl">
-                <dt>Student</dt>
-                <dd>
-                  {student.fullName}
-                  <span className="sub mut u-d-block">
-                    {[student.studentId, 'Advising student'].filter(Boolean).join(' · ')}
-                  </span>
-                </dd>
-                <dt>Current advisor</dt>
-                <dd>
-                  {current ? (
-                    <>
-                      {current.fullName}
-                      <span className="sub mut assign-break u-d-block">
-                        {current.gucEmail}
+            <div className="rescap" aria-live="polite">
+              <b>
+                {canPick} {canPick === 1 ? 'advisor can' : 'advisors can'} be assigned
+              </b>
+            </div>
+            {shown.length ? (
+              <div className="aa-list" role="radiogroup" aria-label="New advisor">
+                {shown.map((a) => {
+                  const isCurrent = sameId(a.id, currentId);
+                  const on = sameId(a.id, selectedId);
+                  const note = isCurrent ? 'Current advisor' : pastTerm[String(a.id)] ? `Their advisor in ${pastTerm[String(a.id)]}` : '';
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      className={`aa-row ${on ? 'on' : ''}`.trim()}
+                      disabled={isCurrent || saving}
+                      onClick={() => {
+                        setSelectedId(a.id);
+                        setSaveError('');
+                      }}
+                    >
+                      <span className="aa-dot" aria-hidden="true" />
+                      <span className="aa-who">
+                        <span className="nm">{a.fullName}</span>
+                        <span className="sub">{a.gucEmail}</span>
                       </span>
-                    </>
-                  ) : (
-                    <span className="chip blue">No advisor yet</span>
-                  )}
-                </dd>
-              </dl>
-
-              <div className="col u-gap-6">
-                <span className="lbl">New advisor</span>
-                <div className="assign-result" aria-live="polite">
-                  {selected ? (
-                    <div className="alert ok">
-                      <i className="ic ic-check lg" aria-hidden="true" />
-                      <div className="col u-gap-6 u-minw-0">
-                        <span className="assign-name">{selected.fullName}</span>
-                        <span className="mut assign-break">{selected.gucEmail}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="assign-hint">
-                      <i className="ic ic-list lg" aria-hidden="true" />
-                      <span>Pick an advisor from the list.</span>
-                    </div>
-                  )}
-                </div>
+                      <span className="mut">{studentsText(loads[a.id])}</span>
+                      <span>{note}</span>
+                    </button>
+                  );
+                })}
               </div>
-
-              {current && (
-                <div className="alert info" role="note">
-                  <i className="ic ic-file lg" aria-hidden="true" />
-                  <div className="col u-gap-6">
-                    <b className="px">What stays the same</b>
-                    <span>The student's schedule, requests, plans and advisor history are kept.</span>
-                  </div>
-                </div>
-              )}
-
-              {saveError && !confirming && (
-                <div className="alert" role="alert">
-                  <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col u-gap-6">
-                    <b className="px">Could not assign the advisor</b>
-                    <span>{saveError}</span>
-                    <span>Nothing was changed.</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="row assign-actions">
-                <button type="button" className="btn" onClick={clearPick} disabled={!selected || saving}>
-                  Clear
-                </button>
-                <span className="sp" />
+            ) : (
+              <p className="mut aa-empty">{search.trim() ? 'No advisor matches this search.' : 'No active advisor is in the advising system yet.'}</p>
+            )}
+            {saveError && !confirming && (
+              <div className="alert" role="alert">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <span>{saveError} Nothing was changed.</span>
+              </div>
+            )}
+            <div className="formf aa-go">
+              <button type="button" className="btn" onClick={() => navigate(back)}>
+                Cancel
+              </button>
+              {selected ? (
                 <button
                   type="button"
                   className="btn pri"
-                  onClick={start}
-                  disabled={!selected || saving}
-                  aria-describedby={selected ? undefined : 'assign-help'}
+                  aria-haspopup="dialog"
+                  disabled={saving}
+                  onClick={() => {
+                    setSaveError('');
+                    if (current) setConfirming(true);
+                    else save();
+                  }}
                 >
-                  <i className="ic ic-check" aria-hidden="true" />
-                  {saving && !confirming ? 'Assigning…' : action}
+                  {current ? `Change to ${selected.fullName}…` : `Assign ${selected.fullName}`}
                 </button>
-              </div>
-              {!selected && (
-                <span id="assign-help" className="help">
-                  The button turns on once you pick an advisor from the list.
-                </span>
-              )}
-            </Window>
-          </div>
-
-          {history.length > 0 && (
-            <Window
-              title="Advisor history"
-              icon="clock"
-              footer={
+              ) : (
                 <>
-                  <span>{plural(history.length, 'advisor so far', 'advisors so far')}</span>
-                  <span className="sp" />
-                  <span className="mut">Newest first</span>
+                  <span className="why">
+                    <i className="ic ic-warn" aria-hidden="true" />
+                    Pick an advisor from the list
+                  </span>
+                  <button type="button" className="btn pri" disabled>
+                    {current ? 'Change advisor…' : 'Assign advisor'}
+                  </button>
                 </>
-              }
-            >
-              <DataTable
-                label="Advisor history"
-                className="assign-history"
-                columns={HISTORY_COLUMNS}
-                rows={history}
-                getRowKey={(entry) => entry.key}
-              />
-            </Window>
-          )}
-        </>
+              )}
+            </div>
+          </section>
+
+          <Pane title="Advisor history">
+            <Rolodex label="Advisor history" cards={cards} empty="No advisor has been assigned yet." />
+          </Pane>
+        </Split>
       )}
 
       {confirming && selected && current && (
-        <Modal title="Change advisor?" icon="user" onClose={closeConfirm} busy={saving}>
-          <dl className="dl">
-            <dt>Student</dt>
-            <dd>{[student.fullName, student.studentId].filter(Boolean).join(' · ')}</dd>
-            <dt>From</dt>
-            <dd>
-              {current.fullName}
-              <span className="sub mut assign-break u-d-block">
-                {current.gucEmail}
-              </span>
-            </dd>
-            <dt>To</dt>
-            <dd>
-              {selected.fullName}
-              <span className="sub mut assign-break u-d-block">
-                {selected.gucEmail}
-              </span>
-            </dd>
-          </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>
-                {selected.fullName} becomes {student.fullName}'s advisor. {current.fullName} stays in the advisor history. The
-                student's schedule, requests and plans are kept.
-              </span>
-            </div>
-          </div>
+        <Modal title={`Change ${name}’s advisor?`} icon="user" onClose={closeConfirm} busy={saving}>
+          <span>
+            From {current.fullName} to {selected.fullName}. Both are emailed. Nothing else about {name} changes.
+          </span>
           {saveError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div className="col u-gap-6">
                 <b className="px">Could not change the advisor</b>
-                <span>{saveError}</span>
-                <span>Nothing was changed.</span>
+                <span>{saveError} Nothing was changed.</span>
               </div>
             </div>
           )}
-          <div className="row assign-actions">
+          <div className="row aa-mgo">
             <button type="button" className="btn" onClick={closeConfirm} disabled={saving} data-autofocus>
-              Cancel
+              Go back
             </button>
-            <span className="sp" />
             <button type="button" className="btn pri" onClick={save} disabled={saving}>
-              <i className="ic ic-check" aria-hidden="true" />
               {saving ? 'Changing…' : 'Change advisor'}
             </button>
           </div>

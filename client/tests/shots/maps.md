@@ -198,3 +198,21 @@ Shots (board left, page right): `12-inbox-removals`, `12-removal`, `12-inbox-ext
 | Extra hours, paid | "Approved · paid from the wallet." | "Approved · paid." | The payment method isn't stored |
 | Exit-exam placement | "Checked when the request was sent." | "Checked against the terms on file now." | The request doesn't store the check |
 | Advisor plan view | — | Unchanged | Not on these boards |
+
+## Coordinator pages built (boards 6, 13, 14, 15)
+
+Kept differences, each with its reason:
+
+- People (6): no "+1 pending request" line per student. The server's student list has no pending requests per student.
+- Advisors (13): each advisor's student count is a separate request. The server's advisor list sends no count.
+- Student details (13): no advising-reason sentence. The server has no such field.
+- Student details (13): advising details open on their own page, /coordinator/people/:id/advising, so nothing the requirement asks for is lost.
+- Templates (14): the Term filter has no "Any". The server needs a term to list templates.
+- Template editor (14): each course has a tick box. The coordinator must choose the courses (requirement).
+- Assign students (14): the Schedule column shows "Assigned" where the board says "Processed". Normal students have no Processed state on the server.
+- History & finance (15): Export makes a PDF, not a CSV. The server only exports PDFs.
+- Financial records (15): the Settlement filter has no "Not chosen yet", and rows have no "Your turn" note. The server only lists payment attempts and sends no request status in the list.
+- Financial records (15): one search box for a student ID, a request ID or a reference, matched by its shape. The server only searches whole values.
+- Financial record (15): the receipt also lists the request's courses and costs, and the timeline includes wallet movements and the decision. A requirement asks for the request and the wallet movements.
+- Financial record (15): Refund only appears for an approved request. The server refunds only approved requests.
+- Wording: "their" replaces the board's "her".

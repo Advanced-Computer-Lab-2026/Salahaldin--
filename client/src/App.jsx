@@ -277,7 +277,14 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route path="/coordinator/people/:studentId/advising" element={<RecordRedirect base="/coordinator/people" />} />
+      <Route
+        path="/coordinator/people/:studentId/advising"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
       <Route path="/advisor/students/:studentId/builder" element={<RecordRedirect base="/advisor/students" to="/schedule" />} />
       <Route path="/coordinator/people/:studentId/builder" element={<RecordRedirect base="/coordinator/people" to="/schedule" />} />
       <Route path="/admin/people/:studentId/advising" element={<RecordRedirect base="/admin/people" />} />
