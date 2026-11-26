@@ -25,6 +25,7 @@ import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
+import RemainingCoursesPage from './pages/history/RemainingCoursesPage.jsx';
 import ActivityHistoryPage from './pages/history/ActivityHistoryPage.jsx';
 import StudentScheduleHistoryPage from './pages/history/StudentScheduleHistoryPage.jsx';
 import { RecordRedirect } from './components/RecordTabs.jsx';
@@ -352,6 +353,14 @@ export default function App() {
           </RequireRole>
         }
       />
+      <Route
+        path="/advisor/students/:studentId/records/remaining"
+        element={
+          <RequireRole roles={['advisor']}>
+            <RemainingCoursesPage />
+          </RequireRole>
+        }
+      />
       <Route path="/advisor/students/:studentId/history" element={<RecordRedirect base="/advisor/students" to="/records" />} />
       <Route
         path="/advisor/students/:studentId/graduation"
@@ -368,6 +377,14 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/records/remaining"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RemainingCoursesPage />
           </RequireRole>
         }
       />

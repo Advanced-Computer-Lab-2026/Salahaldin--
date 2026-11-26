@@ -248,18 +248,33 @@ async function run() {
   );
 
   await one(
-    'P3 Records: GPA card with major and advisor, links to current courses (Schedule) and the transcript, remaining courses fold',
+    'P3 Records: GPA card with major and advisor, links to remaining courses (own page), current courses (Schedule) and the transcript',
     () => base(),
     '/advisor/students/st1/records',
     async (page) => {
-      const head = page.locator('.fhr', { hasText: 'Academic history' });
-      await head.getByRole('link', { name: 'View transcript →' }).waitFor();
-      await head.getByRole('link', { name: 'Current courses →' }).waitFor();
+      // the three links sit beside the card (a nav of tiles), each with a one-line hint
+      const tiles = page.getByRole('navigation', { name: 'More of the academic history' });
+      await tiles.getByRole('link', { name: /^View transcript →/ }).waitFor();
+      await tiles.getByRole('link', { name: /^Current courses →/ }).waitFor();
+      const remaining = tiles.getByRole('link', { name: /^Remaining courses →/ });
+      await remaining.waitFor();
+      expect((await remaining.getAttribute('href')) === '/advisor/students/st1/records/remaining', 'opens the remaining courses page');
       for (const key of ['GPA', 'Major', 'Advisor']) await page.locator('.rf-stats dt', { hasText: key }).waitFor();
-      await page.locator('.fhr h2', { hasText: 'Remaining courses' }).waitFor();
-      for (const name of ['Current courses', 'Completed courses']) {
+      for (const name of ['Current courses', 'Completed courses', 'Remaining courses']) {
         expect((await page.locator('.fhr h2', { hasText: name }).count()) === 0, `no ${name} fold`);
       }
+    }
+  );
+
+  await one(
+    'P3 Remaining courses page: only the title and the table of remaining courses, Back to Records',
+    () => base(),
+    '/advisor/students/st1/records/remaining',
+    async (page) => {
+      await page.locator('.ph h1', { hasText: 'Remaining courses' }).waitFor();
+      await page.getByRole('group', { name: /remaining courses/i }).or(page.locator('.rf-remaining')).first().waitFor();
+      expect((await page.locator('.fhr').count()) === 0, 'no folds');
+      expect((await page.getByRole('navigation', { name: 'This student' }).count()) === 0, 'no record tabs');
     }
   );
 
