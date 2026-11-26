@@ -189,3 +189,25 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Pending: plain section heads ("What … asked", "New group" with Refresh on the right). */
+.scq-shd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* The shared slip opens a quote but never closes it; close it on this page only. */
+.scq-win .slip .sb::after,
+.scq-pane .slip .sb::after {
+  content: '\201D';
+  font: 400 16px/1 var(--px);
+  margin-left: 4px;
+}
+
+.scq-win .slip.plain .sb::after,
+.scq-pane .slip.plain .sb::after {
+  content: none;
+}
