@@ -283,6 +283,9 @@ const ADVISORS = {
   // Real inbox (REAL_EMAILS). Not in the advising system yet: the Coordinator adds her with req 11, and
   // she receives the "added" / "removed" emails (req 13).
   A8: staff("Hadwa Hassan", "hadwa.hassan@guc.edu.eg", "Advisor", { inAdvisingSystem: false }),
+  // Sprint 2 evaluation: the advisor of the demo students S19-S26 (docs/EVALUATION_GUIDE.md). Kept apart from the
+  // other advisors so the Postman tests that count an advisor's requests are not affected.
+  A9: staff("Dina Samir", "dina.samir@guc.edu.eg", "Advisor", { inAdvisingSystem: true }),
 };
 
 // Advising Students — one per workflow status (req 6). fails: code -> outcome
@@ -332,6 +335,28 @@ const ADVISING = [
   // schedule was reviewed (marked Ready) and nothing waits, so it can be processed. Used only by req 81's tests
   // (Hassan Wael, also deferred, is left for req 102's).
   { key: "S18", studentId: "50-11818", fullName: "Mostafa Ragab", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A4", active: true, fails: { "PHYSP 301": "FA" }, status: "Deferred to Next Installment" },
+
+  // ---- Sprint 2 evaluation demo students (Dina Samir's). Each one is there for a live demo of one or two actions,
+  // so every action can be shown at least once without using up the cases the Postman tests rely on.
+  // See docs/EVALUATION_GUIDE.md for who demonstrates what.
+  //  - S19, S20, S21: a Pending slot-change request each, to APPROVE (S19), REJECT (S20) and WITHDRAW as the student
+  //    (S21) (req 41-48); S19 and S20 also have a Pending mandatory-course removal request, to APPROVE / REJECT (req 69).
+  { key: "S19", studentId: "52-11919", fullName: "Youssef Hamdy", major: "CS", sem: 7, gpa: 2.7, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A9", active: true, fails: { "CSEN 503": "FA" }, status: "Change Request Pending" },
+  { key: "S20", studentId: "51-12020", fullName: "Nourhan Adel", major: "DMET", sem: 7, gpa: 2.6, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A9", active: true, fails: { "DMET 501": "FA" }, status: "Change Request Pending" },
+  { key: "S21", studentId: "52-12121", fullName: "Hoda Mansour", major: "CS", sem: 7, gpa: 3.0, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A9", active: true, fails: { "CSEN 503": "FA" }, status: "Change Request Pending" },
+  //  - S22: approved extra hours awaiting her payment choice with an EMPTY wallet (insufficient: pay from the wallet is
+  //    refused, then she defers or pays by card) (req 90-92). Farah Hesham (S6) is the SUFFICIENT wallet case.
+  //  - S23: approved, chose Pay Now, and his card payment FAILED: he can retry (req 93).
+  { key: "S22", studentId: "51-12222", fullName: "Mariam Sobhi", major: "DMET", sem: 7, gpa: 2.5, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A9", active: true, fails: { "CHEMP 102": "FA" }, status: "Awaiting Payment Choice" },
+  { key: "S23", studentId: "51-12323", fullName: "Ahmed Fouad", major: "DMET", sem: 7, gpa: 2.4, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A9", active: true, fails: { "CHEMP 102": "FA" }, status: "Awaiting Payment Choice" },
+  //  - S24: an active INCOMPLETE draft: CSEN 301 (failed, mandatory) and one more course have no slots yet, for assigning
+  //    slots live (req 75-78): CSEN 301 tutorial 3 is FULL and tutorial 2 has its LAST seat (section 8).
+  { key: "S24", studentId: "54-12424", fullName: "Salma Hany", major: "CS", sem: 5, gpa: 2.9, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A9", active: true, fails: { "CSEN 301": "F>F" }, status: "Draft" },
+  //  - S25, S26: one remaining failed course each (CSEN 603) and a SUBMITTED graduation plan that passes today's rules
+  //    (built when seeding, see buildDemoPlans), to ACCEPT (S25) and REJECT (S26) (req 113). S25 also has a Pending
+  //    exit-exam request (approve or reject it, req 109); S26's was Rejected.
+  { key: "S25", studentId: "50-12525", fullName: "Omar Galal", major: "CS", sem: 9, gpa: 2.8, standing: "Good Academic Standing", reason: "Transfer", advisor: "A9", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
+  { key: "S26", studentId: "50-12626", fullName: "Rana Sami", major: "CS", sem: 9, gpa: 2.7, standing: "Good Academic Standing", reason: "Transfer", advisor: "A9", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
 ];
 
 const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
@@ -390,6 +415,10 @@ const NORMAL = [
   ["N16", "58-20116", "Omar Hatem", "CS", 1, null, true], // no schedule yet ("Schedule Not Assigned")
   ["N17", "57-20117", "Salma Fathy", "CS", 3, 2, false], // deactivated account (req 10)
   ["N18", "56-20118", "Ahmed Waleed", "CS", 5, 2, true, "ahmed.roushdy@student.guc.edu.eg"], // real inbox (REAL_EMAILS)
+  // Sprint 2 evaluation: two more Open swap requests in semester 1 (section 5), so completing one (req 37) and
+  // withdrawing the other (req 39) can both be shown. Seif Ahmed (N03, group 2) has their courses and can complete them.
+  ["N19", "58-20119", "Mohamed Saad", "CS", 1, 1, true],
+  ["N20", "58-20120", "Farida Nasser", "CS", 1, 1, true],
 ];
 
 const normal = {};
@@ -624,6 +653,14 @@ const swapRequests = [
   // Expired last term (shows in "my requests" history, req 38).
   { _id: oid(), requester: normal.N09._id, academicTerm: TERMS.S26._id, groupNumberAtSubmission: 3, courseCodeSet: t3, desiredGroupNumbers: [1], status: "Expired", createdAt: at("2026-02-20T08:00:00Z"), updatedAt: at("2026-03-04T00:00:00Z") },
 ];
+// Sprint 2 evaluation: two Open requests in CS semester 1 (group 1), for completing one and withdrawing the other.
+const t1 = courseCodeSet(templates["CS-1-1"]);
+swapRequests.push(
+  { _id: oid(), requester: normal.N19._id, academicTerm: TERMS.W26._id, groupNumberAtSubmission: 1, courseCodeSet: t1, desiredGroupNumbers: [2, 3], status: "Open", createdAt: at("2026-11-20T10:00:00Z") },
+  { _id: oid(), requester: normal.N20._id, academicTerm: TERMS.W26._id, groupNumberAtSubmission: 1, courseCodeSet: t1, desiredGroupNumbers: [2], status: "Open", createdAt: at("2026-11-21T09:30:00Z") }
+);
+nSched("N19").status = "Swap Request Open";
+nSched("N20").status = "Swap Request Open";
 nSched("N04").status = "Swap Request Open";
 nSched("N06").status = "Swap Completed";
 nSched("N08").status = "Swap Completed";
@@ -710,6 +747,17 @@ const ADVISING_SCHEDULES = {
   // the course was added and the schedule marked Ready again, so he has reviewed it; its workflow status still reads
   // "Deferred to Next Installment" (derived from the deferred request).
   S18: { status: "Ready for Student Review", readyForReviewAt: "2026-09-25T10:00:00Z", courses: [["PHYSP 301", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  // ---- Sprint 2 evaluation demo schedules (see the students above).
+  // S19, S21 like Ahmed Samir's (S3), S20 with her unattended DMET 501: reviewed, each with a Pending slot change.
+  S19: { status: "Change Request Pending", readyForReviewAt: "2026-11-18T10:00:00Z", courses: [["CSEN 503", true], ["CSEN 701", false], ["CSEN 703", false], ["CSEN 704", false], ["DMET 502", false]] },
+  S20: { status: "Change Request Pending", readyForReviewAt: "2026-11-18T11:00:00Z", courses: [["DMET 501", true], ["DMET 702", false], ["DMET 706", false], ["DMET 703", false], ["DMET 704", false]] },
+  S21: { status: "Change Request Pending", readyForReviewAt: "2026-11-19T09:00:00Z", courses: [["CSEN 503", true], ["CSEN 701", false], ["CSEN 703", false], ["CSEN 704", false], ["DMET 502", false]] },
+  // S22, S23 like Farah Hesham's (S6): reviewed, the extra-hours course (CHEMP 102) is added once paid or deferred.
+  S22: { status: "Awaiting Payment Choice", readyForReviewAt: "2026-11-15T10:00:00Z", courses: [["DMET 702", false], ["DMET 706", false], ["CSEN 701", false], ["DMET 703", false], ["DMET 704", false], ["DMET 901", false]] },
+  S23: { status: "Awaiting Payment Choice", readyForReviewAt: "2026-11-15T11:00:00Z", courses: [["DMET 702", false], ["DMET 706", false], ["CSEN 701", false], ["DMET 703", false], ["DMET 704", false], ["DMET 901", false]] },
+  // S24: incomplete — CSEN 301 and MATH 501 have no slots yet. Once both are assigned the draft is complete and valid,
+  // so it can also be marked Ready (req 80). With CSEN 301 lecture 1, MATH 501 tutorial 1 clashes with it.
+  S24: { status: "Draft", courses: [["CSEN 301", true, { noSlots: true }], ["MATH 501", false, { noSlots: true }]] },
 };
 
 const advisingSchedules = {};
@@ -914,6 +962,54 @@ const history = [
   { student: S.S9._id, action: "Processed", scheduleVersion: 0, performedBy: A.A5._id, date: at("2026-09-24T13:00:00Z") },
 ].map((h) => ({ _id: oid(), createdAt: h.date, updatedAt: h.date, ...h }));
 
+// --- Sprint 2 evaluation demo cases (docs/EVALUATION_GUIDE.md): enough Pending requests of each kind to show approval,
+// rejection and withdrawal live, the payment situations, and more history for searching, filtering and exporting.
+const row = (r) => ({ _id: oid(), updatedAt: r.respondedAt || r.createdAt, ...r });
+const tutorialOf = (key, code) => scheduleSlot(key, code, "Tutorial");
+// Slot changes (req 41-48): S19 to approve, S20 to reject, S21 for the student to withdraw.
+slotChangeRequests.push(
+  row({ student: S.S19._id, schedule: sched.S19._id, course: course("CSEN 701")._id, currentSlot: slotRef("CSEN 701", tutorialOf("S19", "CSEN 701")), preferenceNote: "My CSEN 701 tutorial clashes with my internship on that day. Any other tutorial group works for me.", status: "Pending", createdAt: at("2026-11-20T09:00:00Z") }),
+  row({ student: S.S20._id, schedule: sched.S20._id, course: course("DMET 702")._id, currentSlot: slotRef("DMET 702", tutorialOf("S20", "DMET 702")), preferenceNote: "Could I move to a morning tutorial?", status: "Pending", createdAt: at("2026-11-21T12:00:00Z") }),
+  row({ student: S.S21._id, schedule: sched.S21._id, course: course("CSEN 703")._id, currentSlot: slotRef("CSEN 703", tutorialOf("S21", "CSEN 703")), preferenceNote: "I'd prefer a later tutorial if one is free.", status: "Pending", createdAt: at("2026-11-22T15:00:00Z") })
+);
+// Mandatory-course removals (req 64-69): S19's to approve, S20's to reject.
+removalRequests.push(
+  row({ student: S.S19._id, course: course("CSEN 503")._id, requestedBy: A.A9._id, reason: "Incorrect mandatory designation: CSEN 503 was unattended because of a documented medical leave, so the first makeup applies.", status: "Pending", createdAt: at("2026-11-19T10:00:00Z") }),
+  row({ student: S.S20._id, course: course("DMET 501")._id, requestedBy: A.A9._id, reason: "Deferral: the student asks to take DMET 501 next term to keep this term's load manageable.", status: "Pending", createdAt: at("2026-11-21T10:00:00Z") })
+);
+// Extra hours awaiting payment (req 90-93). S22: Approved, no choice yet, wallet 0 (insufficient). S23: chose Pay Now
+// and his card payment failed, so he can retry.
+const demoItems = [["CHEMP 102", "Repeated"]];
+extra({ student: S.S22._id, requestedBy: A.A9._id, courses: asked(demoItems), eligibilityChecks: checks(28, 30, false), itemizedCost: itemize(demoItems), totalCost: total(demoItems), coordinatorDecision: "Approved", settlementStatus: "Awaiting Payment Choice", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-11-17T12:00:00Z"), createdAt: at("2026-11-14T10:00:00Z") });
+const s23 = extra({ student: S.S23._id, requestedBy: A.A9._id, courses: asked(demoItems), eligibilityChecks: checks(28, 30, false), itemizedCost: itemize(demoItems), totalCost: total(demoItems), coordinatorDecision: "Approved", settlementOption: "Pay Now", settlementStatus: "Failed", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-11-17T12:30:00Z"), createdAt: at("2026-11-14T11:00:00Z") });
+settle({ request: s23._id, student: S.S23._id, method: "Gateway", amount: total(demoItems), transactionReference: "TXN-2026-001388", status: "Failed", createdAt: at("2026-11-18T19:40:00Z") });
+// More financial records across terms, methods and statuses for searching and filtering (req 98-101, 127).
+const demoPaidItems = [["CSEN 911", "New"]];
+const s25Old = extra({ student: S.S25._id, requestedBy: A.A9._id, courses: asked(demoPaidItems), eligibilityChecks: checks(24, 28, true), itemizedCost: itemize(demoPaidItems), totalCost: total(demoPaidItems), coordinatorDecision: "Approved", settlementOption: "Pay Now", settlementStatus: "Paid", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-16T12:00:00Z"), createdAt: at("2026-02-13T10:00:00Z") });
+settle({ request: s25Old._id, student: S.S25._id, method: "Gateway", amount: total(demoPaidItems), transactionReference: "TXN-2026-000412", status: "Paid", createdAt: at("2026-02-17T10:00:00Z") });
+const s26Old = extra({ student: S.S26._id, requestedBy: A.A9._id, courses: asked(demoPaidItems), eligibilityChecks: checks(24, 28, true), itemizedCost: itemize(demoPaidItems), totalCost: total(demoPaidItems), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Deferred to Next Installment", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-16T13:00:00Z"), createdAt: at("2026-02-13T11:00:00Z") });
+settle({ request: s26Old._id, student: S.S26._id, method: "Deferred", amount: total(demoPaidItems), deferredChargeReference: "DEF-2026-0021", installmentLabel: "Summer 2026 installment", status: "Deferred", createdAt: at("2026-02-18T10:00:00Z") });
+// Exit exams (req 108-109, 115): S25 Pending, S26 Rejected.
+exitExams.push(
+  row({ student: S.S25._id, requestedBy: A.A9._id, course: course("CSEN 603")._id, justification: "CSEN 603 is the student's only remaining failed course and is offered in Spring only, the student's final term.", status: "Pending", createdAt: at("2026-11-22T10:00:00Z") }),
+  row({ student: S.S26._id, requestedBy: A.A9._id, course: course("CSEN 603")._id, justification: "The student asks to sit an exit exam for CSEN 603 instead of retaking it.", status: "Rejected", responseNote: "Rejected — CSEN 603 can still be retaken in Spring 2027 before graduation.", respondedBy: COORDINATOR._id, respondedAt: at("2026-11-12T10:00:00Z"), createdAt: at("2026-11-10T10:00:00Z") })
+);
+// Schedule activity history (req 123-126): more students, staff, dates and both actions.
+history.push(...[
+  { student: S.S2._id, action: "Processed", scheduleVersion: 0, performedBy: A.A1._id, date: at("2026-02-21T09:30:00Z") },
+  { student: S.S3._id, action: "Processed", scheduleVersion: 0, performedBy: A.A1._id, date: at("2026-02-22T11:00:00Z") },
+  { student: S.S5._id, action: "Processed", scheduleVersion: 0, performedBy: A.A3._id, date: at("2026-02-23T10:15:00Z") },
+  { student: S.S5._id, action: "Reopened", scheduleVersion: 1, performedBy: A.A3._id, reopeningReason: "EDPT 201 was failed in the makeup and must be added.", date: at("2026-03-01T12:00:00Z") },
+  { student: S.S5._id, action: "Processed", scheduleVersion: 1, performedBy: A.A3._id, date: at("2026-03-03T09:00:00Z") },
+  { student: S.S6._id, action: "Processed", scheduleVersion: 0, performedBy: A.A3._id, date: at("2026-02-24T14:00:00Z") },
+  { student: S.S7._id, action: "Processed", scheduleVersion: 0, performedBy: A.A4._id, date: at("2026-02-25T10:00:00Z") },
+  { student: S.S8._id, action: "Processed", scheduleVersion: 0, performedBy: A.A4._id, date: at("2026-07-10T10:00:00Z") },
+  { student: S.S8._id, action: "Reopened", scheduleVersion: 1, performedBy: COORDINATOR._id, reopeningReason: "Summer offering of CSEN 704 was cancelled; another course must replace it.", date: at("2026-07-12T13:00:00Z") },
+  { student: S.S8._id, action: "Processed", scheduleVersion: 1, performedBy: COORDINATOR._id, date: at("2026-07-13T09:00:00Z") },
+  { student: S.S25._id, action: "Processed", scheduleVersion: 0, performedBy: A.A9._id, date: at("2026-02-26T10:00:00Z") },
+  { student: S.S26._id, action: "Processed", scheduleVersion: 0, performedBy: A.A9._id, date: at("2026-02-26T11:30:00Z") },
+].map((h) => ({ _id: oid(), createdAt: h.date, updatedAt: h.date, ...h })));
+
 // --- In-app notifications (req 5, 117-121). `type` names are suggestions for NotificationService.
 const notify = (user, type, message, isRead, date) => ({ _id: oid(), recipient: user._id, type, message, isRead, createdAt: at(date), updatedAt: at(date) });
 const notifications = [
@@ -942,12 +1038,66 @@ const notifications = [
   notify(normal.N07, "SwapRequestAvailable", "A whole-schedule swap request matching your group is open.", false, "2026-09-25T10:00:00Z"),
   notify(normal.N06, "SwapCompleted", "Your swap is complete. You are now in group 2.", true, "2026-09-23T12:30:00Z"),
   notify(normal.N08, "SwapCompleted", "Your swap is complete. You are now in group 1.", true, "2026-09-23T12:30:00Z"),
+  // Sprint 2 evaluation demo cases.
+  notify(A.A9, "SlotChangeSubmitted", "Youssef Hamdy submitted a slot-change request for CSEN 701 (tutorial).", false, "2026-11-20T09:00:00Z"),
+  notify(A.A9, "SlotChangeSubmitted", "Nourhan Adel submitted a slot-change request for DMET 702 (tutorial).", false, "2026-11-21T12:00:00Z"),
+  notify(A.A9, "SlotChangeSubmitted", "Hoda Mansour submitted a slot-change request for CSEN 703 (tutorial).", false, "2026-11-22T15:00:00Z"),
+  notify(COORDINATOR, "MandatoryRemovalActionRequired", "A mandatory-course removal request for Youssef Hamdy (CSEN 503) needs your decision.", false, "2026-11-19T10:00:00Z"),
+  notify(COORDINATOR, "MandatoryRemovalActionRequired", "A mandatory-course removal request for Nourhan Adel (DMET 501) needs your decision.", false, "2026-11-21T10:00:00Z"),
+  notify(COORDINATOR, "ExitExamActionRequired", "An exit-exam request for Omar Galal (CSEN 603) needs your decision.", false, "2026-11-22T10:00:00Z"),
+  notify(COORDINATOR, "GraduationPlanSubmitted", "Dina Samir submitted a graduation plan for Omar Galal.", false, "2026-11-23T10:00:00Z"),
+  notify(COORDINATOR, "GraduationPlanSubmitted", "Dina Samir submitted a graduation plan for Rana Sami.", false, "2026-11-23T11:00:00Z"),
+  notify(S.S22, "ExtraHoursDecision", `Your extra-hours request was approved (EGP ${total(demoItems)}). Choose how to pay.`, false, "2026-11-17T12:00:00Z"),
+  notify(S.S23, "ExtraHoursDecision", `Your extra-hours request was approved (EGP ${total(demoItems)}). Choose how to pay.`, true, "2026-11-17T12:30:00Z"),
+  notify(S.S23, "PaymentFailed", "Your card payment did not go through. You can try again.", false, "2026-11-18T19:40:00Z"),
+  notify(S.S26, "ExitExamDecision", "Your exit-exam request for CSEN 603 was rejected.", false, "2026-11-12T10:00:00Z"),
+  notify(normal.N03, "SwapRequestAvailable", "A whole-schedule swap request matching your group is open.", false, "2026-11-20T10:00:00Z"),
 ];
 
 // =============================================================================
 // 10. Wipe and insert
 // =============================================================================
 const strip = ({ hours, group, code, ...rest }) => rest; // drop seed-only helper fields
+
+// Sprint 2 evaluation: a SUBMITTED graduation plan for S25 and S26 that passes today's rules (req 103-107), so the
+// Coordinator can accept one and reject the other live (req 113). The plan is built with the server's own rules
+// (GraduationPlanService: the remaining required courses, the next Winter/Spring/Summer terms, offering seasons,
+// prerequisite order, the credit-hour limit per term) and checked with checkPlan before it is saved, so it stays
+// valid whatever the catalogue holds. Runs after everything else is inserted.
+async function buildDemoPlans() {
+  const Plans = require("../services/GraduationPlanService");
+  for (const [key, minutes] of [["S25", 0], ["S26", 60]]) {
+    const student = await User.findById(advising[key]._id).lean();
+    const ctx = await Plans.loadContext(student);
+    const byId = new Map(ctx.required.map((c) => [String(c._id), c]));
+    const placedAt = new Map(); // course id -> term index
+    const load = ctx.terms.map(() => 0);
+    let progress = true;
+    while (placedAt.size < ctx.required.length && progress) {
+      progress = false;
+      for (const c of ctx.required) {
+        const id = String(c._id);
+        if (placedAt.has(id)) continue;
+        const prereqs = (c.prerequisites || []).map((p) => String(p._id ?? p)).filter((p) => ctx.unfinishedIds.has(p));
+        if (prereqs.some((p) => byId.has(p) && !placedAt.has(p))) continue; // its prerequisite is not placed yet
+        const after = Math.max(-1, ...prereqs.filter((p) => placedAt.has(p)).map((p) => placedAt.get(p)));
+        const index = ctx.terms.findIndex((t, i) => i > after && (c.offeringSeason || []).includes(t.season) && load[i] + c.creditHours <= ctx.limit);
+        if (index === -1) continue;
+        placedAt.set(id, index);
+        load[index] += c.creditHours;
+        progress = true;
+      }
+    }
+    const assignments = [...placedAt].map(([course, i]) => ({ course, academicTerm: String(ctx.terms[i]._id) }));
+    const problems = Plans.checkPlan(ctx, assignments, undefined);
+    if (problems.length) {
+      console.warn(`  (no demo graduation plan for ${student.fullName}: ${problems.map((p) => p.message || p).join("; ")})`);
+      continue;
+    }
+    const submittedAt = new Date(at("2026-11-23T10:00:00Z").getTime() + minutes * 60000);
+    await GraduationPlan.create({ student: student._id, createdBy: ADVISORS.A9._id, courseAssignments: assignments, status: "Submitted", submittedAt, createdAt: at("2026-11-20T10:00:00Z") });
+  }
+}
 
 async function seed() {
   await connectDB();
@@ -978,6 +1128,7 @@ async function seed() {
   await GraduationPlan.insertMany(graduationPlans);
   await ScheduleActivityHistory.insertMany(history);
   await Notification.insertMany(notifications);
+  await buildDemoPlans();
   // CalendarIntegration stays empty: it needs real Google OAuth tokens (req 116).
 
   console.log("\nInserted:");
