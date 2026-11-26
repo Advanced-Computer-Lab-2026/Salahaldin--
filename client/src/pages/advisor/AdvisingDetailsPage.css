@@ -4,10 +4,6 @@
   align-items: center;
 }
 
-.details-mandatory {
-  gap: 18px;
-}
-
 .details-folds {
   gap: 18px;
 }
@@ -31,38 +27,9 @@
   margin-left: 8px;
 }
 
-.details-no {
-  color: var(--tomato);
-}
-
-.details-acts {
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-
-.details-table .tr {
-  align-items: center;
-}
-
-.details-table .th > :nth-child(2),
-.details-table .tr > :nth-child(2) {
-  text-align: center;
-}
-
-.tbl.details-table .tr .chip {
-  white-space: nowrap;
-}
-
 .details-reasons {
   gap: 6px;
   flex-wrap: wrap;
-}
-
-.details-why {
-  gap: 6px;
-  align-items: flex-start;
 }
 
 .modal.details-removal {
@@ -157,4 +124,53 @@
 
 .details-g12 {
   gap: 12px;
+}
+
+/* overview: ID card next to this term's advising card, stacked when narrow */
+/* two equal columns, both cards stretched to the same height */
+.details-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+  max-width: 1320px;
+}
+
+.details-pair .details-who {
+  max-width: none;
+  align-items: stretch;
+}
+
+.details-pair .idc {
+  flex: 1;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.details-pair .idc-b {
+  flex: 1;
+  align-items: center;
+}
+
+.details-pair .asum-bare,
+.details-pair .asum-body {
+  height: 100%;
+}
+
+.details-pair .icard {
+  max-width: none;
+  height: 100%;
+}
+
+/* half the width: one label/value pair per line instead of two */
+.details-pair .ic-row,
+.details-pair .ic-row.ic-see {
+  grid-template-columns: 160px minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .details-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

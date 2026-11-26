@@ -236,13 +236,13 @@ async function run() {
   }
 
   await one(
-    'P3 Overview: ID card, advising card with the Eligible stamp, candidates fold',
+    'P3 Overview: ID card next to the advising card (bachelor project Eligible), no candidates fold (on the Schedule tab)',
     () => base(),
     '/advisor/students/st1',
     async (page) => {
-      await page.locator('.idc', { hasText: '51-10601' }).waitFor();
-      await page.locator('.icard .stmp', { hasText: 'Eligible' }).waitFor();
-      await seen(page, 'Mandatory-course candidates');
+      await page.locator('.details-pair .idc', { hasText: '51-10601' }).waitFor();
+      await page.locator('.details-pair .icard .ic-row', { hasText: 'Eligible' }).first().waitFor();
+      expect((await page.getByText('Mandatory-course candidates').count()) === 0, 'no mandatory candidates on the overview');
       expect((await page.locator('.facts').count()) === 0, 'no KPI row');
     }
   );
