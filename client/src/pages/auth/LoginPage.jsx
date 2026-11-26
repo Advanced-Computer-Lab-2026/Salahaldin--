@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { api, ApiError } from '../../services/api.js';
 import { getHomePath, getRoleKey } from '../../config/navigation.js';
-import Floppy from '../../components/ui/Floppy.jsx';
+import AuthFrame from '../../components/s3/AuthFrame.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
-import './LoginPage.css';
 
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
 
@@ -15,6 +14,21 @@ const BOOT_LINES = [
   '> Loading term WINTER 2026 ... OK',
   '> Connecting to schedule server ... OK',
   '> Ready. Please sign in.'
+];
+
+const PHRASES = [
+  "Hi, I'm Floppy! Sign in with your GUC email to see your schedule.",
+  'Your lectures, tutorials and labs all sit in one weekly schedule.',
+  'Want a different slot? You can ask for a slot change after you sign in.',
+  'Stuck in the wrong tutorial group? Ask for a group swap.',
+  'The bell at the top shows your alerts, like replies to your requests.',
+  'Your transcript and academic history are waiting inside.',
+  'Need extra credit hours? Ask for them from Wallet & extra hours.',
+  'Forgot your password? I can send a 6-digit code to your GUC email.',
+  'Deadlines sneak up. Check yours early!',
+  "I'm a floppy disk, but I hold more than 1.44 MB of plans.",
+  'Click me again, I have more to say!',
+  'Good luck this term!'
 ];
 
 function validate({ email, password }) {
@@ -65,13 +79,19 @@ export default function LoginPage() {
 
   const showSummary = () => requestAnimationFrame(() => summaryRef.current?.focus());
 
+  const focusField = (found) => {
+    const first = ['email', 'password'].find((k) => found[k]);
+    if (first) setTimeout(() => document.getElementById(first)?.focus(), 0);
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
     const found = validate(form);
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length > 0) {
-      showSummary();
+      focusField(found);
       return;
     }
 
@@ -93,127 +113,59 @@ export default function LoginPage() {
     }
   };
 
-  const summaryItems = [
-    errors.email && { id: 'email', text: errors.email },
-    errors.password && { id: 'password', text: errors.password }
-  ].filter(Boolean);
-
   return (
-    <div className="app solo">
-      <header className="menubar">
-        <div className="logo">
-          <span className="lg" />
-          CAMPUS/OS
+    <AuthFrame phrases={PHRASES} log={BOOT_LINES} mood={formError ? 'worried' : 'happy'}>
+      <form className="auth-form" onSubmit={handleSubmit} noValidate aria-labelledby="login-title">
+        <h2 className="h1" id="login-title">
+          Sign in
+        </h2>
+        <p className="lead">Use the GUC email and password the university gave you.</p>
+
+        <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[formError]} />
+
+        <Field
+          id="email"
+          label="GUC email"
+          type="email"
+          autoComplete="username"
+          value={form.email}
+          onChange={update('email')}
+          help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
+          error={errors.email}
+        />
+
+        <Field
+          id="password"
+          label="Password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          value={form.password}
+          onChange={update('password')}
+          error={errors.password}
+          addon={
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-controls="password"
+              aria-pressed={showPassword}
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          }
+        />
+
+        <div className="auth-actions">
+          <button type="button" className="btn" onClick={() => navigate('/reset-password')}>
+            Forgot password?
+          </button>
+          <span className="sp" />
+          <button type="submit" className="btn pri">
+            {submitting ? 'Signing in' : 'Sign in'}
+          </button>
         </div>
-        <div className="term">GUC · WINTER 2026</div>
-        <div className="ticker" aria-hidden="true">
-          <span>» WELCOME TO CAMPUS/OS » SIGN IN WITH YOUR GUC EMAIL «</span>
-        </div>
-      </header>
-
-      <main className="main login-main">
-        <div className="col login-intro">
-          <div className="row u-gap-20 u-ai-flex-end">
-            <Floppy size={96} />
-            <div className="bubble">Hi, I&apos;m Floppy! Sign in with your GUC email to see your schedule.</div>
-          </div>
-          <div className="pagehead">
-            <h1 className="h1">Plan your term. Swap smart. Graduate on time.</h1>
-          </div>
-          <section className="win" aria-labelledby="boot-title">
-            <div className="win-t">
-              <span className="t" id="boot-title">
-                <i className="ic ic-disk" aria-hidden="true" />
-                Boot.log
-              </span>
-            </div>
-            <div className="bootlog" aria-hidden="true">
-              {BOOT_LINES.map((line, i) => (
-                <p key={line} style={{ animationDelay: `${i * 0.7}s` }}>
-                  {line}
-                </p>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <section className="win login-win" aria-labelledby="login-title">
-          <div className="win-t">
-            <span className="t">
-              <i className="ic ic-lock" aria-hidden="true" />
-              Login.exe
-            </span>
-            <span className="ctl" aria-hidden="true">
-              <i />
-              <i />
-            </span>
-          </div>
-          <form className="win-b col login-form" onSubmit={handleSubmit} noValidate>
-            <h2 className="h2" id="login-title">Sign in</h2>
-            <p className="mut u-m-0">
-              Use the GUC email and password the university gave you.
-            </p>
-
-            <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[formError]} />
-
-            <Field
-              id="email"
-              label="GUC email"
-              type="email"
-              autoComplete="username"
-              value={form.email}
-              onChange={update('email')}
-              help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
-              error={errors.email}
-            />
-
-            <Field
-              id="password"
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              value={form.password}
-              onChange={update('password')}
-              error={errors.password}
-              addon={
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-controls="password"
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              }
-            />
-
-            <div className="row u-mt-4">
-              <Link to="/reset-password">Forgot password?</Link>
-              <span className="sp" />
-              <button type="submit" className="btn pri" disabled={submitting}>
-                {submitting ? 'Signing in' : 'Sign in'}
-                <i className="ic ic-left login-next" aria-hidden="true" />
-              </button>
-            </div>
-            <p className="help u-m-0">
-              Only active accounts can sign in.
-            </p>
-          </form>
-        </section>
-      </main>
-
-      <footer className="keybar">
-        <span>
-          <b>STATUS</b>System online
-        </span>
-        <span>
-          <b>TERM</b>Winter 2026
-        </span>
-        <span>
-          <b>HELP</b>Locked out? Ask the university administrator.
-        </span>
-      </footer>
-    </div>
+        <p className="auth-foot">Only active accounts can sign in.</p>
+      </form>
+    </AuthFrame>
   );
 }
