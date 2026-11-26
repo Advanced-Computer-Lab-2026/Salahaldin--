@@ -2,74 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import ListToolbar, { SubjectButtons } from '../../components/s3/ListToolbar.jsx';
+import Pager from '../../components/s3/Pager.jsx';
+import { S3State } from '../../components/s3/FloppyFace.jsx';
+import '../../components/s3/s3.css';
 import { coursesApi } from '../../services/coursesApi.js';
 import { COURSE_TYPES, MAJORS, SEASONS, SEMESTERS, TYPE_STYLE, readCatalogueView, saveCatalogueView } from '../../utils/courses.js';
-import './CoursesPage.css';
+import { SUBJECTS, fuzzyMatch, subjectName, subjectOf } from '../../utils/s3search.js';
 
-const FILTER_KEYS = ['search', 'type', 'major', 'semester', 'season'];
-const DEFAULT_SORT = 'recommendedSemester';
-
-const SORTERS = {
-  courseCode: (c) => c.courseCode || '',
-  creditHours: (c) => c.creditHours ?? 0,
-  recommendedSemester: (c) => c.recommendedSemester ?? 0
-};
+const FILTER_KEYS = ['search', 'type', 'major', 'semester', 'season', 'subj'];
+const SORTS = ['code', 'hours', 'sem'];
 
 const codeList = (courses = []) => courses.map((c) => c.courseCode).join(', ');
-
-function TypeChip({ type }) {
-  return <span className={`chip plain ${TYPE_STYLE[type]?.chip || ''}`.trim()}>{type || 'No type'}</span>;
-}
-
-const COLUMNS = [
-  {
-    key: 'course',
-    header: 'Course',
-    width: 'minmax(0,1.6fr)',
-    sortKey: 'courseCode',
-    render: (c) => (
-      <>
-        {c.courseCode}
-        <span className="sub">{c.courseName}</span>
-      </>
-    )
-  },
-  { key: 'hours', header: 'Hrs', width: '88px', sortKey: 'creditHours', render: (c) => c.creditHours ?? '—' },
-  { key: 'type', header: 'Type', width: '136px', render: (c) => <TypeChip type={c.courseType} /> },
-  { key: 'majors', header: 'Majors', width: '120px', render: (c) => (c.facultyMajor?.length ? c.facultyMajor.join(' · ') : '—') },
-  { key: 'semester', header: 'Semester', width: '136px', sortKey: 'recommendedSemester', render: (c) => c.recommendedSemester ?? '—' },
-  { key: 'seasons', header: 'Offered in', width: 'minmax(0,1fr)', render: (c) => (c.offeringSeason?.length ? c.offeringSeason.join(' · ') : '—') },
-  {
-    key: 'prerequisites',
-    header: 'Prerequisites',
-    width: 'minmax(0,1.1fr)',
-    render: (c) => (c.prerequisites?.length ? codeList(c.prerequisites) : <span className="mut">None</span>)
-  }
-];
-
-function ErrorAlert({ title, message, onRetry }) {
-  return (
-    <div className="alert" role="alert">
-      <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
-        <b className="px">{title}</b>
-        <span>{message}</span>
-        {onRetry && (
-          <div>
-            <button type="button" className="btn sm" onClick={onRetry}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              Try again
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+const byCode = (a, b) => String(a.courseCode).localeCompare(String(b.courseCode), 'en', { numeric: true });
 
 export default function CoursesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -80,9 +26,12 @@ export default function CoursesPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState('');
 
-  const filters = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || '']));
-  const sortBy = SORTERS[searchParams.get('sort')] ? searchParams.get('sort') : DEFAULT_SORT;
-  const sort = { sortBy, sortDir: searchParams.get('dir') === 'desc' ? 'desc' : 'asc' };
+  const f = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || '']));
+  const subjects = f.subj ? f.subj.split(',') : [];
+  const sortBy = SORTS.includes(searchParams.get('sort')) ? searchParams.get('sort') : 'sem';
+  const asc = searchParams.get('dir') !== 'desc';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const per = [10, 25, 50].includes(Number(searchParams.get('per'))) ? Number(searchParams.get('per')) : 10;
 
   useEffect(() => {
     if (!location.state?.toast) return;
@@ -109,125 +58,265 @@ export default function CoursesPage() {
     if (!lastOpened) return;
     saveCatalogueView({ search: location.search });
     const course = list.data.find((c) => c._id === lastOpened);
-    if (course) document.querySelector(`[aria-label="Open ${course.courseCode} details"]`)?.focus();
+    if (course) document.querySelector(`[aria-label^="Open ${course.courseCode} "]`)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.status]);
 
-  const updateParams = (changes) => {
+  const updateParams = (changes, keepPage = false) => {
     const next = new URLSearchParams(searchParams);
     Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+    if (!keepPage) next.delete('page');
     setSearchParams(next, { replace: true });
   };
   const setFilter = (name, value) => updateParams({ [name]: value });
-  const clearFilters = () => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])));
+  const toggleSubject = (key) => setFilter('subj', (subjects.includes(key) ? subjects.filter((s) => s !== key) : [...subjects, key]).join(','));
+  const clearAll = () => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])));
+  const clearChip = (key) => {
+    if (key.startsWith('subj:')) setFilter('subj', subjects.filter((s) => s !== key.slice(5)).join(','));
+    else setFilter(key, '');
+  };
   const changeSort = (key) => {
-    const dir = sort.sortBy === key && sort.sortDir === 'asc' ? 'desc' : 'asc';
-    updateParams({ sort: key === DEFAULT_SORT ? '' : key, dir: dir === 'asc' ? '' : dir });
+    const dir = sortBy === key && asc ? 'desc' : '';
+    updateParams({ sort: key === 'sem' ? '' : key, dir });
   };
 
-  const openCourse = (course) => {
-    saveCatalogueView({ search: location.search, lastOpened: course._id });
-    navigate(`/admin/courses/${course._id}`);
-  };
+  const openCourse = (course) => saveCatalogueView({ search: location.search, lastOpened: course._id });
 
   const courses = list.data;
+  const passes = useCallback(
+    (c, skipType, skipSubj) =>
+      (!f.search.trim() || fuzzyMatch(f.search, `${c.courseCode} ${c.courseName}`)) &&
+      (!f.major || (c.facultyMajor || []).includes(f.major)) &&
+      (!f.semester || String(c.recommendedSemester) === f.semester) &&
+      (!f.season || (c.offeringSeason || []).includes(f.season)) &&
+      (skipType || !f.type || c.courseType === f.type) &&
+      (skipSubj || !subjects.length || subjects.includes(subjectOf(c.courseCode))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searchParams]
+  );
 
-  const shown = useMemo(() => {
-    const query = filters.search.trim().toLowerCase().replace(/\s+/g, '');
-    const pick = SORTERS[sort.sortBy];
-    const factor = sort.sortDir === 'asc' ? 1 : -1;
-    return courses
-      .filter((c) => !filters.type || c.courseType === filters.type)
-      .filter((c) => !filters.major || (c.facultyMajor || []).includes(filters.major))
-      .filter((c) => !filters.semester || String(c.recommendedSemester) === filters.semester)
-      .filter((c) => !filters.season || (c.offeringSeason || []).includes(filters.season))
-      .filter((c) => !query || `${c.courseCode}${c.courseName}`.toLowerCase().replace(/\s+/g, '').includes(query))
-      .sort((a, b) => {
-        const first = pick(a);
-        const second = pick(b);
-        if (first > second) return factor;
-        if (first < second) return -factor;
-        return String(a.courseCode).localeCompare(String(b.courseCode));
-      });
-  }, [courses, searchParams]);
+  const rows = useMemo(() => {
+    const out = courses.filter((c) => passes(c));
+    out.sort((a, b) => {
+      let v;
+      if (sortBy === 'code') v = byCode(a, b);
+      else if (sortBy === 'hours') v = (a.creditHours ?? 0) - (b.creditHours ?? 0);
+      else v = (a.recommendedSemester ?? 0) - (b.recommendedSemester ?? 0) || byCode(a, b);
+      return asc ? v : -v;
+    });
+    return out;
+  }, [courses, passes, sortBy, asc]);
 
-  const hasFilters = FILTER_KEYS.some((key) => String(filters[key] || '').trim() !== '');
-  const isLoading = list.status === 'loading';
-  const loadFailed = list.status === 'error';
-  const typeCounts = COURSE_TYPES.map((type) => [courses.filter((c) => c.courseType === type).length, type.toLowerCase()])
-    .filter(([n]) => n > 0)
-    .map(([n, type]) => `${n} ${type}`)
-    .join(' · ');
+  const pages = Math.max(1, Math.ceil(rows.length / per));
+  const cur = Math.min(page, pages);
+  const shown = rows.slice((cur - 1) * per, cur * per);
+
+  const typeBase = courses.filter((c) => passes(c, true));
+  const views = [{ value: '', label: 'All', count: typeBase.length }].concat(
+    COURSE_TYPES.map((t) => ({ value: t, label: t, count: typeBase.filter((c) => c.courseType === t).length }))
+  );
+  const subjBase = courses.filter((c) => passes(c, false, true));
+  const subjCounts = {};
+  subjBase.forEach((c) => {
+    const k = subjectOf(c.courseCode);
+    subjCounts[k] = (subjCounts[k] || 0) + 1;
+  });
+
+  const chips = [];
+  if (f.search.trim()) chips.push({ key: 'search', label: `Search: ${f.search.trim()}` });
+  subjects.forEach((k) => chips.push({ key: `subj:${k}`, label: `Subject: ${subjectName(k)}` }));
+  if (f.major) chips.push({ key: 'major', label: `Major: ${f.major}` });
+  if (f.semester) chips.push({ key: 'semester', label: `Semester: ${f.semester}` });
+  if (f.season) chips.push({ key: 'season', label: `Offered in: ${f.season}` });
+
+  const filterCount = subjects.length + (f.major ? 1 : 0) + (f.semester ? 1 : 0) + (f.season ? 1 : 0);
+
+  const sortBtn = (key, label) => {
+    const on = sortBy === key;
+    return (
+      <button type="button" aria-label={`Sort by ${label.toLowerCase()}${on ? (asc ? ', ascending' : ', descending') : ''}`} onClick={() => changeSort(key)}>
+        {label}
+        {on && (
+          <>
+            {' '}
+            <i className={`ic ic-${asc ? 'up' : 'dn'}`} aria-hidden="true" />
+          </>
+        )}
+      </button>
+    );
+  };
 
   const closeToast = useCallback(() => setToast(''), []);
+  const loading = list.status === 'loading';
 
   return (
-    <Shell
-      path={['ADMINISTRATOR', 'COURSE_CATALOGUE']}
-      help="Search or filter the catalogue, then open a course to see, edit or delete it."
-    >
-      <PageHead
-        title="Course catalogue"
-        subtitle="Every course in the curriculum, with its credit hours, majors, seasons and prerequisites."
-        actions={
-          <>
-            <Link className="btn" to="/admin/courses/import">
-              <i className="ic ic-file" aria-hidden="true" />
-              Import CSV
-            </Link>
-            <Link className="btn pri" to="/admin/courses/new">
-              <i className="ic ic-plus" aria-hidden="true" />
-              New course
-            </Link>
-          </>
-        }
-      />
-
-      {loadFailed && <ErrorAlert title="Could not load the catalogue" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
-
-      <Window label="Course catalogue" bodyClassName={null}>
-        <FilterBar
-          id="courses"
-          search={{ label: 'Search by course code or name', placeholder: 'Search by course code (CSEN 501) or name', value: filters.search, onChange: (value) => setFilter('search', value) }}
-          filters={[
-            { key: 'type', label: 'Type', inline: true, value: filters.type, options: COURSE_TYPES.map((t) => ({ value: t, label: TYPE_STYLE[t].label })), onChange: (value) => setFilter('type', value) },
-            { key: 'major', label: 'Major', inline: true, value: filters.major, options: MAJORS.map((m) => ({ value: m, label: m })), onChange: (value) => setFilter('major', value) },
-            {
-              key: 'semester',
-              label: 'Semester',
-              value: filters.semester,
-              options: SEMESTERS.map((n) => ({ value: String(n), label: `Semester ${n}` })),
-              onChange: (value) => setFilter('semester', value)
-            },
-            { key: 'season', label: 'Offered in', value: filters.season, options: SEASONS.map((x) => ({ value: x, label: x })), onChange: (value) => setFilter('season', value) }
-          ]}
-          onClearAll={clearFilters}
+    <Shell path={['ADMINISTRATOR', 'COURSE_CATALOGUE']} help="Search or filter the catalogue, then open a course to see, edit or delete it.">
+      <div className="s3">
+        <PageHead
+          title="Course catalogue"
+          subtitle="Every course in the curriculum, with its credit hours, majors, seasons and prerequisites."
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => navigate('/admin/courses/import')}>
+                <i className="ic ic-file" aria-hidden="true" />
+                Import CSV
+              </button>
+              <button type="button" className="btn pri" onClick={() => navigate('/admin/courses/new')}>
+                <i className="ic ic-plus" aria-hidden="true" />
+                New course
+              </button>
+            </>
+          }
         />
-        {!loadFailed && <ResultCaption loading={isLoading} shown={shown.length} total={courses.length} noun={courses.length === 1 ? 'course' : 'courses'} extra={courses.length ? typeCounts : null} />}
-        {loadFailed ? (
-          <p className="mut win-b" role="status">
-            The course catalogue is not available right now.
-          </p>
-        ) : (
-          <DataTable
-            label="Course catalogue"
-            className="courses-table"
-            columns={COLUMNS}
-            rows={shown}
-            getRowKey={(c) => c._id}
-            onRowClick={openCourse}
-            getRowLabel={(c) => `Open ${c.courseCode} details`}
-            sort={sort}
-            onSort={changeSort}
-            loading={isLoading}
-            emptyTitle={hasFilters ? 'No matches' : 'No courses'}
-            emptyMessage={
-              hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'The catalogue is empty. Add the first course with New course.'
-            }
-          />
-        )}
-      </Window>
 
-      <Toast message={toast} onClose={closeToast} />
+        <section className="win" aria-labelledby="cc-title">
+          <div className="win-t wt">
+            <span className="t" id="cc-title">
+              Courses
+            </span>
+          </div>
+
+          {list.status === 'error' ? (
+            <S3State
+              mood="worried"
+              action={
+                <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+                  Try again
+                </button>
+              }
+            >
+              The courses could not load. {list.error}
+            </S3State>
+          ) : (
+            <>
+              <ListToolbar
+                searchLabel="Search courses by code or name"
+                placeholder="Code or name, e.g. CSEN 501 or databases"
+                query={f.search}
+                onQuery={(v) => setFilter('search', v)}
+                filterCount={filterCount}
+                panel={
+                  <>
+                    <SubjectButtons subjects={SUBJECTS} selected={subjects} counts={subjCounts} onToggle={toggleSubject} />
+                    <div className="field">
+                      <label htmlFor="cmaj">Major</label>
+                      <select id="cmaj" value={f.major} onChange={(e) => setFilter('major', e.target.value)}>
+                        <option value="">Any major</option>
+                        {MAJORS.map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="csem">Semester</label>
+                      <select id="csem" value={f.semester} onChange={(e) => setFilter('semester', e.target.value)}>
+                        <option value="">Any semester</option>
+                        {SEMESTERS.map((n) => (
+                          <option key={n} value={String(n)}>
+                            Semester {n}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="csea">Offered in</label>
+                      <select id="csea" value={f.season} onChange={(e) => setFilter('season', e.target.value)}>
+                        <option value="">Any season</option>
+                        {SEASONS.map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                }
+                views={views}
+                view={f.type}
+                onView={(v) => setFilter('type', v)}
+                viewsLabel="Show courses"
+                chips={chips}
+                onClearChip={clearChip}
+                onClearAll={clearAll}
+              />
+
+              {loading ? (
+                <p className="cap" role="status">
+                  <span>Loading courses…</span>
+                </p>
+              ) : rows.length === 0 ? (
+                courses.length === 0 ? (
+                  <S3State mood="asleep">The catalogue is empty. Add the first course with New course.</S3State>
+                ) : (
+                  <S3State
+                    mood="asleep"
+                    action={
+                      <button type="button" className="btn" onClick={clearAll}>
+                        Clear all
+                      </button>
+                    }
+                  >
+                    No course matches these filters.
+                  </S3State>
+                )
+              ) : (
+                <div className="tbl tt cc">
+                  <div className="th" role="row">
+                    <span>{sortBtn('code', 'Course')}</span>
+                    <span>{sortBtn('hours', 'Hours')}</span>
+                    <span>Type</span>
+                    <span>Majors</span>
+                    <span>{sortBtn('sem', 'Semester')}</span>
+                    <span>Offered in</span>
+                    <span>Prerequisites</span>
+                    <span />
+                  </div>
+                  <div className="tt-body">
+                    {shown.map((c) => (
+                      <Link key={c._id} className="tr" to={`/admin/courses/${c._id}`} aria-label={`Open ${c.courseCode} ${c.courseName}`} onClick={() => openCourse(c)}>
+                        <div className="tt-nm">
+                          <b>{c.courseCode}</b>
+                          <span>{c.courseName}</span>
+                        </div>
+                        <div className="tt-dl c-hr">
+                          <span className="tt-k">Hours</span>
+                          {c.creditHours ?? '—'}
+                        </div>
+                        <div className="c-ty">
+                          <span className={`chip ${TYPE_STYLE[c.courseType]?.chip || ''}`.trim()}>{c.courseType || 'No type'}</span>
+                        </div>
+                        <div className="tt-dl c-mj">
+                          <span className="tt-k">Majors</span>
+                          {c.facultyMajor?.length ? c.facultyMajor.join(' · ') : '—'}
+                        </div>
+                        <div className="tt-dl c-sm">
+                          <span className="tt-k">Semester</span>
+                          {c.recommendedSemester ?? '—'}
+                        </div>
+                        <div className="tt-dl c-of">
+                          <span className="tt-k">Offered in</span>
+                          {c.offeringSeason?.length ? c.offeringSeason.join(' · ') : '—'}
+                        </div>
+                        <div className="tt-dl c-pr">
+                          <span className="tt-k">Prerequisites</span>
+                          {c.prerequisites?.length ? codeList(c.prerequisites) : <span>None</span>}
+                        </div>
+                        <span className="gobox" aria-hidden="true">
+                          ›
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!loading && rows.length > 0 && (
+                <Pager total={rows.length} page={cur} per={per} onPage={(n) => updateParams({ page: n > 1 ? String(n) : '' }, true)} onPer={(n) => updateParams({ per: n === 10 ? '' : String(n) })} />
+              )}
+            </>
+          )}
+        </section>
+
+        <Toast message={toast} onClose={closeToast} />
+      </div>
     </Shell>
   );
 }

@@ -121,7 +121,8 @@
   background-position:right 12px center,right 0 top 0,right 38px top 0}
 .s3 select:hover{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' shape-rendering='crispEdges'%3E%3Cpath fill='%231B1A2E' d='M0 0h10v2H8v2H6v2H4V4H2V2H0z'/%3E%3C/svg%3E"),linear-gradient(var(--amber),var(--amber)),linear-gradient(var(--ink),var(--ink))}
 .s3 .field.err select{background-color:#FFF1EC;border-color:var(--tomato)}
-.s3 .tt.cc{--cols:minmax(0,1.5fr) 56px 96px minmax(0,.8fr) 92px minmax(0,1fr) minmax(0,1fr) 36px}
+.s3 .tt.cc{--cols:minmax(0,1.5fr) 64px 96px minmax(0,.8fr) 112px minmax(0,1fr) minmax(0,1fr) 36px}
+.s3 .tt .th button{white-space:nowrap}
 .s3 .tt .th button[data-sort]{white-space:nowrap}
 .s3 .tt .th button[data-sort]{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
 .s3 .tt .th button[data-sort]:focus-visible{outline:3px dashed var(--amber);outline-offset:2px}
