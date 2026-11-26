@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import Dropdown from '../../components/ui/Dropdown.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import Floppy from '../../components/ui/Floppy.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { transcriptApi } from '../../services/transcriptApi.js';
@@ -42,7 +42,7 @@ const COLUMNS = [
   },
   { key: 'hours', header: 'Hours', width: '100px', render: (row) => row.hours ?? '—' },
   { key: 'grade', header: 'Grade', width: '120px', render: (row) => <span className="transcript-grade">{row.grade}</span> },
-  { key: 'result', header: 'Result', width: '220px', render: (row) => <span className={`chip ${row.tone}`}>{row.resultText}</span> }
+  { key: 'result', header: 'Result', width: '220px', render: (row) => <span className={row.result === 'passed' ? undefined : 'bad'}>{row.resultText}</span> }
 ];
 
 const fileYear = (year) => yearLabel(year).replace('/', '-');
@@ -56,7 +56,7 @@ export default function TranscriptPage() {
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisingStudent;
   const isStudent = roleKey === 'advisingStudent';
-  const studentId = isStudent ? user?.id ?? user?._id : params.studentId;
+  const studentId = isStudent ? (user?.id ?? user?._id) : params.studentId;
   const year = readYearParam(searchParams.get('year'));
 
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
@@ -112,7 +112,6 @@ export default function TranscriptPage() {
   const student = data?.student;
   const totals = data?.totals;
   const label = isReady ? yearLabel(data.year) : year !== null ? yearLabel(year) : '';
-  const show = (value) => (isReady ? value : '–');
 
   const selectYear = (next) => {
     if (next !== year) setSearchParams({ year: String(next) }, { replace: true });
@@ -126,16 +125,33 @@ export default function TranscriptPage() {
       setDownload({ busy: false, error: '' });
       setToast(`Transcript ${yearLabel(data.year)} downloaded as a PDF.`);
     } catch (err) {
-      setDownload({ busy: false, error: err.message });
+      setDownload({ busy: false, error: cleanMessage(err.message) });
     }
   };
 
   const title = !isStudent && student?.fullName ? `Transcript · ${student.fullName}` : 'Transcript';
-  const subtitle = isStudent
-    ? 'Your results for one academic year, makeups included.'
-    : student
-      ? [student.studentId, student.major, 'results of one academic year'].filter(Boolean).join(' · ')
-      : 'Results of one academic year for an advising student.';
+  const subtitle = [student?.fullName, student?.studentId, student?.major, 'the PDF is always the year on screen'].filter(Boolean).join(' · ');
+
+  const printPdf = async () => {
+    const tab = window.open('', '_blank');
+    setDownload({ busy: true, error: '' });
+    try {
+      const blob = await transcriptApi.download(studentId, data.year);
+      if (tab) {
+        const url = URL.createObjectURL(blob);
+        tab.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        setToast('The transcript opened in a new tab. Use its Print button.');
+      } else {
+        saveFile(blob, `transcript-${student.studentId || 'student'}-${fileYear(data.year)}.pdf`);
+        setToast('The new tab was blocked, so the PDF was downloaded instead. Open it to print.');
+      }
+      setDownload({ busy: false, error: '' });
+    } catch (err) {
+      tab?.close();
+      setDownload({ busy: false, error: cleanMessage(err.message) });
+    }
+  };
 
   return (
     <Shell
@@ -148,10 +164,14 @@ export default function TranscriptPage() {
         subtitle={subtitle}
         actions={
           isReady && (
-            <button type="button" className="btn pri" onClick={downloadPdf} disabled={download.busy}>
-              <i className="ic ic-disk" aria-hidden="true" />
-              {download.busy ? 'Preparing PDF…' : `Download ${label} PDF`}
-            </button>
+            <>
+              <button type="button" className="btn" onClick={printPdf} disabled={download.busy}>
+                Print
+              </button>
+              <button type="button" className="btn pri" onClick={downloadPdf} disabled={download.busy}>
+                {download.busy ? 'Preparing PDF…' : 'Download PDF'}
+              </button>
+            </>
           )
         }
       />
@@ -161,7 +181,7 @@ export default function TranscriptPage() {
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col u-gap-8">
             <b className="px">Could not load the transcript</b>
-            <span>{view.error}</span>
+            <span>{cleanMessage(view.error)}</span>
             <div>
               <button type="button" className="btn sm" onClick={() => setReloadKey((key) => key + 1)}>
                 <i className="ic ic-clock" aria-hidden="true" />
@@ -184,107 +204,74 @@ export default function TranscriptPage() {
       )}
 
       {view.status === 'empty' && (
-        <Window title="Transcript" icon="file">
-          <div className="col transcript-state">
-            <Floppy size={96} />
-            <b className="px u-fs-13">No transcript yet</b>
-            <span className="u-maxw-520">
-              {isStudent
-                ? 'No results are recorded for you yet. Your transcript appears once your grades are entered.'
-                : 'No results are recorded for this student yet. Transcripts appear once grades are entered.'}
-            </span>
+        <section className="win" aria-label="Transcript">
+          <div className="empty trn-in">
+            <b className="px">No transcript yet</b>
+            <br />
+            {isStudent
+              ? 'No results are recorded for you yet. Your transcript appears once your grades are entered.'
+              : 'No results are recorded for this student yet. Transcripts appear once grades are entered.'}
           </div>
-        </Window>
+        </section>
+      )}
+
+      {view.status === 'loading' && years.length === 0 && (
+        <p className="px" role="status">
+          Loading the transcript
+          <span className="cur u-ml-8" />
+        </p>
       )}
 
       {(isReady || (view.status === 'loading' && years.length > 0)) && (
-        <>
-          <div className="facts n4">
-            <span>
-              <span className="k">Academic year</span>
-              <b className="v big">{label || '–'}</b>
-              <small className="sm">{isReady ? data.sections.map((section) => section.season).join(' · ') : ''}</small>
-            </span>
-            <span>
-              <span className="k">Results</span>
-              <b className="v big">{show(totals?.results)}</b>
-              <small className="sm">Courses and makeups this year</small>
-            </span>
-            <span>
-              <span className="k">Credit hours passed</span>
-              <b className="v big">{show(totals?.hoursPassed)}</b>
-              <small className="sm">{isReady ? `${totals.passed} of ${totals.results} results passed` : ''}</small>
-            </span>
-            <span>
-              <span className="k">Not passed</span>
-              <b className="v big">{show(isReady ? totals.failed + totals.unattended : 0)}</b>
-              <small className="sm">{isReady ? `${totals.failed} failed · ${totals.unattended} unattended` : ''}</small>
-            </span>
+        <section className="win" aria-label={`Transcript ${label}`}>
+          <div className="row wrap trn-bar">
+            <Dropdown
+              id="transcript-year"
+              label="Academic year"
+              prefix
+              anyLabel={null}
+              value={String(isReady ? data.year : year)}
+              options={years.map((item) => ({ value: String(item), label: yearLabel(item) }))}
+              onChange={(value) => selectYear(years.find((item) => String(item) === value) ?? value)}
+            />
+            {isReady && (
+              <span className="mut">
+                This year: {totals.hoursPassed} h passed
+                {totals.failed + totals.unattended > 0 ? ` · ${totals.failed + totals.unattended} not passed` : ''}
+              </span>
+            )}
           </div>
 
-          <div className="tabs transcript-tabs" role="tablist" aria-label="Attended academic years">
-            {years.map((item) => {
-              const selected = item === (isReady ? data.year : year);
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  className={`tab ${selected ? 'on' : ''}`.trim()}
-                  onClick={() => selectYear(item)}
-                >
-                  <i className="ic ic-cal" aria-hidden="true" />
-                  {yearLabel(item)}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {view.status === 'loading' && (
-        <Window title="Transcript" icon="file">
-          <div className="col transcript-state" role="status">
-            <p className="px u-m-0 u-fs-13">
+          {view.status === 'loading' && (
+            <p className="px trn-in" role="status">
               Loading the transcript
               <span className="cur u-ml-8" />
             </p>
-          </div>
-        </Window>
-      )}
+          )}
 
-      {isReady && (
-        <Window
-          title={`Transcript ${yearLabel(data.year)}`}
-          icon="file"
-          bodyClassName="win-b col transcript-sections"
-          footer={
-            <>
-              <span aria-live="polite">
-                {totals.results} {totals.results === 1 ? 'result' : 'results'} in {label}
-              </span>
-              <span className="sp" />
-              <span className="mut">FA means the course was unattended</span>
-            </>
-          }
-        >
-          {data.sections.map((section) => (
-            <div key={section.season} className="col transcript-section">
-              <span className="lbl">
-                {section.title}
-                <b>{section.rows.length}</b>
-              </span>
-              <DataTable
-                label={section.title}
-                className="transcript-table"
-                columns={COLUMNS}
-                rows={section.rows}
-                getRowKey={(row) => row.key}
-              />
+          {isReady && (
+            <div className="trn-paper">
+              <div className="trn-head" aria-hidden="true">
+                <span>GUC · OFFICE OF THE REGISTRAR</span>
+                <span>TRANSCRIPT · {label}</span>
+                <span>{[student?.fullName, student?.studentId, student?.major].filter(Boolean).join(' · ').toUpperCase()}</span>
+              </div>
+              {data.sections.map((section) => {
+                const passed = section.rows.filter((row) => row.result === 'passed').reduce((sum, row) => sum + (row.hours || 0), 0);
+                const notPassed = section.rows.filter((row) => row.result !== 'passed').length;
+                return (
+                  <div key={section.season} className="trn-sect">
+                    <div className="shd">
+                      <h2>{section.title}</h2>
+                      <span className="mut">{[`${passed} h passed`, notPassed ? `${notPassed} not passed` : null].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    <DataTable label={section.title} className="transcript-table" columns={COLUMNS} rows={section.rows} getRowKey={(row) => row.key} />
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </Window>
+          )}
+        </section>
       )}
 
       <Toast message={toast} onClose={closeToast} />

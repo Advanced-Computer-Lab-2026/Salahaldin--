@@ -202,3 +202,13 @@
 .dq-eeg.one {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.ph.tabbed + .dq-split {
+  margin-top: -23px;
+}
+
+@media (max-width: 600px) {
+  .ph.tabbed + .dq-split {
+    margin-top: -19px;
+  }
+}

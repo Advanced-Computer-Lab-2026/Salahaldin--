@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
-import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import Fold from '../../components/paper/Fold.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { coursesApi, offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { DAYS, MAJORS, PERIODS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel, wrongSeason } from '../../utils/offerings.js';
@@ -68,7 +67,10 @@ function toForm(offering) {
 function withOrigin(form) {
   return {
     ...form,
-    slots: form.slots.map((slot) => ({ ...slot, orig: { day: slot.day, period: slot.period, room: slot.room, groupNumber: slot.groupNumber, lectureGroup: slot.lectureGroup } }))
+    slots: form.slots.map((slot) => ({
+      ...slot,
+      orig: { day: slot.day, period: slot.period, room: slot.room, groupNumber: slot.groupNumber, lectureGroup: slot.lectureGroup }
+    }))
   };
 }
 const sameList = (a, b) => [...a].sort().join('|') === [...b].sort().join('|');
@@ -139,7 +141,8 @@ function validate(form, { existing, courses, terms }) {
   if (!form.course) {
     errors['nof-course'] = 'Choose the course to offer.';
   } else if (wrongSeason(course, term)) {
-    errors['nof-course'] = `${course.courseCode} is a ${course.offeringSeason.join(' and ')} course, so it can't be offered in ${termLabel(term)}. Choose another course or term.`;
+    errors['nof-course'] =
+      `${course.courseCode} is a ${course.offeringSeason.join(' and ')} course, so it can't be offered in ${termLabel(term)}. Choose another course or term.`;
   } else if (existing.some((o) => (o.course?._id || o.course) === form.course)) {
     errors['nof-course'] = `${course?.courseCode || 'This course'} is already offered in this term. Edit the existing offering instead.`;
   }
@@ -165,7 +168,8 @@ function validate(form, { existing, courses, terms }) {
       return;
     }
     if (course && (course.facultyMajor || []).length > 0 && !course.facultyMajor.includes(group.major)) {
-      errors[`grp-${group.key}-major`] = `${course.courseCode} is not a ${group.major} course in the catalogue (its majors: ${course.facultyMajor.join(", ")}).`;
+      errors[`grp-${group.key}-major`] =
+        `${course.courseCode} is not a ${group.major} course in the catalogue (its majors: ${course.facultyMajor.join(', ')}).`;
       return;
     }
     const id = `${group.major}-${group.semester}`;
@@ -186,15 +190,21 @@ function validate(form, { existing, courses, terms }) {
       errors[`${at}-elig`] = `Tick the eligible groups that attend ${slotName(slot)}.`;
     } else if (foreign.length > 0) {
       errors[`${at}-elig`] = `${foreign.map(keyLabel).join(', ')} is no longer an eligible group of this offering. Untick it.`;
-    } else if (sameGroup && form.slots.indexOf(sameGroup) < form.slots.indexOf(slot) && [...sameGroup.attendees].sort().join('|') !== [...slot.attendees].sort().join('|')) {
-      errors[`${at}-elig`] = `The other session of ${slotName(slot)} has different eligible groups. Give all of group ${slot.groupNumber}'s sessions the same ones.`;
+    } else if (
+      sameGroup &&
+      form.slots.indexOf(sameGroup) < form.slots.indexOf(slot) &&
+      [...sameGroup.attendees].sort().join('|') !== [...slot.attendees].sort().join('|')
+    ) {
+      errors[`${at}-elig`] =
+        `The other session of ${slotName(slot)} has different eligible groups. Give all of group ${slot.groupNumber}'s sessions the same ones.`;
     }
   });
   if (lectureGroups.length > 0 && eligibleKeys.length > 0) {
     const covered = new Set(form.slots.filter((s) => s.type === 'Lecture').flatMap((s) => s.attendees || []));
     const missing = eligibleKeys.filter((k) => !covered.has(k));
     if (missing.length > 0) {
-      errors['nof-add-Lecture'] = `${missing.map(keyLabel).join(', ')} ${missing.length === 1 ? 'has' : 'have'} no lecture group. Tick ${missing.length === 1 ? 'it' : 'them'} on a lecture, or add a lecture for ${missing.length === 1 ? 'it' : 'them'}.`;
+      errors['nof-add-Lecture'] =
+        `${missing.map(keyLabel).join(', ')} ${missing.length === 1 ? 'has' : 'have'} no lecture group. Tick ${missing.length === 1 ? 'it' : 'them'} on a lecture, or add a lecture for ${missing.length === 1 ? 'it' : 'them'}.`;
     }
   }
   form.slots.forEach((slot, index) => {
@@ -211,7 +221,8 @@ function validate(form, { existing, courses, terms }) {
       } else if (!lectureGroups.includes(Number(slot.lectureGroup))) {
         errors[`${at}-lgroup`] = `There is no group ${slot.lectureGroup} lecture. Choose one of: ${lectureGroups.join(', ')}.`;
       } else if (partner && partner.lectureGroup !== slot.lectureGroup) {
-        errors[`${at}-lgroup`] = `${slotName(partner)} belongs to group ${partner.lectureGroup}. Tutorial ${slot.groupNumber} and lab ${slot.groupNumber} are the same students, so use group ${partner.lectureGroup} here too.`;
+        errors[`${at}-lgroup`] =
+          `${slotName(partner)} belongs to group ${partner.lectureGroup}. Tutorial ${slot.groupNumber} and lab ${slot.groupNumber} are the same students, so use group ${partner.lectureGroup} here too.`;
       }
     }
     if (!DAYS.includes(slot.day)) errors[`${at}-day`] = 'Choose a day from Saturday to Thursday.';
@@ -225,8 +236,12 @@ function validate(form, { existing, courses, terms }) {
     }
 
     const settled = (x) =>
-      Boolean(x.orig) && x.orig.day === x.day && x.orig.period === x.period && sameRoom(x.orig.room, x.room) &&
-      x.orig.groupNumber === x.groupNumber && x.orig.lectureGroup === x.lectureGroup;
+      Boolean(x.orig) &&
+      x.orig.day === x.day &&
+      x.orig.period === x.period &&
+      sameRoom(x.orig.room, x.room) &&
+      x.orig.groupNumber === x.groupNumber &&
+      x.orig.lectureGroup === x.lectureGroup;
     const both = (other) => settled(other) && settled(slot);
     const earlier = form.slots.slice(0, index);
     const sameGroup = (s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim();
@@ -234,17 +249,23 @@ function validate(form, { existing, courses, terms }) {
     if (!errors[`${at}-group`] && earlier.some((s) => sameGroup(s) && sameTime(s) && !both(s))) {
       errors[`${at}-time`] = `${slotName(slot)} already meets on ${slot.day} ${periodText(slot.period)}. Pick another time for this session.`;
     }
-    const ownLecture = slot.type !== 'Lecture' && slot.lectureGroup
-      ? form.slots.find((s) => s.type === 'Lecture' && String(s.groupNumber).trim() === String(slot.lectureGroup) && sameTime(s) && !both(s))
-      : null;
+    const ownLecture =
+      slot.type !== 'Lecture' && slot.lectureGroup
+        ? form.slots.find((s) => s.type === 'Lecture' && String(s.groupNumber).trim() === String(slot.lectureGroup) && sameTime(s) && !both(s))
+        : null;
     if (!errors[`${at}-time`] && ownLecture) {
-      errors[`${at}-time`] = `${slotName(slot)} belongs to group ${slot.lectureGroup}, whose lecture is on ${slot.day} ${periodText(slot.period)}. Pick another time.`;
+      errors[`${at}-time`] =
+        `${slotName(slot)} belongs to group ${slot.lectureGroup}, whose lecture is on ${slot.day} ${periodText(slot.period)}. Pick another time.`;
     }
-    const partnerAtSameTime = slot.type !== 'Lecture'
-      ? earlier.find((s) => s.type !== 'Lecture' && s.type !== slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim() && sameTime(s) && !both(s))
-      : null;
+    const partnerAtSameTime =
+      slot.type !== 'Lecture'
+        ? earlier.find(
+            (s) => s.type !== 'Lecture' && s.type !== slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim() && sameTime(s) && !both(s)
+          )
+        : null;
     if (!errors[`${at}-time`] && partnerAtSameTime) {
-      errors[`${at}-time`] = `${slotName(partnerAtSameTime)} is also on ${slot.day} ${periodText(slot.period)}, and tutorial ${slot.groupNumber} and lab ${slot.groupNumber} are the same students. Pick another time.`;
+      errors[`${at}-time`] =
+        `${slotName(partnerAtSameTime)} is also on ${slot.day} ${periodText(slot.period)}, and tutorial ${slot.groupNumber} and lab ${slot.groupNumber} are the same students. Pick another time.`;
     }
 
     const placed = DAYS.includes(slot.day) && PERIODS[slot.period] && slot.room.trim();
@@ -259,7 +280,8 @@ function validate(form, { existing, courses, terms }) {
     for (const other of existing) {
       const taken = (other.slots || []).find((s) => s.day === slot.day && s.startTime === startTime && s.room && sameRoom(s.room, slot.room));
       if (taken) {
-        errors[`${at}-room`] = `Room ${slot.room.trim()} is taken on ${slot.day} ${periodText(slot.period)} by ${other.course?.courseCode || 'another offering'} ${slotName(taken)}.`;
+        errors[`${at}-room`] =
+          `Room ${slot.room.trim()} is taken on ${slot.day} ${periodText(slot.period)} by ${other.course?.courseCode || 'another offering'} ${slotName(taken)}.`;
         return;
       }
     }
@@ -304,7 +326,6 @@ export default function NewOfferingPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const requestedTerm = searchParams.get('term') || '';
-  const summaryRef = useRef(null);
 
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [courses, setCourses] = useState({ status: 'loading', data: [], error: '' });
@@ -447,7 +468,10 @@ export default function NewOfferingPage() {
       const groups = lectureGroupsOf(prev.slots);
       const lectureGroup = type !== 'Lecture' && groups.length === 1 ? String(groups[0]) : '';
       const attendees = type === 'Lecture' ? eligibleKeysOf(prev) : [];
-      return { ...prev, slots: [...prev.slots, { key, type, groupNumber, lectureGroup, attendees, day: '', period: '', room: '', maxCapacity: String(DEFAULT_CAPACITY[type]) }] };
+      return {
+        ...prev,
+        slots: [...prev.slots, { key, type, groupNumber, lectureGroup, attendees, day: '', period: '', room: '', maxCapacity: String(DEFAULT_CAPACITY[type]) }]
+      };
     });
     requestAnimationFrame(() => document.getElementById(`slot-${key}-day`)?.focus());
   };
@@ -457,7 +481,18 @@ export default function NewOfferingPage() {
       const index = prev.slots.findIndex((s) => s.key === key);
       if (index < 0) return prev;
       const { type, groupNumber, lectureGroup, attendees, room, maxCapacity } = prev.slots[index];
-      const copy = { key: copyKey, type, groupNumber, lectureGroup, attendees: [...(attendees || [])], day: "", period: "", room, maxCapacity, assignedCount: 0 };
+      const copy = {
+        key: copyKey,
+        type,
+        groupNumber,
+        lectureGroup,
+        attendees: [...(attendees || [])],
+        day: '',
+        period: '',
+        room,
+        maxCapacity,
+        assignedCount: 0
+      };
       return { ...prev, slots: [...prev.slots.slice(0, index + 1), copy, ...prev.slots.slice(index + 1)] };
     });
     requestAnimationFrame(() => document.getElementById(`slot-${copyKey}-day`)?.focus());
@@ -471,11 +506,10 @@ export default function NewOfferingPage() {
         return { ...s, attendees: list.includes(groupId) ? list.filter((k) => k !== groupId) : [...list, groupId] };
       })
     }));
-  const updateSlot = (key, name, value) =>
-    setForm((prev) => ({ ...prev, slots: prev.slots.map((s) => (s.key === key ? { ...s, [name]: value } : s)) }));
+  const updateSlot = (key, name, value) => setForm((prev) => ({ ...prev, slots: prev.slots.map((s) => (s.key === key ? { ...s, [name]: value } : s)) }));
   const removeSlot = (key) => setForm((prev) => ({ ...prev, slots: prev.slots.filter((s) => s.key !== key) }));
 
-  const showSummary = () => requestAnimationFrame(() => summaryRef.current?.focus());
+  const showSummary = () => requestAnimationFrame(() => document.querySelector('.nof-win [aria-invalid="true"]')?.focus());
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -555,7 +589,6 @@ export default function NewOfferingPage() {
     'nof-add-Lecture',
     ...form.slots.flatMap((s) => ['group', 'lgroup', 'elig', 'day', 'time', 'room', 'cap'].map((f) => `slot-${s.key}-${f}`))
   ];
-  const summaryItems = errorOrder.filter((id) => errors[id]).map((id) => ({ id, text: errors[id] }));
 
   const blocked = terms.status !== 'ready' || courses.status !== 'ready' || (isEdit && saved.status !== 'ready');
   const blockedReason =
@@ -565,9 +598,10 @@ export default function NewOfferingPage() {
         ? 'This offering could not be loaded.'
         : 'Loading the terms and the course catalogue…';
   const unsaved = useUnsavedChanges(form, 'this offering');
+  const firstError = submitted ? Object.values(errors)[0] : '';
   return (
     <Shell
-      onBack={unsaved.guard} 
+      onBack={unsaved.guard}
       path={['ADMINISTRATOR', 'OFFERINGS', isEdit ? 'EDIT_OFFERING' : 'NEW_OFFERING']}
       backTo={backTo}
       help={
@@ -580,8 +614,8 @@ export default function NewOfferingPage() {
         title={isEdit ? 'Edit offering' : 'New offering'}
         subtitle={
           isEdit
-            ? `Update ${selectedCourse?.courseCode || 'this offering'}${selectedTerm ? ` in ${termLabel(selectedTerm)}` : ''}: instructors, eligible groups and slots.`
-            : 'Offer a catalogue course in one term, with its lecture, tutorial and lab slots.'
+            ? `${[selectedCourse?.courseCode, selectedTerm && termLabel(selectedTerm)].filter(Boolean).join(' · ')} · changes reach students only after you save`
+            : 'Offer a catalogue course in one term, with its lecture, tutorial and lab slots'
         }
       />
 
@@ -601,331 +635,357 @@ export default function NewOfferingPage() {
           </div>
         </div>
       ) : isEdit && saved.status !== 'ready' ? (
-        <Window title="Offering" icon="book">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
+        <p className="px" role="status">
+          Loading
+          <span className="cur" />
+        </p>
       ) : (
-       <form className="col nof-form" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit offering' : 'New offering'}>
-        <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
-
-        <Window title="Offering" icon="book">
-          <div className="col u-gap-16">
-            <div className="g2 nof-grid">
-              <Field
-                id="nof-term"
-                label="Term"
-                as="select"
-                value={form.academicTerm}
-                onChange={(event) => setField('academicTerm', event.target.value)}
-                disabled={isEdit || terms.status !== 'ready'}
-                error={errors['nof-term']}
-              >
-                <option value="">{terms.status === 'loading' ? 'Loading terms…' : 'Choose a term'}</option>
-                {terms.data.map((term) => (
-                  <option key={term._id} value={term._id}>
-                    {termLabel(term)}
-                  </option>
-                ))}
-              </Field>
-              <Field
-                id="nof-course"
-                label="Course"
-                as="select"
-                value={form.course}
-                onChange={(event) => chooseCourse(event.target.value)}
-                disabled={isEdit || courses.status !== 'ready'}
-                error={errors['nof-course']}
-                help={
-                  isEdit
-                    ? `${selectedCourse ? `${selectedCourse.courseName} · ` : ''}The term and course of an offering can't change.`
-                    : selectedCourse
-                      ? `${selectedCourse.courseName} · ${selectedCourse.creditHours ?? '?'} credit hours`
-                      : existing.status === 'error'
-                        ? 'Could not check which courses this term already offers. The server will still check.'
-                        : 'Courses already offered in this term, or taught in the other season, are greyed out.'
-                }
-              >
-                <option value="">{courses.status === 'loading' ? 'Loading courses…' : 'Choose a course'}</option>
-                {courses.data.map((course) => (
-                  <option key={course._id} value={course._id} disabled={offeredIds.has(course._id) || wrongSeason(course, selectedTerm)}>
-                    {course.courseCode} · {course.courseName}
-                    {offeredIds.has(course._id)
-                      ? ' (already offered)'
-                      : wrongSeason(course, selectedTerm)
-                        ? ` (${course.offeringSeason.join(' and ')} only)`
-                        : ''}
-                  </option>
-                ))}
-              </Field>
-            </div>
-            {!isEdit && seasonMismatch && (
-              <div className="alert warn" role="status">
-                <i className="ic ic-warn" aria-hidden="true" />
-                <span>
-                  {selectedCourse.courseCode} is a {selectedCourse.offeringSeason.join(' and ')} course, so it can&apos;t be offered in {selectedTerm.season}. Pick
-                  another course or term.
-                </span>
-              </div>
-            )}
-            <div className="g2 nof-grid">
-              <Field
-                id="nof-instructors"
-                label="Assigned instructors"
-                value={form.instructors}
-                onChange={(event) => setField('instructors', event.target.value)}
-                placeholder="e.g. Dr. Amr Talaat, Dr. Heba Farouk"
-                help="Separate several names with commas."
-                autoComplete="off"
-                error={errors['nof-instructors']}
-              />
-              <Field
-                id="nof-status"
-                label="Publication status"
-                as="select"
-                value={form.publicationStatus}
-                onChange={(event) => setField('publicationStatus', event.target.value)}
-                disabled={isEdit}
-                help={
-                  isEdit
-                    ? 'Publishing and unpublishing is a separate action (req 27), so it is not changed here.'
-                    : 'Only a published offering can be scheduled for students in this term.'
-                }
-                error={errors['nof-status']}
-              >
-                <option value="Unpublished">Unpublished (draft)</option>
-                <option value="Published">Published</option>
-              </Field>
-            </div>
-
-            <fieldset className="nof-fieldset">
-              <legend className="px">Eligible groups</legend>
-              <span className="help">
-                Which majors and semesters may take this offering. Filled from the curriculum (catalogue) when you pick a course; change them if needed.
-              </span>
-              {form.eligibleGroups.map((group, index) => (
-                <div key={group.key} className="row wrap nof-group">
+        <form className="win nof-win" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit offering' : 'New offering'}>
+          <div className="nof-sect">
+            <Fold
+              id="nof.offering"
+              level="h2"
+              title="Offering"
+              summary={[
+                selectedTerm && termLabel(selectedTerm),
+                selectedCourse?.courseCode,
+                (form.publicationStatus || 'Unpublished').toLowerCase(),
+                form.eligibleGroups?.map?.((g) => `${g.major} ${g.semester}`).join(', ')
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            >
+              <div className="col u-gap-16">
+                <div className="g2 nof-grid">
                   <Field
-                    id={`grp-${group.key}-major`}
-                    label={`Group ${index + 1} major`}
+                    id="nof-term"
+                    label="Term"
                     as="select"
-                    value={group.major}
-                    onChange={(event) => updateGroup(group.key, 'major', event.target.value)}
-                    error={errors[`grp-${group.key}-major`]}
+                    value={form.academicTerm}
+                    onChange={(event) => setField('academicTerm', event.target.value)}
+                    disabled={isEdit || terms.status !== 'ready'}
+                    error={errors['nof-term']}
                   >
-                    <option value="">Choose a major</option>
-                    {MAJORS.map((major) => (
-                      <option key={major} value={major}>
-                        {major}
+                    <option value="">{terms.status === 'loading' ? 'Loading terms…' : 'Choose a term'}</option>
+                    {terms.data.map((term) => (
+                      <option key={term._id} value={term._id}>
+                        {termLabel(term)}
                       </option>
                     ))}
                   </Field>
                   <Field
-                    id={`grp-${group.key}-sem`}
-                    label={`Group ${index + 1} semester`}
+                    id="nof-course"
+                    label="Course"
                     as="select"
-                    value={group.semester}
-                    onChange={(event) => updateGroup(group.key, 'semester', event.target.value)}
-                    error={errors[`grp-${group.key}-sem`]}
+                    value={form.course}
+                    onChange={(event) => chooseCourse(event.target.value)}
+                    disabled={isEdit || courses.status !== 'ready'}
+                    error={errors['nof-course']}
+                    help={
+                      isEdit
+                        ? `${selectedCourse ? `${selectedCourse.courseName} · ` : ''}The term and course of an offering can't change.`
+                        : selectedCourse
+                          ? `${selectedCourse.courseName} · ${selectedCourse.creditHours ?? '?'} credit hours`
+                          : existing.status === 'error'
+                            ? 'Could not check which courses this term already offers. The server will still check.'
+                            : 'Courses already offered in this term, or taught in the other season, are greyed out.'
+                    }
                   >
-                    <option value="">Choose a semester</option>
-                    {SEMESTERS.map((semester) => (
-                      <option key={semester} value={String(semester)}>
-                        Semester {semester}
+                    <option value="">{courses.status === 'loading' ? 'Loading courses…' : 'Choose a course'}</option>
+                    {courses.data.map((course) => (
+                      <option key={course._id} value={course._id} disabled={offeredIds.has(course._id) || wrongSeason(course, selectedTerm)}>
+                        {course.courseCode} · {course.courseName}
+                        {offeredIds.has(course._id)
+                          ? ' (already offered)'
+                          : wrongSeason(course, selectedTerm)
+                            ? ` (${course.offeringSeason.join(' and ')} only)`
+                            : ''}
                       </option>
                     ))}
                   </Field>
-                  <button type="button" className="btn sm nof-remove" onClick={() => removeGroup(group.key)} aria-label={`Remove eligible group ${index + 1}`}>
-                    <i className="ic ic-x" aria-hidden="true" />
-                    Remove
-                  </button>
                 </div>
-              ))}
-              <div>
-                <button id="nof-add-group" type="button" className="btn sm" onClick={addGroup}>
-                  <i className="ic ic-plus" aria-hidden="true" />
-                  Add eligible group
-                </button>
-              </div>
-              <InlineError text={errors['nof-add-group']} />
-            </fieldset>
-          </div>
-        </Window>
+                {!isEdit && seasonMismatch && (
+                  <div className="alert warn" role="status">
+                    <i className="ic ic-warn" aria-hidden="true" />
+                    <span>
+                      {selectedCourse.courseCode} is a {selectedCourse.offeringSeason.join(' and ')} course, so it can&apos;t be offered in{' '}
+                      {selectedTerm.season}. Pick another course or term.
+                    </span>
+                  </div>
+                )}
+                <div className="g2 nof-grid">
+                  <Field
+                    id="nof-instructors"
+                    label="Assigned instructors"
+                    value={form.instructors}
+                    onChange={(event) => setField('instructors', event.target.value)}
+                    placeholder="e.g. Dr. Amr Talaat, Dr. Heba Farouk"
+                    help="Separate several names with commas."
+                    autoComplete="off"
+                    error={errors['nof-instructors']}
+                  />
+                  <Field
+                    id="nof-status"
+                    label="Publication status"
+                    as="select"
+                    value={form.publicationStatus}
+                    onChange={(event) => setField('publicationStatus', event.target.value)}
+                    disabled={isEdit}
+                    help={
+                      isEdit
+                        ? 'Publishing and unpublishing is a separate action, so it is not changed here.'
+                        : 'Only a published offering can be scheduled for students in this term.'
+                    }
+                    error={errors['nof-status']}
+                  >
+                    <option value="Unpublished">Unpublished (draft)</option>
+                    <option value="Published">Published</option>
+                  </Field>
+                </div>
 
-        <Window
-          title={`Slots (${form.slots.length})`}
-          icon="cal"
-          bodyClassName="win-b col"
-          footer={
-            <span className="mut">
-              A lecture is named by its group (group 2), a tutorial or lab by its number (tutorial 23, lab 23); each tutorial and lab belongs to the group whose lectures its students attend. A group that meets more than once a week has one slot per session: use Add session. Assigned-student count and remaining capacity are set by the system: a new group has 0 students, so its remaining capacity equals its maximum capacity.
-            </span>
-          }
-        >
-          {form.slots.length === 0 && (
-            <div className="empty">
-              <b className="px">No slots yet</b>
-              <br />
-              Add the lectures of each group, then the tutorials and labs with the group they belong to.
+                <fieldset className="nof-fieldset">
+                  <legend className="px">Eligible groups</legend>
+                  <span className="help">
+                    Which majors and semesters may take this offering. Filled from the curriculum (catalogue) when you pick a course; change them if needed.
+                  </span>
+                  {form.eligibleGroups.map((group, index) => (
+                    <div key={group.key} className="row wrap nof-group">
+                      <Field
+                        id={`grp-${group.key}-major`}
+                        label={`Group ${index + 1} major`}
+                        as="select"
+                        value={group.major}
+                        onChange={(event) => updateGroup(group.key, 'major', event.target.value)}
+                        error={errors[`grp-${group.key}-major`]}
+                      >
+                        <option value="">Choose a major</option>
+                        {MAJORS.map((major) => (
+                          <option key={major} value={major}>
+                            {major}
+                          </option>
+                        ))}
+                      </Field>
+                      <Field
+                        id={`grp-${group.key}-sem`}
+                        label={`Group ${index + 1} semester`}
+                        as="select"
+                        value={group.semester}
+                        onChange={(event) => updateGroup(group.key, 'semester', event.target.value)}
+                        error={errors[`grp-${group.key}-sem`]}
+                      >
+                        <option value="">Choose a semester</option>
+                        {SEMESTERS.map((semester) => (
+                          <option key={semester} value={String(semester)}>
+                            Semester {semester}
+                          </option>
+                        ))}
+                      </Field>
+                      <button
+                        type="button"
+                        className="btn sm nof-remove"
+                        onClick={() => removeGroup(group.key)}
+                        aria-label={`Remove eligible group ${index + 1}`}
+                      >
+                        <i className="ic ic-x" aria-hidden="true" />
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  <div>
+                    <button id="nof-add-group" type="button" className="btn sm" onClick={addGroup}>
+                      <i className="ic ic-plus" aria-hidden="true" />
+                      Add eligible group
+                    </button>
+                  </div>
+                  <InlineError text={errors['nof-add-group']} />
+                </fieldset>
+              </div>
+            </Fold>
+            <Fold id="nof.slots" level="h2" title={`Slots · ${form.slots.length} ${form.slots.length === 1 ? 'slot' : 'slots'}`}>
+              <div className="col u-gap-12">
+                <p className="mut u-m-0">
+                  A lecture is named by its group, a tutorial or lab by its number, and each tutorial and lab belongs to the group whose lectures its students
+                  attend. A group that meets more than once a week has one slot per session. Seats taken and seats left are set by the system.
+                </p>
+                {form.slots.length === 0 && (
+                  <div className="empty">
+                    <b className="px">No slots yet</b>
+                    <br />
+                    Add the lectures of each group, then the tutorials and labs with the group they belong to.
+                  </div>
+                )}
+
+                {form.slots.map((slot) => {
+                  const at = `slot-${slot.key}`;
+                  const formLectureGroups = lectureGroupsOf(form.slots);
+                  const style = SLOT_STYLE[slot.type];
+                  const sessions = form.slots.filter((s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim());
+                  const session = sessions.length > 1 ? ` · session ${sessions.indexOf(slot) + 1} of ${sessions.length}` : '';
+                  return (
+                    <section key={slot.key} className="win in nof-slot" aria-labelledby={`${at}-title`}>
+                      <div className="win-t">
+                        <span className="t" id={`${at}-title`}>
+                          <span className={`chip plain ${style?.chip || ''}`}>{style?.tag || 'SLOT'}</span>
+                          {slotTitle(slot)}
+                          {session}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn sm nof-session"
+                          onClick={() => addSession(slot.key)}
+                          aria-label={`Add another session of ${slotName(slot)}`}
+                        >
+                          <i className="ic ic-plus" aria-hidden="true" />
+                          Add session
+                        </button>
+                        {slot.id ? (
+                          <span className="chip plain nof-saved" title="Saved sessions are deleted from the offering's page (Delete in the slots table).">
+                            Saved
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn sm nof-remove"
+                            onClick={() => removeSlot(slot.key)}
+                            aria-label={`Remove ${slotName(slot)}${session}`}
+                          >
+                            <i className="ic ic-x" aria-hidden="true" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <div className="win-b nof-slot-grid">
+                        <Field
+                          id={`${at}-group`}
+                          label={NUMBER_LABEL[slot.type]}
+                          inputMode="numeric"
+                          value={slot.groupNumber}
+                          onChange={(event) => updateSlot(slot.key, 'groupNumber', event.target.value)}
+                          error={errors[`${at}-group`]}
+                        />
+                        {slot.type !== 'Lecture' && formLectureGroups.length > 0 && (
+                          <Field
+                            id={`${at}-lgroup`}
+                            label="Group"
+                            as="select"
+                            value={slot.lectureGroup}
+                            onChange={(event) => updateSlot(slot.key, 'lectureGroup', event.target.value)}
+                            help={`The group whose lectures ${slotName(slot)} attends.`}
+                            error={errors[`${at}-lgroup`]}
+                          >
+                            <option value="">Choose a group</option>
+                            {formLectureGroups.map((group) => (
+                              <option key={group} value={String(group)}>
+                                Group {group}
+                              </option>
+                            ))}
+                          </Field>
+                        )}
+                        <Field
+                          id={`${at}-day`}
+                          label="Day"
+                          as="select"
+                          value={slot.day}
+                          onChange={(event) => updateSlot(slot.key, 'day', event.target.value)}
+                          error={errors[`${at}-day`]}
+                        >
+                          <option value="">Choose a day</option>
+                          {DAYS.map((day) => (
+                            <option key={day} value={day}>
+                              {day}
+                            </option>
+                          ))}
+                        </Field>
+                        <Field
+                          id={`${at}-time`}
+                          label="Time"
+                          as="select"
+                          value={slot.period === '' ? '' : String(slot.period)}
+                          onChange={(event) => updateSlot(slot.key, 'period', event.target.value === '' ? '' : Number(event.target.value))}
+                          error={errors[`${at}-time`]}
+                        >
+                          <option value="">Choose a period</option>
+                          {PERIODS.map((period, index) => (
+                            <option key={period.startTime} value={String(index)}>
+                              {period.label} · {period.startTime}–{period.endTime}
+                            </option>
+                          ))}
+                        </Field>
+                        <Field
+                          id={`${at}-room`}
+                          label="Room"
+                          value={slot.room}
+                          onChange={(event) => updateSlot(slot.key, 'room', event.target.value)}
+                          placeholder="H14"
+                          autoComplete="off"
+                          error={errors[`${at}-room`]}
+                        />
+                        <Field
+                          id={`${at}-cap`}
+                          label="Maximum capacity"
+                          inputMode="numeric"
+                          value={slot.maxCapacity}
+                          onChange={(event) => updateSlot(slot.key, 'maxCapacity', event.target.value)}
+                          help={
+                            isWholeNumber(slot.maxCapacity) && Number(slot.maxCapacity) >= 1 && Number(slot.maxCapacity) <= MAX_CAPACITY
+                              ? `Assigned students: ${slot.assignedCount || 0} · Remaining: ${Math.max(0, Number(slot.maxCapacity) - (slot.assignedCount || 0))} (set by the system)`
+                              : undefined
+                          }
+                          error={errors[`${at}-cap`]}
+                        />
+                        {slot.type === 'Lecture' && eligibleKeysOf(form).length > 0 && (
+                          <fieldset className={`nof-attend ${errors[`${at}-elig`] ? 'err' : ''}`.trim()}>
+                            <legend className="lbl">Eligible groups attending</legend>
+                            <div className="row wrap u-gap-4px-20px">
+                              {eligibleKeysOf(form).map((groupId, i) => (
+                                <Checkbox
+                                  key={groupId}
+                                  id={i === 0 ? `${at}-elig` : `${at}-elig-${groupId}`}
+                                  checked={(slot.attendees || []).includes(groupId)}
+                                  onChange={() => toggleAttendee(slot.key, groupId)}
+                                >
+                                  {keyLabel(groupId)}
+                                </Checkbox>
+                              ))}
+                            </div>
+                            <span className="help">Which students attend this group's lectures. CS and DMET can share a lecture.</span>
+                            <InlineError text={errors[`${at}-elig`]} />
+                          </fieldset>
+                        )}
+                      </div>
+                    </section>
+                  );
+                })}
+
+                <div className="row wrap u-gap-8">
+                  {SLOT_TYPES.map((type) => (
+                    <button key={type} id={`nof-add-${type}`} type="button" className="btn sm" onClick={() => addSlot(type)}>
+                      <i className="ic ic-plus" aria-hidden="true" />
+                      Add {type.toLowerCase()}
+                    </button>
+                  ))}
+                </div>
+                <InlineError text={errors['nof-add-Lecture']} />
+              </div>
+            </Fold>
+          </div>
+          {(serverError || firstError) && (
+            <div className="alert nof-err" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <span>{cleanMessage(serverError || firstError)}</span>
             </div>
           )}
-
-          {form.slots.map((slot) => {
-            const at = `slot-${slot.key}`;
-            const formLectureGroups = lectureGroupsOf(form.slots);
-            const style = SLOT_STYLE[slot.type];
-            const sessions = form.slots.filter((s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim());
-            const session = sessions.length > 1 ? ` · session ${sessions.indexOf(slot) + 1} of ${sessions.length}` : "";
-            return (
-              <section key={slot.key} className="win in nof-slot" aria-labelledby={`${at}-title`}>
-                <div className="win-t">
-                  <span className="t" id={`${at}-title`}>
-                    <span className={`chip plain ${style?.chip || ''}`}>{style?.tag || 'SLOT'}</span>
-                    {slotTitle(slot)}
-                    {session}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn sm nof-session"
-                    onClick={() => addSession(slot.key)}
-                    aria-label={`Add another session of ${slotName(slot)}`}
-                  >
-                    <i className="ic ic-plus" aria-hidden="true" />
-                    Add session
-                  </button>
-                  {slot.id ? (
-                    <span className="chip plain nof-saved" title="Saved sessions are deleted from the offering's page (Delete in the slots table).">
-                      Saved
-                    </span>
-                  ) : (
-                    <button type="button" className="btn sm nof-remove" onClick={() => removeSlot(slot.key)} aria-label={`Remove ${slotName(slot)}${session}`}>
-                      <i className="ic ic-x" aria-hidden="true" />
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <div className="win-b nof-slot-grid">
-                  <Field
-                    id={`${at}-group`}
-                    label={NUMBER_LABEL[slot.type]}
-                    inputMode="numeric"
-                    value={slot.groupNumber}
-                    onChange={(event) => updateSlot(slot.key, 'groupNumber', event.target.value)}
-                    error={errors[`${at}-group`]}
-                  />
-                  {slot.type !== 'Lecture' && formLectureGroups.length > 0 && (
-                    <Field
-                      id={`${at}-lgroup`}
-                      label="Group"
-                      as="select"
-                      value={slot.lectureGroup}
-                      onChange={(event) => updateSlot(slot.key, 'lectureGroup', event.target.value)}
-                      help={`The group whose lectures ${slotName(slot)} attends.`}
-                      error={errors[`${at}-lgroup`]}
-                    >
-                      <option value="">Choose a group</option>
-                      {formLectureGroups.map((group) => (
-                        <option key={group} value={String(group)}>
-                          Group {group}
-                        </option>
-                      ))}
-                    </Field>
-                  )}
-                  <Field id={`${at}-day`} label="Day" as="select" value={slot.day} onChange={(event) => updateSlot(slot.key, 'day', event.target.value)} error={errors[`${at}-day`]}>
-                    <option value="">Choose a day</option>
-                    {DAYS.map((day) => (
-                      <option key={day} value={day}>
-                        {day}
-                      </option>
-                    ))}
-                  </Field>
-                  <Field
-                    id={`${at}-time`}
-                    label="Time"
-                    as="select"
-                    value={slot.period === '' ? '' : String(slot.period)}
-                    onChange={(event) => updateSlot(slot.key, 'period', event.target.value === '' ? '' : Number(event.target.value))}
-                    error={errors[`${at}-time`]}
-                  >
-                    <option value="">Choose a period</option>
-                    {PERIODS.map((period, index) => (
-                      <option key={period.startTime} value={String(index)}>
-                        {period.label} · {period.startTime}–{period.endTime}
-                      </option>
-                    ))}
-                  </Field>
-                  <Field
-                    id={`${at}-room`}
-                    label="Room"
-                    value={slot.room}
-                    onChange={(event) => updateSlot(slot.key, 'room', event.target.value)}
-                    placeholder="H14"
-                    autoComplete="off"
-                    error={errors[`${at}-room`]}
-                  />
-                  <Field
-                    id={`${at}-cap`}
-                    label="Maximum capacity"
-                    inputMode="numeric"
-                    value={slot.maxCapacity}
-                    onChange={(event) => updateSlot(slot.key, 'maxCapacity', event.target.value)}
-                    help={
-                      isWholeNumber(slot.maxCapacity) && Number(slot.maxCapacity) >= 1 && Number(slot.maxCapacity) <= MAX_CAPACITY
-                        ? `Assigned students: ${slot.assignedCount || 0} · Remaining: ${Math.max(0, Number(slot.maxCapacity) - (slot.assignedCount || 0))} (set by the system)`
-                        : undefined
-                    }
-                    error={errors[`${at}-cap`]}
-                  />
-                  {slot.type === 'Lecture' && eligibleKeysOf(form).length > 0 && (
-                    <fieldset className={`nof-attend ${errors[`${at}-elig`] ? 'err' : ''}`.trim()}>
-                      <legend className="lbl">Eligible groups attending</legend>
-                      <div className="row wrap u-gap-4px-20px">
-                        {eligibleKeysOf(form).map((groupId, i) => (
-                          <Checkbox
-                            key={groupId}
-                            id={i === 0 ? `${at}-elig` : `${at}-elig-${groupId}`}
-                            checked={(slot.attendees || []).includes(groupId)}
-                            onChange={() => toggleAttendee(slot.key, groupId)}
-                          >
-                            {keyLabel(groupId)}
-                          </Checkbox>
-                        ))}
-                      </div>
-                      <span className="help">Which students attend this group's lectures. CS and DMET can share a lecture.</span>
-                      <InlineError text={errors[`${at}-elig`]} />
-                    </fieldset>
-                  )}
-                </div>
-              </section>
-            );
-          })}
-
-          <div className="row wrap u-gap-8">
-            {SLOT_TYPES.map((type) => (
-              <button key={type} id={`nof-add-${type}`} type="button" className="btn sm" onClick={() => addSlot(type)}>
-                <i className="ic ic-plus" aria-hidden="true" />
-                Add {type.toLowerCase()}
-              </button>
-            ))}
+          <div className="nof-foot">
+            {blocked ? <span className="mut">{blockedReason}</span> : unchanged ? <span className="mut">No changes to save yet</span> : null}
+            <span className="sp" />
+            <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
+              Cancel
+            </Link>
+            <button type="submit" className="btn pri" disabled={blocked || submitting || unchanged}>
+              {isEdit ? (submitting ? 'Saving…' : 'Save offering') : submitting ? 'Creating…' : 'Create offering'}
+            </button>
           </div>
-          <InlineError text={errors['nof-add-Lecture']} />
-        </Window>
-
-        <div className="row wrap nof-actions">
-          <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
-            Cancel
-          </Link>
-          <span className="sp" />
-          {blocked && <ReasonBox id="newoffering-why-0">{blockedReason}</ReasonBox>}
-          {!blocked && unchanged && <ReasonBox id="newoffering-why-1">No changes to save yet.</ReasonBox>}
-          <button type="submit" className="btn pri" aria-describedby="newoffering-why-0 newoffering-why-1" disabled={blocked || submitting || unchanged}>
-            <i className="ic ic-check" aria-hidden="true" />
-            {isEdit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create offering'}
-          </button>
-        </div>
-      </form>
+        </form>
       )}
       {unsaved.dialog}
     </Shell>

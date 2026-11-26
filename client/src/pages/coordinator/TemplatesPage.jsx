@@ -10,8 +10,8 @@ import Toast from '../../components/ui/Toast.jsx';
 import { termsApi } from '../../services/offeringsApi.js';
 import { templatesApi } from '../../services/templatesApi.js';
 import { MAJORS, defaultTerm, sortTerms, termLabel } from '../../utils/offerings.js';
-import { SEMESTERS, templateName } from '../../utils/templates.js';
-import { formatDate } from '../../utils/formatDate.js';
+import { SEMESTERS } from '../../utils/templates.js';
+import { formatDay } from '../../utils/formatDate.js';
 import './TemplatesPage.css';
 
 const EMPTY_FILTERS = { major: '', semester: '' };
@@ -19,58 +19,49 @@ const EMPTY_FILTERS = { major: '', semester: '' };
 const byGroup = (a, b) =>
   String(a.major).localeCompare(String(b.major)) || (a.semester ?? 0) - (b.semester ?? 0) || (a.groupNumber ?? 0) - (b.groupNumber ?? 0);
 
-const SORTERS = {
-  group: byGroup,
-  hours: (a, b) => (a.totalCreditHours ?? 0) - (b.totalCreditHours ?? 0) || byGroup(a, b),
-  students: (a, b) => (a.assignedStudents ?? 0) - (b.assignedStudents ?? 0) || byGroup(a, b),
-  updated: (a, b) => new Date(a.updatedAt || 0) - new Date(b.updatedAt || 0) || byGroup(a, b)
-};
+export const shortName = (t) => `${t.major} ${t.semester} · T-${String(t.groupNumber ?? '').padStart(2, '0')}`;
 
 const TABLE_COLUMNS = [
   {
     key: 'group',
     header: 'Study group',
-    width: 'minmax(0,1.2fr)',
-    sortKey: 'group',
-    render: (t) => (
-      <Link to={`/coordinator/templates/${t._id}/edit`} aria-label={`Edit the ${templateName(t)} template`}>
-           {templateName(t)}
-         </Link>
-       )
-     },
-  {
-    key: 'courses',
-    header: 'Courses',
-    width: 'minmax(0,2fr)',
+    width: 'minmax(0,.9fr)',
     render: (t) => (
       <>
-        {t.courses
-          .map((c) => c.course?.courseCode)
-          .filter(Boolean)
-          .join(', ') || '—'}
+        <Link className="tpl-stretch" to={`/coordinator/templates/${t._id}/edit`} aria-label={`Edit ${shortName(t)}`}>
+          {shortName(t)}
+        </Link>
         <span className="sub">
-          {t.courses.length} {t.courses.length === 1 ? 'course' : 'courses'}
+          {t.major} · Semester {t.semester}
         </span>
       </>
     )
   },
-    { key: 'hours', header: 'Credit hrs', width: '130px', sortKey: 'hours', render: (t) => t.totalCreditHours ?? '—' },
-    {
-      key: 'students',
-      header: 'Students',
-      width: '180px',
-      sortKey: 'students',
-      render: (t) => (
-        <span className="row templates-students">
-          <span className="templates-count">{t.assignedStudents ?? 0}</span>
-          <Link className="btn sm" to={`/coordinator/templates/${t._id}/students`} aria-label={`Assign students to ${templateName(t)}`}>
-            <i className="ic ic-user" aria-hidden="true" />
-            Assign
-          </Link>
-        </span>
-      )
-    },
-  { key: 'updated', header: 'Updated', width: '130px', sortKey: 'updated', render: (t) => (t.updatedAt ? formatDate(t.updatedAt) : '—') }
+  {
+    key: 'courses',
+    header: 'Courses',
+    width: 'minmax(0,1.8fr)',
+    render: (t) =>
+      t.courses
+        .map((c) => c.course?.courseCode)
+        .filter(Boolean)
+        .join(', ') || '—'
+  },
+  { key: 'hours', header: 'Credit hours', width: '100px', align: 'right', render: (t) => t.totalCreditHours ?? '—' },
+  { key: 'students', header: 'Students', width: '90px', align: 'right', render: (t) => t.assignedStudents ?? 0 },
+  { key: 'updated', header: 'Updated', width: '90px', render: (t) => (t.updatedAt ? formatDay(t.updatedAt) : '—') },
+  {
+    key: 'act',
+    header: '',
+    width: '214px',
+    render: (t) => (
+      <span className="tpl-act">
+        <Link className="btn sm" to={`/coordinator/templates/${t._id}/students`} aria-label={`Assign students to ${shortName(t)}`}>
+          Assign students →
+        </Link>
+      </span>
+    )
+  }
 ];
 
 function ErrorAlert({ title, message, onRetry }) {
@@ -105,8 +96,7 @@ export default function TemplatesPage() {
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [list, setList] = useState({ status: 'idle', data: [], error: '' });
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [sort, setSort] = useState({ sortBy: 'group', sortDir: 'asc' });
-  const [reloadKey, setReloadKey] = useState(0);
+    const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -155,31 +145,26 @@ export default function TemplatesPage() {
       templates
         .filter((t) => !filters.major || t.major === filters.major)
         .filter((t) => !filters.semester || t.semester === Number(filters.semester))
-        .sort((a, b) => (sort.sortDir === 'asc' ? 1 : -1) * SORTERS[sort.sortBy](a, b)),
-    [templates, filters, sort]
+        .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0) || byGroup(a, b)),
+    [templates, filters]
   );
-
-  const toggleSort = (key) =>
-    setSort((prev) => ({ sortBy: key, sortDir: prev.sortBy === key && prev.sortDir === 'asc' ? 'desc' : 'asc' }));
 
   const hasFilters = Boolean(filters.major || filters.semester);
   const currentTerm = terms.data.find((t) => t._id === termId);
   const isLoading = list.status === 'loading';
   const loadFailed = list.status === 'error' || (terms.status === 'error' && !termId);
-  const assignedTotal = templates.reduce((sum, t) => sum + (t.assignedStudents || 0), 0);
 
   return (
     <Shell
-      path={['COORDINATOR', 'SCHEDULE_TEMPLATES']}
+      path={['COORDINATOR', 'SCHEDULE_TEMPLATES', 'ALL_TEMPLATES']}
       help="Each study group of normal students gets one standard schedule per term. Click a template to change it."
     >
       <PageHead
         title="Schedule templates"
-        subtitle="Standard schedules for normal students, by major, semester and study group."
+        subtitle="One standard schedule per study group of normal students, per term"
         actions={
           <Link className="btn pri" to={termId ? `/coordinator/templates/new?term=${termId}` : '/coordinator/templates/new'}>
-            <i className="ic ic-plus" aria-hidden="true" />
-            New template
+            New template →
           </Link>
         }
       />
@@ -191,6 +176,7 @@ export default function TemplatesPage() {
       <Window label={`Templates · ${termLabel(currentTerm)}`} bodyClassName={null}>
         <FilterBar
           id="templates"
+          hideable={false}
           filters={[
             { key: 'major', label: 'Major', inline: true, value: filters.major, options: MAJORS.map((m) => ({ value: m, label: m })), onChange: (value) => setFilter('major', value) },
             {
@@ -203,26 +189,27 @@ export default function TemplatesPage() {
             }
           ]}
           onClearAll={() => setFilters(EMPTY_FILTERS)}
-        >
-          <Dropdown
-            id="template-term"
-            label="Term"
-            value={termId}
-            prefix
-            anyLabel={null}
-            options={terms.data.map((term) => ({ value: term._id, label: termLabel(term) }))}
-            onChange={chooseTerm}
-            disabled={terms.status !== 'ready' || terms.data.length === 0}
-          />
-        </FilterBar>
+          lead={
+            <Dropdown
+              id="template-term"
+              label="Term"
+              value={termId}
+              prefix
+              anyLabel={null}
+              options={terms.data.map((term) => ({ value: term._id, label: termLabel(term) }))}
+              onChange={chooseTerm}
+              disabled={terms.status !== 'ready' || terms.data.length === 0}
+            />
+          }
+        />
         {terms.status === 'ready' && terms.data.length === 0 && <p className="help templates-note">No terms exist yet. The Administrator creates them.</p>}
         {!loadFailed && (
           <ResultCaption
             loading={isLoading}
             shown={shown.length}
             total={templates.length}
-            noun={templates.length === 1 ? 'template' : 'templates'}
-            extra={assignedTotal ? `Assigned now ${assignedTotal}` : null}
+            always
+            noun={`${templates.length === 1 ? 'template' : 'templates'}${currentTerm ? ` · ${termLabel(currentTerm)}` : ''}`}
           />
         )}
         {loadFailed ? (
@@ -232,14 +219,11 @@ export default function TemplatesPage() {
         ) : (
           <DataTable
             label="Schedule templates"
-            className="templates-table"
+            className="templates-table tpl-table"
             columns={TABLE_COLUMNS}
             rows={shown}
             getRowKey={(t) => t._id}
             selectedKey={createdId}
-            onRowPick={(t) => navigate(`/coordinator/templates/${t._id}/edit`)}
-            sort={sort}
-            onSort={toggleSort}
             loading={isLoading}
             emptyTitle={hasFilters ? 'No matches' : 'No templates'}
             emptyMessage={

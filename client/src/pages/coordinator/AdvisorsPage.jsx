@@ -1,37 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
+import { Pane, Split } from '../../components/requests/Decide.jsx';
 import { advisorsApi } from '../../services/advisorsApi.js';
+import { useAdvisorLoads, studentsText } from '../../utils/useAdvisorLoads.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import '../../components/requests/Decide.css';
 import './AdvisorsPage.css';
 
 const STAFF_EMAIL = /^[^\s@]+@guc\.edu\.eg$/;
-
-const SORTERS = {
-  fullName: (advisor) => (advisor.fullName || '').replace(/^Dr\.?\s+/i, '').toLowerCase(),
-  inAdvisingSystem: (advisor) => (advisor.inAdvisingSystem ? 0 : 1)
-};
-
-function splitEmail(email = '') {
-  const at = email.indexOf('@');
-  return at < 0 ? [email, ''] : [email.slice(0, at), email.slice(at)];
-}
+const SYSTEM = { in: 'In the system', out: 'Not in the system' };
 
 function lookUp(rawEmail, advisors, listStatus) {
   const email = rawEmail.trim().toLowerCase();
-  if (listStatus !== 'ready') return { kind: 'offline' };
-  if (!email.includes('@')) return { kind: 'idle' };
-  if (email.endsWith('@student.guc.edu.eg')) {
-    return { kind: 'invalid', message: 'This is a student email. Advisors use their staff email ending in @guc.edu.eg.' };
-  }
-  if (!STAFF_EMAIL.test(email)) return { kind: 'invalid', message: "Use the advisor's GUC email ending in @guc.edu.eg." };
+  if (listStatus === 'error') return { kind: 'offline' };
+  if (!email) return { kind: 'empty' };
+  if (!email.includes('@')) return { kind: 'typing' };
+  if (email.endsWith('@student.guc.edu.eg')) return { kind: 'invalid', message: 'This is a student email. Advisors use an email ending in @guc.edu.eg' };
+  if (!STAFF_EMAIL.test(email)) return { kind: 'invalid', message: 'Use a GUC email ending in @guc.edu.eg' };
   const advisor = advisors.find((item) => (item.gucEmail || '').toLowerCase() === email);
   if (!advisor) return { kind: 'missing', email };
   if (advisor.inAdvisingSystem) return { kind: 'inSystem', advisor };
@@ -39,166 +31,40 @@ function lookUp(rawEmail, advisors, listStatus) {
   return { kind: 'found', advisor };
 }
 
-const COLUMNS = [
-  {
-    key: 'advisor',
-    header: 'Advisor',
-    width: 'minmax(0, 1.4fr)',
-    sortKey: 'fullName',
-    render: (advisor) => {
-      const [user, domain] = splitEmail(advisor.gucEmail);
-      return (
-        <>
-          <b className="u-fw-400">{advisor.fullName}</b>
-          <span className="sub">
-            {user}
-            <wbr />
-            {domain}
-          </span>
-        </>
-      );
-    }
-  },
-  {
-    key: 'account',
-    header: 'Account',
-    width: '150px',
-    render: (advisor) => (
-      <span className={`chip ${advisor.isActive ? 'green' : 'red'}`}>{advisor.isActive ? 'Active' : 'Deactivated'}</span>
-    )
-  },
-  {
-    key: 'system',
-    header: 'Advising system',
-    width: '210px',
-    sortKey: 'inAdvisingSystem',
-    render: (advisor) => (
-      <span className={`chip ${advisor.inAdvisingSystem ? 'green' : 'blue'}`}>
-        {advisor.inAdvisingSystem ? 'In the system' : 'Not in the system'}
-      </span>
-    )
-  }
-];
-
-function LookupResult({ result }) {
-  if (result.kind === 'offline') {
-    return (
-      <div className="advisors-hint">
-        <i className="ic ic-warn lg" aria-hidden="true" />
-        <span>Advisor lookup needs the advisor list. Load it again with Try again.</span>
-      </div>
-    );
-  }
-  if (result.kind === 'idle') {
-    return (
-      <div className="advisors-hint">
-        <i className="ic ic-search lg" aria-hidden="true" />
-        <span>Type the full email to look up the advisor.</span>
-      </div>
-    );
-  }
-  if (result.kind === 'invalid') {
-    return (
-      <div className="alert" role="alert">
-        <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col u-gap-6">
-          <b className="px">Not a staff email</b>
-          <span>{result.message}</span>
-        </div>
-      </div>
-    );
-  }
-  if (result.kind === 'notAdvisor') {
-    return (
-      <div className="alert" role="alert">
-        <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col u-gap-6">
-          <b className="px">Not an advisor account</b>
-          <span>This email belongs to another kind of GUC account, for example a coordinator or an administrator. Only advisor accounts can be added.</span>
-        </div>
-      </div>
-    );
-  }
-  if (result.kind === 'missing') {
-    return (
-      <div className="alert info">
-        <i className="ic ic-search lg" aria-hidden="true" />
-        <div className="col u-gap-6">
-          <b className="px">No advisor found</b>
-          <span>No advisor account uses this email. Check the spelling, or ask the administrator to create the account.</span>
-        </div>
-      </div>
-    );
-  }
-  if (result.kind === 'deactivated') {
-    return (
-      <div className="alert" role="alert">
-        <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col u-gap-8 u-minw-0">
-          <b className="px">Account deactivated</b>
-          <span className="advisors-name">{result.advisor.fullName}</span>
-          <span>Ask the administrator to activate this account before adding it.</span>
-        </div>
-      </div>
-    );
-  }
-  if (result.kind === 'inSystem') {
-    return (
-      <div className="alert warn">
-        <i className="ic ic-user lg" aria-hidden="true" />
-        <div className="col u-gap-8 u-minw-0">
-          <b className="px">In the advising system</b>
-          <span className="advisors-name">{result.advisor.fullName}</span>
-          <span>
-            {result.advisor.isActive
-              ? 'You can remove this advisor from the advising system.'
-              : 'This account is deactivated. You can still remove it from the advising system.'}
-          </span>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="alert ok">
-      <i className="ic ic-check lg" aria-hidden="true" />
-      <div className="col u-gap-8 u-minw-0">
-        <b className="px">Advisor found</b>
-        <span className="advisors-name">{result.advisor.fullName}</span>
-        <span className="mut">{result.advisor.gucEmail} · Active account</span>
-      </div>
-    </div>
-  );
-}
+const WHY = {
+  offline: 'The advisor list did not load. Reload the page',
+  empty: 'Type a GUC email first',
+  typing: 'Type the full GUC email',
+  missing: 'No advisor account uses this email',
+  notAdvisor: 'This email is not an advisor account'
+};
 
 export default function AdvisorsPage() {
-  const location = useLocation();
-  const [openedDirectly] = useState(location.key === 'default');
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
-  const [systemFilter, setSystemFilter] = useState('all');
-  const [sort, setSort] = useState({ sortBy: 'fullName', sortDir: 'asc' });
+  const [systemFilter, setSystemFilter] = useState('');
   const [email, setEmail] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [addError, setAddError] = useState('');
   const [confirming, setConfirming] = useState(null);
-  const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState('');
   const [toast, setToast] = useState('');
   const [notAdvisor, setNotAdvisor] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
-    setList((prev) => (prev.status === 'ready' ? prev : { ...prev, status: 'loading', error: '' }));
     advisorsApi
       .list({ signal: controller.signal })
       .then((data) => setList({ status: 'ready', data: Array.isArray(data) ? data : [], error: '' }))
       .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setList({ status: 'error', data: [], error: err.message });
+        if (err.name !== 'AbortError') setList({ status: 'error', data: [], error: cleanMessage(err.message) });
       });
     return () => controller.abort();
   }, [reloadKey]);
+
+  const [loads, setLoads] = useAdvisorLoads(list.data.filter((a) => a.inAdvisingSystem).map((a) => a.id), reloadKey);
 
   const advisors = list.data;
   const looked = useMemo(() => lookUp(email, advisors, list.status), [email, advisors, list.status]);
@@ -220,76 +86,34 @@ export default function AdvisorsPage() {
       controller.abort();
     };
   }, [looked.kind, looked.email]);
-  const inSystemCount = advisors.filter((advisor) => advisor.inAdvisingSystem).length;
 
   const shown = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const pick = SORTERS[sort.sortBy];
-    const factor = sort.sortDir === 'asc' ? 1 : -1;
     return advisors
-      .filter((advisor) => systemFilter === 'all' || (systemFilter === 'in' ? advisor.inAdvisingSystem : !advisor.inAdvisingSystem))
-      .filter((advisor) => !query || `${advisor.fullName} ${advisor.gucEmail}`.toLowerCase().includes(query))
-      .sort((a, b) => {
-        const first = pick(a);
-        const second = pick(b);
-        if (first > second) return factor;
-        if (first < second) return -factor;
-        return 0;
-      });
-  }, [advisors, search, systemFilter, sort]);
-
-  const changeSort = (key) =>
-    setSort((current) =>
-      current.sortBy === key ? { sortBy: key, sortDir: current.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: 'asc' }
-    );
+      .filter((a) => !systemFilter || (systemFilter === 'in' ? a.inAdvisingSystem : !a.inAdvisingSystem))
+      .filter((a) => !query || `${a.fullName} ${a.gucEmail}`.toLowerCase().includes(query));
+  }, [advisors, search, systemFilter]);
 
   const setSystemFlag = (id, inAdvisingSystem) =>
-    setList((prev) => ({
-      ...prev,
-      data: prev.data.map((item) => (item.id === id ? { ...item, inAdvisingSystem } : item))
-    }));
+    setList((prev) => ({ ...prev, data: prev.data.map((item) => (item.id === id ? { ...item, inAdvisingSystem } : item)) }));
 
-  const focusEmail = () => requestAnimationFrame(() => document.getElementById('advisor-email')?.focus());
-
-  const changeEmail = (event) => {
-    setEmail(event.target.value);
-    setAddError('');
-  };
-
-  const pickAdvisor = (advisor) => {
-    setEmail(advisor.gucEmail);
-    setAddError('');
-  };
-
-  const clearEmail = () => {
-    setEmail('');
-    setAddError('');
-  };
-
-  const addAdvisor = async (event) => {
-    event.preventDefault();
-    if (result.kind !== 'found' || adding) return;
-    const { advisor } = result;
-    setAdding(true);
+  const add = async (advisor) => {
+    if (busy) return;
+    setBusy(true);
     setAddError('');
     try {
       await advisorsApi.add(advisor.gucEmail);
       setSystemFlag(advisor.id, true);
+      setLoads((current) => ({ ...current, [advisor.id]: 0 }));
       setEmail('');
-      setToast(`${advisor.fullName} was added to the advising system.`);
-      focusEmail();
+      setAdded(advisor);
+      setToast(`${advisor.fullName} was added to the advising system and emailed.`);
     } catch (err) {
-      setAddError(err.message);
+      setAddError(cleanMessage(err.message));
       if (err.status === 409 || err.status === 404) setReloadKey((key) => key + 1);
     } finally {
-      setAdding(false);
+      setBusy(false);
     }
-  };
-
-  const askRemove = () => {
-    if (result.kind !== 'inSystem') return;
-    setRemoveError('');
-    setConfirming(result.advisor);
   };
 
   const closeConfirm = useCallback(() => {
@@ -297,43 +121,116 @@ export default function AdvisorsPage() {
     setRemoveError('');
   }, []);
 
-  const removeAdvisor = async () => {
-    if (!confirming || removing) return;
+  const remove = async () => {
+    if (!confirming || busy) return;
     const advisor = confirming;
-    setRemoving(true);
+    setBusy(true);
     setRemoveError('');
     try {
       await advisorsApi.remove(advisor.id);
       setSystemFlag(advisor.id, false);
       setConfirming(null);
-      setEmail('');
-      setAddError('');
-      setToast(`${advisor.fullName} was removed from the advising system. Their past actions stay in the activity history.`);
-      focusEmail();
+      setAdded(null);
+      setToast(`${advisor.fullName} was removed from the advising system and emailed.`);
     } catch (err) {
-      setRemoveError(err.message);
+      setRemoveError(cleanMessage(err.message));
       if (err.status === 409 || err.status === 404) setReloadKey((key) => key + 1);
     } finally {
-      setRemoving(false);
+      setBusy(false);
     }
   };
 
+  const columns = [
+    {
+      key: 'advisor',
+      header: 'Advisor · account',
+      width: 'minmax(0,1.4fr)',
+      render: (a) => (
+        <>
+          <b className="u-fw-400">{a.fullName}</b>
+          <span className="sub review-email">{a.gucEmail}</span>
+          {!a.isActive && <span className="sub adv-bad">Account deactivated</span>}
+        </>
+      )
+    },
+    {
+      key: 'system',
+      header: 'Advising system',
+      width: 'minmax(0,1fr)',
+      render: (a) => (
+        <>
+          <span className={`chip ${a.inAdvisingSystem ? 'green' : 'plain'}`}>{a.inAdvisingSystem ? SYSTEM.in : SYSTEM.out}</span>
+          {a.inAdvisingSystem && loads[a.id] != null && <span className="sub">{studentsText(loads[a.id])}</span>}
+          {!a.inAdvisingSystem && !a.isActive && <span className="sub">Ask the administrator to activate</span>}
+        </>
+      )
+    },
+    {
+      key: 'act',
+      header: '',
+      width: '120px',
+      render: (a) =>
+        a.inAdvisingSystem ? (
+          <button
+            type="button"
+            className="btn sm out-dan"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setRemoveError('');
+              setConfirming(a);
+            }}
+            disabled={busy}
+          >
+            Remove…
+          </button>
+        ) : a.isActive ? (
+          <button type="button" className="btn sm" onClick={() => add(a)} disabled={busy}>
+            <i className="ic ic-plus" aria-hidden="true" />
+            Add
+          </button>
+        ) : null
+    }
+  ];
+
   const closeToast = useCallback(() => setToast(''), []);
-  const isReady = list.status === 'ready';
-  const hasFilters = Boolean(search.trim()) || systemFilter !== 'all';
-  const busy = adding || removing;
+  const ready = list.status === 'ready';
+
+  let status = null;
+  if (result.kind === 'found') status = <NextBox turn={false} icon="check">Advisor found: {result.advisor.fullName} · not in the advising system yet</NextBox>;
+  else if (result.kind === 'inSystem') status = <NextBox turn={false} icon="check">{result.advisor.fullName} is already in the advising system</NextBox>;
+  else if (result.kind === 'empty' && added) status = <NextBox turn={false} icon="check">{added.fullName} was added and emailed.</NextBox>;
+  const why =
+    result.kind === 'found'
+      ? null
+      : result.kind === 'invalid'
+        ? result.message
+        : result.kind === 'deactivated'
+          ? `${result.advisor.fullName}'s account is deactivated. Ask the administrator to activate it`
+          : result.kind === 'inSystem'
+            ? 'Already in the advising system'
+            : WHY[result.kind];
 
   return (
-    <Shell
-      path={['COORDINATOR', 'ADVISORS']}
-      backTo={openedDirectly ? '/coordinator/people' : undefined}
-      help="Pick an advisor from the list, or type their GUC email, to add or remove them."
-    >
-      <PageHead title="Advisors" subtitle="Add or remove advisors in the advising system using their GUC email." />
-      <PeopleTabs />
+    <Shell path={['COORDINATOR', 'PEOPLE', 'ADVISORS']} help="Add an advisor by GUC email, or remove one from the list. The advisor is emailed either way.">
+      <PageHead title="People" tabs={<PeopleTabs />} />
 
-      <div className="advisors-layout">
-        <Window label="Advisors" bodyClassName={null}>
+      {list.status === 'error' && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col u-gap-8">
+            <b className="px">Could not load advisors</b>
+            <span>{list.error}</span>
+            <div>
+              <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
+                Try again
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Split>
+        <section className="win" aria-label="Advisors">
           <FilterBar
             id="advisors"
             search={{ label: 'Search by name or GUC email', placeholder: 'Search by name or GUC email', value: search, onChange: setSearch }}
@@ -342,144 +239,127 @@ export default function AdvisorsPage() {
                 key: 'system',
                 label: 'Advising system',
                 inline: true,
-                value: systemFilter === 'all' ? '' : systemFilter,
+                value: systemFilter,
                 options: [
-                  { value: 'in', label: 'In the system' },
-                  { value: 'out', label: 'Not in the system' }
+                  { value: 'in', label: SYSTEM.in },
+                  { value: 'out', label: SYSTEM.out }
                 ],
-                onChange: (value) => setSystemFilter(value || 'all')
+                onChange: (value) => setSystemFilter(value || '')
               }
             ]}
             onClearAll={() => {
               setSearch('');
-              setSystemFilter('all');
+              setSystemFilter('');
             }}
           />
-          {isReady && <ResultCaption shown={shown.length} total={advisors.length} noun={advisors.length === 1 ? 'advisor' : 'advisors'} extra={inSystemCount ? `${inSystemCount} in the advising system` : null} />}
-          {list.status === 'error' ? (
-            <div className="col advisors-state win-b">
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col u-gap-6">
-                  <b className="px">Could not load advisors</b>
-                  <span>{list.error}</span>
-                </div>
-              </div>
-              <div className="row">
-                <button type="button" className="btn pri" onClick={() => setReloadKey((key) => key + 1)}>
-                  <i className="ic ic-clock" aria-hidden="true" />
-                  Try again
-                </button>
-              </div>
+          {ready && <ResultCaption shown={shown.length} total={advisors.length} noun={advisors.length === 1 ? 'advisor' : 'advisors'} always />}
+          <DataTable
+            label="Advisors"
+            className="adv-table"
+            columns={columns}
+            rows={ready ? shown : []}
+            getRowKey={(a) => a.id}
+            isRowOff={(a) => !a.isActive}
+            loading={list.status === 'loading'}
+            emptyTitle={advisors.length ? 'No matches' : 'No advisors'}
+            emptyMessage={advisors.length ? 'Try another name or email, or clear the filter.' : 'No advisor accounts exist yet. Ask the administrator to create them.'}
+          />
+        </section>
+
+        <Pane title="Add an advisor by GUC email">
+          <form
+            className="col adv-form"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (result.kind === 'found') add(result.advisor);
+            }}
+          >
+            <div className="field">
+              <label htmlFor="advisor-email">GUC email</label>
+              <input
+                id="advisor-email"
+                className={`inp ${result.kind === 'invalid' ? 'bad' : ''}`.trim()}
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                placeholder="name@guc.edu.eg"
+                value={email}
+                aria-invalid={result.kind === 'invalid'}
+                aria-describedby="advisor-email-hint"
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setAddError('');
+                  setAdded(null);
+                }}
+              />
+              <span className="hint" id="advisor-email-hint">
+                Type the full email; the name appears when it matches an advisor account.
+              </span>
             </div>
-          ) : (
-            <DataTable
-              label="Advisors"
-              className="advisors-table"
-              columns={COLUMNS}
-              rows={isReady ? shown : []}
-              getRowKey={(advisor) => advisor.id}
-              onRowClick={pickAdvisor}
-              getRowLabel={(advisor) => `Select ${advisor.fullName}`}
-              selectedKey={result.advisor?.id}
-              sort={sort}
-              onSort={changeSort}
-              loading={list.status === 'loading'}
-              emptyTitle={hasFilters ? 'No matches' : 'No advisors'}
-              emptyMessage={
-                hasFilters
-                  ? 'Try another name or email, or clear the filter.'
-                  : 'No advisor accounts exist yet. Ask the administrator to create them.'
-              }
-            />
-          )}
-        </Window>
-
-        <Window title="Add or remove an advisor" icon="user" bodyClassName="win-b">
-          <form className="col advisors-form" onSubmit={addAdvisor} noValidate>
-            <p className="u-m-0">Add or remove an advisor using their GUC email. Type it, or pick the advisor from the list.</p>
-            <Field
-              id="advisor-email"
-              label="Advisor's GUC email"
-              type="text"
-              inputMode="email"
-              autoComplete="off"
-              placeholder="name@guc.edu.eg"
-              value={email}
-              onChange={changeEmail}
-              help="Staff emails end in @guc.edu.eg"
-              className={result.kind === 'invalid' ? 'err' : ''}
-              aria-invalid={result.kind === 'invalid'}
-            />
-
-            <div className="advisors-result" aria-live="polite">
-              <LookupResult result={result} />
-            </div>
-
+            <div aria-live="polite">{status}</div>
             {addError && (
               <div className="alert" role="alert">
                 <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col u-gap-6">
-                  <b className="px">Could not add the advisor</b>
-                  <span>{addError}</span>
-                </div>
+                <span>{addError}</span>
               </div>
             )}
-
-            <div className="row advisors-actions">
-              <button type="button" className="btn" onClick={clearEmail} disabled={!email || busy}>
+            <div className="row adv-go">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setEmail('');
+                  setAdded(null);
+                  setAddError('');
+                }}
+              >
                 Clear
               </button>
-              <span className="sp" />
-              <button type="button" className="btn out-dan" onClick={askRemove} disabled={result.kind !== 'inSystem' || busy}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Remove
-              </button>
-              <button type="submit" className="btn pri" disabled={result.kind !== 'found' || busy}>
-                <i className="ic ic-plus" aria-hidden="true" />
-                {adding ? 'Adding…' : 'Add'}
-              </button>
+              {result.kind === 'found' ? (
+                <button type="submit" className="btn pri" disabled={busy}>
+                  {busy ? 'Adding…' : `Add ${result.advisor.fullName}`}
+                </button>
+              ) : (
+                <>
+                  {why && (
+                    <span className="why">
+                      <i className="ic ic-warn" aria-hidden="true" />
+                      {why}
+                    </span>
+                  )}
+                  <button type="button" className="btn pri" disabled>
+                    Add advisor
+                  </button>
+                </>
+              )}
             </div>
+            <span className="mut adv-note">The advisor is emailed when added or removed. Removing keeps their past actions in the history.</span>
           </form>
-        </Window>
-      </div>
+        </Pane>
+      </Split>
 
       {confirming && (
-        <Modal title="Remove advisor?" icon="warn" onClose={closeConfirm} busy={removing}>
-          <dl className="dl">
-            <dt>Advisor</dt>
-            <dd>{confirming.fullName}</dd>
-            <dt>GUC email</dt>
-            <dd className="advisors-break">{confirming.gucEmail}</dd>
-          </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>
-                {confirming.fullName} will no longer be in the advising system and can't sign in until they are added back. Their
-                previous actions stay in the schedule activity history.
-              </span>
-            </div>
-          </div>
+        <Modal title={`Remove ${confirming.fullName} from the advising system?`} icon="warn" onClose={closeConfirm} busy={busy}>
+          <span>
+            {confirming.fullName} can’t be assigned students any more and is emailed. Students advised now keep their history; you must give each a new
+            advisor.
+          </span>
           {removeError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div className="col u-gap-6">
                 <b className="px">Could not remove the advisor</b>
-                <span>{removeError}</span>
-                <span>Nothing was changed.</span>
+                <span>{removeError} Nothing was changed.</span>
               </div>
             </div>
           )}
-          <div className="row advisors-actions">
-            <button type="button" className="btn" onClick={closeConfirm} disabled={removing} data-autofocus>
-              Cancel
+          <div className="row adv-go">
+            <button type="button" className="btn" onClick={closeConfirm} disabled={busy} data-autofocus>
+              Keep
             </button>
-            <span className="sp" />
-            <button type="button" className="btn dan" onClick={removeAdvisor} disabled={removing}>
-              <i className="ic ic-x" aria-hidden="true" />
-              {removing ? 'Removing…' : 'Remove advisor'}
+            <button type="button" className="btn dan" onClick={remove} disabled={busy}>
+              {busy ? 'Removing…' : 'Remove advisor'}
             </button>
           </div>
         </Modal>

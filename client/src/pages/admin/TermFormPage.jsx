@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import { useEffect, useMemo, useState } from 'react';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
-import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { formatDate } from '../../utils/formatDate.js';
@@ -15,6 +13,7 @@ import {
   changedTermFields,
   deadlineOpen,
   termName,
+  termStatus,
   termToForm,
   todayInput,
   toApiDate,
@@ -39,9 +38,8 @@ const ERROR_ORDER = ['tf-year', 'tf-season', ...DATE_FIELDS.map((f) => `tf-${f.k
 const FIELD = Object.fromEntries(DATE_FIELDS.map((f) => [f.key, f]));
 
 const GROUPS = [
-  { title: 'Term dates', icon: 'cal', keys: ['termStart', 'termEnd'], help: 'The whole term, from registration to the last exam.' },
-  { title: 'Teaching', icon: 'book', keys: ['teachingStart', 'teachingEnd'], help: 'Must fall inside the term dates.' },
-  { title: 'Deadlines', icon: 'clock', keys: ['advisingDeadline', 'normalSwapDeadline'], help: 'Each deadline must fall inside the term dates.' }
+  { title: 'Teaching', keys: ['teachingStart', 'teachingEnd'] },
+  { title: 'Deadlines', keys: ['advisingDeadline', 'normalSwapDeadline'] }
 ];
 
 function ErrorAlert({ title, message, onRetry }) {
@@ -66,7 +64,6 @@ export default function TermFormPage() {
   const { termId } = useParams();
   const isEdit = Boolean(termId);
   const navigate = useNavigate();
-  const summaryRef = useRef(null);
 
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -112,7 +109,7 @@ export default function TermFormPage() {
   const unchanged = isEdit && changes && Object.keys(changes).length === 0;
 
   const setField = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
-  const showSummary = () => requestAnimationFrame(() => summaryRef.current?.focus());
+  const showSummary = () => requestAnimationFrame(() => document.querySelector('.tf-win [aria-invalid="true"]')?.focus());
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -148,7 +145,6 @@ export default function TermFormPage() {
     }
   };
 
-  const summaryItems = ERROR_ORDER.filter((id) => errors[id]).map((id) => ({ id, text: errors[id] }));
   const today = todayInput();
   const name = form.season && /^\d{4}$/.test(form.year.trim()) ? `${form.season} ${form.year.trim()}` : isEdit ? 'Term' : 'New term';
 
@@ -168,6 +164,19 @@ export default function TermFormPage() {
     return notes.join(' ') || undefined;
   };
 
+  const dateField = (key) => (
+    <Field
+      key={key}
+      id={`tf-${key}`}
+      label={FIELD[key].label}
+      type="date"
+      value={form[key]}
+      onChange={(event) => setField(key, event.target.value)}
+      help={dateHelp(key)}
+      error={errors[`tf-${key}`]}
+    />
+  );
+
   const notFound = isEdit && terms.status === 'ready' && !saved;
   const loading = isEdit && terms.status === 'loading';
   const loadFailed = isEdit && terms.status === 'error';
@@ -185,12 +194,12 @@ export default function TermFormPage() {
       }
     >
       <PageHead
-        title={isEdit ? 'Edit term' : 'New term'}
-        subtitle={
-          isEdit
-            ? `Update ${saved ? termName(saved) : 'this term'} and its registration and advising-season dates.`
-            : 'Create an academic term with its registration and advising-season dates.'
+        title={isEdit ? (saved ? termName(saved) : 'Edit term') : 'New term'}
+        chip={
+          isEdit &&
+          saved && <span className={`chip ${termStatus(saved).chip}`.trim()}>{termStatus(saved).label === 'Ended' ? 'Past' : termStatus(saved).label}</span>
         }
+        subtitle="Changing a deadline changes what students and advisors can still do from now on."
       />
 
       {terms.status === 'error' && <ErrorAlert title="Could not load the terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />}
@@ -212,12 +221,10 @@ export default function TermFormPage() {
           </div>
         </div>
       ) : loading ? (
-        <Window title="Term" icon="clock">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
+        <p className="px" role="status">
+          Loading
+          <span className="cur" />
+        </p>
       ) : loadFailed ? (
         <div>
           <Link className="btn" to="/admin/terms">
@@ -226,72 +233,74 @@ export default function TermFormPage() {
           </Link>
         </div>
       ) : (
-        <form className="col tf-form" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit term' : 'New term'}>
-          <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
-
-          <Window title="Term" icon="clock">
-            <div className="g2 tf-grid">
-              <Field
-                id="tf-year"
-                label="Year"
-                inputMode="numeric"
-                value={form.year}
-                onChange={(event) => setField('year', event.target.value)}
-                placeholder="2027"
-                autoComplete="off"
-                maxLength={4}
-                help="The year the term starts in, e.g. Winter 2026 starts in September 2026."
-                error={errors['tf-year']}
-              />
-              <Field
-                id="tf-season"
-                label="Season"
-                as="select"
-                value={form.season}
-                onChange={(event) => setField('season', event.target.value)}
-                error={errors['tf-season']}
-              >
-                <option value="">Choose a season</option>
-                {SEASONS.map((season) => (
-                  <option key={season} value={season}>
-                    {season}
-                  </option>
-                ))}
-              </Field>
-            </div>
-          </Window>
-
-          {GROUPS.map((group) => (
-            <Window key={group.title} title={group.title} icon={group.icon}>
-              <div className="col u-gap-12">
-                <span className="help">{group.help}</span>
-                <div className="g2 tf-grid">
-                  {group.keys.map((key) => (
-                    <Field
-                      key={key}
-                      id={`tf-${key}`}
-                      label={FIELD[key].label}
-                      type="date"
-                      value={form[key]}
-                      onChange={(event) => setField(key, event.target.value)}
-                      help={dateHelp(key)}
-                      error={errors[`tf-${key}`]}
-                    />
-                  ))}
-                </div>
+        <form className="win tf-win" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit term' : 'New term'}>
+          <div className="tf-sect">
+            <div className="tf-blk">
+              <div className="shd">
+                <h2>Term</h2>
               </div>
-            </Window>
-          ))}
-
-          <div className="row wrap tf-actions">
+              <div className="tf-grid">
+                <Field
+                  id="tf-year"
+                  label="Year"
+                  inputMode="numeric"
+                  value={form.year}
+                  onChange={(event) => setField('year', event.target.value)}
+                  placeholder="2027"
+                  autoComplete="off"
+                  maxLength={4}
+                  help="The year the term starts in"
+                  error={errors['tf-year']}
+                />
+                <Field
+                  id="tf-season"
+                  label="Season"
+                  as="select"
+                  value={form.season}
+                  onChange={(event) => setField('season', event.target.value)}
+                  error={errors['tf-season']}
+                >
+                  <option value="">Choose…</option>
+                  {SEASONS.map((season) => (
+                    <option key={season} value={season}>
+                      {season}
+                    </option>
+                  ))}
+                </Field>
+                {['termStart', 'termEnd'].map((key) => dateField(key))}
+              </div>
+            </div>
+            {GROUPS.map((group) => (
+              <div key={group.title} className="tf-blk">
+                <div className="shd">
+                  <h2>{group.title}</h2>
+                </div>
+                <div className="tf-grid">{group.keys.map((key) => dateField(key))}</div>
+              </div>
+            ))}
+          </div>
+          {serverError && (
+            <div className="alert tf-err" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <span>{cleanMessage(serverError)}</span>
+            </div>
+          )}
+          <div className="tf-foot">
+            {isEdit && !unchanged && changes && (
+              <span className="mut">{`${changes ? Object.keys(changes).length : 0} ${(changes ? Object.keys(changes).length : 0) === 1 ? 'change' : 'changes'} not saved`}</span>
+            )}
+            <span className="sp" />
             <Link className="btn" to="/admin/terms" onClick={unsaved.guardLink(() => navigate('/admin/terms'))}>
               Cancel
             </Link>
-            <span className="sp" />
-            {unchanged && <ReasonBox id="termform-why-0">No changes to save yet.</ReasonBox>}
-            <button type="submit" className="btn pri" aria-describedby="termform-why-0" disabled={submitting || unchanged}>
-              <i className="ic ic-check" aria-hidden="true" />
-              {isEdit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create term'}
+            {unchanged && (
+              <span className="why">
+                <i className="ic ic-warn" aria-hidden="true" />
+                No changes to save yet
+              </span>
+            )}
+            <button type="submit" className="btn pri" disabled={submitting || unchanged}>
+              {isEdit ? (submitting ? 'Saving…' : 'Save term') : submitting ? 'Creating…' : 'Create term'}
             </button>
           </div>
         </form>

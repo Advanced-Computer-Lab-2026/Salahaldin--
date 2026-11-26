@@ -44,6 +44,14 @@
   overflow-wrap: anywhere;
 }
 
+.review-one {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 600px) {
   .review-active .chip {
     white-space: normal;

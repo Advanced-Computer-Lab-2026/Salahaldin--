@@ -80,42 +80,97 @@ test('S12 Rolodex: first card, counter and Newer/Older controls', () => {
 
 test('S12 IndexCard, RequestForm and Timeline', () => {
   has(html(h(IndexCard, { title: 'Advising this term', rows: [['Reason', 'Failed courses']] })), 'icard', 'Failed courses');
-  const form = html(h(RequestForm, { title: 'Removal request', rows: [['Course', 'CSEN 601'], ['Note', '']], sign: { by: 'Mona Saleh', date: '25 Nov' } }));
+  const form = html(
+    h(RequestForm, {
+      title: 'Removal request',
+      rows: [
+        ['Course', 'CSEN 601'],
+        ['Note', '']
+      ],
+      sign: { by: 'Mona Saleh', date: '25 Nov' }
+    })
+  );
   has(form, 'cform', 'CSEN 601', 'Not given', 'Mona Saleh', 'Stamp goes here');
-  const tl = html(h(Timeline, { label: 'Workflow', events: [{ title: 'Draft', when: 'Mon' }, { title: 'Review', when: 'Now', now: true }] }));
+  const tl = html(
+    h(Timeline, {
+      label: 'Workflow',
+      events: [
+        { title: 'Draft', when: 'Mon' },
+        { title: 'Review', when: 'Now', now: true }
+      ]
+    })
+  );
   has(tl, 'role="list"', 'aria-current="step"', 'Review');
 });
 
 test('S12 GpaPlate and semester strip', () => {
-  const out = html(h(GpaPlate, { gpa: 1.7, standing: 'Good', summary: '7 of 10', semesters: [{ number: 1, state: 'done', hours: 30 }, { number: 2, state: 'now' }, { number: 3, state: 'next' }] }));
+  const out = html(
+    h(GpaPlate, {
+      gpa: 1.7,
+      standing: 'Good',
+      summary: '7 of 10',
+      semesters: [
+        { number: 1, state: 'done', hours: 30 },
+        { number: 2, state: 'now' },
+        { number: 3, state: 'next' }
+      ]
+    })
+  );
   has(out, '1.70', 'Good', 'Semesters 1 to 1 done, 2 now, the rest ahead');
   has(html(h(SemesterStrip, { semesters: [] })), 'pg-sem');
 });
 
 test('S12 WeekPlanner and ChoicesSummary (also small)', () => {
-  const out = html(h(WeekPlanner, { term: 'Winter 2026', days: { Saturday: 'Prefer', Sunday: 'Avoid' }, periods: { '1st': 'Avoid' }, dayOff: 'Thursday', small: true }));
+  const out = html(
+    h(WeekPlanner, { term: 'Winter 2026', days: { Saturday: 'Prefer', Sunday: 'Avoid' }, periods: { '1st': 'Avoid' }, dayOff: 'Thursday', small: true })
+  );
   has(out, 'planner sm', 'Saturday: prefer', 'Sunday: avoid', 'Thursday: day off', '1st period: avoid');
-  const sum = html(h(ChoicesSummary, { rows: [['Day off', 'Thursday'], ['Note', '']], small: true }));
+  const sum = html(
+    h(ChoicesSummary, {
+      rows: [
+        ['Day off', 'Thursday'],
+        ['Note', '']
+      ],
+      small: true
+    })
+  );
   has(sum, 'psum sm', 'Thursday');
   lacks(sum, 'Note');
 });
 
 test('S12 FolderTree: term limits, over the limit, Not placed and exit folders', () => {
   const folders = [
-    { key: 't1', name: 'Spring 2027', kind: 'term', limit: 6, courses: [{ id: 'a', code: 'CSEN 601', name: 'Arch', offered: 'Spring', hours: 4 }, { id: 'b', code: 'DMET 503', name: 'Image', offered: 'Spring', hours: 4 }] },
+    {
+      key: 't1',
+      name: 'Spring 2027',
+      kind: 'term',
+      limit: 6,
+      courses: [
+        { id: 'a', code: 'CSEN 601', name: 'Arch', offered: 'Spring', hours: 4 },
+        { id: 'b', code: 'DMET 503', name: 'Image', offered: 'Spring', hours: 4 }
+      ]
+    },
     { key: 't2', name: 'Winter 2027', kind: 'term', limit: 28, courses: [] },
     { key: 'x', name: 'Not placed', kind: 'missing', courses: [{ id: 'c', code: 'HUMA 701', name: 'Research', offered: 'Winter', hours: 2 }] },
     { key: 'e', name: 'Exit exam', kind: 'exit', meta: 'Approved', courses: [{ id: 'd', code: 'MATH 401', name: 'Math', offered: 'Any', hours: 3 }] }
   ];
   const out = html(h(FolderTree, { path: 'C:\\PLANS\\FARAH', folders }));
-  has(out, '8 of 6 h · 2 courses · over the limit', 'ft-f over', '1 course not placed', 'ft-f bad', 'ft-f ex', 'Approved · 3 h', '11 hours planned');
+  has(out, '8 of 6 h · 2 courses · over the limit', 'ft-f over', '2 h · place before you submit', 'ft-f bad', 'ft-f ex', 'Approved · 3 h', '11 hours planned');
   lacks(out, 'Winter 2027', 'Move to…');
   const editing = html(h(FolderTree, { path: 'C:\\PLANS', folders, editable: true }));
   has(editing, 'Winter 2027', 'Move to…', 'Move CSEN 601 to another term');
 });
 
 test('S11 WeeklyCalendar compact grid uses short day names and no course names', () => {
-  const out = html(h(WeeklyCalendar, { label: 'Preview', compact: true, sessions: [{ key: 1, code: 'CSEN 601', name: 'Computer Architecture', type: 'Lecture', day: 'Sunday', startTime: '08:15', endTime: '09:45', groupNumber: 1 }] }));
+  const out = html(
+    h(WeeklyCalendar, {
+      label: 'Preview',
+      compact: true,
+      sessions: [
+        { key: 1, code: 'CSEN 601', name: 'Computer Architecture', type: 'Lecture', day: 'Sunday', startTime: '08:15', endTime: '09:45', groupNumber: 1 }
+      ]
+    })
+  );
   has(out, 'wk wkt', ' sm', 'Sun', 'CSEN 601', 'Day off', 'Free');
   lacks(out, 'Computer Architecture', 'Sunday<');
 });

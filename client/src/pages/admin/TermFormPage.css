@@ -1,12 +1,42 @@
-/* Academic term form (req 16). Only theme tokens and existing theme classes. */
-.tf-form {
+.tf-win {
+  display: flex;
+  flex-direction: column;
+}
+
+.tf-sect {
+  display: flex;
+  flex-direction: column;
   gap: 20px;
+  padding: 18px 16px 16px;
 }
 
 .tf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
   align-items: start;
 }
 
-.tf-actions {
+.tf-err {
+  margin: 0 16px 16px;
+}
+
+.tf-foot {
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 3px solid var(--ink);
+  background: var(--paper-2);
+}
+
+.tf-foot .sp {
+  flex: 1;
+}
+
+@media (max-width: 860px) {
+  .tf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

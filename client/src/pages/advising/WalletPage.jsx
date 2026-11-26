@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
-import Field from '../../components/ui/Field.jsx';
+import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import DataTable from '../../components/ui/DataTable.jsx';
 import WalletTabs, { useWaitingExtraHours } from '../../components/wallet/WalletTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -12,20 +12,7 @@ import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { termName } from '../../utils/academicTerms.js';
 import { pickAdvisingTerm } from '../../utils/preferences.js';
 import { formatDate, formatTime } from '../../utils/formatDate.js';
-import {
-  EMPTY,
-  TABS,
-  egp,
-  inTab,
-  isCredit,
-  matches,
-  normalizeWallet,
-  plural,
-  relatedText,
-  signedAmount,
-  sortEntries,
-  total
-} from '../../utils/wallet.js';
+import { EMPTY, TABS, egp, inTab, isCredit, matches, normalizeWallet, relatedText, signedAmount, sortEntries, total } from '../../utils/wallet.js';
 import './WalletPage.css';
 
 const COLUMNS = [
@@ -122,7 +109,7 @@ export default function WalletPage() {
   const [term, setTerm] = useState(null);
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState({ sortBy: 'date', sortDir: 'desc' });
+  const sort = { sortBy: 'date', sortDir: 'desc' };
   const waiting = useWaitingExtraHours(0);
 
   useEffect(() => {
@@ -154,40 +141,39 @@ export default function WalletPage() {
     debits: entries.filter((entry) => !isCredit(entry)).length
   };
   const shown = useMemo(
-    () => sortEntries(entries.filter((entry) => inTab(entry, tab) && matches(entry, query)), sort.sortBy, sort.sortDir),
+    () =>
+      sortEntries(
+        entries.filter((entry) => inTab(entry, tab) && matches(entry, query)),
+        sort.sortBy,
+        sort.sortDir
+      ),
     [entries, tab, query, sort]
   );
   const latest = entries[0];
   const balance = isReady ? egp(wallet.data.balance) : 'EGP –';
-  const tabInfo = TABS.find((item) => item.key === tab);
   const searching = query.trim() !== '';
-
-  const toggleSort = (key) =>
-    setSort((prev) => ({ sortBy: key, sortDir: prev.sortBy === key && prev.sortDir === 'desc' ? 'asc' : 'desc' }));
-
-  const sortText =
-    sort.sortBy === 'date'
-      ? `Sorted by date, ${sort.sortDir === 'desc' ? 'newest' : 'oldest'} first`
-      : `Sorted by amount, ${sort.sortDir === 'desc' ? 'largest refund' : 'largest payment'} first`;
 
   return (
     <Shell
       path={['ADVISING_STUDENT', 'WALLET']}
-      backTo={openedDirectly ? '/advising/overview' : undefined}
+      backTo={openedDirectly ? '/advising/schedule' : undefined}
       help="Refunds of extra-hours payments land here, and you can pay for approved extra hours with them. It is not a bank card."
     >
-      <PageHead title="My wallet" subtitle="Your balance and every refund and payment that changed it." />
-      <WalletTabs current="wallet" waiting={waiting} />
+      <PageHead
+        title="Wallet & extra hours"
+        subtitle="Refunds land in your wallet; you can pay approved extra hours with it"
+        subInline
+        tabs={<WalletTabs current="wallet" waiting={waiting} />}
+      />
 
       {wallet.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col u-gap-8">
             <b className="px">Could not load your wallet</b>
-            <span>{wallet.error}</span>
+            <span>{cleanMessage(wallet.error)}</span>
             <div>
               <button type="button" className="btn sm" onClick={() => setReloadKey((key) => key + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
             </div>
@@ -195,104 +181,75 @@ export default function WalletPage() {
         </div>
       )}
 
-      <div className="wallet-top">
-        <WalletCard
-          holder={user?.fullName || '–'}
-          studentId={user?.studentId || '–'}
-          term={term ? termName(term) : '–'}
-          balance={balance}
-        />
-        <div className="facts n3 wallet-stats">
-          <span>
-            <span className="col wallet-stat-text">
-              <span className="k">Refunded to wallet</span>
-              <small className="sm">{isReady ? plural(counts.credits, 'refund credit') : ''}</small>
-            </span>
-            <b className="v big">{isReady ? egp(total(entries, 'Credit')) : '–'}</b>
-          </span>
-          <span>
-            <span className="col wallet-stat-text">
-              <span className="k">Paid from wallet</span>
-              <small className="sm">{isReady ? plural(counts.debits, 'payment debit') : ''}</small>
-            </span>
-            <b className="v big">{isReady ? egp(total(entries, 'Debit')) : '–'}</b>
-          </span>
-          <span>
-            <span className="col wallet-stat-text">
+      <section className="win" aria-label="My wallet">
+        <div className="wallet-top wal-sect">
+          <WalletCard holder={user?.fullName || '–'} studentId={user?.studentId || '–'} term={term ? termName(term) : '–'} balance={balance} />
+          <div className="col wal-side">
+            {waiting > 0 && (
+              <div className="why wal-due">
+                <span>
+                  <b>
+                    {waiting} extra-hours {waiting === 1 ? 'request is' : 'requests are'} waiting to be paid
+                  </b>
+                </span>
+                <Link className="btn sm" to="/advising/extra-hours">
+                  Settle it →
+                </Link>
+              </div>
+            )}
+            <div className="col wal-last">
               <span className="k">Last activity</span>
-              <small className="sm">
-                {isReady ? (latest ? `${isCredit(latest) ? 'Refund credit' : 'Payment debit'} · ${formatTime(latest.date)}` : 'Nothing yet') : ''}
-              </small>
-            </span>
-            <b className="v big">{isReady && latest ? formatDate(latest.date) : '–'}</b>
-          </span>
-        </div>
-      </div>
-
-      <div className="tabs wallet-tabs" role="tablist" aria-label="Transaction types">
-        {TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            id={`wallet-tab-${item.key}`}
-            aria-selected={tab === item.key}
-            aria-controls="wallet-panel"
-            className={`tab ${tab === item.key ? 'on' : ''}`.trim()}
-            onClick={() => setTab(item.key)}
-          >
-            <i className={`ic ic-${item.icon}`} aria-hidden="true" />
-            {item.label}
-            <b>{isReady ? counts[item.key] : '–'}</b>
-          </button>
-        ))}
-      </div>
-
-      <Window
-        title="Wallet history"
-        icon="coin"
-        className="wallet-history"
-        footer={
-          <>
-            <span aria-live="polite">
-              {wallet.status === 'loading'
-                ? 'Loading…'
-                : isReady
-                  ? `Showing ${shown.length} of ${counts[tab]} ${tabInfo.noun}`
-                  : 'Not loaded'}
-            </span>
-            <span className="sp" />
-            {isReady && shown.length > 1 && <span className="mut">{sortText}</span>}
-          </>
-        }
-      >
-        <div className="col wallet-panel" role="tabpanel" id="wallet-panel" aria-labelledby={`wallet-tab-${tab}`}>
-          <div role="search" aria-label="Search wallet transactions">
-            <Field
-              id="wallet-search"
-              label="Search"
-              type="search"
-              placeholder="Payment reference (WAL-2026-000318) or request number"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+              <span>
+                {isReady
+                  ? latest
+                    ? `${formatDate(latest.date)} · ${egp(Math.abs(latest.amount ?? 0))} ${isCredit(latest) ? 'refunded to your wallet' : 'paid from your wallet'}`
+                    : 'Nothing yet'
+                  : '–'}
+              </span>
+            </div>
           </div>
-          {wallet.status !== 'error' && (
-            <DataTable
-              label="Wallet transactions"
-              className="wallet-table"
-              columns={COLUMNS}
-              rows={shown}
-              getRowKey={(entry) => entry.key}
-              sort={sort}
-              onSort={toggleSort}
-              loading={wallet.status === 'loading'}
-              emptyTitle={searching ? 'No matches' : EMPTY[tab][0]}
-              emptyMessage={searching ? 'Try another payment reference or request number.' : EMPTY[tab][1]}
-            />
-          )}
         </div>
-      </Window>
+
+        <FilterBar
+          id="wallet"
+          search={{
+            label: 'Search wallet transactions',
+            placeholder: 'Payment reference (WAL-2026-000318) or request number',
+            value: query,
+            onChange: setQuery
+          }}
+          filters={[
+            {
+              key: 'type',
+              label: 'Type',
+              inline: true,
+              value: tab === 'all' ? '' : tab,
+              options: [
+                { value: 'credits', label: 'Refunded to wallet' },
+                { value: 'debits', label: 'Paid from wallet' }
+              ],
+              onChange: (value) => setTab(value || 'all')
+            }
+          ]}
+          onClearAll={() => {
+            setTab('all');
+            setQuery('');
+          }}
+        />
+        <ResultCaption loading={wallet.status === 'loading'} shown={shown.length} total={entries.length} always noun="transactions" />
+        {wallet.status !== 'error' && (
+          <DataTable
+            label="Wallet transactions"
+            className="wallet-table"
+            columns={COLUMNS}
+            rows={shown}
+            getRowKey={(entry) => entry.key}
+            loading={wallet.status === 'loading'}
+            emptyTitle={searching ? 'No matches' : EMPTY[tab][0]}
+            emptyMessage={searching ? 'Try another payment reference or request number.' : EMPTY[tab][1]}
+          />
+        )}
+      </section>
     </Shell>
   );
 }

@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react';
 import Modal from '../../components/ui/Modal.jsx';
 import Field from '../../components/ui/Field.jsx';
-import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { slotChangeRequestsApi } from '../../services/slotChangeRequestsApi.js';
-import { SLOT_STYLE } from '../../utils/offerings.js';
 
 const NOTE_MAX = 500;
 
@@ -39,9 +38,14 @@ export default function SlotChangeModal({ course, slot, termId, onClose, onSent 
   };
 
   return (
-    <Modal title={`Request a change · ${what}`} icon="file" onClose={onClose} busy={sending} className="sc-modal">
+    <Modal title={`Ask for a change to ${what}?`} icon="file" onClose={onClose} busy={sending} className="sc-modal">
       <form className="col sc-form" onSubmit={submit} noValidate>
-        <ErrorSummary ref={summaryRef} title="The request was not sent" messages={[serverError]} />
+        {serverError && (
+          <div className="alert" role="alert" ref={summaryRef} tabIndex={-1}>
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <span>The request was not sent. {cleanMessage(serverError)}</span>
+          </div>
+        )}
 
         <dl className="dl">
           <dt>Course</dt>
@@ -49,9 +53,7 @@ export default function SlotChangeModal({ course, slot, termId, onClose, onSent 
             {course.courseCode} · {course.courseName}
           </dd>
           <dt>Type</dt>
-          <dd>
-            <span className={`chip ${SLOT_STYLE[slot.type]?.chip || ''}`.trim()}>{slot.type}</span>
-          </dd>
+          <dd>{slot.type}</dd>
           <dt>Current slot</dt>
           <dd>{[sessionGroup(slot), slot.day, slot.startTime ? `${slot.startTime}–${slot.endTime}` : null, slot.room].filter(Boolean).join(' · ')}</dd>
         </dl>
@@ -82,13 +84,12 @@ export default function SlotChangeModal({ course, slot, termId, onClose, onSent 
         </div>
 
         <div className="row sc-actions">
-          <button type="button" className="btn" onClick={onClose} disabled={sending}>
-            Cancel
-          </button>
           <span className="sp" />
+          <button type="button" className="btn" onClick={onClose} disabled={sending}>
+            Go back
+          </button>
           <button type="submit" className="btn pri" disabled={sending}>
-            <i className="ic ic-check" aria-hidden="true" />
-            {sending ? 'Sending…' : 'Send request'}
+            {sending ? 'Sending…' : 'Ask for the change'}
           </button>
         </div>
       </form>

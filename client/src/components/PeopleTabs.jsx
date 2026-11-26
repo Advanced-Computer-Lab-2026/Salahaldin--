@@ -5,13 +5,12 @@ import './PeopleTabs.css';
 
 const TABS = {
   coordinator: [
-    { label: 'Students', to: '/coordinator/people', icon: 'grad', end: true },
-    { label: 'Advisors', to: '/coordinator/people/advisors', icon: 'user', end: false }
+    { label: 'Students', to: '/coordinator/people', icon: 'user', end: true },
+    { label: 'Advisors', to: '/coordinator/people/advisors', icon: 'id', end: false }
   ],
-  // req 10: the Administrator activates or deactivates student accounts (student details) and staff accounts (Staff).
   administrator: [
     { label: 'Students', to: '/admin/people', icon: 'grad', end: true },
-    { label: 'Staff', to: '/admin/people/staff', icon: 'user', end: false }
+    { label: 'Staff accounts', to: '/admin/people/staff', icon: 'user', end: false }
   ]
 };
 

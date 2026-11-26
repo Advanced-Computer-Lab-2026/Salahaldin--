@@ -2,48 +2,49 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { offeringsApi } from '../../services/offeringsApi.js';
-import { PUBLICATION_EFFECT, SLOT_STYLE, groupLabel, seatsLeftByType, slotLeft, sortSlots, statusChip, termLabel } from '../../utils/offerings.js';
+import { PUBLICATION_EFFECT, groupLabel, seatsLeftByType, slotLeft, sortSlots, statusChip, termLabel } from '../../utils/offerings.js';
 import './OfferingDetailsPage.css';
 
+const PERIOD = { '08:15': '1st', '08:30': '1st', '10:00': '2nd', '11:45': '3rd', '13:45': '4th', '15:45': '5th' };
+const DAY3 = (day) => String(day || '').slice(0, 3);
+const groupTag = (s) =>
+  s.type === 'Lecture' ? `L-${s.groupNumber}` : s.type === 'Tutorial' ? `T-${String(s.groupNumber).padStart(2, '0')}` : String(s.groupNumber).padStart(2, '0');
+const dayTime = (s) => {
+  const period = PERIOD[s.startTime];
+  const base = `${DAY3(s.day)}${period ? ` ${period}` : ''}`;
+  return s.type === 'Lecture' || !period ? `${base} · ${s.startTime}–${s.endTime}` : base;
+};
+
 const SLOT_COLUMNS = [
-  {
-    key: 'type',
-    header: 'Type',
-    width: '96px',
-    render: (s) => <span className={`chip plain ${SLOT_STYLE[s.type]?.chip || ''}`}>{SLOT_STYLE[s.type]?.tag || s.type}</span>
-  },
+  { key: 'type', header: 'Type', width: '100px', render: (s) => s.type },
   {
     key: 'group',
-    header: 'Group / number',
-    width: '150px',
-    render: (s) =>
-      s.type === 'Lecture' ? (
-        <>
-          Group {s.groupNumber ?? '—'}
-          {s.eligibleGroups?.length > 0 && <span className="sub">{s.eligibleGroups.map((g) => `${g.major} ${g.semester}`).join(' · ')}</span>}
-        </>
-      ) : (
-        <>
-          {s.type} {s.groupNumber ?? '—'}
-          {s.lectureGroup != null && <span className="sub">group {s.lectureGroup}</span>}
-        </>
-      )
+    header: 'Group',
+    width: 'minmax(0,0.8fr)',
+    render: (s) => (
+      <>
+        <span className="nm">{groupTag(s)}</span>
+        {s.type === 'Lecture' && s.eligibleGroups?.length > 0 && (
+          <span className="sub">{s.eligibleGroups.map((g) => `${g.major} ${g.semester}`).join(', ')}</span>
+        )}
+        {s.type !== 'Lecture' && s.lectureGroup != null && <span className="sub">with L-{s.lectureGroup}</span>}
+      </>
+    )
   },
-  { key: 'day', header: 'Day', width: 'minmax(0,1fr)', render: (s) => s.day || '—' },
-  { key: 'time', header: 'Time', width: '128px', render: (s) => (s.startTime ? `${s.startTime}–${s.endTime}` : '—') },
-  { key: 'room', header: 'Room', width: 'minmax(0,0.8fr)', render: (s) => s.room || '—' },
+  { key: 'when', header: 'Day · time', width: 'minmax(0,1.2fr)', render: (s) => (s.day ? dayTime(s) : '—') },
+  { key: 'room', header: 'Room', width: 'minmax(0,0.7fr)', render: (s) => s.room || '—' },
+  { key: 'seats', header: 'Seats taken', width: 'minmax(0,1.2fr)', render: (s) => <SeatBar assigned={s.assignedCount ?? 0} max={s.maxCapacity ?? 0} /> },
   {
-    key: 'seats',
-    header: 'Seats taken',
-    width: 'minmax(0,1.2fr)',
-    render: (s) => <SeatBar assigned={s.assignedCount ?? 0} max={s.maxCapacity ?? 0} />
-  },
-  { key: 'left', header: 'Left', width: '72px', render: (s) => slotLeft(s) }
+    key: 'left',
+    header: 'Left',
+    width: '64px',
+    align: 'right',
+    render: (s) => <span className={slotLeft(s) <= 2 ? 'od-low' : undefined}>{slotLeft(s)}</span>
+  }
 ];
 
 const slotName = (s) => (s.type === 'Lecture' ? `group ${s.groupNumber} lecture` : `${s.type.toLowerCase()} ${s.groupNumber}`);
@@ -52,7 +53,7 @@ const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function slotDeleteBlock(slot, slotCount) {
   if ((slot.assignedCount ?? 0) > 0) return `${slot.assignedCount} student(s) are assigned to this session. Move them first.`;
-  if (slotCount <= 1) return "An offering keeps at least one session. Delete the whole offering instead.";
+  if (slotCount <= 1) return 'An offering keeps at least one session. Delete the whole offering instead.';
   return '';
 }
 
@@ -65,7 +66,7 @@ function SeatBar({ assigned, max }) {
         <i style={{ width: `${percent}%` }} />
       </span>
       <span className="sub">
-        {assigned} / {max}
+        {assigned} of {max}
       </span>
     </span>
   );
@@ -202,7 +203,7 @@ export default function OfferingDetailsPage() {
     {
       key: 'actions',
       header: '',
-      width: '128px',
+      width: '110px',
       render: (slot) => {
         const block = slotDeleteBlock(slot, slots.length);
         return (
@@ -214,8 +215,7 @@ export default function OfferingDetailsPage() {
             title={block || undefined}
             aria-label={block ? `Can't delete ${slotName(slot)}: ${block}` : `Delete ${slotName(slot)}, ${slotWhen(slot)}`}
           >
-            <i className="ic ic-x" aria-hidden="true" />
-            Delete
+            Delete…
           </button>
         );
       }
@@ -229,38 +229,52 @@ export default function OfferingDetailsPage() {
       help="Each row is one lecture, tutorial or lab group, with its time, room and seats."
     >
       <PageHead
+        title={offering?.course?.courseCode || 'Offering details'}
+        chip={offering && <span className={statusChip(offering.publicationStatus)}>{offering.publicationStatus || 'Unpublished'}</span>}
         actions={
           offering && (
-            <div className="row wrap">
+            <>
+              <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => askDelete({ kind: 'offering' })} disabled={assignedTotal > 0}>
+                Delete…
+              </button>
               {offering.publicationStatus === 'Published' ? (
-                <button type="button" className="btn" onClick={() => setPublishTo('Unpublished')}>
-                  <i className="ic ic-lock" aria-hidden="true" />
-                  Unpublish
+                <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setPublishTo('Unpublished')} disabled={assignedTotal > 0}>
+                  Unpublish…
                 </button>
               ) : (
-                <button type="button" className="btn" onClick={() => setPublishTo('Published')}>
-                  <i className="ic ic-check" aria-hidden="true" />
-                  Publish
+                <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setPublishTo('Published')}>
+                  Publish…
                 </button>
               )}
-              <button type="button" className="btn out-dan" onClick={() => askDelete({ kind: 'offering' })}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Delete offering
-              </button>
               <Link className="btn pri" to={`/admin/offerings/${offering._id}/edit`}>
-                <i className="ic ic-file" aria-hidden="true" />
-                Edit offering
+                Edit offering →
               </Link>
-            </div>
+            </>
           )
         }
-        title={offering?.course?.courseCode || 'Offering details'}
         subtitle={
           offering
-            ? `${offering.course?.courseName || 'Course'} · ${termLabel(offering.academicTerm)}`
+            ? [
+                offering.course?.courseName || 'Course',
+                termLabel(offering.academicTerm),
+                offering.course?.creditHours != null ? `${offering.course.creditHours} credit hours` : null,
+                offering.instructors?.length ? offering.instructors.join(', ') : 'No instructors yet',
+                groups.length ? groups.map(groupLabel).join(', ') : 'Open to all groups'
+              ]
+                .filter(Boolean)
+                .join(' · ')
             : detail.status === 'error'
               ? 'This offering could not be opened.'
               : 'Loading the offering…'
+        }
+        box={
+          offering &&
+          assignedTotal > 0 && (
+            <span className="why">
+              <i className="ic ic-warn" aria-hidden="true" />
+              {`Can’t be ${offering.publicationStatus === 'Published' ? 'unpublished or ' : ''}deleted: ${assignedTotal} ${assignedTotal === 1 ? 'student is' : 'students are'} scheduled in it.`}
+            </span>
+          )
         }
       />
 
@@ -292,74 +306,28 @@ export default function OfferingDetailsPage() {
       )}
 
       {detail.status === 'loading' && (
-        <Window title="Offering details" icon="book">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
+        <p className="px" role="status">
+          Loading
+          <span className="cur" />
+        </p>
       )}
 
       {detail.status === 'ready' && (
-        <>
-          <Window title="Offering details" icon="book">
-            <div className="col u-gap-16">
-              <div className="row wrap u-gap-12">
-                <h2 className="h2">{offering.course?.courseCode || 'Course'}</h2>
-                <span className={statusChip(offering.publicationStatus)}>{offering.publicationStatus || 'Unpublished'}</span>
-              </div>
-
-              <dl className="dl">
-                <dt>Course</dt>
-                <dd>{offering.course?.courseName || '—'}</dd>
-                <dt>Term</dt>
-                <dd>{termLabel(offering.academicTerm)}</dd>
-                <dt>Credit hours</dt>
-                <dd>{offering.course?.creditHours != null ? `${offering.course.creditHours} credit hours` : '—'}</dd>
-                <dt>Instructors</dt>
-                <dd>{offering.instructors?.length ? offering.instructors.join(', ') : 'Not set'}</dd>
-                <dt>Eligible groups</dt>
-                <dd>
-                  {groups.length ? (
-                    <span className="row wrap u-gap-8">
-                      {groups.map((group) => (
-                        <span key={`${group.major}-${group.semester}`} className="tag">
-                          {groupLabel(group)}
-                        </span>
-                      ))}
-                    </span>
-                  ) : (
-                    'Open to all groups'
-                  )}
-                </dd>
-                <dt>Seats left</dt>
-                <dd>{seatsLeftByType(slots)}</dd>
-              </dl>
-            </div>
-          </Window>
-
-          <Window title={`Slots (${slots.length})`} icon="cal" bodyClassName="win-b col">
-            <div className="row wrap u-gap-8" aria-label="Slot type legend">
-              <span className="chip blue">LEC · Lecture</span>
-              <span className="chip amber">TUT · Tutorial</span>
-              <span className="chip green">LAB · Lab session</span>
-            </div>
-
-            <DataTable
-              label={`Slots of ${offering.course?.courseCode || 'this offering'}`}
-              className="od-slots"
-              columns={slotColumns}
-              rows={slots}
-              getRowKey={(slot) => slot._id}
-              emptyTitle="No slots"
-              emptyMessage="This offering has no lecture, tutorial or lab slots yet."
-            />
-            <span className="help">
-              A session can't be deleted while students are assigned to it or schedules use it, and the last session goes with the whole
-              offering. A group's last lecture stays while its tutorials, labs or eligible groups need it.
-            </span>
-          </Window>
-        </>
+        <section className="win" aria-label={`Slots of ${offering.course?.courseCode || 'this offering'}`}>
+          <div className="rescap od-cap">
+            <b>Slots · {slots.length}</b>
+            <span>Seats left overall: {seatsLeftByType(slots)}</span>
+          </div>
+          <DataTable
+            label={`Slots of ${offering.course?.courseCode || 'this offering'}`}
+            className="od-slots"
+            columns={slotColumns}
+            rows={slots}
+            getRowKey={(slot) => slot._id}
+            emptyTitle="No slots"
+            emptyMessage="This offering has no lecture, tutorial or lab slots yet."
+          />
+        </section>
       )}
 
       {confirming && offering && (
@@ -392,9 +360,7 @@ export default function OfferingDetailsPage() {
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div className="col u-gap-6">
                 <b className="px">Students are assigned</b>
-                <span>
-                  {assignedTotal} seat(s) in this offering are taken. Move or remove those students first; then the offering can be deleted.
-                </span>
+                <span>{assignedTotal} seat(s) in this offering are taken. Move or remove those students first; then the offering can be deleted.</span>
               </div>
             </div>
           ) : (
@@ -426,12 +392,7 @@ export default function OfferingDetailsPage() {
               Cancel
             </button>
             <span className="sp" />
-            <button
-              type="button"
-              className="btn dan"
-              onClick={confirmDelete}
-              disabled={deleting || (confirming.kind === 'offering' && assignedTotal > 0)}
-            >
+            <button type="button" className="btn dan" onClick={confirmDelete} disabled={deleting || (confirming.kind === 'offering' && assignedTotal > 0)}>
               <i className="ic ic-x" aria-hidden="true" />
               {deleting ? 'Deleting…' : confirming.kind === 'offering' ? 'Delete offering' : 'Delete session'}
             </button>

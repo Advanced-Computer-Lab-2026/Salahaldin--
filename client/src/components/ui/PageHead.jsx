@@ -70,11 +70,11 @@ export default function PageHead(props) {
   return <FullHead {...props} />;
 }
 
-function FullHead({ title, subtitle, actions, chip, box, tabs }) {
+function FullHead({ title, subtitle, actions, chip, box, tabs, subInline }) {
   const back = useShellBack();
   const head = useRef(null);
   const compact = useCompact(head);
-  const inlineSub = Boolean(tabs && subtitle && actions === undefined);
+  const inlineSub = Boolean(tabs && subtitle && (subInline || actions === undefined));
   return (
     <div ref={head} className={['ph', compact && 'compact', tabs && 'tabbed'].filter(Boolean).join(' ')}>
       <div className="r1">

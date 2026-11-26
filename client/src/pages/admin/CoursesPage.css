@@ -1,5 +1,10 @@
-.courses-table .tr .chip {
-  white-space: nowrap;
+.courses-table {
+  border: 0;
+}
+
+.courses-table .nm,
+.courses-table .sub {
+  display: block;
 }
 
 @media (max-width: 1100px) {
