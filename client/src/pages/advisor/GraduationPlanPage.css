@@ -62,3 +62,69 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+/* the plan as a form: one step per page, Back / Next at the bottom */
+.gp-wiz {
+  gap: 12px;
+}
+
+.gp-anchor {
+  scroll-margin-top: 12px;
+}
+
+.gp-ph {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed var(--ink);
+}
+
+.gp-of {
+  font: 400 11px/1 var(--px);
+  text-transform: uppercase;
+}
+
+.gp-st {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 400 14px/1.4 var(--px);
+  text-transform: uppercase;
+}
+
+.gp-n {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--ink);
+  background: var(--amber);
+  font: 400 11px/1 var(--px);
+}
+
+.gp-sum {
+  font-size: 19px;
+}
+
+.gp-flip {
+  transform: scaleX(-1);
+}
+
+.gp-wiz .gp-foot {
+  padding-top: 12px;
+  border-top: 3px solid var(--ink);
+}
+
+/* step 3 already says "Exit exam": hide the exit-exam section's own header row (title, toggle and status chip);
+   it is always open here, and its status shows in the step itself */
+.gp-wiz .rec-sect > .fhr.rec-shd {
+  display: none;
+}
+
+.gp-later {
+  margin: 0;
+  text-align: right;
+  font-size: 19px;
+}
