@@ -248,13 +248,14 @@ async function run() {
   );
 
   await one(
-    'P3 Records: transcript link sits on the Academic history fold',
+    'P3 Records: transcript link on the Academic history fold, GPA card, no current courses (on the Schedule tab)',
     () => base(),
     '/advisor/students/st1/records',
     async (page) => {
       await page.locator('.fhr', { hasText: 'Academic history' }).getByRole('link', { name: 'View transcript →' }).waitFor();
-      await page.locator('.win.prog').waitFor();
-      for (const name of ['Current courses', 'Completed courses', 'Remaining courses']) await page.locator('.fhr h2', { hasText: name }).waitFor();
+      await page.locator('.rf-stats', { hasText: 'GPA' }).waitFor();
+      for (const name of ['Completed courses', 'Remaining courses']) await page.locator('.fhr h2', { hasText: name }).waitFor();
+      expect((await page.locator('.fhr h2', { hasText: 'Current courses' }).count()) === 0, 'no Current courses fold');
     }
   );
 

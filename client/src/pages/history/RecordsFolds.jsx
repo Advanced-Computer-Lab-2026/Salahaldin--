@@ -6,7 +6,6 @@ import './RecordsFolds.css';
 
 const LIMIT = 2;
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hours || 0), 0);
 const plain = (columns) => columns.map(({ sortKey, ...column }) => column);
 
 export function semestersOf(student, completed) {
@@ -58,7 +57,6 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
   const student = data.student;
   const sorted = (rows) =>
     [...rows].sort((a, b) => `${String(a.semester ?? 99).padStart(2, '0')} ${a.code}`.localeCompare(`${String(b.semester ?? 99).padStart(2, '0')} ${b.code}`));
-  const current = useMemo(() => sorted(data.current), [data]);
   const completed = useMemo(() => [...data.completed].sort((a, b) => b.order - a.order || a.code.localeCompare(b.code)), [data]);
   const remaining = useMemo(() => sorted(data.remaining), [data]);
 
@@ -79,13 +77,12 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
           )
         }
       >
-        {/* Just the three numbers; major and advisor are on the Overview, the semesters in the course lists below. */}
+        {/* Just the three numbers; major and advisor are on the Overview, this term's courses on the Schedule tab. */}
         <dl className="row wrap rf-stats">
           <div>
             <dt>GPA</dt>
             <dd>
               <b>{Number.isFinite(student.gpa) ? student.gpa.toFixed(2) : '—'}</b>
-              <span className="mut">GUC scale, lower is better</span>
             </dd>
           </div>
           <div>
@@ -102,16 +99,6 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
           </div>
         </dl>
       </Fold>
-
-      <GroupFold
-        id="records.current"
-        title="Current courses"
-        rows={current}
-        summary={current.length ? `${plural(current.length, 'course', 'courses')} · ${sumHours(current)} h` : 'None'}
-        columns={plain(columns.current)}
-        empty={emptyText.current}
-        more="more"
-      />
 
       <div className="g2 rf-pair">
         <GroupFold
