@@ -425,7 +425,10 @@ async function run() {
 
   await one('P3 Schedule tab shows the schedule status once', recordMock, '/advisor/students/st1/schedule', async (page) => {
     await page.locator('.ph .chip', { hasText: 'Draft' }).waitFor();
-    await page.getByRole('button', { name: /^Other courses/ }).waitFor();
+    // the open draft first shows what is added so far; Edit draft goes to step 1
+    await page.getByRole('button', { name: 'Edit draft' }).waitFor();
+    await page.getByRole('button', { name: 'Edit draft' }).click();
+    await page.locator('.sbx-of', { hasText: 'Step 1 of' }).waitFor();
     await page.waitForTimeout(500);
     const chips = await page.locator('.ph .chip, .rec-body .chip', { hasText: /^\s*Draft\s*$/ }).count();
     expect(chips === 1, `Draft chip shown ${chips} times`);
