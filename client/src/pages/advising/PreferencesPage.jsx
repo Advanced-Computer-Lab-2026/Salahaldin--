@@ -37,7 +37,13 @@ import "./PreferencesPage.css";
  * It saves into the existing record, so the advisor's builder reads it unchanged.
  */
 
-const STEPS = ["Days & group", "Periods", "Note", "Confirm"];
+// Same step page as the advisor's schedule builder: "Step N of 4", a numbered title, a one-line summary.
+const STEPS = [
+  "Days off or a preferred group",
+  "When your day starts and ends",
+  "Note for your advisor",
+  "What your advisor will see",
+];
 const FIRST_START = PERIODS[0].startTime;
 const LAST_END = PERIODS[PERIODS.length - 1].endTime;
 
@@ -323,6 +329,24 @@ function Builder({
 
   const shownProblem = tried ? problems[step] : null;
 
+  // The grey line under the step title: what is chosen on this step so far.
+  const stepSummary = [
+    draft.mode === "off"
+      ? [draft.off1, draft.off2].filter(Boolean).length
+        ? `Days off: ${[draft.off1, draft.off2].filter(Boolean).join(" and ")}`
+        : "Pick two days"
+      : draft.mode === "group"
+        ? draft.group
+          ? `Group ${draft.group}`
+          : "Pick a group"
+        : "No preference",
+    draft.start || draft.end
+      ? [draft.start && `start no earlier than ${draft.start}`, draft.end && `end by ${draft.end}`].filter(Boolean).join(" · ")
+      : "No preference",
+    draft.note.trim() ? "With a note" : "Optional",
+    saved ? "Saving replaces your current preference" : "Not saved yet",
+  ][step];
+
   return (
     <>
       <section
@@ -331,27 +355,21 @@ function Builder({
         {...unsaved.formProps}
       >
         <div className="win-b col prefs-build-b">
-          <ol className="prefs-steps">
-            {STEPS.map((label, index) => (
-              <li key={label}>
-                <button
-                  type="button"
-                  className={`prefs-bub ${index === step ? "on" : ""} ${index < step ? "done" : ""}`.trim()}
-                  aria-current={index === step ? "step" : undefined}
-                  onClick={() => goTo(index)}
-                >
-                  <span className="prefs-bub-n">
-                    {index < step ? "✓" : index + 1}
-                  </span>
-                  <span className="prefs-bub-t">{label}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <div className="prefs-ph">
+            <span className="prefs-of">
+              Step {step + 1} of {STEPS.length}
+            </span>
+            <h2 className="prefs-pt" id="prefs-step-title">
+              <span className="prefs-num" aria-hidden="true">
+                {step + 1}
+              </span>
+              {STEPS[step]}
+            </h2>
+            <span className="prefs-sum">{stepSummary}</span>
+          </div>
 
           {step === 0 && (
             <div className="col prefs-step">
-              <h2 className="h2">Days off or a preferred group</h2>
               <div
                 className="seg prefs-mode"
                 role="radiogroup"
@@ -483,7 +501,6 @@ function Builder({
 
           {step === 1 && (
             <div className="col prefs-step">
-              <h2 className="h2">When your day starts and ends</h2>
               <div className="row wrap prefs-offs">
                 <label className="field prefs-off">
                   <span>Start my day no earlier than</span>
@@ -519,7 +536,6 @@ function Builder({
 
           {step === 2 && (
             <div className="col prefs-step">
-              <h2 className="h2">Note for your advisor</h2>
               <label className="field">
                 <textarea
                   aria-label="Note for your advisor"
@@ -533,7 +549,6 @@ function Builder({
 
           {step === 3 && (
             <div className="col prefs-step">
-              <h2 className="h2">What your advisor will see</h2>
               <AdvisorPreview
                 draft={draft}
                 name={(user?.fullName || "Your").split(" ")[0]}
@@ -561,23 +576,26 @@ function Builder({
           )}
 
           <div className="row prefs-nav">
-            {step > 0 && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => goTo(step - 1)}
-              >
-                ← Previous
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => goTo(step - 1)}
+              disabled={step === 0}
+              aria-label={step > 0 ? `Back to step ${step}, ${STEPS[step - 1]}` : "Back"}
+            >
+              <i className="ic ic-left" aria-hidden="true" />
+              Back
+            </button>
             <span className="sp" />
             {step < 3 ? (
               <button
                 type="button"
                 className="btn pri"
                 onClick={() => goTo(step + 1)}
+                aria-label={`Next: step ${step + 2}, ${STEPS[step + 1]}`}
               >
-                Next →
+                Next
+                <i className="ic ic-left prefs-flip" aria-hidden="true" />
               </button>
             ) : (
               <button
