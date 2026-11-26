@@ -573,7 +573,7 @@ async function run() {
   );
 
   await one(
-    'P10 Extra-hours details: one split window, plain headings, no title bars',
+    'P10 Extra-hours details: request card and courses and cost on one row, no eligibility or status history',
     () =>
       base()
         .on(
@@ -588,12 +588,13 @@ async function run() {
         .on('GET', '/extraHoursRequests/x1', ok(EXTRA[0])),
     '/advisor/plans/extra-hours/x1',
     async (page) => {
-      const split = page.locator('.ehr-split');
-      await split.waitFor();
-      expect((await split.locator('.win-t').count()) === 0, 'no striped title bars inside');
-      const heads = (await split.locator('h2').allTextContents()).map((t) => t.trim());
-      expect(heads.join('|') === 'Courses and cost|Eligibility, checked when sent|Status history', `headings: ${heads.join('|')}`);
-      expect((await page.locator('main .win .win-t').count()) === 0 || (await page.locator('.ehr-split .win').count()) === 0, 'no nested windows');
+      const row = page.locator('.ehr-top');
+      await row.waitFor();
+      await row.locator('.ehr-copy').waitFor();
+      expect((await row.locator('.win-t').count()) === 0, 'no striped title bars inside');
+      const heads = (await page.locator('main h2').allTextContents()).map((t) => t.trim());
+      // the advisor's view: the request card beside Courses and cost; no eligibility, no status history
+      expect(heads.join('|') === 'Courses and cost', `headings: ${heads.join('|')}`);
     }
   );
 
