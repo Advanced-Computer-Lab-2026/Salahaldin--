@@ -331,21 +331,15 @@ export default function ExtraHoursRequestPage() {
               <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
             </>
           ) : (
-            <div className="ehr-split">
+            <section className="ehr-split" aria-label="Request details">
               <div className="col ehr-left">
-                <Window
-                  title="Courses and cost"
-                  icon="coin"
-                  footer={
-                    <>
-                      <span>
-                        {plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}
-                      </span>
-                      <span className="sp" />
-                      <span className="mut">Repeated courses are charged at a different rate from new ones.</span>
-                    </>
-                  }
-                >
+                <div className="ehr-sec">
+                  <div className="shd">
+                    <h2>Courses and cost</h2>
+                    <span className="mut ehr-cap">
+                      {plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}
+                    </span>
+                  </div>
                   <div className="col ehr-cost">
                     <div className="col ehr-cost-box">
                       <DataTable
@@ -362,52 +356,43 @@ export default function ExtraHoursRequestPage() {
                         <b>{formatMoney(request.total)}</b>
                       </div>
                     </div>
-                    {request.estimated && (
-                      <span className="help">
-                        {request.decision === 'Pending'
+                    <span className="help">
+                      {request.estimated
+                        ? request.decision === 'Pending'
                           ? 'Estimated from the rules: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each. Approving confirms the itemized cost.'
-                          : 'Estimated from the rules; no cost was confirmed because the request was not approved.'}
-                      </span>
-                    )}
+                          : 'Estimated from the rules; no cost was confirmed because the request was not approved.'
+                        : 'Repeated courses are charged at a different rate from new ones.'}
+                    </span>
                   </div>
-                </Window>
-                <Window
-                  title="Eligibility, checked when sent"
-                  icon="check"
-                  footer={
-                    request.checks.length > 0 && (
-                      <>
-                        <span>
-                          {plural(request.checks.length, 'check', 'checks')}
-                          {request.checks.length > 0 ? ` · ${failed > 0 ? `${failed} failed` : 'all passed'}` : ''}
-                        </span>
-                        <span className="sp" />
-                        <span className="mut">Saved when the advisor sent the request.</span>
-                      </>
-                    )
-                  }
-                >
+                </div>
+                <div className="ehr-sec">
+                  <div className="shd">
+                    <h2>Eligibility, checked when sent</h2>
+                    {request.checks.length > 0 && <span className="mut ehr-cap">{failed > 0 ? `${failed} failed` : 'All passed'}</span>}
+                  </div>
                   {request.checks.length === 0 ? (
                     <p className="help ehr-m0">No checks were saved with this request.</p>
                   ) : (
-                    <ul className="col ehr-checks">
+                    <ul className="ehr-cks">
                       {request.checks.map((check) => (
-                        <li key={check.key} className="ehr-check">
-                          <span>
-                            <span className={`chip ${check.passed ? 'green' : 'red'}`}>{check.passed ? 'Passed' : 'Failed'}</span>
-                          </span>
+                        <li key={check.key} className={check.passed ? '' : 'no'}>
+                          <i aria-hidden="true">{check.passed ? '✓' : '✕'}</i>
                           <span className="col ehr-rule">
-                            <span>{check.rule}</span>
+                            <span>
+                              <span className="ehr-sr">{check.passed ? 'Passed: ' : 'Failed: '}</span>
+                              {check.rule}
+                            </span>
                             {check.detail && <span className="mut">{check.detail}</span>}
                           </span>
                         </li>
                       ))}
                     </ul>
                   )}
-                </Window>
+                  {request.checks.length > 0 && <p className="mut ehr-saved">Saved when the advisor sent the request.</p>}
+                </div>
               </div>
               <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} compact />
-            </div>
+            </section>
           )}
 
           {notice && (

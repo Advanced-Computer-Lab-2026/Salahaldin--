@@ -185,20 +185,16 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, com
   const data = history.data;
   const ready = history.status === 'ready';
 
+  const now = ready ? (
+    <span className="mut" aria-live="polite">
+      Now: decision {data.coordinatorDecision || '—'} · settlement {data.settlementStatus || 'none yet'}
+      {data.settlementOption ? ` (${data.settlementOption})` : ''}
+    </span>
+  ) : undefined;
+  const Frame = compact ? Pane : Window;
+
   return (
-    <Window
-      title="Status history"
-      icon="clock"
-      bodyClassName="win-b col"
-      footer={
-        ready ? (
-          <span className="mut" aria-live="polite">
-            Now: decision {data.coordinatorDecision || '—'} · settlement {data.settlementStatus || 'none yet'}
-            {data.settlementOption ? ` (${data.settlementOption})` : ''}
-          </span>
-        ) : undefined
-      }
-    >
+    <Frame title="Status history" icon="clock" bodyClassName="win-b col" footer={now}>
       {history.status === 'unavailable' && (
         <div className="alert info" role="status">
           <i className="ic ic-clock lg" aria-hidden="true" />
@@ -277,6 +273,18 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, com
           )}
         </>
       )}
-    </Window>
+    </Frame>
+  );
+}
+
+function Pane({ title, footer, children }) {
+  return (
+    <section className="ehh-pane" aria-label={title}>
+      <div className="shd">
+        <h2>{title}</h2>
+      </div>
+      <div className="col ehh-pb">{children}</div>
+      {footer && <div className="ehh-now">{footer}</div>}
+    </section>
   );
 }
