@@ -1,51 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
-import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import Confirm from '../../components/s3/Confirm.jsx';
+import { S3State } from '../../components/s3/FloppyFace.jsx';
+import '../../components/s3/s3.css';
 import { coursesApi } from '../../services/coursesApi.js';
 import { formatDate } from '../../utils/formatDate.js';
-import { TYPE_STYLE, hoursLabel, readCatalogueView, requiredBy, saveCatalogueView } from '../../utils/courses.js';
-import './CourseDetailsPage.css';
+import { TYPE_STYLE, readCatalogueView, requiredBy, saveCatalogueView } from '../../utils/courses.js';
 
 const codeList = (courses = []) => courses.map((c) => c.courseCode).join(', ');
 
-function TypeChip({ type }) {
-  return <span className={`chip plain ${TYPE_STYLE[type]?.chip || ''}`.trim()}>{type || 'No type'}</span>;
-}
-
-function ErrorAlert({ title, message, onRetry }) {
+function CourseRows({ courses }) {
   return (
-    <div className="alert" role="alert">
-      <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
-        <b className="px">{title}</b>
-        <span>{message}</span>
-        {onRetry && (
-          <div>
-            <button type="button" className="btn sm" onClick={onRetry}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              Try again
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CourseLinks({ courses, empty }) {
-  if (!courses.length) return empty;
-  return (
-    <span className="row wrap u-gap-8">
+    <div className="cd-list">
       {courses.map((c) => (
-        <Link key={c._id} className="tag" to={`/admin/courses/${c._id}`} title={c.courseName} aria-label={`Open ${c.courseCode}, ${c.courseName}`}>
-          {c.courseCode}
+        <Link key={c._id} className="cd-link" to={`/admin/courses/${c._id}`} aria-label={`Open ${c.courseCode} ${c.courseName || ''}`.trim()}>
+          <b>{c.courseCode}</b>
+          <span>{c.courseName}</span>
+          <span className="gobox" aria-hidden="true">
+            ›
+          </span>
         </Link>
       ))}
-    </span>
+    </div>
   );
 }
 
@@ -61,7 +40,9 @@ export default function CourseDetailsPage() {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [why, setWhy] = useState('');
   const [toast, setToast] = useState('');
+  const deleteRef = useRef(null);
 
   useEffect(() => {
     if (!location.state?.toast) return;
@@ -71,6 +52,7 @@ export default function CourseDetailsPage() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setWhy('');
   }, [courseId]);
 
   useEffect(() => {
@@ -102,193 +84,203 @@ export default function CourseDetailsPage() {
   const closeConfirm = useCallback(() => {
     setConfirming(false);
     setDeleteError('');
+    setTimeout(() => deleteRef.current?.focus(), 0);
   }, []);
 
+  const data = course.data;
+  const catalogueReady = catalogue.status === 'ready';
+  const dependents = data ? requiredBy(data._id, catalogue.data) : [];
+  const prereqs = data?.prerequisites || [];
+
+  /* The delete button is never greyed out: pressing it explains why it can't go ahead. */
+  const askDelete = () => {
+    if (dependents.length > 0) {
+      setWhy(
+        `Can’t delete: ${codeList(dependents)} ${dependents.length === 1 ? 'lists' : 'list'} it as a prerequisite. Edit ${
+          dependents.length === 1 ? 'that course' : 'those courses'
+        } first.`
+      );
+      return;
+    }
+    if (catalogue.status === 'error') {
+      setWhy('Can’t delete right now: the catalogue could not be loaded to check which courses need this one.');
+      return;
+    }
+    if (!catalogueReady) {
+      setWhy('Checking which courses need this one. Try again in a moment.');
+      return;
+    }
+    setWhy('');
+    setConfirming(true);
+  };
+
   const deleteCourse = async () => {
-    if (deleting || !course.data) return;
+    if (deleting || !data) return;
     setDeleting(true);
     setDeleteError('');
     try {
-      await coursesApi.remove(course.data._id);
+      await coursesApi.remove(data._id);
       saveCatalogueView({ search: readCatalogueView().search });
-      navigate(listPath, { replace: true, state: { toast: `${course.data.courseCode} was deleted from the course catalogue.` } });
+      navigate(listPath, { replace: true, state: { toast: `${data.courseCode} was deleted from the course catalogue.` } });
     } catch (err) {
-      setDeleteError(err.message);
+      setDeleteError(`${err.message} Nothing was changed.`);
       setDeleting(false);
     }
   };
 
   const closeToast = useCallback(() => setToast(''), []);
-
-  const data = course.data;
-  const catalogueReady = catalogue.status === 'ready';
-  const dependents = data ? requiredBy(data._id, catalogue.data) : [];
-  const deleteReason =
-    dependents.length > 0
-      ? `Cannot delete: ${codeList(dependents)} ${dependents.length === 1 ? 'lists' : 'list'} it as a prerequisite. Edit ${dependents.length === 1 ? 'that course' : 'those courses'} first.`
-      : catalogue.status === 'error'
-        ? 'Cannot delete right now: the catalogue could not be loaded to check which courses need this one.'
-        : !catalogueReady
-          ? 'Checking which courses need this one…'
-          : '';
+  const type = data?.courseType;
 
   return (
-    <Shell
-      path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'COURSE_DETAILS']}
-      backTo={listPath}
-      help="Open a prerequisite to see that course. Edit or delete this course at the bottom."
-    >
-      <PageHead
-        title={data?.courseCode || 'Course details'}
-        subtitle={data ? data.courseName : course.status === 'error' ? 'This course could not be opened.' : 'Loading the course…'}
-      />
+    <Shell path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'COURSE_DETAILS']} backTo={listPath} help="Open a prerequisite to see that course. Edit or delete this course at the bottom.">
+      <div className="s3">
+        <PageHead
+          title={data?.courseCode || 'Course details'}
+          chip={type ? <span className={`chip ${TYPE_STYLE[type]?.chip || ''}`.trim()}>{type}</span> : undefined}
+          subtitle={data ? data.courseName : undefined}
+        />
 
-      {course.status === 'error' && (
-        <div className="col u-gap-16">
-          <ErrorAlert title="Could not open this course" message={course.error} onRetry={() => setReloadKey((k) => k + 1)} />
-          <div>
-            <Link className="btn" to={listPath}>
-              <i className="ic ic-left" aria-hidden="true" />
-              Back to the catalogue
-            </Link>
-          </div>
-        </div>
-      )}
+        {course.status === 'error' && (
+          <S3State
+            mood="worried"
+            action={
+              <>
+                <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+                  Try again
+                </button>
+                <button type="button" className="btn" onClick={() => navigate(listPath)}>
+                  Back to the catalogue
+                </button>
+              </>
+            }
+          >
+            This course could not open. {course.error}
+          </S3State>
+        )}
 
-      {course.status === 'loading' && (
-        <Window title="Course details" icon="book">
+        {course.status === 'loading' && (
           <p className="px" role="status">
-            Loading
-            <span className="cur" />
+            Loading…
           </p>
-        </Window>
-      )}
+        )}
 
-      {course.status === 'ready' && (
-        <Window
-          title="Course details"
-          icon="book"
-          className="cd-win"
-          footer={
-            <div className="row wrap cd-actions">
-              {deleteReason && <span className="help">{deleteReason}</span>}
-              <span className="sp" />
-              <button type="button" className="btn out-dan" onClick={() => setConfirming(true)} disabled={Boolean(deleteReason)}>
+        {course.status === 'ready' && data && (
+          <>
+            <section className="win">
+              <div className="win-t wt">
+                <span className="t">Course details</span>
+              </div>
+              <dl className="cd-facts">
+                <div>
+                  <dt>Credit hours</dt>
+                  <dd>{data.creditHours ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt>Type</dt>
+                  <dd>{TYPE_STYLE[type]?.label || type || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Semester</dt>
+                  <dd>{data.recommendedSemester ? `Semester ${data.recommendedSemester}` : '—'}</dd>
+                </div>
+                <div>
+                  <dt>Faculty / major</dt>
+                  <dd className="cd-chips">
+                    {data.facultyMajor?.length
+                      ? data.facultyMajor.map((m) => (
+                          <span key={m} className="chip">
+                            {m}
+                          </span>
+                        ))
+                      : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Offered in</dt>
+                  <dd className="cd-chips">
+                    {data.offeringSeason?.length
+                      ? data.offeringSeason.map((s) => (
+                          <span key={s} className="chip">
+                            {s}
+                          </span>
+                        ))
+                      : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>In the catalogue since</dt>
+                  <dd>
+                    {data.createdAt ? formatDate(data.createdAt) : '—'}
+                    {data.updatedAt ? ` · updated ${formatDate(data.updatedAt)}` : ''}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className="win">
+              <div className="win-t wt">
+                <span className="t">Prerequisites</span>
+              </div>
+              <div className="cd-pre">
+                <div>
+                  <h2>Requires · {prereqs.length}</h2>
+                  <p>Students must pass these first.</p>
+                  {prereqs.length ? <CourseRows courses={prereqs} /> : <p className="cd-none">None. Any student can take it.</p>}
+                </div>
+                <div>
+                  <h2>Required by · {catalogueReady ? dependents.length : '…'}</h2>
+                  <p>These courses list {data.courseCode} as a prerequisite.</p>
+                  {!catalogueReady ? (
+                    <p className="cd-none">{catalogue.status === 'error' ? 'Could not be checked.' : 'Checking…'}</p>
+                  ) : dependents.length ? (
+                    <CourseRows courses={dependents} />
+                  ) : (
+                    <p className="cd-none">No course needs it.</p>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <div className="formbar">
+              <button ref={deleteRef} type="button" className="btn out-dan" onClick={askDelete} aria-describedby={why ? 'cd-why' : undefined}>
                 <i className="ic ic-x" aria-hidden="true" />
-                Delete course
+                Delete course…
               </button>
-              <Link className="btn pri" to={`/admin/courses/${data._id}/edit`}>
+              {why && (
+                <span className="why bad" id="cd-why" role="alert">
+                  <i className="ic ic-warn" aria-hidden="true" />
+                  {why}
+                </span>
+              )}
+              <span className="sp" />
+              <button type="button" className="btn pri" onClick={() => navigate(`/admin/courses/${data._id}/edit`)}>
                 <i className="ic ic-file" aria-hidden="true" />
                 Edit course
-              </Link>
+              </button>
             </div>
-          }
-        >
-          <div className="col u-gap-16">
-            <div className="row wrap u-gap-12">
-              <h2 className="h2">{data.courseCode}</h2>
-              <TypeChip type={data.courseType} />
-            </div>
+          </>
+        )}
 
-            <dl className="dl">
-              <dt>Course name</dt>
-              <dd>{data.courseName}</dd>
-              <dt>Credit hours</dt>
-              <dd>{hoursLabel(data.creditHours)}</dd>
-              <dt>Course type</dt>
-              <dd>{TYPE_STYLE[data.courseType]?.label || data.courseType || '—'}</dd>
-              <dt>Faculty / major</dt>
-              <dd>
-                {data.facultyMajor?.length ? (
-                  <span className="row wrap u-gap-8">
-                    {data.facultyMajor.map((major) => (
-                      <span key={major} className="tag">
-                        {major}
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  '—'
-                )}
-              </dd>
-              <dt>Recommended semester</dt>
-              <dd>{data.recommendedSemester ? `Semester ${data.recommendedSemester}` : '—'}</dd>
-              <dt>Offered in</dt>
-              <dd>
-                {data.offeringSeason?.length ? (
-                  <span className="row wrap u-gap-8">
-                    {data.offeringSeason.map((season) => (
-                      <span key={season} className="tag">
-                        {season}
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  '—'
-                )}
-              </dd>
-              <dt>Prerequisites</dt>
-              <dd>
-                <CourseLinks courses={data.prerequisites || []} empty="None. Students can take it without passing another course first." />
-              </dd>
-              <dt>Prerequisite of</dt>
-              <dd>
-                <CourseLinks
-                  courses={dependents}
-                  empty={catalogueReady ? 'No course needs it as a prerequisite.' : catalogue.status === 'error' ? 'Could not be checked.' : 'Checking…'}
-                />
-              </dd>
-              <dt>Added</dt>
-              <dd>{data.createdAt ? formatDate(data.createdAt) : '—'}</dd>
-              <dt>Last updated</dt>
-              <dd>{data.updatedAt ? formatDate(data.updatedAt) : '—'}</dd>
-            </dl>
-          </div>
-        </Window>
-      )}
+        {confirming && data && (
+          <Confirm
+            title={`Delete ${data.courseCode}?`}
+            keepLabel="Keep it"
+            doLabel="Delete course"
+            danger
+            busy={deleting}
+            error={deleteError}
+            onKeep={closeConfirm}
+            onDo={deleteCourse}
+          >
+            <p>
+              {data.courseCode} · {data.courseName} is removed from the catalogue.
+            </p>
+            <p className="mut">If an offering, schedule, transcript or request still uses it, the system refuses and nothing changes.</p>
+          </Confirm>
+        )}
 
-      {confirming && data && (
-        <Modal title="Delete course?" icon="warn" onClose={closeConfirm} busy={deleting}>
-          <dl className="dl">
-            <dt>Course</dt>
-            <dd>{data.courseCode}</dd>
-            <dt>Name</dt>
-            <dd>{data.courseName}</dd>
-            <dt>Credit hours</dt>
-            <dd>{hoursLabel(data.creditHours)}</dd>
-          </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>{data.courseCode} will be removed from the course catalogue. This cannot be undone.</span>
-              <span>A course that offerings, schedules, transcripts or requests still use cannot be deleted. The system checks this first.</span>
-            </div>
-          </div>
-          {deleteError && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">Could not delete the course</b>
-                <span className="cd-break">{deleteError}</span>
-                <span>Nothing was changed.</span>
-              </div>
-            </div>
-          )}
-          <div className="row cd-actions">
-            <button type="button" className="btn" onClick={closeConfirm} disabled={deleting} data-autofocus>
-              Cancel
-            </button>
-            <span className="sp" />
-            <button type="button" className="btn dan" onClick={deleteCourse} disabled={deleting}>
-              <i className="ic ic-x" aria-hidden="true" />
-              {deleting ? 'Deleting…' : 'Delete course'}
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      <Toast message={toast} onClose={closeToast} />
+        <Toast message={toast} onClose={closeToast} />
+      </div>
     </Shell>
   );
 }

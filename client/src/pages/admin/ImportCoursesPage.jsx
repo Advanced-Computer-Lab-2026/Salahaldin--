@@ -2,54 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import Stepper from '../../components/s3/Stepper.jsx';
+import FloppyFace, { S3State } from '../../components/s3/FloppyFace.jsx';
+import useFitRows from '../../components/s3/useFitRows.js';
+import '../../components/s3/s3.css';
 import { coursesApi } from '../../services/coursesApi.js';
 import { CSV_COLUMNS, COLUMN_HELP, MAX_FILE_BYTES, SAMPLE_CSV, checkRows, parseCsv, splitServerErrors } from '../../utils/courseImport.js';
-import './ImportCoursesPage.css';
 
+const STEPS = ['Choose a file', 'Check the rows', 'Done'];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const list = (items) => (items && items.length ? items.join(', ') : '—');
-
-const ROW_COLUMNS = [
-  { key: 'row', header: 'Row', width: '64px', render: (r) => r.rowNum },
-  {
-    key: 'course',
-    header: 'Course',
-    width: 'minmax(0,1.6fr)',
-    render: (r) => (
-      <>
-        {r.input?.courseCode || r.raw.courseCode || '—'}
-        <span className="sub">{r.input?.courseName || r.raw.courseName || ''}</span>
-      </>
-    )
-  },
-  { key: 'hours', header: 'Hrs', width: '56px', render: (r) => r.raw.creditHours || '—' },
-  { key: 'type', header: 'Type', width: '96px', render: (r) => r.input?.courseType || r.raw.courseType || '—' },
-  { key: 'major', header: 'Major', width: '96px', render: (r) => list(r.input?.facultyMajor) },
-  { key: 'sem', header: 'Sem', width: '56px', render: (r) => r.raw.recommendedSemester || '—' },
-  { key: 'season', header: 'Seasons', width: 'minmax(0,1fr)', render: (r) => list(r.input?.offeringSeason) },
-  { key: 'prereq', header: 'Prerequisites', width: 'minmax(0,1fr)', render: (r) => list(r.input?.prerequisiteCodes) },
-  {
-    key: 'check',
-    header: 'Check',
-    width: 'minmax(0,2.4fr)',
-    render: (r) =>
-      r.problems.length === 0 ? (
-        <span className={`chip ${r.action === 'Update' ? 'blue' : 'green'}`}>{r.action === 'Update' ? 'Updates course' : 'New course'}</span>
-      ) : (
-        <span className="ci-problems">
-          <span className="chip red">{plural(r.problems.length, 'problem', 'problems')}</span>
-          {r.problems.map((p) => (
-            <span key={p} className="sub">
-              {p}
-            </span>
-          ))}
-        </span>
-      )
-  }
-];
+const list = (items) => (items && items.length ? items.join(', ') : '');
 
 function downloadSample() {
   const url = URL.createObjectURL(new Blob([SAMPLE_CSV], { type: 'text/csv' }));
@@ -65,12 +28,17 @@ function downloadSample() {
 export default function ImportCoursesPage() {
   const navigate = useNavigate();
   const fileRef = useRef(null);
+  const rowsRef = useRef(null);
   const summaryRef = useRef(null);
   const [catalogue, setCatalogue] = useState({ status: 'loading', courses: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
+  const [step, setStep] = useState(0);
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState('');
+  const [tried, setTried] = useState(false);
+  const [foldCols, setFoldCols] = useState(false);
   const [submit, setSubmit] = useState({ status: 'idle', errors: [] });
+  const [result, setResult] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -91,23 +59,13 @@ export default function ImportCoursesPage() {
   const newCount = rows.filter((r) => r.problems.length === 0 && r.action === 'New').length;
   const updateCount = rows.filter((r) => r.problems.length === 0 && r.action === 'Update').length;
   const ready = Boolean(checked) && checked.fileProblems.length === 0 && badRows.length === 0 && rows.length > 0;
-  const summaryMessages = checked
-    ? [
-        ...checked.fileProblems,
-        ...badRows.map((r) =>
-          r.problems.length === 1 ? `Row ${r.rowNum}: ${r.problems[0]}` : `Row ${r.rowNum}: ${r.problems.length} problems, listed in the table below.`
-        ),
-        ...submit.errors
-      ]
-    : submit.errors;
 
-  useEffect(() => {
-    if (summaryMessages.length > 0) requestAnimationFrame(() => summaryRef.current?.focus());
-  }, [file, submit.errors]);
+  useFitRows(rowsRef, [rows, step]);
 
   const chooseFile = (event) => {
     const chosen = event.target.files?.[0];
     setSubmit({ status: 'idle', errors: [] });
+    setTried(false);
     setFile(null);
     setFileError('');
     if (!chosen) return;
@@ -125,156 +83,275 @@ export default function ImportCoursesPage() {
       .catch(() => setFileError('Could not read this file. Try saving it again as CSV.'));
   };
 
-  const chooseAnother = () => {
+  const restart = () => {
+    setStep(0);
     setFile(null);
+    setTried(false);
+    setResult(null);
     setSubmit({ status: 'idle', errors: [] });
-    if (fileRef.current) {
-      fileRef.current.value = '';
-      fileRef.current.focus();
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  /* Step 1 → 2: a file that can't be read at all stays on step 1 with its reason. */
+  const fileLevelProblem = checked && rows.length === 0 ? checked.fileProblems[0] : '';
+  const next = () => {
+    setTried(true);
+    if (!file || fileError || fileLevelProblem || catalogue.status !== 'ready') {
+      setTimeout(() => document.getElementById('ci-pick-btn')?.focus(), 0);
+      return;
     }
+    setTried(false);
+    setStep(1);
   };
 
   const importFile = async () => {
-    if (!ready || submit.status === 'saving') return;
+    if (submit.status === 'saving') return;
+    setTried(true);
+    if (!ready) {
+      setTimeout(() => document.querySelector('.ci-bad')?.scrollIntoView({ block: 'nearest' }), 0);
+      return;
+    }
     setSubmit({ status: 'saving', errors: [] });
     try {
-      const result = await coursesApi.importCsv(file.text);
-      const created = result?.created ?? newCount;
-      const updated = result?.updated ?? updateCount;
-      navigate('/admin/courses', {
-        state: { toast: `Imported ${plural(created + updated, 'course', 'courses')}: ${created} new, ${updated} updated.` }
-      });
+      const res = await coursesApi.importCsv(file.text);
+      setResult({ created: res?.created ?? newCount, updated: res?.updated ?? updateCount });
+      setSubmit({ status: 'idle', errors: [] });
+      setStep(2);
     } catch (err) {
       setSubmit({ status: 'idle', errors: err.status === 400 ? splitServerErrors(err.message) : [err.message] });
+      setTimeout(() => summaryRef.current?.focus(), 0);
     }
   };
 
-  return (
-    <Shell
-      path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'IMPORT_CSV']}
-      backTo="/admin/courses"
-      help="Check every row before importing. If any row has a problem, nothing is imported until you fix the file."
-    >
-      <PageHead
-        title="Import courses"
-        subtitle="Add or update many courses at once from a CSV file. Existing course codes are updated, new ones are created."
-      />
+  let stepWhy = '';
+  if (step === 0 && tried) {
+    if (catalogue.status === 'loading') stepWhy = 'The catalogue is still loading. Try again in a moment.';
+    else if (catalogue.status === 'error') stepWhy = 'The catalogue could not load, so the file can’t be checked.';
+    else if (!file && !fileError) stepWhy = 'Choose a CSV file first.';
+    else if (fileError || fileLevelProblem) stepWhy = 'Choose a file that can be read.';
+  }
+  if (step === 1 && tried && !ready) {
+    stepWhy = badRows.length
+      ? `Fix the ${badRows.length === 1 ? `problem in row ${badRows[0].rowNum}` : `${badRows.length} problem rows`} first. Nothing is imported while a row has a problem.`
+      : 'Fix the file first. Nothing is imported while the file has a problem.';
+  }
 
-      {catalogue.status === 'error' && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Could not load the course catalogue</b>
-            <span>{catalogue.error} Your file is checked against the catalogue, so it cannot be checked until it loads.</span>
-            <div>
-              <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
+  const why = stepWhy && (
+    <span className="why" id="ci-why">
+      <i className="ic ic-warn" aria-hidden="true" />
+      {stepWhy}
+    </span>
+  );
+
+  return (
+    <Shell path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'IMPORT_CSV']} backTo="/admin/courses" help="Check every row before importing. If any row has a problem, nothing is imported until you fix the file.">
+      <div className="s3">
+        <PageHead
+          title="Import courses"
+          subtitle="Add or update many courses at once from a CSV file. Existing course codes are updated, new ones are created. If any row has a problem, nothing is imported."
+        />
+
+        {catalogue.status === 'error' && (
+          <S3State
+            mood="worried"
+            action={
+              <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
                 Try again
               </button>
-            </div>
-          </div>
-        </div>
-      )}
+            }
+          >
+            The course catalogue could not load. {catalogue.error} Your file is checked against it, so it can’t be checked until it loads.
+          </S3State>
+        )}
 
-      <Window title="1 · Choose a CSV file" icon="file" bodyClassName="win-b col ci-choose">
-        <div className={`field ${fileError ? 'err' : ''}`.trim()}>
-          <label htmlFor="ci-file">CSV file</label>
-          <input
-            ref={fileRef}
-            id="ci-file"
-            type="file"
-            accept=".csv,text/csv"
-            onChange={chooseFile}
-            aria-invalid={!!fileError}
-            aria-describedby={fileError ? 'ci-file-help ci-file-err' : 'ci-file-help'}
-          />
-          <span id="ci-file-help" className="help">
-            The first row must hold the column names below, in any order. Separate several values in one cell with ;
-          </span>
-          {fileError && (
-            <span id="ci-file-err" className="msg-err">
-              <i className="ic ic-warn" aria-hidden="true" />
-              {fileError}
+        <div className="win wz">
+          <div className="win-t wt">
+            <span className="t">
+              Step {step + 1} · {STEPS[step]}
             </span>
+          </div>
+          <Stepper steps={STEPS} current={step} done={step === 2} />
+
+          {step === 0 && (
+            <div className="tf-sec">
+              <div>
+                <span className="wz-n">Step 1 of 3</span>
+                <h2>Choose a file</h2>
+                <p>A .csv file with one course per row.</p>
+              </div>
+              <div className="col">
+                <div className="ci-pick">
+                  <input ref={fileRef} type="file" id="ci-file" accept=".csv,text/csv" className="vh" onChange={chooseFile} aria-describedby="ci-file-name" />
+                  <button type="button" id="ci-pick-btn" className="btn" onClick={() => fileRef.current?.click()}>
+                    <i className="ic ic-file" aria-hidden="true" />
+                    Choose CSV file…
+                  </button>
+                  <span className="ci-name" id="ci-file-name">
+                    {file ? file.name : 'No file chosen'}
+                  </span>
+                </div>
+                {(fileError || fileLevelProblem) && (
+                  <span className="msg-err" role="alert">
+                    <i className="ic ic-warn" aria-hidden="true" />
+                    {fileError || fileLevelProblem}
+                  </span>
+                )}
+                <div className="row wrap">
+                  <button type="button" className="btn sm" onClick={downloadSample}>
+                    <i className="ic ic-dn" aria-hidden="true" />
+                    Download a sample CSV
+                  </button>
+                </div>
+                <button type="button" className="fold-bar" aria-expanded={foldCols} aria-controls="ci-cols" onClick={() => setFoldCols((v) => !v)}>
+                  <span className="box" aria-hidden="true">
+                    {foldCols ? '−' : '+'}
+                  </span>
+                  {foldCols ? 'Hide the columns' : `The ${CSV_COLUMNS.length} columns the file needs`}
+                </button>
+                <dl className="ci-cols" id="ci-cols" hidden={!foldCols}>
+                  {CSV_COLUMNS.map((name) => (
+                    <div key={name}>
+                      <dt>{name}</dt>
+                      <dd>{COLUMN_HELP[name]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          )}
+
+          {step === 1 && checked && (
+            <>
+              <ErrorSummary
+                ref={summaryRef}
+                title={submit.errors.length ? 'The server did not import the file' : 'Nothing will be imported until this is fixed'}
+                messages={[...checked.fileProblems, ...submit.errors]}
+              />
+              <div className="ci-sum">
+                <span>
+                  <b>{file.name}</b> · {plural(rows.length, 'row', 'rows')}
+                </span>
+                <span className="chip green">{newCount} new</span>
+                <span className="chip blue">{updateCount} update</span>
+                <span className={`chip ${badRows.length ? 'red' : ''}`.trim()}>{plural(badRows.length, 'problem', 'problems')}</span>
+              </div>
+              <div className="tbl tt ci">
+                <div className="th" role="row">
+                  <span>Row</span>
+                  <span>Course</span>
+                  <span>Hours</span>
+                  <span>Type · major · semester</span>
+                  <span>Seasons</span>
+                  <span>Prerequisites</span>
+                  <span>Check</span>
+                </div>
+                <div className="tt-body" ref={rowsRef} tabIndex={0} role="region" aria-label="Rows in the file, scrolls">
+                  {rows.map((r) => {
+                    const bad = r.problems.length > 0;
+                    const typeLine = [r.input?.courseType || r.raw.courseType, list(r.input?.facultyMajor) || r.raw.facultyMajor, r.raw.recommendedSemester].filter(Boolean).join(' · ');
+                    return (
+                      <div className={`tr${bad ? ' ci-bad' : ''}`} key={r.rowNum}>
+                        <div className="tt-dl c-n">
+                          <span className="tt-k">Row</span>
+                          {r.rowNum}
+                        </div>
+                        <div className="tt-nm">
+                          <b>{r.input?.courseCode || r.raw.courseCode || '—'}</b>
+                          <span>{r.input?.courseName || r.raw.courseName || ''}</span>
+                        </div>
+                        <div className="tt-dl c-h">
+                          <span className="tt-k">Hours</span>
+                          {r.raw.creditHours || '—'}
+                        </div>
+                        <div className="tt-dl c-t">
+                          <span className="tt-k">Type · major · semester</span>
+                          {typeLine || '—'}
+                        </div>
+                        <div className="tt-dl c-s">
+                          <span className="tt-k">Seasons</span>
+                          {list(r.input?.offeringSeason) || '—'}
+                        </div>
+                        <div className="tt-dl c-p">
+                          <span className="tt-k">Prerequisites</span>
+                          {list(r.input?.prerequisiteCodes) || <span>None</span>}
+                        </div>
+                        <div className="c-c">
+                          {bad ? <span className="chip red">Problem</span> : <span className={`chip ${r.action === 'New' ? 'green' : 'blue'}`}>{r.action}</span>}
+                        </div>
+                        {bad && (
+                          <div className="ci-why">
+                            <i className="ic ic-warn" aria-hidden="true" />
+                            Row {r.rowNum}: {r.problems.join('; ')}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 2 && result && (
+            <div className="tf-sec">
+              <div>
+                <span className="wz-n">Step 3 of 3</span>
+                <h2>Done</h2>
+                <p>The catalogue now has these courses.</p>
+              </div>
+              <div className="col ci-done" role="status">
+                <FloppyFace mood="happy" size={72} />
+                <span className="chip green">{plural(result.created + result.updated, 'course', 'courses')} imported</span>
+                <p>
+                  {result.created} new, {result.updated} updated.
+                </p>
+              </div>
+            </div>
           )}
         </div>
-        <div>
-          <button type="button" className="btn sm" onClick={downloadSample}>
-            <i className="ic ic-down" aria-hidden="true" />
-            Download a sample CSV
-          </button>
-        </div>
-        <dl className="dl ci-columns">
-          {CSV_COLUMNS.map((name) => (
-            <ColumnHelp key={name} name={name} />
-          ))}
-        </dl>
-      </Window>
 
-      {file && catalogue.status === 'loading' && (
-        <Window title="2 · Check the rows" icon="list">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
-      )}
-
-      {checked && (
-        <Window
-          title={`2 · Check the rows · ${file.name}`}
-          icon="list"
-          bodyClassName="win-b col ci-check"
-          footer={
+        <div className="formbar">
+          {step === 0 && (
             <>
-              <button type="button" className="btn" onClick={chooseAnother}>
-                Choose another file
+              <button type="button" className="btn" onClick={() => navigate('/admin/courses')}>
+                <i className="ic ic-left" aria-hidden="true" />
+                Back to catalogue
               </button>
               <span className="sp" />
-              <button type="button" className="btn pri" onClick={importFile} disabled={!ready || submit.status === 'saving'}>
-                <i className="ic ic-check" aria-hidden="true" />
-                {submit.status === 'saving' ? 'Importing…' : ready ? `Import ${plural(rows.length, 'course', 'courses')}` : 'Fix the file to import'}
+              {why}
+              <button type="button" className="btn pri" onClick={next} aria-describedby={stepWhy ? 'ci-why' : undefined}>
+                Next
+                <i className="ic ic-fwd" aria-hidden="true" />
               </button>
             </>
-          }
-        >
-          <ErrorSummary
-            ref={summaryRef}
-            title={submit.errors.length ? 'The server did not import the file' : 'Nothing will be imported until these are fixed'}
-            messages={summaryMessages}
-          />
-          {ready && submit.errors.length === 0 && (
-            <div className="alert ok" role="status">
-              <i className="ic ic-check lg" aria-hidden="true" />
-              <span>
-                Every row is fine: {plural(newCount, 'new course', 'new courses')} and {plural(updateCount, 'update', 'updates')} to existing courses.
-              </span>
-            </div>
           )}
-          {rows.length > 0 && (
+          {step === 1 && (
             <>
-              <div className="row wrap ci-counts" aria-label="Rows by result">
-                <span className="chip">{plural(rows.length, 'row', 'rows')}</span>
-                <span className="chip green">{newCount} new</span>
-                <span className="chip blue">{updateCount} updates</span>
-                <span className={`chip ${badRows.length ? 'red' : ''}`.trim()}>
-                  {plural(badRows.length, 'row with problems', 'rows with problems')}
-                </span>
-              </div>
-              <DataTable label={`Rows of ${file.name}`} className="ci-table" columns={ROW_COLUMNS} rows={rows} getRowKey={(r) => String(r.rowNum)} />
+              <button type="button" className="btn" onClick={() => setStep(0)}>
+                <i className="ic ic-left" aria-hidden="true" />
+                Back
+              </button>
+              <span className="sp" />
+              {why}
+              <button type="button" className="btn pri" onClick={importFile} aria-describedby={stepWhy ? 'ci-why' : undefined}>
+                <i className="ic ic-check" aria-hidden="true" />
+                {submit.status === 'saving' ? 'Importing…' : `Import ${plural(rows.length, 'course', 'courses')}`}
+              </button>
             </>
           )}
-        </Window>
-      )}
+          {step === 2 && (
+            <>
+              <button type="button" className="btn" onClick={restart}>
+                Import another file
+              </button>
+              <span className="sp" />
+              <button type="button" className="btn pri" onClick={() => navigate('/admin/courses')}>
+                Go to the catalogue
+              </button>
+            </>
+          )}
+        </div>
+      </div>
     </Shell>
-  );
-}
-
-function ColumnHelp({ name }) {
-  return (
-    <>
-      <dt>{name}</dt>
-      <dd>{COLUMN_HELP[name]}</dd>
-    </>
   );
 }
