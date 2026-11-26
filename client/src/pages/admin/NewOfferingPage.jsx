@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import ReasonBox from '../../components/ui/ReasonBox.jsx';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
-import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import Stepper from '../../components/s3/Stepper.jsx';
+import { S3State } from '../../components/s3/FloppyFace.jsx';
+import useFitRows from '../../components/s3/useFitRows.js';
+import '../../components/s3/s3.css';
+import { fuzzyMatch } from '../../utils/s3search.js';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { coursesApi, offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { DAYS, MAJORS, PERIODS, SLOT_STYLE, SLOT_TYPES, defaultTerm, sortTerms, termLabel, wrongSeason } from '../../utils/offerings.js';
-import './NewOfferingPage.css';
 
 const DEFAULT_CAPACITY = { Lecture: 120, Tutorial: 25, Lab: 20 };
 const MAX_CAPACITY = 500;
@@ -268,36 +269,6 @@ function validate(form, { existing, courses, terms }) {
   return errors;
 }
 
-function InlineError({ text }) {
-  if (!text) return null;
-  return (
-    <span className="msg-err">
-      <i className="ic ic-warn" aria-hidden="true" />
-      {text}
-    </span>
-  );
-}
-
-function ErrorAlert({ title, message, onRetry }) {
-  return (
-    <div className="alert" role="alert">
-      <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
-        <b className="px">{title}</b>
-        <span>{message}</span>
-        {onRetry && (
-          <div>
-            <button type="button" className="btn sm" onClick={onRetry}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              Try again
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default function NewOfferingPage() {
   const { offeringId } = useParams();
   const isEdit = Boolean(offeringId);
@@ -321,8 +292,12 @@ export default function NewOfferingPage() {
     slots: []
   });
   const [groupsTouched, setGroupsTouched] = useState(isEdit);
-  const [errors, setErrors] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [step, setStep] = useState(0);
+  const [triedStep, setTriedStep] = useState({});
+  const [tab, setTab] = useState('ins');
+  const [insQ, setInsQ] = useState('');
+  const [courseQ, setCourseQ] = useState('');
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -399,9 +374,31 @@ export default function NewOfferingPage() {
 
   const context = useMemo(() => ({ existing: existing.data, courses: courses.data, terms: terms.data }), [existing.data, courses.data, terms.data]);
 
+  const errors = useMemo(() => validate(form, context), [form, context]);
+
+  /* The same page serves New and Edit: start clean when the route switches between them. */
+  const firstRoute = useRef(true);
   useEffect(() => {
-    if (submitted) setErrors(validate(form, context));
-  }, [form, context, submitted]);
+    if (firstRoute.current) {
+      firstRoute.current = false;
+      return;
+    }
+    setTried(false);
+    setStep(0);
+    setTriedStep({});
+    setTab('ins');
+    setInsQ('');
+    setCourseQ('');
+    setServerError('');
+    setSubmitting(false);
+    if (!offeringId) {
+      setGroupsTouched(false);
+      setSaved({ status: 'idle', data: null, error: '' });
+      const chosen = terms.data.find((t) => t._id === requestedTerm) || defaultTerm(terms.data);
+      setForm({ academicTerm: chosen?._id || '', course: '', instructors: '', publicationStatus: 'Unpublished', eligibleGroups: [], slots: [] });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offeringId]);
 
   const offeredIds = useMemo(() => new Set(existing.data.map((o) => o.course?._id || o.course)), [existing.data]);
   const selectedCourse = courses.data.find((c) => c._id === form.course);
@@ -449,7 +446,7 @@ export default function NewOfferingPage() {
       const attendees = type === 'Lecture' ? eligibleKeysOf(prev) : [];
       return { ...prev, slots: [...prev.slots, { key, type, groupNumber, lectureGroup, attendees, day: '', period: '', room: '', maxCapacity: String(DEFAULT_CAPACITY[type]) }] };
     });
-    requestAnimationFrame(() => document.getElementById(`slot-${key}-day`)?.focus());
+    setTimeout(() => document.getElementById(`slot-${key}-day`)?.focus(), 0);
   };
   const addSession = (key) => {
     const copyKey = newKey();
@@ -460,7 +457,7 @@ export default function NewOfferingPage() {
       const copy = { key: copyKey, type, groupNumber, lectureGroup, attendees: [...(attendees || [])], day: "", period: "", room, maxCapacity, assignedCount: 0 };
       return { ...prev, slots: [...prev.slots.slice(0, index + 1), copy, ...prev.slots.slice(index + 1)] };
     });
-    requestAnimationFrame(() => document.getElementById(`slot-${copyKey}-day`)?.focus());
+    setTimeout(() => document.getElementById(`slot-${copyKey}-day`)?.focus(), 0);
   };
   const toggleAttendee = (key, groupId) =>
     setForm((prev) => ({
@@ -475,22 +472,32 @@ export default function NewOfferingPage() {
     setForm((prev) => ({ ...prev, slots: prev.slots.map((s) => (s.key === key ? { ...s, [name]: value } : s)) }));
   const removeSlot = (key) => setForm((prev) => ({ ...prev, slots: prev.slots.filter((s) => s.key !== key) }));
 
-  const showSummary = () => requestAnimationFrame(() => summaryRef.current?.focus());
+  const slotKeys = (s) => ['group', 'lgroup', 'elig', 'day', 'time', 'room', 'cap'].map((f) => `slot-${s.key}-${f}`);
+  const PART_KEYS = {
+    course: ['nof-term', 'nof-course'],
+    ins: ['nof-instructors'],
+    grp: [...form.eligibleGroups.flatMap((g) => [`grp-${g.key}-major`, `grp-${g.key}-sem`]), 'nof-add-group'],
+    slots: ['nof-add-Lecture', ...form.slots.flatMap(slotKeys)]
+  };
+  const badIn = (part) => PART_KEYS[part].filter((id) => errors[id]);
+  const STEP_PARTS = [['course'], ['ins', 'grp'], ['slots']];
+  const STEP_NAMES = ['Course and term', 'Teaching', 'Slots'];
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (isEdit && (unchanged || blocked || submitting)) return;
-    const found = validate(form, context);
-    setSubmitted(true);
-    setErrors(found);
+  const blocked = terms.status !== 'ready' || courses.status !== 'ready' || (isEdit && saved.status !== 'ready');
+  const blockedReason =
+    terms.status === 'error' || courses.status === 'error'
+      ? `The terms or the course catalogue could not load, so the offering can’t be ${isEdit ? 'saved' : 'created'} yet.`
+      : 'Loading the terms and the course catalogue… Try again in a moment.';
+  const unsaved = useUnsavedChanges(form, 'this offering');
+  const slotsRef = useRef(null);
+  useFitRows(slotsRef, [form.slots.length, tab, step, saved.status], 5);
+
+  const focusId = (id) => setTimeout(() => document.getElementById(id)?.focus(), 0);
+
+  const save = async () => {
     setServerError('');
-    if (Object.keys(found).length > 0) {
-      showSummary();
-      return;
-    }
-
+    setSubmitting(true);
     if (isEdit) {
-      setSubmitting(true);
       try {
         const updated = await offeringsApi.update(offeringId, changes);
         navigate(`/admin/offerings/${offeringId}`, {
@@ -500,11 +507,10 @@ export default function NewOfferingPage() {
       } catch (err) {
         setServerError(`The changes were not saved. ${err.message}`);
         setSubmitting(false);
-        showSummary();
+        setTimeout(() => summaryRef.current?.focus(), 0);
       }
       return;
     }
-
     const body = {
       course: form.course,
       academicTerm: form.academicTerm,
@@ -525,384 +531,364 @@ export default function NewOfferingPage() {
           : {})
       }))
     };
-
-    setSubmitting(true);
     try {
       const created = await offeringsApi.create(body);
       navigate(created?._id ? `/admin/offerings/${created._id}` : `/admin/offerings?term=${form.academicTerm}`, {
         replace: true,
-        state: {
-          toast:
-            form.publicationStatus === 'Published'
-              ? `${selectedCourse?.courseCode || 'The offering'} was created and published. It can now be scheduled.`
-              : `${selectedCourse?.courseCode || 'The offering'} was created as unpublished. Publish it before it can be scheduled.`
-        }
+        state: { toast: `${selectedCourse?.courseCode || 'The offering'} was added to ${termLabel(selectedTerm)} as unpublished. Publish it before it can be scheduled.` }
       });
     } catch (err) {
       setServerError(`The offering was not created. ${err.message}`);
       setSubmitting(false);
-      showSummary();
+      setTimeout(() => summaryRef.current?.focus(), 0);
     }
   };
 
-  const errorOrder = [
-    'nof-term',
-    'nof-course',
-    'nof-instructors',
-    'nof-status',
-    ...form.eligibleGroups.flatMap((g) => [`grp-${g.key}-major`, `grp-${g.key}-sem`]),
-    'nof-add-group',
-    'nof-add-Lecture',
-    ...form.slots.flatMap((s) => ['group', 'lgroup', 'elig', 'day', 'time', 'room', 'cap'].map((f) => `slot-${s.key}-${f}`))
-  ];
-  const summaryItems = errorOrder.filter((id) => errors[id]).map((id) => ({ id, text: errors[id] }));
+  /* Edit: Save with a problem jumps to the first tab that has one. */
+  const handleEditSubmit = (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setTried(true);
+    if (blocked || Object.keys(changes || {}).length === 0) return;
+    const firstTab = ['ins', 'grp', 'slots'].find((p) => badIn(p).length);
+    if (firstTab) {
+      setTab(firstTab);
+      focusId(badIn(firstTab)[0]);
+      return;
+    }
+    save();
+  };
 
-  const blocked = terms.status !== 'ready' || courses.status !== 'ready' || (isEdit && saved.status !== 'ready');
-  const blockedReason =
-    terms.status === 'error' || courses.status === 'error'
-      ? `The terms or the course catalogue could not be loaded, so the offering cannot be ${isEdit ? 'saved' : 'created'} yet.`
-      : isEdit && saved.status === 'error'
-        ? 'This offering could not be loaded.'
-        : 'Loading the terms and the course catalogue…';
-  const unsaved = useUnsavedChanges(form, 'this offering');
-  return (
-    <Shell
-      onBack={unsaved.guard} 
-      path={['ADMINISTRATOR', 'OFFERINGS', isEdit ? 'EDIT_OFFERING' : 'NEW_OFFERING']}
-      backTo={backTo}
-      help={
-        isEdit
-          ? 'Change what you need and save. Only the changes are sent; existing sessions keep their students.'
-          : 'Pick the course and term, then add each lecture, tutorial and lab group with its time, room and seats.'
-      }
-    >
-      <PageHead
-        title={isEdit ? 'Edit offering' : 'New offering'}
-        subtitle={
-          isEdit
-            ? `Update ${selectedCourse?.courseCode || 'this offering'}${selectedTerm ? ` in ${termLabel(selectedTerm)}` : ''}: instructors, eligible groups and slots.`
-            : 'Offer a catalogue course in one term, with its lecture, tutorial and lab slots.'
-        }
-      />
+  const handleStepSubmit = (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setTriedStep((prev) => ({ ...prev, [step]: true }));
+    const bad = STEP_PARTS[step].flatMap(badIn);
+    if (bad.length) {
+      focusId(bad[0]);
+      return;
+    }
+    if (step < STEP_NAMES.length - 1) {
+      setStep(step + 1);
+      return;
+    }
+    if (blocked) return;
+    save();
+  };
 
-      {terms.status === 'error' && <ErrorAlert title="Could not load terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />}
-      {courses.status === 'error' && (
-        <ErrorAlert title="Could not load the course catalogue" message={courses.error} onRetry={() => setReloadKey((k) => k + 1)} />
-      )}
+  /* ----- pieces shared by the edit tabs and the wizard steps ----- */
+  const chosenNames = parseInstructors(form.instructors);
+  const knownNames = useMemo(
+    () => [...new Set(existing.data.flatMap((o) => o.instructors || []))].sort(),
+    [existing.data]
+  );
+  const insSugg = insQ.trim() ? knownNames.filter((n) => !chosenNames.includes(n) && fuzzyMatch(insQ, n)).slice(0, 6) : [];
+  const setNames = (names) => setField('instructors', names.join(', '));
+  const addName = (name) => {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    if (clean && !chosenNames.includes(clean)) setNames([...chosenNames, clean]);
+    setInsQ('');
+    focusId('nof-instructors');
+  };
 
-      {isEdit && saved.status === 'error' ? (
-        <div className="col u-gap-16">
-          <ErrorAlert title="Could not open this offering" message={saved.error} onRetry={() => setReloadKey((k) => k + 1)} />
-          <div>
-            <Link className="btn" to="/admin/offerings">
-              <i className="ic ic-left" aria-hidden="true" />
-              Back to the offerings
-            </Link>
-          </div>
-        </div>
-      ) : isEdit && saved.status !== 'ready' ? (
-        <Window title="Offering" icon="book">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
-      ) : (
-       <form className="col nof-form" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit offering' : 'New offering'}>
-        <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError]} />
+  const msg = (id, show) =>
+    show && errors[id] ? (
+      <span className="msg-err" key={id}>
+        <i className="ic ic-warn" aria-hidden="true" />
+        {errors[id]}
+      </span>
+    ) : null;
 
-        <Window title="Offering" icon="book">
-          <div className="col u-gap-16">
-            <div className="g2 nof-grid">
-              <Field
-                id="nof-term"
-                label="Term"
-                as="select"
-                value={form.academicTerm}
-                onChange={(event) => setField('academicTerm', event.target.value)}
-                disabled={isEdit || terms.status !== 'ready'}
-                error={errors['nof-term']}
-              >
-                <option value="">{terms.status === 'loading' ? 'Loading terms…' : 'Choose a term'}</option>
-                {terms.data.map((term) => (
-                  <option key={term._id} value={term._id}>
-                    {termLabel(term)}
-                  </option>
-                ))}
-              </Field>
-              <Field
-                id="nof-course"
-                label="Course"
-                as="select"
-                value={form.course}
-                onChange={(event) => chooseCourse(event.target.value)}
-                disabled={isEdit || courses.status !== 'ready'}
-                error={errors['nof-course']}
-                help={
-                  isEdit
-                    ? `${selectedCourse ? `${selectedCourse.courseName} · ` : ''}The term and course of an offering can't change.`
-                    : selectedCourse
-                      ? `${selectedCourse.courseName} · ${selectedCourse.creditHours ?? '?'} credit hours`
-                      : existing.status === 'error'
-                        ? 'Could not check which courses this term already offers. The server will still check.'
-                        : 'Courses already offered in this term, or taught in the other season, are greyed out.'
-                }
-              >
-                <option value="">{courses.status === 'loading' ? 'Loading courses…' : 'Choose a course'}</option>
-                {courses.data.map((course) => (
-                  <option key={course._id} value={course._id} disabled={offeredIds.has(course._id) || wrongSeason(course, selectedTerm)}>
-                    {course.courseCode} · {course.courseName}
-                    {offeredIds.has(course._id)
-                      ? ' (already offered)'
-                      : wrongSeason(course, selectedTerm)
-                        ? ` (${course.offeringSeason.join(' and ')} only)`
-                        : ''}
-                  </option>
-                ))}
-              </Field>
-            </div>
-            {!isEdit && seasonMismatch && (
-              <div className="alert warn" role="status">
-                <i className="ic ic-warn" aria-hidden="true" />
-                <span>
-                  {selectedCourse.courseCode} is a {selectedCourse.offeringSeason.join(' and ')} course, so it can&apos;t be offered in {selectedTerm.season}. Pick
-                  another course or term.
-                </span>
-              </div>
-            )}
-            <div className="g2 nof-grid">
-              <Field
-                id="nof-instructors"
-                label="Assigned instructors"
-                value={form.instructors}
-                onChange={(event) => setField('instructors', event.target.value)}
-                placeholder="e.g. Dr. Amr Talaat, Dr. Heba Farouk"
-                help="Separate several names with commas."
-                autoComplete="off"
-                error={errors['nof-instructors']}
-              />
-              <Field
-                id="nof-status"
-                label="Publication status"
-                as="select"
-                value={form.publicationStatus}
-                onChange={(event) => setField('publicationStatus', event.target.value)}
-                disabled={isEdit}
-                help={
-                  isEdit
-                    ? 'Publishing and unpublishing is a separate action (req 27), so it is not changed here.'
-                    : 'Only a published offering can be scheduled for students in this term.'
-                }
-                error={errors['nof-status']}
-              >
-                <option value="Unpublished">Unpublished (draft)</option>
-                <option value="Published">Published</option>
-              </Field>
-            </div>
-
-            <fieldset className="nof-fieldset">
-              <legend className="px">Eligible groups</legend>
-              <span className="help">
-                Which majors and semesters may take this offering. Filled from the curriculum (catalogue) when you pick a course; change them if needed.
-              </span>
-              {form.eligibleGroups.map((group, index) => (
-                <div key={group.key} className="row wrap nof-group">
-                  <Field
-                    id={`grp-${group.key}-major`}
-                    label={`Group ${index + 1} major`}
-                    as="select"
-                    value={group.major}
-                    onChange={(event) => updateGroup(group.key, 'major', event.target.value)}
-                    error={errors[`grp-${group.key}-major`]}
-                  >
-                    <option value="">Choose a major</option>
-                    {MAJORS.map((major) => (
-                      <option key={major} value={major}>
-                        {major}
-                      </option>
-                    ))}
-                  </Field>
-                  <Field
-                    id={`grp-${group.key}-sem`}
-                    label={`Group ${index + 1} semester`}
-                    as="select"
-                    value={group.semester}
-                    onChange={(event) => updateGroup(group.key, 'semester', event.target.value)}
-                    error={errors[`grp-${group.key}-sem`]}
-                  >
-                    <option value="">Choose a semester</option>
-                    {SEMESTERS.map((semester) => (
-                      <option key={semester} value={String(semester)}>
-                        Semester {semester}
-                      </option>
-                    ))}
-                  </Field>
-                  <button type="button" className="btn sm nof-remove" onClick={() => removeGroup(group.key)} aria-label={`Remove eligible group ${index + 1}`}>
-                    <i className="ic ic-x" aria-hidden="true" />
-                    Remove
+  const instructorsSec = (show) => (
+    <div className="tf-sec">
+      <div>
+        <h2>Instructors</h2>
+        <p>Who teaches it. Add as many as needed.</p>
+      </div>
+      <div className={`field${show && errors['nof-instructors'] ? ' err' : ''}`}>
+        <label htmlFor="nof-instructors">Add an instructor</label>
+        <div className="cf-combo">
+          <input
+            id="nof-instructors"
+            type="text"
+            autoComplete="off"
+            spellCheck="false"
+            placeholder="Type a name, then press Enter, e.g. Dr. Heba Farouk"
+            value={insQ}
+            role="combobox"
+            aria-expanded={insSugg.length > 0}
+            aria-controls="nof-ins-list"
+            aria-invalid={Boolean(show && errors['nof-instructors'])}
+            onChange={(e) => setInsQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addName(insSugg[0] || insQ);
+              }
+              if (e.key === 'Escape') setInsQ('');
+            }}
+          />
+          {insSugg.length > 0 && (
+            <ul className="cf-sugg" id="nof-ins-list" role="listbox">
+              {insSugg.map((n) => (
+                <li role="option" aria-selected="false" key={n}>
+                  <button type="button" onClick={() => addName(n)}>
+                    {n}
                   </button>
-                </div>
+                </li>
               ))}
-              <div>
-                <button id="nof-add-group" type="button" className="btn sm" onClick={addGroup}>
-                  <i className="ic ic-plus" aria-hidden="true" />
-                  Add eligible group
-                </button>
-              </div>
-              <InlineError text={errors['nof-add-group']} />
-            </fieldset>
-          </div>
-        </Window>
-
-        <Window
-          title={`Slots (${form.slots.length})`}
-          icon="cal"
-          bodyClassName="win-b col"
-          footer={
-            <span className="mut">
-              A lecture is named by its group (group 2), a tutorial or lab by its number (tutorial 23, lab 23); each tutorial and lab belongs to the group whose lectures its students attend. A group that meets more than once a week has one slot per session: use Add session. Assigned-student count and remaining capacity are set by the system: a new group has 0 students, so its remaining capacity equals its maximum capacity.
+              {!insSugg.some((n) => n.toLowerCase() === insQ.trim().toLowerCase()) && (
+                <li role="option" aria-selected="false">
+                  <button type="button" onClick={() => addName(insQ)}>
+                    Add “{insQ.trim()}” as a new name
+                  </button>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+        <span className="help">Names from this term’s other offerings are suggested. Press Enter to add the first one, or type a new name.</span>
+        <div className="oe-chips">
+          {chosenNames.map((n) => (
+            <span className="chipx" key={n}>
+              {n}
+              <button type="button" aria-label={`Remove ${n}`} onClick={() => setNames(chosenNames.filter((x) => x !== n))}>
+                ×
+              </button>
             </span>
-          }
-        >
-          {form.slots.length === 0 && (
-            <div className="empty">
-              <b className="px">No slots yet</b>
-              <br />
-              Add the lectures of each group, then the tutorials and labs with the group they belong to.
+          ))}
+        </div>
+        {msg('nof-instructors', show)}
+      </div>
+    </div>
+  );
+
+  const groupsSec = (show) => (
+    <div className="tf-sec">
+      <div>
+        <h2>Eligible groups</h2>
+        <p>Which majors and semesters may take it. Filled from the catalogue; change them if needed.</p>
+      </div>
+      <div className="oe-groups">
+        {form.eligibleGroups.map((g, i) => (
+          <div className="oe-grp" key={g.key}>
+            <span className="oe-gn">Group {i + 1}</span>
+            <select
+              id={`grp-${g.key}-major`}
+              aria-label={`Group ${i + 1} major`}
+              value={g.major}
+              aria-invalid={Boolean(show && errors[`grp-${g.key}-major`])}
+              onChange={(e) => updateGroup(g.key, 'major', e.target.value)}
+            >
+              <option value="">Choose a major</option>
+              {MAJORS.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+            <select
+              id={`grp-${g.key}-sem`}
+              aria-label={`Group ${i + 1} semester`}
+              value={g.semester}
+              aria-invalid={Boolean(show && errors[`grp-${g.key}-sem`])}
+              onChange={(e) => updateGroup(g.key, 'semester', e.target.value)}
+            >
+              <option value="">Choose a semester</option>
+              {SEMESTERS.map((n) => (
+                <option key={n} value={String(n)}>
+                  Semester {n}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="btn sm" onClick={() => removeGroup(g.key)} aria-label={`Remove eligible group ${i + 1}`}>
+              <i className="ic ic-x" aria-hidden="true" />
+              Remove
+            </button>
+            {msg(`grp-${g.key}-major`, show)}
+            {msg(`grp-${g.key}-sem`, show)}
+          </div>
+        ))}
+        <button id="nof-add-group" type="button" className="btn sm" onClick={addGroup}>
+          <i className="ic ic-plus" aria-hidden="true" />
+          Add eligible group
+        </button>
+        {msg('nof-add-group', show)}
+      </div>
+    </div>
+  );
+
+  const slotsSec = (show) => {
+    const lectureGroups = lectureGroupsOf(form.slots);
+    const eligibleKeys = eligibleKeysOf(form);
+    return (
+      <div className="tf-sec oe-slots-sec">
+        <div>
+          <h2>Slots</h2>
+          <p>
+            One row per weekly session. A group that meets more than once a week gets one row per session: use + session. Seats taken are set by the system.
+          </p>
+        </div>
+        <div>
+          {form.slots.length > 0 && (
+            <div className="cap oe-cap" aria-live="polite">
+              <span>
+                {form.slots.length} {form.slots.length === 1 ? 'slot' : 'slots'}
+              </span>
             </div>
           )}
-
-          {form.slots.map((slot) => {
-            const at = `slot-${slot.key}`;
-            const formLectureGroups = lectureGroupsOf(form.slots);
-            const style = SLOT_STYLE[slot.type];
-            const sessions = form.slots.filter((s) => s.type === slot.type && String(s.groupNumber).trim() === String(slot.groupNumber).trim());
-            const session = sessions.length > 1 ? ` · session ${sessions.indexOf(slot) + 1} of ${sessions.length}` : "";
-            return (
-              <section key={slot.key} className="win in nof-slot" aria-labelledby={`${at}-title`}>
-                <div className="win-t">
-                  <span className="t" id={`${at}-title`}>
-                    <span className={`chip plain ${style?.chip || ''}`}>{style?.tag || 'SLOT'}</span>
-                    {slotTitle(slot)}
-                    {session}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn sm nof-session"
-                    onClick={() => addSession(slot.key)}
-                    aria-label={`Add another session of ${slotName(slot)}`}
-                  >
-                    <i className="ic ic-plus" aria-hidden="true" />
-                    Add session
-                  </button>
-                  {slot.id ? (
-                    <span className="chip plain nof-saved" title="Saved sessions are deleted from the offering's page (Delete in the slots table).">
-                      Saved
+          <div className="oe-slots">
+            {form.slots.length > 0 ? (
+              <div className={`oe-sh s3x${isEdit ? '' : ' nw'}`}>
+                <span>Type · number</span>
+                <span>Day</span>
+                <span>Time</span>
+                <span>Room</span>
+                <span>Capacity</span>
+                {isEdit && <span>Taken</span>}
+                <span />
+              </div>
+            ) : (
+              <p className="cd-none">No slots yet. Add the lectures of each group first, then the tutorials and labs.</p>
+            )}
+            <div className="oe-sb" ref={slotsRef} tabIndex={form.slots.length ? 0 : -1} role="region" aria-label="Slots, scrolls">
+              {form.slots.map((slot) => {
+                const at = `slot-${slot.key}`;
+                const style = SLOT_STYLE[slot.type];
+                const bad = (f) => Boolean(show && errors[`${at}-${f}`]);
+                const name = slotName(slot);
+                return (
+                  <div className={`oe-sr s3x${isEdit ? '' : ' nw'}`} key={slot.key}>
+                    <span className="oe-k">
+                      <span className={`chip ${style?.chip || ''}`.trim()}>{style?.tag || slot.type}</span>
+                      <input
+                        id={`${at}-group`}
+                        className={`oe-num${bad('group') ? ' bad' : ''}`}
+                        inputMode="numeric"
+                        maxLength={2}
+                        value={slot.groupNumber}
+                        aria-label={NUMBER_LABEL[slot.type]}
+                        aria-invalid={bad('group')}
+                        onChange={(e) => updateSlot(slot.key, 'groupNumber', e.target.value.replace(/\D/g, '').slice(0, 2))}
+                      />
                     </span>
-                  ) : (
-                    <button type="button" className="btn sm nof-remove" onClick={() => removeSlot(slot.key)} aria-label={`Remove ${slotName(slot)}${session}`}>
-                      <i className="ic ic-x" aria-hidden="true" />
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <div className="win-b nof-slot-grid">
-                  <Field
-                    id={`${at}-group`}
-                    label={NUMBER_LABEL[slot.type]}
-                    inputMode="numeric"
-                    value={slot.groupNumber}
-                    onChange={(event) => updateSlot(slot.key, 'groupNumber', event.target.value)}
-                    error={errors[`${at}-group`]}
-                  />
-                  {slot.type !== 'Lecture' && formLectureGroups.length > 0 && (
-                    <Field
-                      id={`${at}-lgroup`}
-                      label="Group"
-                      as="select"
-                      value={slot.lectureGroup}
-                      onChange={(event) => updateSlot(slot.key, 'lectureGroup', event.target.value)}
-                      help={`The group whose lectures ${slotName(slot)} attends.`}
-                      error={errors[`${at}-lgroup`]}
-                    >
-                      <option value="">Choose a group</option>
-                      {formLectureGroups.map((group) => (
-                        <option key={group} value={String(group)}>
-                          Group {group}
-                        </option>
-                      ))}
-                    </Field>
-                  )}
-                  <Field id={`${at}-day`} label="Day" as="select" value={slot.day} onChange={(event) => updateSlot(slot.key, 'day', event.target.value)} error={errors[`${at}-day`]}>
-                    <option value="">Choose a day</option>
-                    {DAYS.map((day) => (
-                      <option key={day} value={day}>
-                        {day}
-                      </option>
-                    ))}
-                  </Field>
-                  <Field
-                    id={`${at}-time`}
-                    label="Time"
-                    as="select"
-                    value={slot.period === '' ? '' : String(slot.period)}
-                    onChange={(event) => updateSlot(slot.key, 'period', event.target.value === '' ? '' : Number(event.target.value))}
-                    error={errors[`${at}-time`]}
-                  >
-                    <option value="">Choose a period</option>
-                    {PERIODS.map((period, index) => (
-                      <option key={period.startTime} value={String(index)}>
-                        {period.label} · {period.startTime}–{period.endTime}
-                      </option>
-                    ))}
-                  </Field>
-                  <Field
-                    id={`${at}-room`}
-                    label="Room"
-                    value={slot.room}
-                    onChange={(event) => updateSlot(slot.key, 'room', event.target.value)}
-                    placeholder="H14"
-                    autoComplete="off"
-                    error={errors[`${at}-room`]}
-                  />
-                  <Field
-                    id={`${at}-cap`}
-                    label="Maximum capacity"
-                    inputMode="numeric"
-                    value={slot.maxCapacity}
-                    onChange={(event) => updateSlot(slot.key, 'maxCapacity', event.target.value)}
-                    help={
-                      isWholeNumber(slot.maxCapacity) && Number(slot.maxCapacity) >= 1 && Number(slot.maxCapacity) <= MAX_CAPACITY
-                        ? `Assigned students: ${slot.assignedCount || 0} · Remaining: ${Math.max(0, Number(slot.maxCapacity) - (slot.assignedCount || 0))} (set by the system)`
-                        : undefined
-                    }
-                    error={errors[`${at}-cap`]}
-                  />
-                  {slot.type === 'Lecture' && eligibleKeysOf(form).length > 0 && (
-                    <fieldset className={`nof-attend ${errors[`${at}-elig`] ? 'err' : ''}`.trim()}>
-                      <legend className="lbl">Eligible groups attending</legend>
-                      <div className="row wrap u-gap-4px-20px">
-                        {eligibleKeysOf(form).map((groupId, i) => (
-                          <Checkbox
-                            key={groupId}
-                            id={i === 0 ? `${at}-elig` : `${at}-elig-${groupId}`}
-                            checked={(slot.attendees || []).includes(groupId)}
-                            onChange={() => toggleAttendee(slot.key, groupId)}
-                          >
-                            {keyLabel(groupId)}
-                          </Checkbox>
+                    <div className="oe-c">
+                      <span className="oe-ml" aria-hidden="true">
+                        Day
+                      </span>
+                      <select id={`${at}-day`} aria-label={`${name} day`} value={slot.day} aria-invalid={bad('day')} onChange={(e) => updateSlot(slot.key, 'day', e.target.value)}>
+                        <option value="">Choose a day</option>
+                        {DAYS.map((d) => (
+                          <option key={d}>{d}</option>
                         ))}
+                      </select>
+                    </div>
+                    <div className="oe-c tm">
+                      <span className="oe-ml" aria-hidden="true">
+                        Time
+                      </span>
+                      <select
+                        id={`${at}-time`}
+                        aria-label={`${name} time`}
+                        value={slot.period === '' ? '' : String(slot.period)}
+                        aria-invalid={bad('time')}
+                        onChange={(e) => updateSlot(slot.key, 'period', e.target.value === '' ? '' : Number(e.target.value))}
+                      >
+                        <option value="">Choose a period</option>
+                        {PERIODS.map((p, i) => (
+                          <option key={p.startTime} value={String(i)}>
+                            {p.label} · {p.startTime}–{p.endTime}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="oe-c">
+                      <span className="oe-ml" aria-hidden="true">
+                        Room
+                      </span>
+                      <input
+                        id={`${at}-room`}
+                        type="text"
+                        placeholder="e.g. H14"
+                        autoComplete="off"
+                        className={bad('room') ? 'bad' : undefined}
+                        aria-label={`${name} room`}
+                        aria-invalid={bad('room')}
+                        value={slot.room}
+                        onChange={(e) => updateSlot(slot.key, 'room', e.target.value)}
+                      />
+                    </div>
+                    <div className="oe-c">
+                      <span className="oe-ml" aria-hidden="true">
+                        Capacity
+                      </span>
+                      <input
+                        id={`${at}-cap`}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={3}
+                        className={bad('cap') ? 'bad' : undefined}
+                        aria-label={`${name} capacity`}
+                        aria-invalid={bad('cap')}
+                        value={slot.maxCapacity}
+                        onChange={(e) => updateSlot(slot.key, 'maxCapacity', e.target.value.replace(/\D/g, '').slice(0, 3))}
+                      />
+                    </div>
+                    {isEdit && (
+                      <div className="oe-c">
+                        <span className="oe-ml" aria-hidden="true">
+                          Taken
+                        </span>
+                        <span className="oe-tk">{slot.assignedCount || 0}</span>
                       </div>
-                      <span className="help">Which students attend this group's lectures. CS and DMET can share a lecture.</span>
-                      <InlineError text={errors[`${at}-elig`]} />
-                    </fieldset>
-                  )}
-                </div>
-              </section>
-            );
-          })}
-
-          <div className="row wrap u-gap-8">
+                    )}
+                    <span className="oe-acts">
+                      <button type="button" className="btn sm" onClick={() => addSession(slot.key)} aria-label={`Add another session of ${name}`} title="Add another session">
+                        <i className="ic ic-plus" aria-hidden="true" />
+                      </button>
+                      {slot.id ? (
+                        <span className="oe-saved" title="Saved slots are deleted from the offering’s page.">
+                          Saved
+                        </span>
+                      ) : (
+                        <button type="button" className="btn sm" onClick={() => removeSlot(slot.key)} aria-label={`Remove ${name}`}>
+                          <i className="ic ic-x" aria-hidden="true" />
+                        </button>
+                      )}
+                    </span>
+                    {slot.type !== 'Lecture' && lectureGroups.length > 0 && (
+                      <div className="oe-more">
+                        <label htmlFor={`${at}-lgroup`}>Belongs to</label>
+                        <select id={`${at}-lgroup`} value={slot.lectureGroup} aria-invalid={bad('lgroup')} onChange={(e) => updateSlot(slot.key, 'lectureGroup', e.target.value)}>
+                          <option value="">Choose a group</option>
+                          {lectureGroups.map((g) => (
+                            <option key={g} value={String(g)}>
+                              Group {g}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="help">The group whose lectures {name} attends.</span>
+                      </div>
+                    )}
+                    {slot.type === 'Lecture' && eligibleKeys.length > 0 && (
+                      <fieldset className={`oe-more${bad('elig') ? ' err' : ''}`}>
+                        <legend>Attending</legend>
+                        {eligibleKeys.map((gid, i) => {
+                          const on = (slot.attendees || []).includes(gid);
+                          return (
+                            <label key={gid} className={`chk ck-box${on ? ' on' : ''}`}>
+                              <input id={i === 0 ? `${at}-elig` : `${at}-elig-${gid}`} type="checkbox" checked={on} onChange={() => toggleAttendee(slot.key, gid)} />
+                              {keyLabel(gid)}
+                            </label>
+                          );
+                        })}
+                      </fieldset>
+                    )}
+                    {slotKeys(slot).map((id) => msg(id, show))}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="row wrap oe-add">
             {SLOT_TYPES.map((type) => (
               <button key={type} id={`nof-add-${type}`} type="button" className="btn sm" onClick={() => addSlot(type)}>
                 <i className="ic ic-plus" aria-hidden="true" />
@@ -910,23 +896,305 @@ export default function NewOfferingPage() {
               </button>
             ))}
           </div>
-          <InlineError text={errors['nof-add-Lecture']} />
-        </Window>
+          {msg('nof-add-Lecture', show)}
+        </div>
+      </div>
+    );
+  };
 
-        <div className="row wrap nof-actions">
-          <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
-            Cancel
-          </Link>
+  /* course picker for the wizard's first step */
+  const courseSugg = courseQ.trim() ? courses.data.filter((c) => fuzzyMatch(courseQ, `${c.courseCode} ${c.courseName}`)).slice(0, 6) : [];
+  const pickCourse = (c) => {
+    chooseCourse(c._id);
+    setCourseQ('');
+    focusId('nof-course');
+  };
+  const courseSec = (show) => (
+    <div className="tf-sec">
+      <div>
+        <h2>Course and term</h2>
+        <p>Pick the term and the catalogue course to teach in it.</p>
+      </div>
+      <div className="g2">
+        <div className={`field${show && errors['nof-term'] ? ' err' : ''}`}>
+          <label htmlFor="nof-term">Term</label>
+          <select id="nof-term" value={form.academicTerm} onChange={(e) => setField('academicTerm', e.target.value)}>
+            <option value="">{terms.status === 'loading' ? 'Loading terms…' : 'Choose a term'}</option>
+            {terms.data.map((t) => (
+              <option key={t._id} value={t._id}>
+                {termLabel(t)}
+              </option>
+            ))}
+          </select>
+          <span className="help">It starts unpublished. Publish it from its page when it’s ready.</span>
+          {msg('nof-term', show)}
+        </div>
+        <div className={`field${show && errors['nof-course'] ? ' err' : ''}`}>
+          <label htmlFor="nof-course">Course</label>
+          <div className="cf-combo">
+            <input
+              id="nof-course"
+              type="text"
+              role="combobox"
+              aria-expanded={courseSugg.length > 0}
+              aria-controls="nof-course-list"
+              autoComplete="off"
+              spellCheck="false"
+              placeholder="Type a code or name, e.g. CSEN 915"
+              value={courseQ || (selectedCourse ? `${selectedCourse.courseCode} · ${selectedCourse.courseName}` : '')}
+              onChange={(e) => {
+                setCourseQ(e.target.value);
+                if (form.course) setField('course', '');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (courseSugg[0]) pickCourse(courseSugg[0]);
+                }
+                if (e.key === 'Escape') setCourseQ('');
+              }}
+            />
+            {courseSugg.length > 0 && (
+              <ul className="cf-sugg" id="nof-course-list" role="listbox">
+                {courseSugg.map((c) => {
+                  const note = offeredIds.has(c._id) ? ' (already offered)' : wrongSeason(c, selectedTerm) ? ` (${c.offeringSeason.join(' and ')} only)` : '';
+                  return (
+                    <li role="option" aria-selected="false" key={c._id}>
+                      <button type="button" onClick={() => pickCourse(c)}>
+                        <b>{c.courseCode}</b> {c.courseName}
+                        {note}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <span className="help">
+            {selectedCourse ? `${selectedCourse.creditHours ?? '?'} credit hours. ` : ''}A course must be in the catalogue first.
+          </span>
+          {msg('nof-course', show)}
+          {!show && seasonMismatch && (
+            <span className="msg-err">
+              <i className="ic ic-warn" aria-hidden="true" />
+              {selectedCourse.courseCode} is a {selectedCourse.offeringSeason.join(' and ')} course, so it can’t be offered in {selectedTerm.season}.
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const why = (text) =>
+    text && (
+      <span className="why" id="nof-why">
+        <i className="ic ic-warn" aria-hidden="true" />
+        {text}
+      </span>
+    );
+  const reasonOf = (ids) => (ids.length === 0 ? '' : ids.length === 1 ? errors[ids[0]] : `Fix the ${ids.length} problems first.`);
+
+  let body;
+  if (isEdit && saved.status === 'error') {
+    body = (
+      <S3State
+        mood="worried"
+        action={
+          <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+            Try again
+          </button>
+        }
+      >
+        This offering could not open. {saved.error}
+      </S3State>
+    );
+  } else if (isEdit && saved.status !== 'ready') {
+    body = (
+      <p className="px" role="status">
+        Loading…
+      </p>
+    );
+  } else if (isEdit) {
+    const changed = {
+      ins: !sameList(parseInstructors(form.instructors), saved.data.instructors || []),
+      grp: Boolean(changes?.eligibleGroups),
+      slots: Boolean(changes?.slots)
+    };
+    const counts = { ins: chosenNames.length, grp: form.eligibleGroups.length, slots: form.slots.length };
+    const TABS = [
+      ['ins', 'Instructors'],
+      ['grp', 'Eligible groups'],
+      ['slots', 'Slots']
+    ];
+    const changeCount = Object.keys(changes || {}).length;
+    const allBad = tried ? ['ins', 'grp', 'slots'].flatMap(badIn) : [];
+    const reason = !tried ? '' : blocked ? blockedReason : changeCount === 0 ? 'No changes to save yet.' : reasonOf(allBad);
+    const status = saved.data.publicationStatus || 'Unpublished';
+    body = (
+      <>
+        <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError]} />
+        <form className="win" id="nof-form" onSubmit={handleEditSubmit} {...unsaved.formProps} noValidate aria-label="Edit offering">
+          <div className="win-t wt">
+            <span className="t">Offering details</span>
+          </div>
+          <div className="oe-top">
+            <div className="oe-fixed">
+              <b>{selectedCourse?.courseCode || saved.data.course?.courseCode}</b> · {selectedCourse?.courseName || saved.data.course?.courseName} · {termLabel(selectedTerm || saved.data.academicTerm)}{' '}
+              <span className={`chip ${status === 'Published' ? 'green' : 'amber'}`}>{status}</span>
+            </div>
+            <span className="mut">The course and term can’t change. Publish or unpublish it from its page.</span>
+          </div>
+          <div className="oe-tabs" role="tablist" aria-label="Offering parts">
+            {TABS.map(([id, label]) => {
+              const on = tab === id;
+              const hasBad = tried && badIn(id).length > 0;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`oe-tab-${id}`}
+                  className={`oe-tab${on ? ' on' : ''}${hasBad ? ' bad' : ''}`}
+                  aria-selected={on}
+                  aria-controls="oe-panel"
+                  tabIndex={on ? 0 : -1}
+                  onClick={() => setTab(id)}
+                  onKeyDown={(e) => {
+                    const ids = TABS.map((t) => t[0]);
+                    const at = ids.indexOf(id);
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      const next = ids[(at + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+                      setTab(next);
+                      focusId(`oe-tab-${next}`);
+                    }
+                  }}
+                >
+                  {hasBad && <i className="ic ic-warn" aria-hidden="true" />}
+                  {label} <span className="qn">{counts[id]}</span>
+                  {changed[id] && (
+                    <span className="oe-dot" aria-label="changed">
+                      •
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div id="oe-panel" className="oe-panel" role="tabpanel" aria-labelledby={`oe-tab-${tab}`}>
+            {tab === 'ins' && instructorsSec(tried)}
+            {tab === 'grp' && groupsSec(tried)}
+            {tab === 'slots' && slotsSec(tried)}
+          </div>
+        </form>
+        <div className="formbar">
+          {changeCount > 0 && (
+            <span className="dirty">
+              <b>{changeCount}</b>
+              {changeCount === 1 ? 'part' : 'parts'} changed, not saved
+            </span>
+          )}
           <span className="sp" />
-          {blocked && <ReasonBox id="newoffering-why-0">{blockedReason}</ReasonBox>}
-          {!blocked && unchanged && <ReasonBox id="newoffering-why-1">No changes to save yet.</ReasonBox>}
-          <button type="submit" className="btn pri" aria-describedby="newoffering-why-0 newoffering-why-1" disabled={blocked || submitting || unchanged}>
+          <button type="button" className="btn" onClick={() => unsaved.guard(() => navigate(backTo))}>
+            Cancel
+          </button>
+          {why(reason)}
+          <button type="submit" form="nof-form" className="btn pri" aria-describedby={reason ? 'nof-why' : undefined}>
             <i className="ic ic-check" aria-hidden="true" />
-            {isEdit ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create offering'}
+            {submitting ? 'Saving…' : 'Save offering'}
           </button>
         </div>
-      </form>
-      )}
+      </>
+    );
+  } else {
+    const shown = Boolean(triedStep[step]);
+    const bad = shown ? STEP_PARTS[step].flatMap(badIn) : [];
+    const last = step === STEP_NAMES.length - 1;
+    const reason = shown && last && blocked ? blockedReason : reasonOf(bad);
+    body = (
+      <>
+        <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError]} />
+        <div className="win wz">
+          <div className="win-t wt">
+            <span className="t">
+              Step {step + 1} · {STEP_NAMES[step]}
+            </span>
+          </div>
+          <Stepper steps={STEP_NAMES} current={step} onJump={(n) => setStep(n)} />
+          <form id="nof-form" onSubmit={handleStepSubmit} {...unsaved.formProps} noValidate aria-label="New offering">
+            <div className="wz-body">
+              {step === 0 && courseSec(shown)}
+              {step === 1 && (
+                <>
+                  {instructorsSec(shown)}
+                  {groupsSec(shown)}
+                </>
+              )}
+              {step === 2 && slotsSec(shown)}
+            </div>
+          </form>
+        </div>
+        <div className="formbar">
+          {step === 0 ? (
+            <button type="button" className="btn" onClick={() => unsaved.guard(() => navigate(backTo))}>
+              <i className="ic ic-left" aria-hidden="true" />
+              Back to offerings
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => setStep(step - 1)}>
+              <i className="ic ic-left" aria-hidden="true" />
+              Back
+            </button>
+          )}
+          <span className="sp" />
+          {why(reason)}
+          <button type="submit" form="nof-form" className="btn pri" aria-describedby={reason ? 'nof-why' : undefined}>
+            {last ? (
+              <>
+                <i className="ic ic-check" aria-hidden="true" />
+                {submitting ? 'Creating…' : 'Create offering'}
+              </>
+            ) : (
+              <>
+                Next
+                <i className="ic ic-fwd" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <Shell
+      onBack={unsaved.guard}
+      path={['ADMINISTRATOR', 'OFFERINGS', isEdit ? 'EDIT_OFFERING' : 'NEW_OFFERING']}
+      backTo={backTo}
+      help={
+        isEdit
+          ? 'Change what you need and save. Only the changes are sent; existing slots keep their students.'
+          : 'Pick the course and term, then the instructors and groups, then each lecture, tutorial and lab slot.'
+      }
+    >
+      <div className="s3">
+        <PageHead
+          title={isEdit ? `Edit ${selectedCourse?.courseCode || 'offering'}` : 'New offering'}
+          subtitle={isEdit ? 'Changes reach students only after you save.' : 'Add one course to a term. It starts unpublished.'}
+        />
+        {(terms.status === 'error' || courses.status === 'error') && (
+          <S3State
+            mood="worried"
+            action={
+              <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+                Try again
+              </button>
+            }
+          >
+            {terms.status === 'error' ? `The terms could not load. ${terms.error}` : `The course catalogue could not load. ${courses.error}`}
+          </S3State>
+        )}
+        {body}
+      </div>
       {unsaved.dialog}
     </Shell>
   );

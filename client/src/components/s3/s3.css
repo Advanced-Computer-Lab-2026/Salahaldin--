@@ -187,7 +187,7 @@
 .s3 .tt.cc .tt-body{max-height:none}
 .s3 .of-term select{min-width:170px}
 .s3 .ltb .field.of-term{flex:0 0 auto}
-.s3 .tt.of{--cols:28px minmax(0,1.4fr) 44px minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) 132px 36px}
+.s3 .tt.of{--cols:28px minmax(0,1.4fr) 64px minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr) 132px 36px}
 .s3 .tt.of .tr{cursor:pointer}
 .s3 .tt.of .tr.ticked{background:#FFF3D6}
 .s3 .tt.of .tt-nm{color:var(--ink);text-decoration:none}
@@ -315,7 +315,7 @@
 .s3 .ci-cols dt{font:400 10px/1.6 var(--px)}
 .s3 .ci-cols dd{margin:0}
 .s3 .ci-sum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px;font-size:20px;border-bottom:3px solid var(--ink)}
-.s3 .tt.ci{--cols:44px minmax(0,1.4fr) 52px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 100px}
+.s3 .tt.ci{--cols:44px minmax(0,1.4fr) 64px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 100px}
 .s3 .tt.ci .tr{color:var(--ink)}
 .s3 .tt.ci .tr:hover{background:var(--paper-3)}
 .s3 .tt.ci .ci-bad{background:#FFF1EC}
@@ -476,3 +476,20 @@
 .s3 .s3-confirm p{margin:0}
 /* page wrapper inside the shell: keeps the shell's main gap and the sticky page head */
 div.s3:not(.app){display:contents}
+/* offering slots: number box, +session and remove, and the extra line (group / attending) */
+.s3 .oe-sh.s3x,.s3 .oe-sr.s3x{grid-template-columns:118px minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) 70px 46px 92px}
+.s3 .oe-sh.s3x.nw,.s3 .oe-sr.s3x.nw{grid-template-columns:118px minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) 70px 92px}
+.s3 .oe-k{display:flex;align-items:center;gap:6px}
+.s3 .oe-sr input.oe-num{width:44px;min-height:40px;text-align:center;padding:0 4px}
+.s3 .oe-acts{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.s3 .oe-saved{font:400 8px/1.3 var(--px);text-transform:uppercase;color:var(--muted)}
+.s3 .oe-more{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0;padding:0;border:0;font-size:19px}
+.s3 .oe-more legend,.s3 .oe-more>label{float:left;font:400 9px/1.6 var(--px);text-transform:uppercase;margin-right:4px}
+.s3 .oe-more select{width:auto;min-width:150px}
+.s3 .oe-more.err .ck-box{border-color:var(--tomato)}
+.s3 .oe-sr select[aria-invalid=true]{border-color:var(--tomato);background:#FFF1EC}
+.s3 .oe-grp .msg-err{grid-column:1/-1}
+@media (max-width:600px){
+  .s3 .oe-sr.s3x,.s3 .oe-sr.s3x.nw{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .s3 .oe-acts{grid-column:1/-1;justify-content:flex-start}
+}
