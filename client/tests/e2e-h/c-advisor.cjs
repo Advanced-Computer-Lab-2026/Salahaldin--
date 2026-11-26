@@ -328,7 +328,6 @@ async function run() {
       const send = page.getByRole('button', { name: 'Request exit exam…' });
       await send.waitFor();
       expect(await send.isDisabled(), 'off without an explanation');
-      await seen(page, "Write why CSEN 702 can't be placed first.");
       await seen(page, "Offered in Winter 2026, so explain why it still can't go there.");
       await page.getByLabel(/Why it can't be placed/).fill('Only offered in Winter, and she graduates before the next one.');
       await send.click();

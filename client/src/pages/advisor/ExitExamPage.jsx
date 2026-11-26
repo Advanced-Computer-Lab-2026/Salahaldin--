@@ -158,7 +158,6 @@ export default function ExitExamPage({ courseId } = {}) {
                   )}
                 </div>
               </div>
-              {latest.status === 'Pending' && <ReasonBox>Waiting for a coordinator. You can&apos;t send another one for {first} until it is answered.</ReasonBox>}
               {latest.status === 'Approved' && (
                 <p className="ee-note">{first}&apos;s graduation plan can use an exit exam for {latest.course?.courseCode || 'the course'}, so it needs no term.</p>
               )}
@@ -196,7 +195,7 @@ export default function ExitExamPage({ courseId } = {}) {
                   className="btn pri"
                   aria-haspopup="dialog"
                   disabled={Boolean(sendWhy)}
-                  aria-describedby={sendWhy ? 'ee-send-why' : undefined}
+                  aria-describedby={tooLong ? 'ee-send-why' : undefined}
                   onClick={() => {
                     setServerError('');
                     setConfirming(true);
@@ -205,7 +204,8 @@ export default function ExitExamPage({ courseId } = {}) {
                   Request exit exam…
                 </button>
               </div>
-              {sendWhy && (
+              {/* An empty explanation needs no warning: the field is marked Required and the button stays off. */}
+              {tooLong && (
                 <div className="ee-why">
                   <ReasonBox id="ee-send-why">{sendWhy}</ReasonBox>
                 </div>
@@ -265,7 +265,7 @@ export default function ExitExamPage({ courseId } = {}) {
           <WhatHappens
             items={[
               { kind: 'y', text: 'The coordinators get an alert and decide, with a note' },
-              { kind: 'd', text: `You can't send another one for ${first} while this one waits` },
+              { kind: 'w', text: `You can't send another one for ${first} while this one waits` },
               { kind: 'y', text: `If it is approved, ${first}'s plan can use an exit exam for ${course.courseCode}` },
               { kind: 'n', text: `If it is rejected, ${course.courseCode} must be placed in a term before you submit the plan` }
             ]}
