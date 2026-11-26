@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
@@ -11,13 +11,13 @@ import { termName } from '../../utils/academicTerms.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { schedulesApi } from '../../services/schedulesApi.js';
 import { DAYS, SLOT_STYLE, SLOT_TYPES, termLabel } from '../../utils/offerings.js';
-import { hoursLabel } from '../../utils/courses.js';
 import './SwapGroupsPage.css';
 
 const groupTitle = (g) => `Group ${g.groupNumber}`;
-const lectureLabel = (g) => (g.lectureGroups?.length ? `${g.lectureGroups.length === 1 ? 'Group' : 'Groups'} ${g.lectureGroups.join(', ')}` : '—');
+const lectureLabel = (g) => (g.lectureGroups?.length ? `${g.lectureGroups.length === 1 ? 'group' : 'groups'} ${g.lectureGroups.join(', ')}` : '');
 const sessionGroup = (slot) => (slot.type === 'Lecture' ? `Group ${slot.groupNumber}` : `${slot.type} ${slot.groupNumber}`);
 const sessionKey = (s) => String(s.slotId ?? `${s.code}-${s.type}-${s.groupNumber}-${s.day}-${s.startTime}`);
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
 const sessionsOf = (group) =>
   (group?.courses || [])
@@ -30,69 +30,86 @@ const sessionsOf = (group) =>
     );
 
 const slotsOf = (g) => (g.courses || []).flatMap((c) => c.slots || []);
-const classDays = (g) => DAYS.filter((day) => slotsOf(g).some((slot) => slot.day === day));
-const shortDay = (day) => day.slice(0, 3);
-
-const groupColumns = (selectedKey, toggle) => [
-  { key: 'group', header: 'Group', width: '130px', render: (g) => <span className="nm">{groupTitle(g)}</span> },
-  {
-    key: 'days',
-    header: 'Days with classes',
-    width: 'minmax(0,1fr)',
-    phone: 'line',
-    render: (g) => classDays(g).map(shortDay).join(', ') || '—'
-  },
-  { key: 'sessions', header: 'Sessions', width: '110px', phone: 'line', phonePrefix: 'Sessions', render: (g) => slotsOf(g).length },
-  {
-    key: 'off',
-    header: 'Days off',
-    width: 'minmax(0,1.5fr)',
-    phone: 'line',
-    phonePrefix: 'Off',
-    render: (g) => {
-      const on = classDays(g);
-      return DAYS.filter((day) => !on.includes(day)).join(', ') || 'None';
-    }
-  },
-  {
-    key: 'week',
-    header: '',
-    width: '150px',
-    render: (g) => {
-      const open = String(g._id) === selectedKey;
-      return (
-        <button type="button" className="disc" aria-expanded={open} aria-controls="sg-week" onClick={() => toggle(g)}>
-          <span className="bx" aria-hidden="true">
-            {open ? '−' : '+'}
-          </span>
-          {open ? 'Hide week' : 'Show week'}
-        </button>
-      );
-    }
-  }
-];
+const daysOff = (g) => {
+  const on = new Set(slotsOf(g).map((slot) => slot.day));
+  return DAYS.filter((day) => !on.has(day));
+};
 
 const SESSION_COLUMNS = [
-  { key: 'day', header: 'Day', width: '130px', render: (s) => s.day || '—' },
-  { key: 'time', header: 'Time', width: '130px', render: (s) => (s.startTime ? `${s.startTime}–${s.endTime}` : '—') },
+  { key: 'day', header: 'Day', width: '110px', render: (s) => s.day || '—' },
+  { key: 'time', header: 'Time', width: '120px', render: (s) => (s.startTime ? `${s.startTime}–${s.endTime}` : '—') },
   { key: 'code', header: 'Course', width: 'minmax(0,1.4fr)', render: (s) => `${s.code || '—'}${s.name ? ` · ${s.name}` : ''}` },
   {
     key: 'type',
     header: 'Type',
-    width: '140px',
+    width: '130px',
     render: (s) => <span className={`chip ${SLOT_STYLE[s.type]?.chip || ''}`.trim()}>{s.type}</span>
   },
   { key: 'group', header: 'Group', width: 'minmax(0,1fr)', render: (s) => sessionGroup(s) },
-  { key: 'room', header: 'Room', width: '110px', render: (s) => s.room || '—' }
+  { key: 'room', header: 'Room', width: '100px', render: (s) => s.room || '—' }
 ];
 
+function GroupWeek({ group, onClose, headingRef }) {
+  const [asList, setAsList] = useState(false);
+  const sessions = sessionsOf(group);
+  const lectures = lectureLabel(group);
+  return (
+    <div className="sg-week" id={`sg-week-${group._id}`} role="region" aria-label={`Weekly schedule of ${groupTitle(group)}`}>
+      <div className="sg-week-head">
+        <h2 className="h2" tabIndex={-1} ref={headingRef}>
+          {groupTitle(group)}’s week
+        </h2>
+        {lectures && <span className="mut">Lectures with {lectures}</span>}
+        <span className="u-f-1" />
+        <button type="button" className="btn sm" aria-pressed={asList} onClick={() => setAsList((v) => !v)}>
+          {asList ? 'Calendar view' : 'List view'}
+        </button>
+        <button type="button" className="btn sm" onClick={onClose} aria-label={`Close ${groupTitle(group)}’s week`}>
+          <i className="ic ic-x" aria-hidden="true" />
+        </button>
+      </div>
+      {asList ? (
+        <DataTable
+          label={`Sessions of ${groupTitle(group)}`}
+          className="sg-sessions"
+          columns={SESSION_COLUMNS}
+          rows={sessions}
+          getRowKey={sessionKey}
+          emptyTitle="No sessions"
+          emptyMessage="This group has no lecture, tutorial or lab yet."
+        />
+      ) : (
+        <WeeklyCalendar
+          compact
+          label={`Weekly schedule of ${groupTitle(group)}`}
+          sessions={sessions.map((s) => ({
+            key: sessionKey(s),
+            type: s.type,
+            groupNumber: s.groupNumber,
+            code: s.code,
+            name: s.name,
+            room: s.room,
+            day: s.day,
+            startTime: s.startTime,
+            endTime: s.endTime
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
 export default function SwapGroupsPage() {
+  const { key: locationKey } = useLocation();
+  // Opened by link or refresh: Back has no history, so it goes to the parent page.
+  const [openedDirectly] = useState(locationKey === 'default');
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedKey = searchParams.get('group') || '';
-  const detailsRef = useRef(null);
+  const headingRef = useRef(null);
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
+  const [showCodes, setShowCodes] = useState(false);
   const form = useSwapForm();
   const acceptCount = useAcceptCount();
   const currentTerm = useCurrentTerm();
@@ -113,27 +130,22 @@ export default function SwapGroupsPage() {
 
   const data = view.data;
   const term = data?.academicTerm;
-  const myGroup = data?.currentGroup?.groupNumber ?? null;
   const myCodes = data?.currentGroup?.courseCodes || [];
   const groups = data?.groups || [];
   const selected = groups.find((g) => String(g._id) === selectedKey) || null;
-  const sessions = sessionsOf(selected);
 
-  const selectGroup = (g) => setSearchParams(String(g._id) === selectedKey ? {} : { group: String(g._id) });
-  const closeDetails = () => setSearchParams({});
+  const toggleGroup = (g) => setSearchParams(String(g._id) === selectedKey ? {} : { group: String(g._id) });
+  const closeWeek = () => setSearchParams({});
   const block = swapBlock(form);
-  const codesText = myCodes.join(', ');
+  const coursesText = plural(myCodes.length, 'course');
   const noScheduleTerm = term ? termLabel(term) : currentTerm ? termName(currentTerm) : 'this term';
 
   useEffect(() => {
-    if (selected) detailsRef.current?.focus();
+    if (selected) headingRef.current?.focus();
   }, [selectedKey, Boolean(selected)]);
 
   return (
-    <Shell
-      path={['NORMAL_STUDENT', 'GROUP_SWAP']}
-      help="You can swap your whole schedule only with a group that takes exactly your subjects. Select a group to see its week."
-    >
+    <Shell path={['NORMAL_STUDENT', 'GROUP_SWAP']} backTo={openedDirectly ? '/student/schedule' : undefined} help="You can swap your whole schedule only with a group that takes exactly your courses. Pick a group to see its week.">
       <SwapHead current="groups" form={form} acceptCount={acceptCount} />
 
       {view.status === 'loading' && (
@@ -166,7 +178,7 @@ export default function SwapGroupsPage() {
           <div className="rescap">
             <b>No groups to swap with</b>
           </div>
-          <Empty>You have no schedule in {noScheduleTerm} yet, so there is nothing to swap. Your schedule appears here once it is assigned.</Empty>
+          <Empty>You have no schedule in {noScheduleTerm} yet. Your schedule appears here once it is assigned.</Empty>
         </section>
       )}
 
@@ -175,79 +187,64 @@ export default function SwapGroupsPage() {
           <SwapBlockStrip block={groups.length > 0 ? block : null} current="groups" />
 
           <section className="win" aria-label="Groups you can swap with">
-            <div className="rescap">
-              <b>{groups.length > 0 ? `${groups.length} ${groups.length === 1 ? 'group' : 'groups'} you can swap with` : 'No groups to swap with'}</b>
-              {groups.length > 0 && (
-                <>
-                  <span className="sp" />
-                  <span className="mut">
-                    Only groups with exactly your {myCodes.length} {myCodes.length === 1 ? 'course' : 'courses'}: {codesText}
-                  </span>
-                </>
+            <div className="rescap sg-cap">
+              <b>{groups.length > 0 ? `${plural(groups.length, 'group')} you can swap with` : 'No groups to swap with'}</b>
+              {myCodes.length > 0 && (
+                <span className="mut">
+                  Same {coursesText} as you{' '}
+                  <button type="button" className="sg-which" aria-expanded={showCodes} onClick={() => setShowCodes((v) => !v)}>
+                    {showCodes ? 'hide' : 'which?'}
+                  </button>
+                </span>
               )}
             </div>
+            {showCodes && myCodes.length > 0 && <p className="sg-codes mut">{myCodes.join(' · ')}</p>}
+
             {groups.length > 0 ? (
-              <DataTable
-                label="Groups you can swap with"
-                className="sg-table"
-                columns={groupColumns(selected ? selectedKey : '', selectGroup)}
-                rows={groups}
-                getRowKey={(g) => String(g._id)}
-                selectedKey={selected ? selectedKey : undefined}
-              />
+              <div className="tbl sg-list" role="group" aria-label="Groups you can swap with">
+                <div className="th sg-row">
+                  <span>Group</span>
+                  <span>Days off</span>
+                  <span aria-hidden="true" />
+                </div>
+                {groups.map((g) => {
+                  const key = String(g._id);
+                  const open = key === selectedKey;
+                  const off = daysOff(g);
+                  return (
+                    <Fragment key={key}>
+                      <button
+                        type="button"
+                        className={`tr sg-row ${open ? 'sel' : ''}`.trim()}
+                        aria-expanded={open}
+                        aria-controls={open ? `sg-week-${key}` : undefined}
+                        onClick={() => toggleGroup(g)}
+                      >
+                        <span className="nm">{groupTitle(g)}</span>
+                        <span className="sg-off">
+                          {off.length > 0 ? (
+                            off.map((day) => (
+                              <span key={day} className="chip plain sg-day">
+                                {day.slice(0, 3)}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="mut">None</span>
+                          )}
+                        </span>
+                        <span className="sg-mark" aria-hidden="true">
+                          {open ? '▾' : '▸'}
+                        </span>
+                      </button>
+                      {open && <GroupWeek group={g} onClose={closeWeek} headingRef={headingRef} />}
+                    </Fragment>
+                  );
+                })}
+              </div>
             ) : (
-              <Empty>
-                No other group takes exactly your {myCodes.length} {myCodes.length === 1 ? 'course' : 'courses'}
-                {codesText ? ` (${codesText})` : ''} this term, so there is no group to swap with.
-              </Empty>
+              <Empty>No other group takes exactly your {coursesText} this term.</Empty>
             )}
           </section>
-
-          {selected && (
-            <Window id="sg-week" title={`${groupTitle(selected)} · weekly schedule`} icon="cal" bodyClassName="win-b col sg-details">
-              <div className="row wrap sg-details-head">
-                <h2 className="h2" tabIndex={-1} ref={detailsRef}>
-                  {groupTitle(selected)} · lectures with {lectureLabel(selected).toLowerCase()}
-                </h2>
-                <button type="button" className="btn sm" onClick={closeDetails}>
-                  <i className="ic ic-x" aria-hidden="true" />
-                  Close schedule
-                </button>
-              </div>
-              <dl className="dl">
-                <dt>Lectures with</dt>
-                <dd>{lectureLabel(selected)}</dd>
-                <dt>Courses</dt>
-                <dd>{(selected.courses || []).length}</dd>
-                <dt>Credit hours</dt>
-                <dd>{hoursLabel(selected.totalCreditHours)}</dd>
-              </dl>
-              <WeeklyCalendar
-                compact
-                label={`Weekly schedule of ${groupTitle(selected)}`}
-                sessions={sessions.map((s) => ({
-                  key: sessionKey(s),
-                  type: s.type,
-                  groupNumber: s.groupNumber,
-                  code: s.code,
-                  name: s.name,
-                  room: s.room,
-                  day: s.day,
-                  startTime: s.startTime,
-                  endTime: s.endTime
-                }))}
-              />
-              <DataTable
-                label={`Sessions of ${groupTitle(selected)}`}
-                className="sg-table"
-                columns={SESSION_COLUMNS}
-                rows={sessions}
-                getRowKey={sessionKey}
-                emptyTitle="No sessions"
-                emptyMessage="This group has no lecture, tutorial or lab yet."
-              />
-            </Window>
-          )}
         </>
       )}
     </Shell>

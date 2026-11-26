@@ -151,18 +151,6 @@ export default function RegisteredCoursePage() {
               ? 'Loading the course…'
               : 'This course could not be opened.'
         }
-        box={
-          isSelf && isAdvising && sessions.length > 0 ? (
-            <SlotChangeNotice
-              status={schedule.data?.status}
-              reviewing={reviewing}
-              requests={requests}
-              deadline={deadline}
-              deadlineText={deadlineText}
-              onRetry={() => setRequestKey((k) => k + 1)}
-            />
-          ) : null
-        }
       />
 
       {failed && (
@@ -207,6 +195,19 @@ export default function RegisteredCoursePage() {
           <div className="rescap">
             <b>Sessions · {sessions.length}</b>
           </div>
+          {/* Sits by the Change column it explains, not in the page head (it made the head tall). */}
+          {isSelf && isAdvising && sessions.length > 0 && (
+            <div className="rc-note">
+              <SlotChangeNotice
+                status={schedule.data?.status}
+                reviewing={reviewing}
+                requests={requests}
+                deadline={deadline}
+                deadlineText={deadlineText}
+                onRetry={() => setRequestKey((k) => k + 1)}
+              />
+            </div>
+          )}
           {sessions.length === 0 ? (
             <p className="mut rc-in">No lecture, tutorial or lab is assigned for this course yet.</p>
           ) : (

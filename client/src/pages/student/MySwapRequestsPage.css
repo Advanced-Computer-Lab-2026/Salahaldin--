@@ -1,4 +1,4 @@
-/* My swap requests (req 38). Theme v1.8 classes (.tbar, .chipx, .rescap, .go, .ticket) plus layout only, tokens only. */
+/* My swap requests (req 38, 39): the open request as a card, past ones as a short list. */
 .msr-state {
   min-height: 220px;
   justify-content: center;
@@ -15,88 +15,72 @@
   gap: 8px;
 }
 
-.msr-search {
-  flex: 1 1 320px;
-}
-
-.msr-status {
-  flex: 0 1 220px;
-}
-
-.msr-status select {
-  width: 100%;
-}
-
-.msr-chips {
-  gap: 8px;
-  align-items: center;
-}
-
 .msr-empty-action {
   display: block;
   margin-top: 12px;
 }
 
-.msr-table {
-  border-width: 0;
+/* Open request on the left, past requests on the right; stacked on narrower screens. */
+.msr-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
 }
 
-.tbl.msr-table .tr {
-  align-items: center;
+.msr-grid.two {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
-.tbl.msr-table .tr .chip {
-  white-space: nowrap;
-}
-
-.msr-details {
-  gap: 16px;
-}
-
-.msr-details-head {
-  align-items: center;
-  gap: 12px;
-}
-
-.msr-details-head .h2:focus,
-.msr-details-head .h2:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-.msr-ticket {
-  max-width: 560px;
-}
-
-.msr-codes {
-  gap: 6px;
+.msr-grid:not(.two) .msr-open {
+  max-width: 760px;
 }
 
 @media (max-width: 1100px) {
-  .msr-table {
-    overflow-x: auto;
-  }
-
-  .msr-table .th,
-  .msr-table .tr {
-    min-width: 1020px;
+  .msr-grid.two {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* "You submitted it" / "You completed it" under the term: real data, so ink, not the muted help colour. */
-.msr-part {
-  display: block;
-  font-size: 18px;
+/* Open request card */
+.msr-tog {
+  all: unset;
+  cursor: pointer;
+  font-size: 20px;
+  color: var(--ink);
 }
 
-/* "Submitted" / "Completed on" above the date in the Date column. */
-.msr-date-k {
-  display: block;
-  font: 400 9px/1.6 var(--px);
-  text-transform: uppercase;
+.msr-tog:hover {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
 }
 
-/* req 39: Withdraw request …, or the reason it can't be withdrawn, under the request's facts. */
+.msr-tog:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+.msr-want-b {
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.msr-picks {
+  gap: 8px;
+}
+
+.msr-cal {
+  overflow-x: auto;
+}
+
+.msr-open.on {
+  outline: 3px dashed var(--amber);
+  outline-offset: 3px;
+}
+
+.msr-open-b {
+  gap: 14px;
+}
+
 .msr-actions {
   gap: 12px;
   align-items: center;
@@ -105,4 +89,61 @@
 .msr-line {
   margin: 0;
   font-size: 20px;
+}
+
+.msr-line:focus,
+.msr-line:focus-visible {
+  outline: none;
+}
+
+/* Past requests: three short columns, no sideways scroll. */
+.msr-list {
+  border-width: 0;
+}
+
+.msr-list .th.msr-row,
+.msr-list .tr.msr-row {
+  grid-template-columns: minmax(0, 1fr) 150px 130px 24px;
+  min-width: 0;
+}
+
+.msr-list .tr.msr-row {
+  cursor: pointer;
+}
+
+.msr-list .chip {
+  white-space: nowrap;
+}
+
+.msr-mark {
+  font: 400 14px/1 var(--px);
+  text-align: center;
+}
+
+.msr-more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 3px solid var(--ink);
+  background: var(--paper);
+}
+
+.msr-done {
+  margin: 0;
+  font-size: 19px;
+  color: var(--green);
+}
+
+@media (max-width: 600px) {
+  .msr-list .th.msr-row,
+  .msr-list .tr.msr-row {
+    grid-template-columns: minmax(0, 1fr) auto 20px;
+    gap: 8px;
+  }
+
+  /* Phone: drop the Date column; the term line under the swap carries enough. */
+  .msr-list .msr-row > :nth-child(2) {
+    display: none;
+  }
 }
