@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Fold from '../../components/paper/Fold.jsx';
-import GpaPlate from '../../components/paper/GpaPlate.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import { MAJOR_NAMES } from '../../utils/academicHistory.js';
 import './RecordsFolds.css';
 
 const LIMIT = 2;
@@ -66,20 +64,12 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
 
   const locked = data.remaining.filter((course) => course.prerequisites.some((item) => item.status === 'missing')).length;
   const failed = data.remaining.filter((course) => course.lastAttempt).length + data.current.filter((course) => course.note).length;
-  const historySummary = [
-    student.completedHours != null ? `${student.completedHours} h completed` : null,
-    student.gpa != null ? `GPA ${student.gpa.toFixed(2)}` : null
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
     <div className="col rf-folds">
       <Fold
         id="records.history"
         level="h2"
         title="Academic history"
-        summary={historySummary || undefined}
         right={
           transcriptTo && (
             <Link className="btn sm" to={transcriptTo}>
@@ -89,37 +79,28 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
           )
         }
       >
-        <GpaPlate
-          gpa={student.gpa}
-          standing="GUC scale, lower is better"
-          info={[
-            <>
-              <span title={MAJOR_NAMES[student.major] || undefined}>{student.major || 'No major yet'}</span>
-              {' · '}
-              {student.advisor?.fullName ? (
-                <>
-                  advisor <b>{student.advisor.fullName}</b>
-                </>
-              ) : (
-                'no advisor yet'
-              )}
-            </>,
-            <>
-              {student.completedHours != null && (
-                <>
-                  <b>{student.completedHours} h</b> completed
-                </>
-              )}
-              {student.completedHours != null && student.currentSemester != null && ' · '}
-              {student.currentSemester != null && (
-                <>
-                  semester <b>{student.currentSemester}</b> now
-                </>
-              )}
-            </>
-          ]}
-          semesters={semestersOf(student, data.completed)}
-        />
+        {/* Just the three numbers; major and advisor are on the Overview, the semesters in the course lists below. */}
+        <dl className="row wrap rf-stats">
+          <div>
+            <dt>GPA</dt>
+            <dd>
+              <b>{Number.isFinite(student.gpa) ? student.gpa.toFixed(2) : '—'}</b>
+              <span className="mut">GUC scale, lower is better</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Completed</dt>
+            <dd>
+              <b>{student.completedHours ?? '—'}</b> h
+            </dd>
+          </div>
+          <div>
+            <dt>Semester</dt>
+            <dd>
+              <b>{student.currentSemester ?? '—'}</b>
+            </dd>
+          </div>
+        </dl>
       </Fold>
 
       <GroupFold

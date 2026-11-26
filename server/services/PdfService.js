@@ -375,7 +375,8 @@ function buildTranscriptPdf(data) {
     const m = doc.page.margins.left;
     const w = doc.page.width - 2 * m;
     let y = pageHead(doc, doc.page.margins.top, "Academic transcript",
-      factsLine([show(student.fullName), `Student ID ${show(student.studentId)}`, student.major && `Major ${student.major}`, `Academic year ${label}`]));
+      factsLine([show(student.fullName), `Student ID ${show(student.studentId)}`, student.major && `Major ${student.major}`,
+        Number.isFinite(student.gpa) && `GPA ${student.gpa.toFixed(2)}`, `Academic year ${label}`]));
 
     const kpis = [
       ["Academic year", label, seasons.filter((s) => rows.some((row) => row.season === s)).join(" · ")],
