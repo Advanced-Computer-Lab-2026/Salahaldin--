@@ -3191,6 +3191,11 @@ button[disabled] {
   align-self: start;
   max-height: 100vh;
   overflow-y: auto;
+  /* Still scrolls when the menu is taller than the window, but without a visible bar. */
+  scrollbar-width: none;
+}
+.app > .side::-webkit-scrollbar {
+  display: none;
 }
 .app.rail {
   grid-template-columns: 76px minmax(0, 1fr);
