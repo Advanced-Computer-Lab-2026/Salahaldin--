@@ -18,11 +18,15 @@ const { isOutsideAdvisingSystem, REMOVED_ADVISOR_MESSAGE } = require("../middlew
 const otpservice = require("../services/OtpService");
 const emailservice = require("../services/EmailService");
 
+// The email as typed, lower-cased and trimmed. Anything but text (a number, an array, an object such as {"$gt": ""})
+// counts as missing, so it is answered 400 and never reaches a database query.
+const readEmail = (value) => (typeof value === "string" ? value.toLowerCase().trim() : "");
+
 // POST /api/auth/login — req 1 — Check email/password against User, start a session.
 async function login(req, res) {
-  const gucEmail = req.body.email?.toLowerCase().trim();
-  const password = req.body.password;
-  if (!gucEmail || !password) {
+  const gucEmail = readEmail(req.body?.email);
+  const password = req.body?.password;
+  if (!gucEmail || typeof password !== "string" || !password) {
     const err = new Error("Email and password are required");
     err.statusCode = 400;
     throw err;
@@ -68,7 +72,7 @@ async function logout(req, res) {
 
 // POST /api/auth/password-reset/request — req 2 — Generate a plaintext OTP, email it, store it with an expiry on the User doc.
 async function requestPasswordReset(req, res) {
-  const gucEmail = req.body.email?.toLowerCase().trim();
+  const gucEmail = readEmail(req.body?.email);
   if (!gucEmail) {
     const err = new Error("Email is required");
     err.statusCode = 400;
@@ -86,8 +90,8 @@ async function requestPasswordReset(req, res) {
 
 // POST /api/auth/password-reset/verify — req 2 — Check the submitted OTP + expiry, then set the new password.
 async function verifyPasswordReset(req, res) {
-  const gucEmail = req.body.email?.toLowerCase().trim();
-  const Otp = req.body.code;
+  const gucEmail = readEmail(req.body?.email);
+  const Otp = req.body?.code;
   if (!gucEmail){
     const err = new Error("Email is Required");
     err.statusCode = 400;
@@ -98,7 +102,7 @@ async function verifyPasswordReset(req, res) {
     err.statusCode = 400;
     throw err;
   }
-  const newPassword = req.body.newPassword;
+  const newPassword = req.body?.newPassword;
   if (typeof newPassword !== "string" || newPassword.length < 8) {
     const err = new Error("newPassword is required and must be at least 8 characters");
     err.statusCode = 400;
