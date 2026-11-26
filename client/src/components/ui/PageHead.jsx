@@ -57,28 +57,31 @@ export default function PageHead(props) {
   return <FullHead {...props} />;
 }
 
-function FullHead({ title, subtitle, actions, chip, box }) {
+function FullHead({ title, subtitle, actions, chip, box, tabs }) {
   const back = useShellBack();
   const compact = useCompact();
+  const inlineSub = Boolean(tabs && subtitle && actions === undefined);
   return (
-    <div className={`ph ${compact ? 'compact' : ''}`.trim()}>
+    <div className={['ph', compact && 'compact', tabs && 'tabbed'].filter(Boolean).join(' ')}>
       <div className="r1">
         {back && (
-          <button type="button" className="btn" onClick={back}>
+          <button type="button" className="btn bk" aria-label="Back" onClick={back}>
             <i className="ic ic-left" aria-hidden="true" />
-            Back
+            <span className="bk-t">Back</span>
           </button>
         )}
         <h1 className="h1">{title}</h1>
+        {inlineSub && <span className="h1sub">{subtitle}</span>}
         {chip && <span className="ph-chip">{chip}</span>}
         <div className="acts">{actions}</div>
       </div>
-      {(subtitle || box) && (
+      {((subtitle && !inlineSub) || box) && (
         <div className="r2">
-          {subtitle && <span className="sub">{subtitle}</span>}
+          {subtitle && !inlineSub && <span className="sub">{subtitle}</span>}
           {box}
         </div>
       )}
+      {tabs && <div className="ph-tabs">{tabs}</div>}
     </div>
   );
 }

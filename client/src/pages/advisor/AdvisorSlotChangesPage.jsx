@@ -13,8 +13,11 @@ export default function AdvisorSlotChangesPage() {
       path={['ADVISOR', 'PLANS_AND_REQUESTS', 'SLOT_CHANGES']}
       help="Requests from your advising students to change a lecture, tutorial or lab. Pending ones are waiting for an answer."
     >
-      <PageHead title="Plans & requests" subtitle="Extra hours you asked for, and slot changes your students asked for" />
-      <PlansTabs current="slotChanges" counts={counts} />
+      <PageHead
+        title="Plans & requests"
+        subtitle="Extra hours you asked for, and slot changes your students asked for"
+        tabs={<PlansTabs current="slotChanges" counts={counts} />}
+      />
       <SlotChangeRequestsList
         emptyText="None of your advising students has asked to change a lecture, tutorial or lab yet."
         onLoaded={() => setCountKey((key) => key + 1)}

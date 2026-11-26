@@ -8,9 +8,7 @@ import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
 import CalendarSync from '../../components/schedule/CalendarSync.jsx';
-import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests.jsx';
-import { useCurrentTerm } from '../../state/useCurrentTerm.js';
-import RecordTabs, { RecordSection } from '../../components/RecordTabs.jsx';
+import RecordTabs from '../../components/RecordTabs.jsx';
 import ScheduleBuilderPage from '../advisor/ScheduleBuilderPage.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -57,7 +55,6 @@ export default function WeeklySchedulePage() {
   const roleKey = getRoleKey(user);
   const staff = STAFF[roleKey];
   const withBuilder = !isSelf && isAdvising && (roleKey === 'advisor' || roleKey === 'coordinator');
-  const currentTerm = useCurrentTerm(isSelf && isAdvising);
 
   const data = schedule.data;
   const term = data ? termLabel(data.academicTerm) : '';
@@ -128,6 +125,8 @@ export default function WeeklySchedulePage() {
     </div>
   );
 
+  if (withBuilder) return <ScheduleBuilderPage />;
+
   return (
     <Shell
       path={path}
@@ -150,18 +149,14 @@ export default function WeeklySchedulePage() {
         }
         actions={isSelf ? exportActions : undefined}
       />
-      <RecordTabs hidden={isSelf} studentId={paramId} current="schedule" isAdvising={isAdvising} student={student.status === 'ready' ? student.data : null} failedStatus={student.code}>
-        {withBuilder && (
-          <>
-            <RecordSection title="Schedule builder" id="builder">
-              <ScheduleBuilderPage />
-            </RecordSection>
-            <div className="shd wk-head" id="week">
-              <h2>Registered schedule this term</h2>
-            </div>
-          </>
-        )}
-
+      <RecordTabs
+        hidden={isSelf}
+        studentId={paramId}
+        current="schedule"
+        isAdvising={isAdvising}
+        student={student.status === 'ready' ? student.data : null}
+        failedStatus={student.code}
+      >
         {pdf.error && (
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
@@ -240,19 +235,21 @@ export default function WeeklySchedulePage() {
               </div>
             )}
 
-            <div className={`facts ${withBuilder ? 'n3' : 'n4'}`}>
-              {!withBuilder && (
-                <span>
-                  <span className="k">Status</span>
-                  <span className={`${statusChipClass(data.status)} ws-self`}>{data.status}</span>
-                  <small className="sm">{data.isFinal ? 'Final schedule' : 'Not final yet'}</small>
-                </span>
-              )}
+            <div className="facts n4">
+              <span>
+                <span className="k">Status</span>
+                <span className={`${statusChipClass(data.status)} ws-self`}>{data.status}</span>
+                <small className="sm">{data.isFinal ? 'Final schedule' : 'Not final yet'}</small>
+              </span>
               <span>
                 <span className="k">Courses</span>
                 <b className="v big">{data.courses.length}</b>
                 <small className="sm">
-                  {isAdvising ? plural(mandatory, 'mandatory course', 'mandatory courses') : data.groupNumber != null ? `Study group ${data.groupNumber}` : term}
+                  {isAdvising
+                    ? plural(mandatory, 'mandatory course', 'mandatory courses')
+                    : data.groupNumber != null
+                      ? `Study group ${data.groupNumber}`
+                      : term}
                 </small>
               </span>
               <span>
@@ -282,14 +279,6 @@ export default function WeeklySchedulePage() {
             <div id="registered-courses">
               <RegisteredCourses schedule={data} isAdvising={isAdvising} coursePath={(courseId) => `${location.pathname}/courses/${courseId}`} />
             </div>
-
-            {isSelf && isAdvising && (
-              <MySlotChangeRequests
-                isFinal={Boolean(data.isFinal)}
-                deadline={currentTerm && String(currentTerm._id || currentTerm.id) === String(data.academicTerm?._id) ? currentTerm.advisingDeadline : null}
-                onToast={setToast}
-              />
-            )}
 
             {isSelf && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}
           </>

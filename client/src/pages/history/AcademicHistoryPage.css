@@ -122,3 +122,7 @@
 .history-wait .cur {
   margin-left: 8px;
 }
+
+.history-miss {
+  color: var(--tomato);
+}

@@ -1,4 +1,4 @@
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, useNavigate, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext.jsx';
 import { getRoleKey } from '../config/navigation.js';
 import { useStudentVisit } from '../state/RecentStudents.jsx';
@@ -86,6 +86,7 @@ export default function RecordTabs({ studentId, current, isAdvising, student, fa
     (Boolean(student) || roleKey === 'advisor') &&
     keys.length >= 2;
   const navRef = useRef(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let live = true;
@@ -111,6 +112,16 @@ export default function RecordTabs({ studentId, current, isAdvising, student, fa
     <div className={framed ? 'rec-frame' : 'rec-plain'}>
       {framed && (
         <div className="rt-row">
+          <label className="rt-sel">
+            <span>Section:</span>
+            <select aria-label="Section" value={shown} onChange={(event) => navigate(recordTo(roleKey, studentId, event.target.value))}>
+              {keys.map((key) => (
+                <option key={key} value={key}>
+                  {TABS[key].label}
+                </option>
+              ))}
+            </select>
+          </label>
           <nav className="rtabs rec-tabs" aria-label="This student" ref={navRef}>
             {keys.map((key) => {
               const on = key === shown;

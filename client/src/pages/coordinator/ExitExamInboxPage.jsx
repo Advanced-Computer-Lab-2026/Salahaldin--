@@ -29,8 +29,11 @@ export default function ExitExamInboxPage() {
       showBack={false}
       help="Approve an exit exam only when the course cannot be placed in the next Winter, Spring or Summer term. Open a row to decide."
     >
-      <PageHead title="Requests inbox" subtitle="Requests from advisors that need a coordinator's decision." />
-      <InboxTabs current="exitExams" counts={counts} />
+      <PageHead
+        title="Requests inbox"
+        subtitle="Requests from advisors that need a coordinator's decision."
+        tabs={<InboxTabs current="exitExams" counts={counts} />}
+      />
 
       <ReviewList
         idPrefix="inbox-exit-exams"

@@ -75,7 +75,7 @@ async function toNewPage(page) {
   await page.getByRole('group', { name: 'Groups you want' }).waitFor();
 }
 
-(async () => {
+async function run() {
   await both('H1 new request: pick 0, 1, 3 groups', () => base(), '/student/swap', async (page) => {
     await toNewPage(page);
     await seen(page, 'Winter 2026 · deadline');
@@ -239,4 +239,8 @@ async function toNewPage(page) {
   }
 
   await finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { base, form, swapGroups, group, mine, openReq, weekly };

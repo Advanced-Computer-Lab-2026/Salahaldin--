@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import BuilderBlock from './BuilderBlock.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import Checkbox from '../../components/ui/Checkbox.jsx';
+import Modal from '../../components/ui/Modal.jsx';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
 import { offeringsApi } from '../../services/offeringsApi.js';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
@@ -9,22 +8,19 @@ import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
 import { keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 
 const sameSet = (a, b) => a.size === b.size && [...a].every((id) => b.has(id));
+const EMPTY = { status: 'loading', candidates: [], offered: new Set(), pending: {}, failedCount: 0, error: '' };
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-
-export default function BuilderMandatory({ studentId, draft, termLabel, canChange, name, refreshKey, onChanged, onStatus }) {
-  const [view, setView] = useState({ status: 'loading', candidates: [], offered: new Set(), error: '' });
+export function useMandatory(studentId, termId, refreshKey, enabled = true) {
+  const [view, setView] = useState(EMPTY);
   const [retryKey, setRetryKey] = useState(0);
-  const [ticks, setTicks] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const controller = new AbortController();
     setView((current) => ({ ...current, status: current.candidates.length ? 'refreshing' : 'loading', error: '' }));
     Promise.all([
       mandatoryCoursesApi.get(studentId, { signal: controller.signal }),
-      draft.termId ? offeringsApi.list(draft.termId, { signal: controller.signal }) : Promise.resolve([])
+      termId ? offeringsApi.list(termId, { signal: controller.signal }) : Promise.resolve([])
     ])
       .then(([mandatory, offerings]) => {
         const offered = new Set(
@@ -32,39 +28,33 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
             .filter((offering) => offering.publicationStatus === 'Published')
             .map((offering) => String(offering.course?._id ?? offering.course ?? ''))
         );
-        const candidates = normalizeMandatoryCourses(mandatory).candidates.sort(
-          (a, b) => Number(offered.has(b.id)) - Number(offered.has(a.id)) || a.code.localeCompare(b.code)
-        );
-        setView({ status: 'ready', candidates, offered, error: '' });
+        const data = normalizeMandatoryCourses(mandatory);
+        const candidates = data.candidates.sort((a, b) => Number(offered.has(b.id)) - Number(offered.has(a.id)) || a.code.localeCompare(b.code));
+        setView({ status: 'ready', candidates, offered, pending: data.pending, failedCount: data.failedCount, error: '' });
       })
       .catch((err) => {
-        if (err.name !== 'AbortError') setView({ status: 'error', candidates: [], offered: new Set(), error: err.message });
+        if (err.name !== 'AbortError') setView({ ...EMPTY, status: 'error', error: err.message });
       });
     return () => controller.abort();
-  }, [studentId, draft.termId, refreshKey, retryKey]);
+  }, [studentId, termId, refreshKey, retryKey, enabled]);
 
+  return { ...view, ready: view.status === 'ready' || view.status === 'refreshing', retry: () => setRetryKey((key) => key + 1) };
+}
+
+export default function MandatoryWindow({ studentId, draft, mandatory, allowed, name, canChange, onClose, onChanged }) {
   const inDraft = useMemo(() => new Set(draft.courses.filter((course) => course.mandatory).map((course) => course.id)), [draft.courses]);
-  const offeredCandidates = view.candidates.filter((course) => view.offered.has(course.id));
-  const ready = view.status === 'ready' || view.status === 'refreshing';
+  const offeredCandidates = mandatory.candidates.filter((course) => mandatory.offered.has(course.id));
+  const [ticks, setTicks] = useState(() => (inDraft.size > 0 ? new Set(inDraft) : new Set(offeredCandidates.map((course) => course.id))));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!ready) return;
-    setTicks(inDraft.size > 0 ? new Set(inDraft) : new Set(offeredCandidates.map((course) => course.id)));
-  }, [ready, inDraft, view.candidates]);
-
-  const allOfferedInDraft = offeredCandidates.every((course) => inDraft.has(course.id));
-  useEffect(() => {
-    if (ready) onStatus?.(allOfferedInDraft);
-  }, [ready, allOfferedInDraft]);
-
-  const picked = ticks || new Set();
-  const dirty = ticks !== null && !sameSet(picked, inDraft);
-  const pickedHours = view.candidates.filter((course) => picked.has(course.id)).reduce((sum, course) => sum + (course.hours || 0), 0);
-  const leftOut = offeredCandidates.filter((course) => !picked.has(course.id));
+  const dirty = !sameSet(ticks, inDraft);
+  const pickedHours = mandatory.candidates.filter((course) => ticks.has(course.id)).reduce((sum, course) => sum + (course.hours || 0), 0);
+  const leftOut = offeredCandidates.filter((course) => !ticks.has(course.id));
 
   const toggle = (course) =>
     setTicks((current) => {
-      const next = new Set(current || []);
+      const next = new Set(current);
       if (next.has(course.id)) next.delete(course.id);
       else next.add(course.id);
       return next;
@@ -75,8 +65,8 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
     setBusy(true);
     setError('');
     try {
-      const next = normalizeDraft(await draftSchedulesApi.selectMandatory(studentId, draft.termId || undefined, [...picked]));
-      const codes = view.candidates.filter((course) => picked.has(course.id)).map((course) => course.code);
+      const next = normalizeDraft(await draftSchedulesApi.selectMandatory(studentId, draft.termId || undefined, [...ticks]));
+      const codes = mandatory.candidates.filter((course) => ticks.has(course.id)).map((course) => course.code);
       onChanged(
         keepTerm(draft, next),
         codes.length ? `Mandatory courses saved: ${codes.join(', ')} ${codes.length === 1 ? 'is' : 'are'} in the draft.` : 'Mandatory courses saved: none are in the draft.'
@@ -88,156 +78,87 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
     }
   };
 
-  const columns = [
-    {
-      key: 'pick',
-      header: '',
-      width: '48px',
-      render: (course) => {
-        const offered = view.offered.has(course.id);
-        return (
-          <Checkbox
-            checked={offered && picked.has(course.id)}
-            disabled={!offered || !canChange || busy}
-            onChange={() => toggle(course)}
-            aria-label={`Select ${course.code}`}
-          />
-        );
-      }
-    },
-    {
-      key: 'course',
-      header: 'Course',
-      width: 'minmax(150px, 1.2fr)',
-      render: (course) => (
-        <>
-          <span className="nm">{course.code}</span>
-          <span className="sub">{course.name}</span>
-        </>
-      )
-    },
-    { key: 'hours', header: 'Hours', width: '70px', render: (course) => course.hours ?? '—' },
-    {
-      key: 'reasons',
-      header: 'Why it is mandatory',
-      width: 'minmax(130px, 1fr)',
-      render: (course) => (
-        <span className="row sb-tags">
-          {course.reasons.map((reason) => (
-            <span key={reason.text} className={`chip ${reason.tone}`}>
-              {reason.text}
-            </span>
-          ))}
-        </span>
-      )
-    },
-    {
-      key: 'term',
-      header: 'This term',
-      width: 'minmax(0, 1fr)',
-      render: (course) =>
-        view.offered.has(course.id) ? (
-          <span>Offered in {termLabel || 'this term'}</span>
-        ) : (
-          <span className="mut">Not offered in {termLabel || 'this term'}: stays mandatory for a later term</span>
-        )
-    }
-  ];
+  const why = !canChange ? `Only ${name}'s assigned advisor can change the draft.` : !dirty ? 'Tick or untick a course first.' : '';
 
   return (
-    <BuilderBlock
-      id="builder.mandatory"
-      title="Mandatory: failed and unattended courses"
-      summary={
-        !ready
-          ? view.status === 'error'
-            ? 'Not loaded'
-            : 'Loading…'
-          : view.candidates.length === 0
-            ? 'None'
-            : `${plural(view.candidates.length, 'course', 'courses')} · ${inDraft.size} in the draft`
-      }
-    >
-      <div className="alert info">
-        <i className="ic ic-book lg" aria-hidden="true" />
-        <span>
-          Failed and unattended courses come first and use {name}'s hours before anything else. Every one offered this term must be in the
-          draft before another course can be added.
-        </span>
-      </div>
-
-      {view.status === 'loading' && (
-        <p className="px sb-wait" role="status">
-          Loading the mandatory courses
-          <span className="cur" />
-        </p>
+    <Modal title="Choose mandatory courses" icon="book" onClose={onClose} busy={busy}>
+      <p className="sbx-m0">
+        Failed and unattended courses {name} can take this term. Ticked courses go into the draft first and use {name}'s hours before anything else.
+      </p>
+      {mandatory.candidates.length === 0 ? (
+        <div className="emp3">{name} has no failed or unattended course to take, so other eligible courses can be added straight away.</div>
+      ) : (
+        <div className="sbx-mcl" role="group" aria-label="Mandatory courses">
+          {mandatory.candidates.map((course) => {
+            const offered = mandatory.offered.has(course.id);
+            const on = offered && ticks.has(course.id);
+            return (
+              <label key={course.key} className={['sbx-mcr', on && 'on', !offered && 'off'].filter(Boolean).join(' ')}>
+                <span className="cb" aria-hidden="true">
+                  {on ? '✓' : ''}
+                </span>
+                <input
+                  type="checkbox"
+                  className="sr"
+                  checked={on}
+                  disabled={!offered || !canChange || busy}
+                  onChange={() => toggle(course)}
+                  aria-label={`${course.code} ${course.name}`}
+                />
+                <span className="sbx-mcn">
+                  <b>{course.code}</b> {course.name}
+                  {!offered && <span className="sub mut">Not offered this term: stays mandatory for a later term</span>}
+                </span>
+                <span className="row sbx-why">
+                  {course.reasons.map((reason) => (
+                    <span key={reason.text} className={`chip ${reason.tone}`}>
+                      {reason.text}
+                    </span>
+                  ))}
+                </span>
+                <span className="sbx-mch">{course.hours ?? '—'} h</span>
+              </label>
+            );
+          })}
+        </div>
       )}
-
-      {view.status === 'error' && (
+      {mandatory.candidates.length > 0 && (
+        <div className="sbx-mct">
+          <span>Mandatory hours</span>
+          <b>
+            {pickedHours} of {allowed ?? '—'} h
+          </b>
+          {allowed != null && <span>· {Math.max(0, allowed - pickedHours)} h left for other courses</span>}
+        </div>
+      )}
+      {leftOut.length > 0 && (
+        <div className="alert warn">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <span>
+            {leftOut.map((course) => course.code).join(', ')} {leftOut.length === 1 ? 'is' : 'are'} offered this term but not ticked. Other courses can't be
+            added while an offered mandatory course is left out.
+          </span>
+        </div>
+      )}
+      {error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col sb-g8">
-            <b className="px">Could not load the mandatory courses</b>
-            <span>{view.error}</span>
-            <div>
-              <button type="button" className="btn sm" onClick={() => setRetryKey((key) => key + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
-            </div>
+          <div className="col sb-g6">
+            <b className="px">Could not save the mandatory courses</b>
+            <span>{error}</span>
+            <span>Nothing was changed.</span>
           </div>
         </div>
       )}
-
-      {ready && (
-        <>
-          <DataTable
-            label="Mandatory-course candidates"
-            className="sb-table sb-mandatory"
-            columns={columns}
-            rows={view.candidates}
-            getRowKey={(course) => course.key}
-            loading={view.status === 'refreshing'}
-            emptyTitle="No mandatory courses"
-            emptyMessage={`${name} has no failed or unattended course to take, so other eligible courses can be added straight away.`}
-          />
-
-          {leftOut.length > 0 && (
-            <div className="alert warn">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <span>
-                {leftOut.map((course) => course.code).join(', ')} {leftOut.length === 1 ? 'is' : 'are'} offered this term but not ticked. Other courses
-                can't be added while an offered mandatory course is left out.
-              </span>
-            </div>
-          )}
-
-          {error && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col sb-g6">
-                <b className="px">Could not save the mandatory courses</b>
-                <span>{error}</span>
-                <span>Nothing was changed.</span>
-              </div>
-            </div>
-          )}
-
-          {view.candidates.length > 0 && (
-            <div className="row sb-create">
-              <span className="help sb-grow">
-                {dirty
-                  ? `Ticked: ${picked.size} of ${offeredCandidates.length} offered this term · ${pickedHours} credit hours. Not saved yet.`
-                  : `Saved: ${inDraft.size} of ${offeredCandidates.length} offered this term ${inDraft.size === 1 ? 'is' : 'are'} in the draft.`}
-              </span>
-              <button type="button" className="btn" onClick={save} disabled={!canChange || busy || !dirty}>
-                <i className="ic ic-check" aria-hidden="true" />
-                {busy ? 'Saving…' : dirty ? 'Save mandatory courses' : 'Saved'}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </BuilderBlock>
+      <div className="row sb-g12 sbx-end">
+        <button type="button" className="btn" onClick={onClose} disabled={busy} data-autofocus>
+          Cancel
+        </button>
+        {why && <ReasonBox id="mandatory-why">{why}</ReasonBox>}
+        <button type="button" className="btn pri" onClick={save} disabled={Boolean(why) || busy} aria-describedby={why ? 'mandatory-why' : undefined}>
+          {busy ? 'Saving…' : 'Save choice'}
+        </button>
+      </div>
+    </Modal>
   );
 }

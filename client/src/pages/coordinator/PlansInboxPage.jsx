@@ -39,8 +39,11 @@ export default function PlansInboxPage() {
       showBack={false}
       help="Search by student ID, or the advisor's name or GUC email. Filter by status, advisor or submission date. Drafts stay private to their advisor."
     >
-      <PageHead title="Requests inbox" subtitle="Requests from advisors that need a coordinator's decision." />
-      <InboxTabs current="plans" counts={counts} />
+      <PageHead
+        title="Requests inbox"
+        subtitle="Requests from advisors that need a coordinator's decision."
+        tabs={<InboxTabs current="plans" counts={counts} />}
+      />
 
       <ReviewList
         idPrefix="inbox-plans"

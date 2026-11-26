@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import BuilderBlock from './BuilderBlock.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { keepTerm, normalizeDraft, normalizeEligible } from '../../utils/draftSchedule.js';
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
-export default function BuilderEligible({ studentId, draft, termLabel, name, canChange, mandatoryReady, remaining, refreshKey, onChanged, requestTo }) {
+export default function EligibleWindow({ studentId, draft, termLabel, name, canChange, mandatoryReady, remaining, allowed, refreshKey, onChanged, requestTo, onClose }) {
   const [view, setView] = useState({ status: 'loading', courses: [], error: '' });
   const [retryKey, setRetryKey] = useState(0);
   const [query, setQuery] = useState('');
@@ -53,14 +51,23 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
       key: 'course',
       header: 'Course',
       width: 'minmax(150px, 1.2fr)',
-      render: (course) => (
-        <>
-          <span className="nm">{course.code}</span>
-          <span className="sub">{course.name}</span>
-        </>
-      )
+      render: (course) => {
+        const short = remaining !== null && course.hours !== null ? course.hours - Math.max(remaining, 0) : 0;
+        return (
+          <>
+            <span className="nm">{course.code}</span>
+            <span className="sub">{course.name}</span>
+            {short > 0 && (
+              <span className="sbx-needx">
+                <i className="ic ic-warn" aria-hidden="true" />
+                {short} h over what is left
+              </span>
+            )}
+          </>
+        );
+      }
     },
-    { key: 'hours', header: 'Hours', width: '70px', render: (course) => course.hours ?? '—' },
+    { key: 'hours', header: 'Hours', width: '70px', align: 'right', render: (course) => course.hours ?? '—' },
     {
       key: 'prerequisites',
       header: 'Prerequisites',
@@ -81,18 +88,18 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
     {
       key: 'action',
       header: '',
-      width: '200px',
+      width: '190px',
       render: (course) => {
         const short = remaining !== null && course.hours !== null ? course.hours - Math.max(remaining, 0) : 0;
         if (short > 0) {
           return (
-            <span className="col sb-extra">
-              <span className="chip amber">Needs extra hours</span>
-              <span className="sub mut">{plural(short, 'more hour', 'more hours')} than remaining</span>
-              {requestTo && (
+            <span className="sbx-aeact">
+              {requestTo ? (
                 <Link className="btn sm" to={requestTo}>
-                  Request extra hours
+                  Request extra hours →
                 </Link>
+              ) : (
+                <span className="mut">Needs extra hours</span>
               )}
             </span>
           );
@@ -114,22 +121,17 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
   ];
 
   return (
-    <BuilderBlock
-      id="builder.eligible"
-      title="Other eligible courses"
-      summary={ready ? (view.courses.length > 0 ? plural(view.courses.length, 'course', 'courses') : 'None') : view.status === 'error' ? 'Not loaded' : 'Loading…'}
-      footer={
-        <>
-          <span aria-live="polite">
-            {ready ? (needle ? `${shown.length} of ${plural(view.courses.length, 'eligible course', 'eligible courses')}` : plural(view.courses.length, 'eligible course', 'eligible courses')) : 'Loading…'}
-          </span>
-          <span className="sp" />
-          <span className="mut">
-            Published {termLabel || 'this term'} courses {name} hasn't passed, with every prerequisite passed.
-          </span>
-        </>
-      }
-    >
+    <Modal title="Add an eligible course" icon="plus" onClose={onClose} className="sbx-wide">
+      <p className="sbx-m0">
+        Courses {name} can take this term: prerequisites passed and offered in {termLabel || 'this term'}.{' '}
+        {remaining !== null && allowed != null && (
+          <b className="sbx-n">
+            {Math.max(remaining, 0)} of {name}'s {allowed} hours are left.
+          </b>
+        )}{' '}
+        A course that needs more asks for extra hours instead.
+      </p>
+
       {locked && canChange && (
         <div className="alert warn">
           <i className="ic ic-lock lg" aria-hidden="true" />
@@ -173,9 +175,10 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
 
       {ready && (
         <>
-          <div className="sb-search">
-            <Field id="sb-eligible-search" label="Search" value={query} placeholder="Course code or name" onChange={(event) => setQuery(event.target.value)} />
-          </div>
+          <label className="srchw sbx-srch">
+            <i className="ic ic-search" aria-hidden="true" />
+            <input className="srchin" type="search" aria-label="Search eligible courses" placeholder="Search by course code or name" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
           <DataTable
             label="Eligible courses"
             className="sb-table"
@@ -184,14 +187,15 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
             getRowKey={(course) => course.id || course.code}
             loading={view.status === 'refreshing'}
             emptyTitle={needle ? 'No match' : 'No eligible courses'}
-            emptyMessage={
-              needle
-                ? 'No eligible course matches that search.'
-                : `No other published ${termLabel || ''} course is open to ${name} right now.`.replace('  ', ' ')
-            }
+            emptyMessage={needle ? `No eligible course matches “${query.trim()}”.` : `No other published ${termLabel || ''} course is open to ${name} right now.`.replace('  ', ' ')}
           />
         </>
       )}
-    </BuilderBlock>
+      <div className="row sbx-end">
+        <button type="button" className="btn" onClick={onClose} data-autofocus>
+          Done
+        </button>
+      </div>
+    </Modal>
   );
 }

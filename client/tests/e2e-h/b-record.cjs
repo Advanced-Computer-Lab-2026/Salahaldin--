@@ -43,19 +43,26 @@ function record(user = USERS.advisor, extra = (m) => m) {
   return extra(m);
 }
 
-const tabs = (page) => page.getByRole('navigation', { name: 'This student' });
+const phone = (page) => page.viewportSize().width < 600;
+const nav = (page) => page.getByRole('navigation', { name: 'This student' });
+const section = (page) => page.getByRole('combobox', { name: 'Section' });
+const tabs = (page) => (phone(page) ? section(page) : nav(page));
 const menu = (page) => page.getByRole('navigation', { name: 'Main menu' });
-const tabNames = async (page) => (await tabs(page).locator('a.tab').allTextContents()).map((t) => t.trim());
-const current = async (page) => (await tabs(page).locator('a.tab[aria-current="page"]').textContent()).trim();
+const tabNames = async (page) => (await (phone(page) ? section(page).locator('option') : nav(page).locator('a.tab')).allTextContents()).map((t) => t.trim());
+const current = async (page) => {
+  await tabs(page).waitFor();
+  if (phone(page)) return section(page).evaluate((el) => el.options[el.selectedIndex].textContent.trim());
+  return (await nav(page).locator('a.tab[aria-current="page"]').textContent()).trim();
+};
 const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + url.hash === path, { timeout: 8000 });
 
-(async () => {
+async function run() {
   await both('S13 advisor record has four tabs, Overview hides the facts line', () => record(), '/advisor/students/st1', async (page) => {
     await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
     await tabs(page).waitFor();
     expect((await tabNames(page)).join() === 'Overview,Schedule,Records,Graduation', `tabs: ${await tabNames(page)}`);
     expect((await current(page)) === 'Overview', 'Overview is open');
-    const hrefs = await tabs(page).locator('a.tab').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+    const hrefs = await page.locator('nav[aria-label="This student"] a.tab').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
     expect(
       hrefs.join() === '/advisor/students/st1,/advisor/students/st1/schedule,/advisor/students/st1/records,/advisor/students/st1/graduation',
       `hrefs: ${hrefs}`
@@ -88,13 +95,13 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
     await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
     expect((await current(page)) === 'Schedule', 'Schedule is open');
     await page.locator('.ph .sub', { hasText: '51-10601' }).waitFor();
-    await page.locator('#builder .rec-shd h2', { hasText: 'Schedule builder' }).waitFor();
-    await page.locator('#builder .win#preferences .pl-d.ok', { hasText: 'Sun' }).waitFor();
+    await page.getByRole('button', { name: /^Other courses/ }).waitFor();
+    if (phone(page)) await page.locator('button.sbx-pbar', { hasText: "Farah's preferences" }).click();
+    await page.locator('#preferences', { hasText: 'Sun' }).waitFor();
     expect((await page.locator('#preferences').count()) === 1, 'preferences shown once');
     expect((await page.locator('.rec-sect h2', { hasText: /^Preferences$/ }).count()) === 0, 'no separate Preferences section');
-    await page.locator('#week h2', { hasText: 'Registered schedule this term' }).waitFor();
     expect((await page.locator('.ph').count()) === 1, 'one page head');
-    expect((await page.getByRole('navigation', { name: 'This student' }).count()) === 1, 'one tab row');
+    expect((await tabs(page).count()) === 1, 'one tab row');
   });
 
   await both('S13 advisor Records tab opens the transcript, whose Back returns to Records', () => record(), '/advisor/students/st1/records', async (page) => {
@@ -238,7 +245,7 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
     await page.goto(`${BASE}/advisor/students/st1/schedule`);
     await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
     const on = menu(page).locator('a.rec[aria-current="page"]');
-    expect((await on.count()) === 1 && (await on.innerText()).trim() === 'Farah Hesham', 'the open student is marked on another tab');
+    expect((await on.count()) === 1 && (await on.textContent()).trim() === 'Farah Hesham', 'the open student is marked on another tab');
     expect((await on.getAttribute('href')) === '/advisor/students/st1', 'recent links to Overview');
   });
 
@@ -263,4 +270,8 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
   });
 
   finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { record, person };

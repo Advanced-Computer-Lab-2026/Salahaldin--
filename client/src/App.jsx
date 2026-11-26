@@ -54,6 +54,7 @@ import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
 import SlotChangeInboxPage from './pages/coordinator/SlotChangeInboxPage.jsx';
 import AdvisorSlotChangesPage from './pages/advisor/AdvisorSlotChangesPage.jsx';
 import SlotChangeRequestPage from './pages/requests/SlotChangeRequestPage.jsx';
+import MySlotChangesPage from './pages/schedule/MySlotChangesPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
 import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
@@ -91,7 +92,7 @@ export default function App() {
             <AlertsPage />
           </RequireRole>
         }
-        />
+      />
       <Route
         path="/profile"
         element={
@@ -483,6 +484,14 @@ export default function App() {
         element={
           <RequireRole roles={['advisingStudent']}>
             <WeeklySchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/schedule/slot-changes"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <MySlotChangesPage />
           </RequireRole>
         }
       />

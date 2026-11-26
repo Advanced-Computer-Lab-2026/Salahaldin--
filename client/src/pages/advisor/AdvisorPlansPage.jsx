@@ -137,8 +137,11 @@ export default function AdvisorPlansPage() {
       showBack={false}
       help="Plans you submitted to a coordinator. A plan sent back to you shows as Returned until you submit it again."
     >
-      <PageHead title="Plans & requests" subtitle="Graduation plans you submitted, and the ones sent back to you" />
-      <PlansTabs current="plans" counts={counts} />
+      <PageHead
+        title="Plans & requests"
+        subtitle="Graduation plans you submitted, and the ones sent back to you"
+        tabs={<PlansTabs current="plans" counts={counts} />}
+      />
 
       <section className="win" aria-label="Your graduation plans">
         {view.status === 'loading' && (
@@ -175,9 +178,21 @@ export default function AdvisorPlansPage() {
           <>
             <FilterBar
               id="advisor-plans"
-              search={{ label: 'Search by student ID or name', placeholder: 'Student ID (50-11111) or name', value: search, onChange: (value) => set({ search: value }) }}
+              search={{
+                label: 'Search by student ID or name',
+                placeholder: 'Student ID (50-11111) or name',
+                value: search,
+                onChange: (value) => set({ search: value })
+              }}
               filters={[
-                { key: 'status', label: 'Status', inline: true, value: state, options: STATES.map((x) => ({ value: x, label: x })), onChange: (value) => set({ status: value }) }
+                {
+                  key: 'status',
+                  label: 'Status',
+                  inline: true,
+                  value: state,
+                  options: STATES.map((x) => ({ value: x, label: x })),
+                  onChange: (value) => set({ status: value })
+                }
               ]}
               onClearAll={clearAll}
             />

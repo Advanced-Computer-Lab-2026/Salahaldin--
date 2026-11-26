@@ -383,7 +383,9 @@ export default function SlotChangeRequestPage() {
         box={
           pending && !noApprove && !picked ? (
             <ReasonBox id="approve-why">
-              <b>Your turn:</b> {turn}
+              <span>
+                <b className="yt">Your turn:</b> {turn}
+              </span>
             </ReasonBox>
           ) : (
             <NextBox turn={pending}>{turn}</NextBox>
@@ -483,7 +485,7 @@ export default function SlotChangeRequestPage() {
                               type="button"
                               role="radio"
                               aria-checked={on}
-                              className={`tr scq-grid scq-opt ${on ? 'on' : ''} ${g.isCurrent ? 'cur' : ''}`.trim()}
+                              className={`tr scq-grid scq-opt ${on ? 'on' : ''} ${g.isCurrent ? 'scq-now' : ''}`.trim()}
                               disabled={g.isCurrent || !g.isAvailable}
                               onClick={() => setPick(g.groupNumber)}
                             >

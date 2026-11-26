@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import BuilderBlock from './BuilderBlock.jsx';
+import { useFold } from '../../components/paper/Fold.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
@@ -56,6 +56,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
   const [season, setSeason] = useState(project.season || (SEASONS.includes(termSeason) ? termSeason : 'Winter'));
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [open, toggle] = useFold('builder.bachelor', false);
   const [confirming, setConfirming] = useState(false);
   const [removeError, setRemoveError] = useState('');
 
@@ -144,7 +145,14 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
           : 'Not loaded';
 
   return (
-    <BuilderBlock id="builder.bachelor" title="Bachelor project" summary={bpSummary}>
+    <div className="sbx-bp">
+      <button type="button" className="disc" aria-expanded={open} onClick={toggle}>
+        <span className="bx" aria-hidden="true">
+          {open ? '−' : '+'}
+        </span>
+        Bachelor project · {bpSummary.charAt(0).toLowerCase() + bpSummary.slice(1)}
+      </button>
+      {open && (
       <div className="col bp-body">
       {info.status === 'loading' && (
         <p className="px sb-wait" role="status">
@@ -333,6 +341,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
         </Modal>
       )}
       </div>
-    </BuilderBlock>
+      )}
+    </div>
   );
 }

@@ -74,11 +74,18 @@ function builder({ user = USERS.advisor, status = 'Draft', held = { 'c-csen601':
       }
       return ok({ schedule: view() });
     })
-    .on('GET', /^\/advisingSchedules\/st1\/validation-issues/, ok({ isValid: false, issues: [] }))
+    .on('GET', /^\/advisingSchedules\/st1\/validation-issues/, () => {
+      const issues = Object.keys(state.held).flatMap((cid) => {
+        const have = new Set(state.held[cid].map((id) => find(cid, id).type));
+        return [...new Set(OFFER[cid].map((g) => g.type))].filter((type) => !have.has(type)).map((type) => ({ code: 'REQUIRED_SLOT_MISSING', courseCodes: [COURSES[cid].courseCode], message: `Needs a ${type.toLowerCase()}.` }));
+      });
+      return ok({ isValid: issues.length === 0, issues });
+    })
     .on('GET', /^\/advisingSchedules\/st1\/credit-hours/, ok({ selectedCreditHours: 8, allowedCreditHours: 34, remainingCreditHours: 26, maximumCreditHours: 34 }))
     .on('GET', /^\/advisingSchedules\/st1\/eligible-courses/, ok({ courses: [] }))
     .on('GET', '/slotChangeRequests', ok({ requests: [], total: 0 }))
-    .on('GET', '/extraHoursRequests', ok([]));
+    .on('GET', '/extraHoursRequests', ok([]))
+    .on('GET', /^\/transcripts\/st1\/mandatory-candidates$/, ok({ candidates: [{ course: COURSES['c-csen601'], reasons: ['Failed'] }, { course: COURSES['c-huma701'], reasons: ['Unattended'] }], pending: {} }));
   m.state = state;
   return extra(m);
 }
@@ -89,12 +96,14 @@ const slotsFor = async (page, code) => {
   return page.getByRole('dialog');
 };
 
-(async () => {
+async function run() {
   await both('H4 nothing assigned: tutorial and lab locked, no lab on HUMA', () => builder(), URL, async (page) => {
     await seen(page, 'CSEN 601');
-    await page.locator('.sbc-grid', { hasText: 'HUMA 701' }).getByText('No lab').waitFor();
+    const huma = page.locator('.sbc-grid', { hasText: 'HUMA 701' });
+    await huma.waitFor();
+    expect((await huma.getByText(/^Lab$/i).count()) === 0, 'HUMA 701 lists no lab line');
     await page.locator('.sbc-grid', { hasText: 'CSEN 601' }).getByText('Not chosen').first().waitFor();
-    await seen(page, '(4 slots missing)');
+    await page.locator('text=(4 slots missing) >> visible=true').first().waitFor();
     const dialog = await slotsFor(page, 'CSEN 601');
     await seen(dialog, 'Assign the lecture first: tutorials and labs come from its lecture group.');
     expect((await dialog.getByRole('radio', { name: /Tutorial/ }).count()) === 0, 'no tutorial rows');
@@ -165,10 +174,11 @@ const slotsFor = async (page, code) => {
 
   await both('H4 locked schedule: band, View slots, read-only window', () => builder({ status: 'Ready for Student Review', held: { 'c-csen601': ['L2', 'T5', 'B3'], 'c-huma701': ['H1', 'HT1'] } }), URL, async (page) => {
     await seen(page, 'With Farah for review');
-    await page.locator('#builder .rec-shd .chip', { hasText: 'Ready for review' }).waitFor();
+    await page.locator('.ph .chip', { hasText: 'Ready for review' }).waitFor();
     await notSeen(page, 'Save draft');
     await page.getByRole('link', { name: "Farah's slot-change requests →" }).waitFor();
-    await page.getByRole('button', { name: /Courses/ }).click();
+    const mandatory = page.getByRole('button', { name: /^Mandatory/ }).first();
+    if ((await mandatory.getAttribute('aria-expanded')) === 'false') await mandatory.click();
     const dialog = await (async () => {
       await page.locator('.sbc-grid', { hasText: 'CSEN 601' }).getByRole('button', { name: 'View slots…' }).click();
       return page.getByRole('dialog');
@@ -261,7 +271,7 @@ const slotsFor = async (page, code) => {
   }
 
   await both("H5 another advisor's student", () => builder({ ...ready, student: { ...STUDENT, assignedAdvisor: { id: 'a-other', fullName: 'Karim Fawzy' } } }), URL, async (page) => {
-    await seen(page, "Only Farah's assigned advisor, Karim Fawzy, or a coordinator can process or reopen it.");
+    await page.locator("text=Only Farah's assigned advisor, Karim Fawzy, or a coordinator can process or reopen it. >> visible=true").first().waitFor();
     expect((await page.getByRole('button', { name: 'Process schedule…' }).count()) === 0, 'no process button');
   });
 
@@ -270,4 +280,8 @@ const slotsFor = async (page, code) => {
   });
 
   await finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { builder };

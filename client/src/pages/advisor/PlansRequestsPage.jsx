@@ -12,7 +12,7 @@ import { extraHoursRequestsApi } from '../../services/requestsApi.js';
 import { WITHDRAWABLE, extraHoursState, normalizeExtraHoursList } from '../../utils/extraHours.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { formatDate, formatTime } from '../../utils/formatDate.js';
+import { formatDay, formatTime } from '../../utils/formatDate.js';
 import './PlansRequestsPage.css';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -79,7 +79,7 @@ export default function PlansRequestsPage() {
       render: (r) =>
         r.submittedAt ? (
           <span className="prq-who prq-day">
-            {formatDate(r.submittedAt)}
+            {formatDay(r.submittedAt)}
             <span className="sub">{formatTime(r.submittedAt)}</span>
           </span>
         ) : (
@@ -96,21 +96,33 @@ export default function PlansRequestsPage() {
           <span className="prq-state">
             <span className={statusChipClass(state.label)}>{state.label}</span>
             <span className="prq-next">{state.text}</span>
-            {WITHDRAWABLE(r) && (
-              <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => setWithdrawing(r)}>
-                Withdraw…
-              </button>
-            )}
           </span>
         );
       }
+    },
+    {
+      key: 'act',
+      header: '',
+      width: '130px',
+      render: (r) =>
+        WITHDRAWABLE(r) ? (
+          <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => setWithdrawing(r)}>
+            Withdraw…
+          </button>
+        ) : null
     }
   ];
 
   return (
-    <Shell path={['ADVISOR', 'PLANS_AND_REQUESTS', 'EXTRA_HOURS']} help="Every extra-hours request you sent. Withdraw one while the coordinator hasn't decided.">
-      <PageHead title="Plans & requests" subtitle="Extra hours you asked for, and slot changes your students asked for" />
-      <PlansTabs current="extraHours" counts={{ extraHours: pending, slotChanges: tabCounts.slotChanges, plans: tabCounts.plans }} />
+    <Shell
+      path={['ADVISOR', 'PLANS_AND_REQUESTS', 'EXTRA_HOURS']}
+      help="Every extra-hours request you sent. Withdraw one while the coordinator hasn't decided."
+    >
+      <PageHead
+        title="Plans & requests"
+        subtitle="Extra hours you asked for, and slot changes your students asked for"
+        tabs={<PlansTabs current="extraHours" counts={{ extraHours: pending, slotChanges: tabCounts.slotChanges, plans: tabCounts.plans }} />}
+      />
 
       <Window label="Your extra-hours requests" bodyClassName={null}>
         {view.status === 'loading' && (
@@ -152,6 +164,7 @@ export default function PlansRequestsPage() {
               rows={view.rows}
               getRowKey={(row) => row.id}
               onRowPick={(row) => navigate(open(row))}
+              pickOpens
               loading={view.status === 'refreshing'}
               emptyTitle="No requests yet"
               emptyMessage="Request extra hours from a student's Schedule tab, on a course that needs extra hours."

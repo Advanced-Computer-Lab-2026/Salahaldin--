@@ -139,13 +139,13 @@ export function BeforeProcessing({ draft, blockers, name, slotPath, extraPath })
   ];
 
   return (
-    <div className="chk" role="list" aria-label="Before processing">
+    <div className="sbx-chk" role="list" aria-label="Before processing">
       {rows.map((row) => {
         const bad = !row.later && row.ok === false;
         const cls = bad ? 'no' : row.later && row.ok !== false ? 'later' : row.ok === false ? 'no' : '';
         return (
-          <div key={row.key} className={`ckr ${cls}`.trim()} role="listitem">
-            <span className="ckm" aria-hidden="true">
+          <div key={row.key} className={`sbx-ckr ${cls}`.trim()} role="listitem">
+            <span className="sbx-ckm" aria-hidden="true">
               {cls === 'no' ? '✕' : cls === 'later' ? '…' : '✓'}
             </span>
             <span>

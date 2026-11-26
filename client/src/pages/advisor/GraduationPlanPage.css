@@ -2,39 +2,6 @@
   gap: 20px;
 }
 
-.gp-prereqs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.gp-attempt {
-  margin-top: 4px;
-}
-
-.gp-table .tr {
-  align-items: start;
-}
-
-.gp-table select {
-  min-height: 40px;
-}
-
-.gp-table .msg-err {
-  font-size: 18px;
-}
-
-@media (max-width: 1100px) {
-  .gp-table {
-    overflow-x: auto;
-  }
-
-  .gp-table .th,
-  .gp-table .tr {
-    min-width: 900px;
-  }
-}
-
 .gp-body {
   gap: 14px;
 }
@@ -51,8 +18,15 @@
   flex-wrap: wrap;
 }
 
-.gp-exit {
-  margin: 10px 0 0;
+.gp-end {
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 3px solid var(--ink);
+}
+
+.gp-saved {
+  font-size: 19px;
+  white-space: nowrap;
 }
 
 .gp-foot {

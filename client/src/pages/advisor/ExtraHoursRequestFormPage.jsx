@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import WhatHappens from '../../components/paper/WhatHappens.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
@@ -51,9 +52,7 @@ async function loadEverything(studentId, signal) {
       offeringsApi.list(draft.termId, options)
     ]);
     const offered = new Set(
-      (Array.isArray(offerings) ? offerings : [])
-        .filter((offering) => offering.publicationStatus === 'Published')
-        .map((offering) => idOf(offering.course))
+      (Array.isArray(offerings) ? offerings : []).filter((offering) => offering.publicationStatus === 'Published').map((offering) => idOf(offering.course))
     );
     eligible = normalizeEligible(eligibleData);
     mandatory = normalizeMandatoryCourses(mandatoryData).candidates.filter((course) => offered.has(course.id));
@@ -131,7 +130,13 @@ export default function ExtraHoursRequestFormPage() {
   const block = (() => {
     if (view.status !== 'ready') return null;
     if (student?.role !== 'AdvisingStudent') {
-      return { icon: 'warn', title: `${name} isn't an advising student`, text: 'Extra hours are requested for advising students only.', to: '/advisor/students', label: 'Back to advising students' };
+      return {
+        icon: 'warn',
+        title: `${name} isn't an advising student`,
+        text: 'Extra hours are requested for advising students only.',
+        to: '/advisor/students',
+        label: 'Back to advising students'
+      };
     }
     if (!myId || student?.assignedAdvisor?.id !== myId) {
       return {
@@ -156,7 +161,13 @@ export default function ExtraHoursRequestFormPage() {
       };
     }
     if (!allowance || allowed === null) {
-      return { icon: 'warn', title: `${first}'s allowance can't be calculated`, text: `${first}'s semester isn't recorded, so the extra-hours limits can't be worked out. Ask an administrator to fix the record.`, to: builderPath, label: 'Back to the schedule builder' };
+      return {
+        icon: 'warn',
+        title: `${first}'s allowance can't be calculated`,
+        text: `${first}'s semester isn't recorded, so the extra-hours limits can't be worked out. Ask an administrator to fix the record.`,
+        to: builderPath,
+        label: 'Back to the schedule builder'
+      };
     }
     if (allowance.onProbation || allowance.canIncrease === false) {
       return {
@@ -168,7 +179,13 @@ export default function ExtraHoursRequestFormPage() {
       };
     }
     if (!draft || draft.status === 'Not Started') {
-      return { icon: 'warn', title: `${first} has no draft schedule yet`, text: 'Open a draft first: extra hours are requested for courses that don\'t fit the draft.', to: builderPath, label: 'Open the schedule builder' };
+      return {
+        icon: 'warn',
+        title: `${first} has no draft schedule yet`,
+        text: "Open a draft first: extra hours are requested for courses that don't fit the draft.",
+        to: builderPath,
+        label: 'Open the schedule builder'
+      };
     }
     if (!EDITABLE.includes(draft.status)) {
       return {
@@ -180,7 +197,13 @@ export default function ExtraHoursRequestFormPage() {
       };
     }
     if (selected >= hardCap) {
-      return { icon: 'warn', title: `${first} is already at the ${hardCap}-hour maximum`, text: `The draft has ${plural(selected, 'hour', 'hours')}, so no more hours can be requested.`, to: builderPath, label: 'Back to the schedule builder' };
+      return {
+        icon: 'warn',
+        title: `${first} is already at the ${hardCap}-hour maximum`,
+        text: `The draft has ${plural(selected, 'hour', 'hours')}, so no more hours can be requested.`,
+        to: builderPath,
+        label: 'Back to the schedule builder'
+      };
     }
     if (candidates.length === 0) {
       return {
@@ -237,7 +260,7 @@ export default function ExtraHoursRequestFormPage() {
     {
       key: 'pick',
       header: '',
-      width: '56px',
+      width: '44px',
       render: (course) => (
         <Checkbox
           id={`ehf-${course.id}`}
@@ -259,16 +282,19 @@ export default function ExtraHoursRequestFormPage() {
         </>
       )
     },
-    { key: 'hours', header: 'Hours', width: '80px', render: (course) => course.hours },
-    { key: 'type', header: 'Cost type', width: '130px', render: (course) => course.costType },
-    { key: 'rate', header: 'Price per hour', width: '150px', render: (course) => formatMoney(course.rate) },
-    { key: 'subtotal', header: 'Subtotal', width: '150px', render: (course) => formatMoney(course.subtotal) }
+    { key: 'hours', header: 'Hours', width: '60px', render: (course) => course.hours },
+    { key: 'type', header: 'Cost type', width: '90px', render: (course) => course.costType },
+    { key: 'rate', header: 'Per hour', width: '96px', align: 'right', render: (course) => formatMoney(course.rate) },
+    { key: 'subtotal', header: 'Subtotal', width: '104px', align: 'right', render: (course) => formatMoney(course.subtotal) }
   ];
 
   const sendWhy = chosen.length === 0 ? 'Tick at least one course' : over ? `Untick a course: ${after} hours is over the ${hardCap}-hour maximum` : '';
-  const pct = Math.min(100, Math.round((after / hardCap) * 100));
-  const softPct = softCap !== null ? Math.min(100, (softCap / hardCap) * 100) : null;
-  const allowedPct = allowed !== null ? Math.min(100, (allowed / hardCap) * 100) : null;
+  const fill = over ? 'over' : aboveSoft ? 'warn' : 'on';
+  const cells = Array.from({ length: hardCap }, (_, i) =>
+    [i < after && fill, i + 1 === allowed && 'lim', softCap !== null && softCap < hardCap && softCap !== allowed && i + 1 === softCap && 'soft']
+      .filter(Boolean)
+      .join(' ')
+  );
 
   return (
     <Shell
@@ -279,7 +305,20 @@ export default function ExtraHoursRequestFormPage() {
     >
       <PageHead
         title="Request extra hours"
-        subtitle={student ? `${[student.fullName, student.studentId].filter(Boolean).join(' · ')} · sent to the coordinator for a decision` : 'Sent to the coordinator for a decision.'}
+        subtitle={
+          student
+            ? [
+                student.fullName,
+                student.studentId,
+                student.major || 'No major yet',
+                student.currentSemester != null ? `Semester ${student.currentSemester}` : null,
+                draft ? `${draft.status === 'Ready for Student Review' ? 'Ready for review' : draft.status} schedule` : null
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
+        box={<NextBox turn={false}>The coordinator decides. Approved hours only count once {student ? first : 'the student'} pays or defers.</NextBox>}
       />
 
       {view.status === 'loading' && (
@@ -378,8 +417,8 @@ export default function ExtraHoursRequestFormPage() {
               )}
               <p className="help ehf-pad">
                 Courses {first} can take this term that don't fit the remaining {plural(remaining, 'hour', 'hours')}, each with its full credit hours.
-                Repeated-course hours cost {formatMoney(RATES.Repeated)} each and new-course hours {formatMoney(RATES.New)} each. The coordinator confirms
-                the itemized cost when approving.
+                Repeated-course hours cost {formatMoney(RATES.Repeated)} each and new-course hours {formatMoney(RATES.New)} each. The coordinator confirms the
+                itemized cost when approving.
               </p>
 
               {serverError && (
@@ -415,9 +454,9 @@ export default function ExtraHoursRequestFormPage() {
                 {selected} h in the draft → <b>{after} h</b> with this request
               </span>
               <div className="ehf-bar" role="img" aria-label={`${after} of ${hardCap} hours; allowance ${allowed}, limit ${softCap} unless graduating`}>
-                <i className={over ? 'over' : aboveSoft ? 'warn' : ''} style={{ width: `${pct}%` }} />
-                {allowedPct !== null && <b style={{ left: `${allowedPct}%` }} />}
-                {softPct !== null && softPct < 100 && <b style={{ left: `${softPct}%` }} />}
+                {cells.map((cls, i) => (
+                  <i key={i} className={cls || undefined} />
+                ))}
               </div>
               <span className="mut ehf-keys">
                 Allowance {allowed} h · limit {softCap} h, or {hardCap} h if {first} graduates within one year

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
+import Timeline from '../paper/Timeline.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
@@ -109,10 +110,49 @@ const PAYMENT_COLUMNS = [
   }
 ];
 
+const TONES = { Approved: 'good', Paid: 'good', Succeeded: 'good', Rejected: 'bad', Failed: 'bad', Cancelled: 'bad' };
+
+function timelineEvents(data) {
+  const steps = data.events.map((e) => {
+    const status = e.action === 'Submitted' ? 'Sent' : eventStatus(e) || e.action || 'Step';
+    const by = e.actor?.fullName ? `By ${e.actor.fullName}.` : '';
+    return {
+      key: e.key,
+      at: Date.parse(e.at) || 0,
+      title: status,
+      text: [describeEvent(e), e.note ? `Note: “${e.note}”` : '', by].filter(Boolean).join(' '),
+      when: e.at ? formatDateTime(e.at) : '—',
+      tone: TONES[status]
+    };
+  });
+  const payments = data.settlements.map((s) => {
+    const reference = s.transactionReference || s.deferredChargeReference;
+    return {
+      key: s.key,
+      at: Date.parse(s.createdAt) || 0,
+      title: s.status || 'Payment',
+      text: [
+        [METHODS[s.method] || s.method, s.installmentLabel, s.amount != null ? formatMoney(s.amount) : ''].filter(Boolean).join(' · '),
+        reference ? `Reference ${reference}.` : '',
+        s.reversedAt ? `${s.status === 'Cancelled' ? 'Cancelled' : 'Refunded'} ${formatDateTime(s.reversedAt)}.` : ''
+      ]
+        .filter(Boolean)
+        .join(' '),
+      when: s.createdAt ? formatDateTime(s.createdAt) : '—',
+      tone: TONES[s.status]
+    };
+  });
+  const all = [...steps, ...payments].sort((a, b) => b.at - a.at);
+  if (data.coordinatorDecision === 'Pending' && all[0]?.title === 'Sent') {
+    all.unshift({ ...all[0], key: 'now', title: 'Pending', text: 'Waiting for the coordinator to decide.' });
+  }
+  return all.map((event, index) => ({ ...event, now: index === 0 }));
+}
+
 const oldestFirst = (rows, dateKey, prefix) =>
   rows.map((row, i) => ({ ...row, key: `${prefix}-${i}` })).sort((a, b) => (Date.parse(a[dateKey]) || 0) - (Date.parse(b[dateKey]) || 0));
 
-export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
+export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, compact = false }) {
   const [history, setHistory] = useState({ status: 'loading', data: null, error: '' });
   const [retryKey, setRetryKey] = useState(0);
 
@@ -193,37 +233,48 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0 }) {
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div>
-                The history of this request is incomplete: some of its steps happened before steps were recorded, so they are
-                not listed. The decision and settlement above are up to date.
+                The history of this request is incomplete: some of its steps happened before steps were recorded, so they are not listed. The decision and
+                settlement above are up to date.
               </div>
             </div>
           )}
 
-          <div className="col u-gap-8">
-            <span className="lbl">Steps</span>
-            <DataTable
-              label="Decision and status steps"
-              className="ehh-table"
-              columns={STEP_COLUMNS}
-              rows={data.events}
-              getRowKey={(e) => e.key}
-              emptyTitle="No steps recorded"
-              emptyMessage="The request, the Coordinator’s decision and the payment choice appear here as they happen."
-            />
-          </div>
+          {compact &&
+            (data.events.length + data.settlements.length > 0 ? (
+              <Timeline label="Status history" events={timelineEvents(data)} />
+            ) : (
+              <p className="mut u-m-0">The request, the Coordinator’s decision and the payment choice appear here as they happen.</p>
+            ))}
 
-          <div className="col u-gap-8">
-            <span className="lbl">Payments</span>
-            <DataTable
-              label="Payment attempts and deferred charges"
-              className="ehh-table"
-              columns={PAYMENT_COLUMNS}
-              rows={data.settlements}
-              getRowKey={(s) => s.key}
-              emptyTitle="No payment yet"
-              emptyMessage="Each payment attempt or deferred charge appears here, with its amount, method and reference."
-            />
-          </div>
+          {!compact && (
+            <>
+              <div className="col u-gap-8">
+                <span className="lbl">Steps</span>
+                <DataTable
+                  label="Decision and status steps"
+                  className="ehh-table"
+                  columns={STEP_COLUMNS}
+                  rows={data.events}
+                  getRowKey={(e) => e.key}
+                  emptyTitle="No steps recorded"
+                  emptyMessage="The request, the Coordinator’s decision and the payment choice appear here as they happen."
+                />
+              </div>
+
+              <div className="col u-gap-8">
+                <span className="lbl">Payments</span>
+                <DataTable
+                  label="Payment attempts and deferred charges"
+                  className="ehh-table"
+                  columns={PAYMENT_COLUMNS}
+                  rows={data.settlements}
+                  getRowKey={(s) => s.key}
+                  emptyTitle="No payment yet"
+                  emptyMessage="Each payment attempt or deferred charge appears here, with its amount, method and reference."
+                />
+              </div>
+            </>
+          )}
         </>
       )}
     </Window>

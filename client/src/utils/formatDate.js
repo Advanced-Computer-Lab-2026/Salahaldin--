@@ -26,6 +26,12 @@ export function formatDate(value) {
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
+export function formatDay(value, now = new Date()) {
+  if (!isDate(value)) return NONE;
+  const { year, month, day } = cairoParts(value);
+  return year === cairoParts(now).year ? `${day} ${MONTHS[month - 1]}` : `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
 export function formatTime(value) {
   if (!isDate(value)) return NONE;
   const { hour, minute } = cairoParts(value);

@@ -248,7 +248,7 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
           </button>
           <div className="logo">
             <span className="lg" />
-            CAMPUS/OS
+            <span className="lt">CAMPUS/OS</span>
           </div>
           {termLabel && <div className="term">{termLabel}</div>}
           <Breadcrumb key={location.pathname} roleKey={roleKey} path={path} />

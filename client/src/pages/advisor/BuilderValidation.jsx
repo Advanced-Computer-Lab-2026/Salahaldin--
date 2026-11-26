@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import BuilderBlock from './BuilderBlock.jsx';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { normalizeValidation } from '../../utils/draftSchedule.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { formatDateTime } from '../../utils/formatDate.js';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
@@ -34,7 +32,7 @@ export function checkLights(result) {
 
 const lineOf = (issue) => (issue.course && issue.course !== 'Whole schedule' ? `${issue.course}: ${issue.message}` : issue.message);
 
-export default function BuilderValidation({ studentId, termId, refreshKey, onLoaded }) {
+export default function BuilderValidation({ studentId, termId, refreshKey, onLoaded, onHide }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '', checkedAt: null });
   const [retryKey, setRetryKey] = useState(0);
   const [picked, setPicked] = useState(null);
@@ -62,26 +60,17 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
   const failing = lights.filter((light) => light.tone === 'red').length;
   const current = lights.find((light) => light.name === picked) || lights.find((light) => light.tone === 'red') || lights.find((light) => light.tone === 'amb') || lights[0];
   const title = !result ? 'Problems' : result.blocking > 0 ? `${plural(result.blocking, 'problem blocks', 'problems block')} "Mark ready"` : 'Nothing blocks "Mark ready"';
-  const summary =
-    view.status === 'loading'
-      ? 'Checking the draft'
-      : view.status === 'error'
-        ? 'The check did not run'
-        : `${failing} of ${lights.length} checks failing${result.notes > 0 ? ` · ${plural(result.notes, 'note', 'notes')}` : ''}`;
-
   return (
-    <BuilderBlock
-      id="builder.problems"
-      title={title}
-      summary={summary}
-      className="sb-probs"
-      right={
-        <button type="button" className="btn sm" onClick={() => setRetryKey((key) => key + 1)} disabled={refreshing || view.status === 'loading'}>
-          <i className="ic ic-clock" aria-hidden="true" />
-          {refreshing ? 'Checking…' : 'Check again'}
-        </button>
-      }
-    >
+    <section className="sbx-panel sbx-probs" aria-label="Problems">
+      <div className="sbx-hd">
+        <b>{title}</b>
+        {onHide && (
+          <button type="button" className="tg" aria-expanded="true" onClick={onHide}>
+            × Hide
+          </button>
+        )}
+      </div>
+      <div className="sbx-bdy">
       {view.status === 'loading' && (
         <p className="px sb-wait" role="status">
           Checking the draft
@@ -131,11 +120,9 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
               {current.items.length > 0 ? current.items.map((issue) => <span key={issue.key}>{lineOf(issue)}</span>) : <span>Nothing to fix here.</span>}
             </div>
           )}
-          <p className="help sb-m0">
-            {view.checkedAt ? `Checked ${formatDateTime(view.checkedAt)}. ` : ''}Worked out from the draft as it is now; nothing is stored.
-          </p>
         </div>
       )}
-    </BuilderBlock>
+      </div>
+    </section>
   );
 }

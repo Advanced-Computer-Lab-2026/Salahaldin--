@@ -41,10 +41,10 @@ const sessionsOf = (schedule) =>
     );
 
 const COLUMNS = [
-  { key: 'group', header: 'Their group', width: '140px', render: (r) => <b className="nm">{groupText(r.requesterGroup) || '—'}</b> },
+  { key: 'group', header: 'Their group', width: '140px', render: (r) => <span className="nm">{groupText(r.requesterGroup) || '—'}</span> },
   { key: 'asked', header: 'Groups they asked for', width: 'minmax(180px, 1fr)', render: (r) => groupsText(r.desiredGroupNumbers) || '—' },
   { key: 'courses', header: 'Courses', width: '110px', render: (r) => (r.schedule?.courses || []).length },
-  { key: 'submitted', header: 'Submitted ▴', width: '170px', render: (r) => dateCell(r.submittedAt) }
+  { key: 'submitted', header: 'Submitted', width: '170px', render: (r) => dateCell(r.submittedAt) }
 ];
 
 const SESSION_COLUMNS = [
@@ -123,7 +123,7 @@ function RequestDetails({ request, myGroup, onClose, onComplete, headingRef }) {
       <h3 className="h2 rta-sub">Weekly schedule of {theirGroup}</h3>
       <p className="mut rta-note">This is the schedule you get if you complete the swap. Your subjects stay the same.</p>
       <WeeklyCalendar
-                compact
+        compact
         label={`Weekly schedule of ${theirGroup}`}
         sessions={sessions.map((s) => ({
           key: sessionKey(s),
@@ -218,12 +218,7 @@ export default function RequestsToAcceptPage() {
         ? closedSentence(data.reason)
         : `No other student has an open request to move into ${groupText(myGroup) || 'your group'} right now.`;
   const showEmpty = view.status === 'none' || (ready && (Boolean(data?.reason) || rows.length === 0));
-  const caption =
-    view.status === 'none'
-      ? 'No schedule yet'
-      : data?.reason
-        ? 'Swaps are closed'
-        : 'No requests to accept';
+  const caption = view.status === 'none' ? 'No schedule yet' : data?.reason ? 'Swaps are closed' : 'No requests to accept';
 
   return (
     <Shell path={['NORMAL_STUDENT', 'GROUP_SWAP', 'REQUESTS_TO_ACCEPT']}>
@@ -267,7 +262,7 @@ export default function RequestsToAcceptPage() {
 
       {ready && !data?.reason && rows.length > 0 && (
         <>
-          <Window title="Requests to accept" icon="inbox" bodyClassName={null}>
+          <Window label="Requests to accept" bodyClassName={null}>
             <div className="rescap" aria-live="polite">
               <b>{view.status === 'refreshing' ? 'Loading…' : plural(rows.length, 'request you can complete', 'requests you can complete')}</b>
               <span className="sp" />
@@ -288,13 +283,7 @@ export default function RequestsToAcceptPage() {
           </Window>
 
           {opened && (
-            <RequestDetails
-              request={opened}
-              myGroup={myGroup}
-              headingRef={headingRef}
-              onComplete={() => setCompleting(opened)}
-              onClose={() => setOpen('')}
-            />
+            <RequestDetails request={opened} myGroup={myGroup} headingRef={headingRef} onComplete={() => setCompleting(opened)} onClose={() => setOpen('')} />
           )}
         </>
       )}
@@ -302,13 +291,7 @@ export default function RequestsToAcceptPage() {
       <Toast message={toast} onClose={closeToast} />
 
       {completing && (
-        <CompleteSwapModal
-          request={completing}
-          myGroup={myGroup}
-          onClose={() => setCompleting(null)}
-          onDone={onCompleted}
-          onRefused={onRefused}
-        />
+        <CompleteSwapModal request={completing} myGroup={myGroup} onClose={() => setCompleting(null)} onDone={onCompleted} onRefused={onRefused} />
       )}
     </Shell>
   );

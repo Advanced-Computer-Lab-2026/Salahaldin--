@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import FilterBar, { QuickViews, ResultCaption } from '../../components/ui/FilterBar.jsx';
 import StatusCell from '../../components/status/StatusCell.jsx';
 import Floppy from '../../components/ui/Floppy.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -14,7 +14,7 @@ import { advisorsApi } from '../../services/advisorsApi.js';
 import { statusOrder } from '../../config/advisingWorkflow.js';
 import { ADVISING_FILTER_FIELDS, ADVISOR_ME, ADVISOR_NONE, readAdvisingFilters } from '../../config/advisingFilters.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { formatDate, formatTime } from '../../utils/formatDate.js';
+import { formatDay, formatTime } from '../../utils/formatDate.js';
 import './AdvisingStudentsPage.css';
 
 const SORTERS = {
@@ -184,7 +184,7 @@ export default function AdvisingStudentsPage() {
       {
         key: 'student',
         header: 'Student · major',
-        width: 'minmax(0, 1.2fr)',
+        width: 'minmax(0, 1.5fr)',
         sortKey: 'fullName',
         render: (student) => (
           <span className="as-who">
@@ -197,6 +197,7 @@ export default function AdvisingStudentsPage() {
         key: 'advisor',
         header: 'Assigned advisor',
         width: '170px',
+        phone: 'line',
         sortKey: 'advisor',
         render: (student) =>
           student.assignedAdvisor?.fullName ? (
@@ -208,7 +209,7 @@ export default function AdvisingStudentsPage() {
             <span className="mut">No advisor</span>
           )
       },
-      { key: 'advisingReason', header: 'Advising reason', width: '150px', sortKey: 'advisingReason' },
+      { key: 'advisingReason', header: 'Advising reason', width: '150px', sortKey: 'advisingReason', phone: 'line' },
       {
         key: 'workflow',
         header: 'Status · blocking step',
@@ -220,11 +221,13 @@ export default function AdvisingStudentsPage() {
         key: 'lastUpdate',
         header: 'Last update',
         width: '124px',
+        phone: 'line',
+        phonePrefix: 'updated',
         sortKey: 'lastUpdate',
         render: (student) =>
           student.lastUpdate ? (
             <span className="as-upd">
-              {formatDate(student.lastUpdate)}
+              {formatDay(student.lastUpdate)}
               <span className="sub">{formatTime(student.lastUpdate)}</span>
             </span>
           ) : (
@@ -241,10 +244,16 @@ export default function AdvisingStudentsPage() {
   const matchesLoading = hasFilters && (matches.status === 'loading' || matches.status === 'idle');
   const showTable = hasStudents && !matchesFailed;
   const mineOn = advisorValue === ADVISOR_ME;
-  const views = [
-    { key: '', label: 'All', count: total },
-    { key: ADVISOR_ME, label: 'My students', count: mineCount }
-  ];
+  const quick = {
+    label: 'Show',
+    head: true,
+    value: mineOn ? ADVISOR_ME : advisorValue ? 'other' : '',
+    options: [
+      { value: '', label: 'All', phone: 'All students', count: total },
+      { value: ADVISOR_ME, label: 'My students', phone: 'My assigned students', count: mineCount }
+    ],
+    onChange: (key) => updateFilter('advisor', key)
+  };
 
   return (
     <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Students marked Your turn are waiting on you. Open any row to see that student. My students shows only the ones assigned to you.">
@@ -252,17 +261,7 @@ export default function AdvisingStudentsPage() {
         title="Advising students"
         actions={
           hasStudents && (
-            <div className="qseg" role="group" aria-label="Show">
-              {views.map((view) => {
-                const on = view.key === ADVISOR_ME ? mineOn : !advisorValue;
-                return (
-                  <button key={view.label} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => updateFilter('advisor', view.key)}>
-                    {view.label}
-                    {view.count > 0 && <span className="c">{view.count}</span>}
-                  </button>
-                );
-              })}
-            </div>
+            <QuickViews {...quick} only="seg" />
           )
         }
       />
@@ -279,6 +278,7 @@ export default function AdvisingStudentsPage() {
                 onChange: setSearchText
               }}
               filters={filterDefs}
+              views={quick}
               onClearAll={clearFilters}
             />
             {advisors.status === 'error' && <p className="help as-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}

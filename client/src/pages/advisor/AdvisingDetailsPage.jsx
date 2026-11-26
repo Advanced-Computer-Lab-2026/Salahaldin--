@@ -7,16 +7,17 @@ import Toast from '../../components/ui/Toast.jsx';
 import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import Fold from '../../components/paper/Fold.jsx';
 import IdCard, { initialsOf } from '../../components/paper/IdCard.jsx';
-import RecordTabs, { recordTo } from '../../components/RecordTabs.jsx';
+import RecordTabs from '../../components/RecordTabs.jsx';
 import { useRecordSection } from '../../state/recordSection.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { studentsApi } from '../../services/studentsApi.js';
-import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
-import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
-import { formatDate, formatDateTime } from '../../utils/formatDate.js';
+import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
+import { EDITABLE, normalizeDraft, normalizeHours } from '../../utils/draftSchedule.js';
+import { ScheduleChip } from '../../components/RecordHead.jsx';
+import { formatDate } from '../../utils/formatDate.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import RemovalRequestModal from './RemovalRequestModal.jsx';
+import MandatoryWindow, { useMandatory } from './BuilderMandatory.jsx';
 import AdvisingSummary from './AdvisingSummary.jsx';
 import './AdvisingDetailsPage.css';
 
@@ -37,6 +38,8 @@ const VIEWERS = {
   }
 };
 
+const STATUS_LABEL = { 'Ready for Student Review': 'Ready for review' };
+
 const breakable = (email) =>
   email.split(/(?=[.@])/).map((part, i) => (
     <Fragment key={i}>
@@ -45,21 +48,22 @@ const breakable = (email) =>
     </Fragment>
   ));
 
-const courseCell = (course) => (
-  <>
-    <span className="nm">{course.code}</span>
-    <span className="sub">{course.name}</span>
-  </>
-);
-
-const hoursCell = (course) => course.hours ?? '—';
-
 const CANDIDATE_COLUMNS = [
-  { key: 'course', header: 'Course', width: '300px', render: courseCell },
-  { key: 'hours', header: 'Hours', width: '90px', render: hoursCell },
+  {
+    key: 'course',
+    header: 'Course',
+    width: 'minmax(0, 1fr)',
+    render: (course) => (
+      <>
+        <span className="nm">{course.code}</span>
+        <span className="sub">{course.name}</span>
+      </>
+    )
+  },
+  { key: 'hours', header: 'Hours', width: '90px', phone: 'line', phonePrefix: 'hours', render: (course) => course.hours ?? '—' },
   {
     key: 'reasons',
-    header: 'Why it is mandatory',
+    header: "Why it's mandatory",
     width: '250px',
     render: (course) => (
       <span className="col details-why">
@@ -80,54 +84,12 @@ const CANDIDATE_COLUMNS = [
     )
   },
   {
-    key: 'attempts',
-    header: 'Attempts',
-    width: 'minmax(0, 1fr)',
-    render: (course) => (
-      <span className="col details-attempts">
-        {course.attempts.map((attempt) => (
-          <span key={attempt.key} className="details-attempt">
-            <b>{attempt.grade}</b>
-            <span>{attempt.term}</span>
-          </span>
-        ))}
-      </span>
-    )
-  },
-  {
-    key: 'seasons',
-    header: 'Offered in',
-    width: '190px',
-    render: (course) =>
-      course.seasons.length > 0 ? (
-        <span className="row details-seasons">
-          {course.seasons.map((season) => (
-            <span key={season} className="tag">
-              {season}
-            </span>
-          ))}
-        </span>
-      ) : (
-        <span className="mut">Not set</span>
-      )
-  }
-];
-
-const REMOVAL_COLUMNS = [
-  { key: 'course', header: 'Course', width: '300px', render: courseCell },
-  { key: 'hours', header: 'Hours', width: '90px', render: hoursCell },
-  { key: 'decision', header: 'Decision', width: '210px', render: () => <span className="chip green">Removal approved</span> },
-  {
-    key: 'approvedOn',
-    header: 'Approved on',
+    key: 'draft',
+    header: 'In the draft',
     width: '150px',
-    render: (course) => (course.approvedOn ? formatDate(course.approvedOn) : '—')
-  },
-  {
-    key: 'note',
-    header: "Coordinator's note",
-    width: 'minmax(0, 1fr)',
-    render: (course) => course.note || <span className="mut">No note</span>
+    phone: 'line',
+    phonePrefix: 'in the draft:',
+    render: (course) => (course.inDraft ? 'Yes' : <span className="details-no">Not yet</span>)
   }
 ];
 
@@ -152,13 +114,14 @@ export default function AdvisingDetailsPage() {
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisor;
   const myId = user?.id ?? user?._id;
+  const showMandatory = viewer.showMandatory !== false;
 
   const [profile, setProfile] = useState({ status: 'loading', data: null, error: null });
   const [profileKey, setProfileKey] = useState(0);
-  const [mandatory, setMandatory] = useState({ status: 'loading', data: null, error: '' });
-  const [mandatoryKey, setMandatoryKey] = useState(0);
-  const [requesting, setRequesting] = useState(false);
-  const [sentNow, setSentNow] = useState({});
+  const [draft, setDraft] = useState({ status: 'loading', data: null });
+  const [changeKey, setChangeKey] = useState(0);
+  const [allowed, setAllowed] = useState(null);
+  const [choosing, setChoosing] = useState(false);
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -174,72 +137,98 @@ export default function AdvisingDetailsPage() {
     return () => controller.abort();
   }, [studentId, profileKey]);
 
-  const showMandatory = viewer.showMandatory !== false;
-
   useEffect(() => {
     if (!showMandatory) return undefined;
     const controller = new AbortController();
-    setMandatory({ status: 'loading', data: null, error: '' });
-    mandatoryCoursesApi
-      .get(studentId, { signal: controller.signal })
-      .then((data) => setMandatory({ status: 'ready', data: normalizeMandatoryCourses(data), error: '' }))
+    draftSchedulesApi
+      .get(studentId, undefined, { signal: controller.signal })
+      .then((data) => {
+        const next = normalizeDraft(data);
+        setDraft({ status: next.status === 'Not Started' ? 'none' : 'ready', data: next });
+      })
       .catch((err) => {
-        if (err.name !== 'AbortError') setMandatory({ status: 'error', data: null, error: cleanMessage(err.message) });
+        if (err.name !== 'AbortError') setDraft({ status: err.status === 404 ? 'none' : 'error', data: null });
       });
     return () => controller.abort();
-  }, [studentId, mandatoryKey, showMandatory]);
+  }, [studentId, showMandatory, changeKey]);
+
+  const hasDraft = draft.status === 'ready';
+  const termId = draft.data?.termId;
+
+  useEffect(() => {
+    if (!hasDraft) return undefined;
+    const controller = new AbortController();
+    draftSchedulesApi
+      .creditHours(studentId, termId || undefined, { signal: controller.signal })
+      .then((data) => {
+        const hours = normalizeHours(data);
+        setAllowed(hours.allowed + hours.extra);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [studentId, termId, hasDraft, changeKey]);
+
+  const mandatory = useMandatory(studentId, termId, changeKey, showMandatory && draft.status !== 'loading');
 
   const student = profile.data;
   const isAdvising = student?.role === 'AdvisingStudent';
   const isReady = profile.status === 'ready' && isAdvising;
   const isMine = roleKey === 'advisor' && Boolean(myId) && student?.assignedAdvisor?.id === myId;
   const isAdvisor = roleKey === 'advisor';
-  const mandatoryReady = mandatory.status === 'ready';
-  const courses = useMemo(() => {
-    if (!mandatory.data) return null;
-    const pending = { ...mandatory.data.pending, ...sentNow };
-    return {
-      ...mandatory.data,
-      pending,
-      candidates: mandatory.data.candidates.map((course) => ({
-        ...course,
-        pending: course.id in pending,
-        pendingOn: pending[course.id] || null
-      }))
-    };
-  }, [mandatory.data, sentNow]);
-  const pendingCount = courses ? courses.candidates.filter((course) => course.pending).length : 0;
-  const hasOpenCourse = Boolean(courses) && courses.candidates.some((course) => !course.pending);
-  const canRequest = isMine && hasOpenCourse;
-  const requestHelp = !isMine
-    ? `Only ${student?.fullName?.split(' ')[0] || 'this student'}'s assigned advisor can request a removal.`
-    : !hasOpenCourse
-      ? 'Every mandatory course already has a pending request.'
-      : '';
-
-  const removalSent = (course, created) => {
-    setRequesting(false);
-    setSentNow((current) => ({ ...current, [course.id]: created?.createdAt || new Date().toISOString() }));
-    setToast(`Removal request for ${course.code} was sent. It stays mandatory until a coordinator approves it.`);
-  };
-
   const first = student?.fullName?.split(' ')[0] || 'the student';
-  const mandatorySummary = mandatoryReady
-    ? courses.candidates.length === 0
+
+  const inDraft = useMemo(
+    () => new Set(hasDraft ? draft.data.courses.filter((course) => course.mandatory).map((course) => course.id) : []),
+    [hasDraft, draft.data]
+  );
+  const rows = useMemo(
+    () =>
+      mandatory.candidates.map((course) => ({
+        ...course,
+        inDraft: inDraft.has(course.id),
+        pending: course.id in mandatory.pending,
+        pendingOn: mandatory.pending[course.id] || null
+      })),
+    [mandatory.candidates, mandatory.pending, inDraft]
+  );
+  const inCount = rows.filter((course) => course.inDraft).length;
+  const pendingCount = rows.filter((course) => course.pending).length;
+
+  const canEdit = roleKey === 'coordinator' || isMine;
+  const editable = hasDraft && EDITABLE.includes(draft.data.status);
+  const chooseWhy = !canEdit
+    ? `Only ${first}'s assigned advisor can choose the mandatory courses.`
+    : draft.status === 'loading'
+      ? ''
+      : !hasDraft
+        ? `Open ${first}'s draft on the Schedule tab first.`
+        : !editable
+          ? `${first}'s draft is ${String(STATUS_LABEL[draft.data.status] || draft.data.status).toLowerCase()}, so it can't be changed now.`
+          : '';
+  const canChoose = canEdit && editable && mandatory.ready && rows.length > 0;
+
+  const chip = showMandatory && isReady ? <ScheduleChip status={hasDraft ? draft.data.status : draft.status === 'none' ? 'Not Started' : ''} /> : null;
+
+  const mandatorySummary = mandatory.ready
+    ? rows.length === 0
       ? 'None'
       : [
-          plural(courses.candidates.length, 'course', 'courses'),
-          `${courses.hours} h`,
+          plural(rows.length, 'candidate', 'candidates'),
+          hasDraft ? `${inCount} in the draft` : 'no draft yet',
           pendingCount > 0 ? plural(pendingCount, 'removal request pending', 'removal requests pending') : null
         ]
           .filter(Boolean)
           .join(' · ')
-    : mandatory.status === 'loading'
-      ? 'Loading…'
-      : 'Not loaded';
-  const gpaText = Number.isFinite(student?.gpa) ? `GPA ${student.gpa.toFixed(2)}` : null;
-  const majorText = [student?.major, student?.currentSemester].filter((x) => x != null && x !== '').join(' ');
+    : mandatory.status === 'error'
+      ? 'Not loaded'
+      : 'Loading…';
 
+  const chosen = (next, message) => {
+    setChoosing(false);
+    setDraft({ status: 'ready', data: next });
+    setChangeKey((key) => key + 1);
+    setToast(message);
+  };
 
   return (
     <Shell
@@ -253,7 +242,7 @@ export default function AdvisingDetailsPage() {
             : 'The allowance, schedule status and bachelor-project eligibility are calculated by the system.'
       }
     >
-      <PageHead title={isReady ? student.fullName : 'Overview'} />
+      <PageHead title={isReady ? student.fullName : 'Overview'} chip={chip} />
       <RecordTabs studentId={studentId} current="overview" isAdvising student={isReady ? student : null} failedStatus={profile.code}>
         {profile.status === 'loading' && (
           <div className="col details-state" role="status">
@@ -295,52 +284,44 @@ export default function AdvisingDetailsPage() {
         {isReady && (
           <div className="col details-folds">
             {!embedded && (
-              <Fold id="overview.student" level="h2" title="Student" summary={[student.fullName, majorText, gpaText].filter(Boolean).join(' · ')}>
-                <div className="details-who">
+              <Fold
+                id="overview.student"
+                level="h2"
+                title="Student"
+                summary={[
+                  student.fullName,
+                  [student.major, student.currentSemester].filter((x) => x != null && x !== '').join(' '),
+                  Number.isFinite(student.gpa) ? `GPA ${student.gpa.toFixed(2)}` : null
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              >
+                <div className="col details-who">
                   <IdCard
                     wide
                     name={student.fullName}
                     initials={initialsOf(student.fullName)}
-                    role="Advising student"
+                    role="Student"
                     rows={[
                       ['ID', student.studentId || '—'],
-                      ['Major', [student.major || 'No major yet', student.currentSemester != null ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')],
+                      [
+                        'Major',
+                        [student.major || 'No major yet', student.currentSemester != null ? `Semester ${student.currentSemester}` : null]
+                          .filter(Boolean)
+                          .join(' · ')
+                      ],
                       ['Email', student.gucEmail ? breakable(student.gucEmail) : '—'],
                       ['Advisor', student.assignedAdvisor ? `${student.assignedAdvisor.fullName}${isMine ? ' (you)' : ''}` : 'No advisor yet']
                     ]}
                   />
-                  <div className="col details-gap">
-                    <dl className="dl">
-                      <dt>Account</dt>
-                      <dd>
-                        <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
-                      </dd>
-                      {student.faculty && (
-                        <>
-                          <dt>Faculty</dt>
-                          <dd>{student.faculty}</dd>
-                        </>
-                      )}
-                      <dt>Completed</dt>
-                      <dd>{Number.isFinite(student.completedHours) ? `${student.completedHours} credit hours` : '—'}</dd>
-                      <dt>Last update</dt>
-                      <dd>{student.lastUpdate ? formatDateTime(student.lastUpdate) : 'No activity yet'}</dd>
-                      {student.assignedAdvisor?.gucEmail && (
-                        <>
-                          <dt>Advisor email</dt>
-                          <dd>{breakable(student.assignedAdvisor.gucEmail)}</dd>
-                        </>
-                      )}
-                    </dl>
-                    {viewer.assignTo && (
-                      <div>
-                        <Link className="btn sm" to={viewer.assignTo(student.id)}>
-                          <i className="ic ic-user" aria-hidden="true" />
-                          {student.assignedAdvisor ? 'Change advisor →' : 'Assign advisor →'}
-                        </Link>
-                      </div>
-                    )}
-                  </div>
+                  {viewer.assignTo && (
+                    <div>
+                      <Link className="btn sm" to={viewer.assignTo(student.id)}>
+                        <i className="ic ic-user" aria-hidden="true" />
+                        {student.assignedAdvisor ? 'Change advisor →' : 'Assign advisor →'}
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </Fold>
             )}
@@ -351,41 +332,28 @@ export default function AdvisingDetailsPage() {
               <Fold
                 id="overview.mandatory"
                 level="h2"
-                title={
-                  mandatoryReady && courses.candidates.length > 0 ? `Mandatory-course candidates · ${courses.candidates.length}` : 'Mandatory-course candidates'
-                }
+                title={mandatory.ready && rows.length > 0 ? `Mandatory-course candidates · ${rows.length}` : 'Mandatory-course candidates'}
                 summary={mandatorySummary}
                 right={
-                  isMine && mandatoryReady && courses.candidates.length > 0 ? (
+                  mandatory.ready && rows.length > 0 && (isAdvisor || roleKey === 'coordinator') ? (
                     <span className="row details-acts">
-                      <Link className="btn sm" to={`${recordTo('advisor', student.id, 'schedule')}#builder`}>
-                        Choose mandatory courses →
-                      </Link>
+                      {!canChoose && chooseWhy && <ReasonBox id="choose-why">{chooseWhy}</ReasonBox>}
                       <button
                         type="button"
                         className="btn sm"
-                        disabled={!canRequest}
-                        aria-describedby={canRequest ? undefined : 'removal-why'}
+                        disabled={!canChoose}
+                        aria-describedby={!canChoose && chooseWhy ? 'choose-why' : undefined}
                         aria-haspopup="dialog"
-                        onClick={() => setRequesting(true)}
+                        onClick={() => setChoosing(true)}
                       >
-                        Request a removal…
+                        Choose mandatory courses…
                       </button>
                     </span>
                   ) : undefined
                 }
               >
                 <div className="col details-mandatory">
-                  <p className="help details-note">
-                    Failed and unattended courses are mandatory unless an approved removal applies.
-                    {isAdvisor && " If one shouldn't be, request its removal and a coordinator decides."}
-                  </p>
-                  {isMine && mandatoryReady && !canRequest && courses.candidates.length > 0 && <ReasonBox id="removal-why">{requestHelp}</ReasonBox>}
-                  {isAdvisor && !isMine && mandatoryReady && courses.candidates.length > 0 && (
-                    <ReasonBox>Only {first}'s assigned advisor can request a removal.</ReasonBox>
-                  )}
-
-                  {mandatory.status === 'loading' && (
+                  {(mandatory.status === 'loading' || draft.status === 'loading') && (
                     <p className="px details-wait" role="status">
                       Loading mandatory courses
                       <span className="cur" />
@@ -397,9 +365,9 @@ export default function AdvisingDetailsPage() {
                       <i className="ic ic-warn lg" aria-hidden="true" />
                       <div className="col details-gap">
                         <b className="px">Could not load the mandatory courses</b>
-                        <span>{mandatory.error} The student's details above are still correct.</span>
+                        <span>{cleanMessage(mandatory.error)} The student's details above are still correct.</span>
                         <div>
-                          <button type="button" className="btn sm" onClick={() => setMandatoryKey((key) => key + 1)}>
+                          <button type="button" className="btn sm" onClick={mandatory.retry}>
                             <i className="ic ic-clock" aria-hidden="true" />
                             Try again
                           </button>
@@ -408,12 +376,12 @@ export default function AdvisingDetailsPage() {
                     </div>
                   )}
 
-                  {mandatoryReady && (
+                  {mandatory.ready && (
                     <DataTable
                       label="Mandatory-course candidates"
                       className="details-table"
                       columns={CANDIDATE_COLUMNS}
-                      rows={courses.candidates}
+                      rows={rows}
                       getRowKey={(course) => course.key}
                       emptyTitle="No mandatory courses"
                       emptyMessage={`${first} has no failed or unattended course that still has to be passed.`}
@@ -422,36 +390,19 @@ export default function AdvisingDetailsPage() {
                 </div>
               </Fold>
             )}
-
-            {showMandatory && mandatoryReady && (
-              <Fold
-                id="overview.removed"
-                level="h2"
-                title={courses.removals.length > 0 ? `Removed by an approved request · ${courses.removals.length}` : 'Removed by an approved request'}
-                summary={courses.removals.length > 0 ? plural(courses.removals.length, 'course', 'courses') : 'None'}
-                defaultOpen={courses.removals.length > 0}
-              >
-                <DataTable
-                  label="Courses removed by an approved request"
-                  className="details-table"
-                  columns={REMOVAL_COLUMNS}
-                  rows={courses.removals}
-                  getRowKey={(course) => course.key}
-                  emptyTitle="No approved removals"
-                  emptyMessage={`No course was taken off ${first}'s mandatory list.`}
-                />
-              </Fold>
-            )}
           </div>
         )}
 
-        {requesting && isReady && courses && (
-          <RemovalRequestModal
-            student={student}
-            candidates={courses.candidates}
-            failedCount={courses.failedCount}
-            onClose={() => setRequesting(false)}
-            onSent={removalSent}
+        {choosing && hasDraft && (
+          <MandatoryWindow
+            studentId={studentId}
+            draft={draft.data}
+            mandatory={mandatory}
+            allowed={allowed}
+            name={first}
+            canChange={canChoose}
+            onClose={() => setChoosing(false)}
+            onChanged={chosen}
           />
         )}
 

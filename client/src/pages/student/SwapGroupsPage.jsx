@@ -10,7 +10,7 @@ import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { termName } from '../../utils/academicTerms.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { schedulesApi } from '../../services/schedulesApi.js';
-import { DAYS, SLOT_STYLE, SLOT_TYPES, slotSummary, termLabel } from '../../utils/offerings.js';
+import { DAYS, SLOT_STYLE, SLOT_TYPES, termLabel } from '../../utils/offerings.js';
 import { hoursLabel } from '../../utils/courses.js';
 import './SwapGroupsPage.css';
 
@@ -29,11 +29,47 @@ const sessionsOf = (group) =>
         SLOT_TYPES.indexOf(a.type) - SLOT_TYPES.indexOf(b.type)
     );
 
-const GROUP_COLUMNS = [
-  { key: 'group', header: 'Group', width: '130px', render: (g) => <b>{groupTitle(g)}</b> },
-  { key: 'lectures', header: 'Lectures with', width: 'minmax(0,1fr)', render: lectureLabel },
-  { key: 'sessions', header: 'Sessions', width: 'minmax(0,1fr)', render: (g) => slotSummary((g.courses || []).flatMap((c) => c.slots || [])) },
-  { key: 'hours', header: 'Credit hours', width: '150px', render: (g) => g.totalCreditHours ?? '—' }
+const slotsOf = (g) => (g.courses || []).flatMap((c) => c.slots || []);
+const classDays = (g) => DAYS.filter((day) => slotsOf(g).some((slot) => slot.day === day));
+const shortDay = (day) => day.slice(0, 3);
+
+const groupColumns = (selectedKey, toggle) => [
+  { key: 'group', header: 'Group', width: '130px', render: (g) => <span className="nm">{groupTitle(g)}</span> },
+  {
+    key: 'days',
+    header: 'Days with classes',
+    width: 'minmax(0,1fr)',
+    phone: 'line',
+    render: (g) => classDays(g).map(shortDay).join(', ') || '—'
+  },
+  { key: 'sessions', header: 'Sessions', width: '110px', phone: 'line', phonePrefix: 'Sessions', render: (g) => slotsOf(g).length },
+  {
+    key: 'off',
+    header: 'Days off',
+    width: 'minmax(0,1.5fr)',
+    phone: 'line',
+    phonePrefix: 'Off',
+    render: (g) => {
+      const on = classDays(g);
+      return DAYS.filter((day) => !on.includes(day)).join(', ') || 'None';
+    }
+  },
+  {
+    key: 'week',
+    header: '',
+    width: '150px',
+    render: (g) => {
+      const open = String(g._id) === selectedKey;
+      return (
+        <button type="button" className="disc" aria-expanded={open} aria-controls="sg-week" onClick={() => toggle(g)}>
+          <span className="bx" aria-hidden="true">
+            {open ? '−' : '+'}
+          </span>
+          {open ? 'Hide week' : 'Show week'}
+        </button>
+      );
+    }
+  }
 ];
 
 const SESSION_COLUMNS = [
@@ -151,19 +187,14 @@ export default function SwapGroupsPage() {
               )}
             </div>
             {groups.length > 0 ? (
-              <div className="win-b col">
-                <DataTable
-                  label="Groups you can swap with"
-                  className="sg-table"
-                  columns={GROUP_COLUMNS}
-                  rows={groups}
-                  getRowKey={(g) => String(g._id)}
-                  onRowClick={selectGroup}
-                  getRowLabel={(g) => `Show the weekly schedule of ${groupTitle(g)}`}
-                  selectedKey={selected ? selectedKey : undefined}
-                />
-                {!selected && <p className="mut">Select a group to see its lectures, tutorials and labs.</p>}
-              </div>
+              <DataTable
+                label="Groups you can swap with"
+                className="sg-table"
+                columns={groupColumns(selected ? selectedKey : '', selectGroup)}
+                rows={groups}
+                getRowKey={(g) => String(g._id)}
+                selectedKey={selected ? selectedKey : undefined}
+              />
             ) : (
               <Empty>
                 No other group takes exactly your {myCodes.length} {myCodes.length === 1 ? 'course' : 'courses'}
@@ -173,7 +204,7 @@ export default function SwapGroupsPage() {
           </section>
 
           {selected && (
-            <Window title={`${groupTitle(selected)} · weekly schedule`} icon="cal" bodyClassName="win-b col sg-details">
+            <Window id="sg-week" title={`${groupTitle(selected)} · weekly schedule`} icon="cal" bodyClassName="win-b col sg-details">
               <div className="row wrap sg-details-head">
                 <h2 className="h2" tabIndex={-1} ref={detailsRef}>
                   {groupTitle(selected)} · lectures with {lectureLabel(selected).toLowerCase()}
@@ -184,6 +215,8 @@ export default function SwapGroupsPage() {
                 </button>
               </div>
               <dl className="dl">
+                <dt>Lectures with</dt>
+                <dd>{lectureLabel(selected)}</dd>
                 <dt>Courses</dt>
                 <dd>{(selected.courses || []).length}</dd>
                 <dt>Credit hours</dt>

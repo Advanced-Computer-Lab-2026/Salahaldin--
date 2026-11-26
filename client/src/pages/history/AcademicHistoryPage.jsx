@@ -11,6 +11,7 @@ import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { MAJOR_NAMES, normalizeHistory } from '../../utils/academicHistory.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import RecordTabs, { RecordSection, recordTo } from '../../components/RecordTabs.jsx';
+import { useRecordHead } from '../../components/RecordHead.jsx';
 import { ScheduleHistorySection } from './ActivityHistoryPage.jsx';
 import RecordsFolds from './RecordsFolds.jsx';
 import './AcademicHistoryPage.css';
@@ -146,6 +147,54 @@ const COLUMNS = {
   ]
 };
 
+const STAFF_COLUMNS = {
+  current: [{ ...COLUMNS.current[0], render: (course) => <CourseCell course={course} tag={course.note} /> }, hoursColumn],
+  completed: COLUMNS.completed,
+  remaining: [
+    {
+      key: 'course',
+      header: 'Course',
+      width: 'minmax(0, 1fr)',
+      render: (course) => (
+        <span className="col history-course">
+          <span>
+            <span className="nm">{course.code || '—'}</span>
+            <span className="sub">{course.name}</span>
+          </span>
+          {course.lastAttempt && <span className="sub history-miss">{course.lastAttempt}</span>}
+        </span>
+      )
+    },
+    { ...hoursColumn, width: '64px' },
+    {
+      key: 'prerequisites',
+      header: 'Prerequisites',
+      width: '140px',
+      render: (course) =>
+        course.prerequisites.length === 0 ? (
+          <span className="mut">None</span>
+        ) : (
+          <span>
+            {course.prerequisites.map((item, index) => (
+              <span key={item.id || item.code}>
+                {index > 0 && ', '}
+                <span className={item.status === 'missing' ? 'history-miss' : undefined} title={PREREQUISITE_STATES[item.status].label}>
+                  {item.code}
+                </span>
+              </span>
+            ))}
+          </span>
+        )
+    },
+    {
+      key: 'seasons',
+      header: 'Offered',
+      width: '110px',
+      render: (course) => (course.seasons.length ? course.seasons.join(' · ') : <span className="mut">Not set</span>)
+    }
+  ]
+};
+
 const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hours || 0), 0);
 
 export default function AcademicHistoryPage() {
@@ -186,6 +235,7 @@ export default function AcademicHistoryPage() {
     return () => controller.abort();
   }, [studentId, reloadKey]);
 
+  const recordHead = useRecordHead(studentId, !isStudent);
   const isReady = history.status === 'ready';
   const isLoading = history.status === 'loading';
   const data = history.data;
@@ -236,27 +286,13 @@ export default function AcademicHistoryPage() {
   const title = isStudent ? 'Academic history' : student?.fullName || 'Records';
   const transcriptTo = isStudent ? null : `${recordTo(roleKey, studentId)}/transcript`;
   const crumbs = isStudent ? viewer.path : [...viewer.path.slice(0, -1), student?.fullName || 'RECORDS'];
-  const subtitle = isStudent
-    ? 'Your completed, current and remaining courses.'
-    : student
-      ? [student.studentId, student.gucEmail].filter(Boolean).join(' · ')
-      : 'Completed, current and remaining courses of an advising student.';
-
-  const legend = (
-    <div className="row wrap history-legend" aria-label="Prerequisite legend">
-      <span className="lbl">Prerequisites:</span>
-      {Object.values(PREREQUISITE_STATES).map((state) => (
-        <span key={state.label} className={`chip ${state.tone}`}>
-          {state.label}
-        </span>
-      ))}
-    </div>
-  );
+  const subtitle = isStudent ? 'Your completed, current and remaining courses.' : recordHead.student ? recordHead.facts : undefined;
 
   return (
     <Shell path={crumbs} backTo={isStudent ? (openedDirectly ? viewer.backTo : undefined) : viewer.backTo} help={viewer.tip}>
       <PageHead
         title={title}
+        chip={isStudent ? undefined : recordHead.chip}
         subtitle={subtitle}
         actions={
           isStudent
@@ -292,17 +328,7 @@ export default function AcademicHistoryPage() {
           </div>
         )}
 
-        {!isStudent && isReady && (
-          <RecordsFolds
-            data={data}
-            columns={COLUMNS}
-            sorters={SORTERS}
-            defaultSort={DEFAULT_SORT}
-            emptyText={EMPTY_TEXT}
-            legend={legend}
-            transcriptTo={transcriptTo}
-          />
-        )}
+        {!isStudent && isReady && <RecordsFolds data={data} columns={STAFF_COLUMNS} emptyText={EMPTY_TEXT} transcriptTo={transcriptTo} />}
         {!isStudent && isLoading && (
           <p className="px history-wait" role="status">
             Loading the academic history

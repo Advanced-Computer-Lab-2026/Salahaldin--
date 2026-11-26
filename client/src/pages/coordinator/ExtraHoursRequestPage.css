@@ -51,9 +51,16 @@
   align-items: start;
 }
 
-.ehr-table .th > :nth-child(2),
-.ehr-table .tr > :nth-child(2) {
-  text-align: center;
+@media (min-width: 601px) {
+  .ehr-table .th > :nth-child(2),
+  .ehr-table .tr > :nth-child(2) {
+    text-align: center;
+  }
+
+  .ehr-table .th > :nth-child(n + 4),
+  .ehr-table .tr > :nth-child(n + 4) {
+    text-align: right;
+  }
 }
 
 .ehr-total {
@@ -83,7 +90,7 @@
 }
 
 .ehr-copy {
-  max-width: 900px;
+  max-width: none;
 }
 
 .ehr-copy .cf-sign > span {
@@ -96,4 +103,31 @@
 
 .ehr-g6 {
   gap: 6px;
+}
+
+.ehr-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 16px;
+  align-items: start;
+}
+
+.ehr-split .tl > div {
+  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-areas: 'dot when' 'dot t' 'dot d';
+}
+
+.ehr-split .tl > div b {
+  white-space: normal;
+}
+
+.ehr-left {
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .ehr-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

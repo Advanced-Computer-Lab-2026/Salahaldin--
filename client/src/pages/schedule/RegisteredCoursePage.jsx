@@ -131,11 +131,7 @@ export default function RegisteredCoursePage() {
     : [...(staff?.path || ['STAFF']), 'WEEKLY_SCHEDULE', 'COURSE_DETAILS'];
 
   return (
-    <Shell
-      path={path}
-      backTo={backTo}
-      help="Back returns to the schedule with this course highlighted."
-    >
+    <Shell path={path} backTo={backTo} help="Back returns to the schedule with this course highlighted.">
       <PageHead
         title={course ? `${course.courseCode} · ${course.courseName}` : 'Course details'}
         subtitle={
@@ -229,9 +225,7 @@ export default function RegisteredCoursePage() {
         </Window>
       )}
 
-      {changing && course && (
-        <SlotChangeModal course={course} slot={changing} termId={termId} onClose={() => setChanging(null)} onSent={requestSent} />
-      )}
+      {changing && course && <SlotChangeModal course={course} slot={changing} termId={termId} onClose={() => setChanging(null)} onSent={requestSent} />}
       <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
@@ -239,11 +233,7 @@ export default function RegisteredCoursePage() {
 
 function SlotChangeNotice({ status, reviewing, requests, deadline, deadlineText, onRetry }) {
   if (!reviewing) {
-    return (
-      <p className="mut">
-        Slot-change requests are open only while your schedule is Ready for Student Review. Your schedule is {status}.
-      </p>
-    );
+    return <p className="mut">Slot-change requests are open only while your schedule is Ready for Student Review. Your schedule is {status}.</p>;
   }
   if (requests.status === 'loading' || requests.status === 'idle') {
     return (
@@ -275,8 +265,8 @@ function SlotChangeNotice({ status, reviewing, requests, deadline, deadlineText,
       <div className="alert info" role="note">
         <i className="ic ic-clock lg" aria-hidden="true" />
         <span>
-          If a lecture, tutorial or lab doesn’t suit you, request a change to it until the advising deadline, {deadlineText}. You
-          can’t change the slot yourself: your advisor or the coordinator answers the request.
+          If a lecture, tutorial or lab doesn’t suit you, request a change to it until the advising deadline, {deadlineText}. You can’t change the slot
+          yourself: your advisor or the coordinator answers the request.
         </span>
       </div>
     );

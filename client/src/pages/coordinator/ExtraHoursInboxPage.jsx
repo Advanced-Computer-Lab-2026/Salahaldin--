@@ -141,8 +141,11 @@ export default function ExtraHoursInboxPage() {
       showBack={false}
       help="Search by student ID. Filter by the advisor who asked, the decision, and how and whether it was paid. Open a row to see the whole request."
     >
-      <PageHead title="Requests inbox" subtitle="Requests from advisors that need a coordinator's decision." />
-      <InboxTabs current="extraHours" counts={counts} />
+      <PageHead
+        title="Requests inbox"
+        subtitle="Requests from advisors that need a coordinator's decision."
+        tabs={<InboxTabs current="extraHours" counts={counts} />}
+      />
 
       <div className="col ehi-page">
         <Window label="Extra-hours requests" bodyClassName={null} footer={footer}>
@@ -156,12 +159,21 @@ export default function ExtraHoursInboxPage() {
                 inline: true,
                 value: filters.advisor,
                 options: [
-                  ...(filters.advisor && !advisors.some((advisor) => advisor.id === filters.advisor) ? [{ value: filters.advisor, label: 'Selected advisor' }] : []),
+                  ...(filters.advisor && !advisors.some((advisor) => advisor.id === filters.advisor)
+                    ? [{ value: filters.advisor, label: 'Selected advisor' }]
+                    : []),
                   ...advisors.map((advisor) => ({ value: advisor.id, label: advisor.fullName }))
                 ],
                 onChange: (value) => setParams({ advisor: value })
               },
-              { key: 'decision', label: 'Decision', inline: true, value: filters.decision, options: DECISIONS.map((d) => ({ value: d, label: d })), onChange: (value) => setParams({ decision: value }) },
+              {
+                key: 'decision',
+                label: 'Decision',
+                inline: true,
+                value: filters.decision,
+                options: DECISIONS.map((d) => ({ value: d, label: d })),
+                onChange: (value) => setParams({ decision: value })
+              },
               {
                 key: 'option',
                 label: 'Settlement option',
@@ -179,7 +191,14 @@ export default function ExtraHoursInboxPage() {
             ]}
             onClearAll={clearFilters}
           />
-          {ready && <ResultCaption shown={rows.length} total={view.rows.length} noun={view.rows.length === 1 ? 'request' : 'requests'} extra={rows.length > 0 ? 'Newest first' : null} />}
+          {ready && (
+            <ResultCaption
+              shown={rows.length}
+              total={view.rows.length}
+              noun={view.rows.length === 1 ? 'request' : 'requests'}
+              extra={rows.length > 0 ? 'Newest first' : null}
+            />
+          )}
           {view.status === 'loading' && (
             <div className="win-b col ehi-state" role="status">
               <p className="px u-m-0 u-fs-13">

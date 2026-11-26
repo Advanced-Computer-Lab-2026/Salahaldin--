@@ -1,9 +1,11 @@
 export default function SortButton({ label, active, direction, onClick, className }) {
-  const icon = !active ? 'list' : direction === 'asc' ? 'up' : 'dn';
+  const arrow = !active ? '▲▼' : direction === 'asc' ? '▲' : '▼';
   return (
-    <button type="button" className={`sort ${className || ''}`.trim()} onClick={onClick} aria-label={`Sort by ${label.toLowerCase()}`}>
+    <button type="button" className={['sort', active && 'on', className].filter(Boolean).join(' ')} onClick={onClick} aria-label={`Sort by ${label.toLowerCase()}`}>
       {label}
-      <i className={`ic ic-${icon}`} aria-hidden="true" />
+      <span className="ar" aria-hidden="true">
+        {arrow}
+      </span>
     </button>
   );
 }

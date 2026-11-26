@@ -13,10 +13,9 @@
 }
 
 .details-who {
-  display: grid;
-  grid-template-columns: minmax(0, 620px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 620px;
 }
 
 .details-gap {
@@ -32,8 +31,8 @@
   margin-left: 8px;
 }
 
-.details-note {
-  margin: 0;
+.details-no {
+  color: var(--tomato);
 }
 
 .details-acts {
@@ -42,16 +41,9 @@
   justify-content: flex-end;
 }
 
-@media (max-width: 1180px) {
-  .details-who {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 .details-table .tr {
-  align-items: start;
-  padding-top: 16px;
-  padding-bottom: 16px;
+  align-items: center;
 }
 
 .details-table .th > :nth-child(2),
@@ -63,31 +55,8 @@
   white-space: nowrap;
 }
 
-.details-reasons,
-.details-seasons {
+.details-reasons {
   gap: 6px;
-  flex-wrap: wrap;
-}
-
-.details-attempts {
-  gap: 10px;
-}
-
-.details-attempt {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: 14px;
-  align-items: baseline;
-  line-height: 1.25;
-}
-
-.details-attempt b {
-  font: 400 12px/1.4 var(--px);
-}
-
-.details-head {
-  gap: 12px;
-  align-items: center;
   flex-wrap: wrap;
 }
 

@@ -6,7 +6,7 @@ function pairs(list) {
   return out;
 }
 
-export default function IndexCard({ title, subtitle, number, rows = [], wide = [], stamp, label }) {
+export default function IndexCard({ title, subtitle, number, rows = [], wide = [], stamp, label, tail = true }) {
   return (
     <div className="icard" role="group" aria-label={label || title}>
       <div className="ic-top">
@@ -30,7 +30,7 @@ export default function IndexCard({ title, subtitle, number, rows = [], wide = [
           <span>{value}</span>
         </div>
       ))}
-      <div className="ic-row" aria-hidden="true" />
+      {tail && <div className="ic-row" aria-hidden="true" />}
       {stamp && <Stamp status={stamp} />}
     </div>
   );

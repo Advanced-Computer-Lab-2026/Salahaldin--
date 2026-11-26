@@ -3,6 +3,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
+import './AdvisingDetailsPage.css';
 
 const REASON_MAX = 500;
 const typedMaxFor = (item) => REASON_MAX - (item.prefix.length + 2);

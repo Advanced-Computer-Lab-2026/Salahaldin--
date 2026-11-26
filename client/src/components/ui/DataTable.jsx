@@ -20,6 +20,7 @@ export default function DataTable({
   getRowHref,
   getRowLabel,
   onRowPick,
+  pickOpens = false,
   isRowSelected,
   isRowOff,
   selectedKey,
@@ -31,13 +32,13 @@ export default function DataTable({
   emptyMessage = 'Try clearing a filter.',
   className = ''
 }) {
-  const opens = Boolean(onRowClick || getRowHref);
+  const opens = Boolean(onRowClick || getRowHref || (onRowPick && pickOpens));
   const widths = columns.map((col) => col.width || 'minmax(0,1fr)');
   const template = (opens ? [...widths, GO_WIDTH] : widths).join(' ');
   const cellClass = (col) => (col.align === 'right' ? 'num' : undefined);
 
   return (
-    <div className={`tbl ${className}`.trim()} role="group" aria-label={label} aria-busy={loading}>
+    <div className={`tbl dt ${className}`.trim()} role="group" aria-label={label} aria-busy={loading}>
       <div className="th" style={{ gridTemplateColumns: template }}>
         {columns.map((col) =>
           col.sortKey && onSort ? (
@@ -71,7 +72,8 @@ export default function DataTable({
         const key = getRowKey(row);
         const selected = (selectedKey !== undefined && key === selectedKey) || Boolean(isRowSelected?.(row));
         const cells = columns.map((col) => (
-          <span key={col.key} className={cellClass(col)}>
+          <span key={col.key} className={[cellClass(col), col.phone === 'line' && 'pl'].filter(Boolean).join(' ') || undefined}>
+            {col.phonePrefix && <span className="ph-only">{col.phonePrefix} </span>}
             {col.render ? col.render(row) : row[col.key]}
           </span>
         ));
@@ -117,6 +119,7 @@ export default function DataTable({
             }
           >
             {cells}
+            {onRowPick && pickOpens && <Go />}
           </div>
         );
       })}

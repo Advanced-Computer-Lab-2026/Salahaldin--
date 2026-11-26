@@ -4,18 +4,19 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { QuickViews, ResultCaption } from '../../components/ui/FilterBar.jsx';
 import StatusCell from '../../components/status/StatusCell.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { fetchAdvisingStudents } from '../../services/advisingStudentsApi.js';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
+import { studentsApi } from '../../services/studentsApi.js';
 import { normalizeValidation } from '../../utils/draftSchedule.js';
 import { nextStep } from '../../utils/statusSentence.js';
 import { termName } from '../../utils/academicTerms.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { formatDate, formatTime } from '../../utils/formatDate.js';
+import { formatDay, formatTime } from '../../utils/formatDate.js';
 import './ScheduleBuilderListPage.css';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -27,6 +28,19 @@ function useDraftFacts(students) {
     const controller = new AbortController();
     const options = { signal: controller.signal };
     setFacts({});
+    students
+      .filter((student) => student.workflowStatus === 'Not Started')
+      .forEach((student) => {
+        studentsApi
+          .advisingSummary(student.id, options)
+          .then((summary) =>
+            setFacts((current) => ({
+              ...current,
+              [student.id]: { hours: { selectedCreditHours: 0, allowedCreditHours: summary?.allowance?.allowedHours ?? null }, check: null }
+            }))
+          )
+          .catch(() => {});
+      });
     students
       .filter((student) => student.workflowStatus && student.workflowStatus !== 'Not Started')
       .forEach((student) => {
@@ -42,14 +56,21 @@ function useDraftFacts(students) {
   return facts;
 }
 
-function HoursCell({ student, fact }) {
-  if (student.workflowStatus === 'Not Started') return <span className="mut">Not built yet</span>;
+function HoursCell({ fact }) {
   const hours = fact?.hours;
   if (!hours) return <span className="mut">—</span>;
   const allowed = hours.allowedCreditHours ?? hours.maximumCreditHours;
+  const selected = hours.selectedCreditHours ?? 0;
   return (
-    <span>
-      <b className="sbl-h">{hours.selectedCreditHours ?? 0}</b> of {allowed ?? '—'} h
+    <span className="col">
+      <span>
+        <b className="sbl-h">{selected}</b> of {allowed ?? '—'} h
+      </span>
+      {allowed != null && allowed > 0 && (
+        <progress className="sbl-bar" max={allowed} value={Math.min(selected, allowed)}>
+          {selected} of {allowed} h
+        </progress>
+      )}
     </span>
   );
 }
@@ -96,12 +117,19 @@ export default function ScheduleBuilderListPage() {
         render: (student) => (
           <span className="sbl-who">
             <span className="nm">{student.fullName}</span>
-            <span className="sub">{[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}</span>
+            <span className="sub">
+              {[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}
+            </span>
           </span>
         )
       },
-      { key: 'status', header: 'Schedule status · next step', width: 'minmax(0, 1.9fr)', render: (student) => <StatusCell student={student} viewer={viewer} /> },
-      { key: 'hours', header: 'Credit hours', width: '150px', render: (student) => <HoursCell student={student} fact={facts[student.id]} /> },
+      {
+        key: 'status',
+        header: 'Schedule status · next step',
+        width: 'minmax(0, 1.9fr)',
+        render: (student) => <StatusCell student={student} viewer={viewer} />
+      },
+      { key: 'hours', header: 'Credit hours', width: '150px', render: (student) => <HoursCell fact={facts[student.id]} /> },
       { key: 'problems', header: 'Problems', width: '150px', render: (student) => <ProblemsCell student={student} fact={facts[student.id]} /> },
       {
         key: 'lastUpdate',
@@ -110,7 +138,7 @@ export default function ScheduleBuilderListPage() {
         render: (student) =>
           student.lastUpdate ? (
             <span className="sbl-upd">
-              {formatDate(student.lastUpdate)}
+              {formatDay(student.lastUpdate)}
               <span className="sub">{formatTime(student.lastUpdate)}</span>
             </span>
           ) : (
@@ -135,17 +163,12 @@ export default function ScheduleBuilderListPage() {
         actions={
           ready &&
           list.students.length > 0 && (
-            <div className="qseg" role="group" aria-label="Show">
-              {views.map((view) => {
-                const on = (view.key === 'turn') === yourTurn;
-                return (
-                  <button key={view.label} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => setView(view.key)}>
-                    {view.label}
-                    {view.count > 0 && <span className="c">{view.count}</span>}
-                  </button>
-                );
-              })}
-            </div>
+            <QuickViews
+              label="Show"
+              value={yourTurn ? 'turn' : ''}
+              options={views.map((view) => ({ value: view.key, label: view.label, count: view.count }))}
+              onChange={setView}
+            />
           )
         }
       />

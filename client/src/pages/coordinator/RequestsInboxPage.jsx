@@ -29,8 +29,11 @@ export default function RequestsInboxPage() {
       showBack={false}
       help="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date. Open a row to see the whole request."
     >
-      <PageHead title="Requests inbox" subtitle="Requests from advisors that need a coordinator's decision." />
-      <InboxTabs current="removals" counts={counts} />
+      <PageHead
+        title="Requests inbox"
+        subtitle="Requests from advisors that need a coordinator's decision."
+        tabs={<InboxTabs current="removals" counts={counts} />}
+      />
 
       <ReviewList
         idPrefix="inbox-removals"

@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom';
 import Fold from '../../components/paper/Fold.jsx';
 import GpaPlate from '../../components/paper/GpaPlate.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
 import { MAJOR_NAMES } from '../../utils/academicHistory.js';
 import './RecordsFolds.css';
 
-const LIMIT = 5;
+const LIMIT = 2;
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hours || 0), 0);
+const plain = (columns) => columns.map(({ sortKey, ...column }) => column);
 
 function semestersOf(student, completed) {
   const now = student?.currentSemester;
@@ -26,77 +26,46 @@ function semestersOf(student, completed) {
   });
 }
 
-function sortRows(rows, sort, sorters) {
-  const pick = sorters[sort.sortBy] || sorters.plan;
-  const factor = sort.sortDir === 'asc' ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const first = pick(a);
-    const second = pick(b);
-    if (first > second) return factor;
-    if (first < second) return -factor;
-    return a.code.localeCompare(b.code);
-  });
-}
-
-function GroupFold({ id, title, rows, total, summary, columns, sort, onSort, empty, filtered, children }) {
+function GroupFold({ id, title, rows, summary, columns, empty, more, defaultOpen }) {
   const [all, setAll] = useState(false);
   const visible = all ? rows : rows.slice(0, LIMIT);
   return (
-    <Fold id={id} level="h2" title={total > 0 ? `${title} · ${total}` : title} summary={summary}>
+    <Fold id={id} level="h2" title={rows.length > 0 ? `${title} · ${rows.length}` : title} summary={summary} defaultOpen={defaultOpen}>
       <div className="col rf-body">
-        {children}
         <DataTable
           label={title}
           className={`history-table rf-table rf-${id.split('.').pop()}`}
           columns={columns}
           rows={visible}
           getRowKey={(course) => course.key}
-          sort={sort}
-          onSort={onSort}
-          emptyTitle={filtered ? 'No matches' : empty[0]}
-          emptyMessage={filtered ? 'Try another course code or name, or clear the search.' : empty[1]}
+          emptyTitle={empty[0]}
+          emptyMessage={empty[1]}
         />
         {rows.length > LIMIT && (
-          <button type="button" className="disc" aria-expanded={all} onClick={() => setAll((open) => !open)}>
-            <span className="bx" aria-hidden="true">
-              {all ? '−' : '+'}
-            </span>
-            {all ? 'Show fewer' : `Show all ${rows.length}`}
-          </button>
+          <div>
+            <button type="button" className="disc" aria-expanded={all} onClick={() => setAll((open) => !open)}>
+              <span className="bx" aria-hidden="true">
+                {all ? '−' : '+'}
+              </span>
+              {all ? 'Show fewer' : more === 'more' ? `Show ${rows.length - LIMIT} more` : `Show all ${rows.length}`}
+            </button>
+          </div>
         )}
       </div>
     </Fold>
   );
 }
 
-export default function RecordsFolds({ data, columns, sorters, defaultSort, emptyText, legend, transcriptTo }) {
-  const [search, setSearch] = useState('');
-  const [season, setSeason] = useState('');
-  const [sorts, setSorts] = useState(defaultSort);
+export default function RecordsFolds({ data, columns, emptyText, transcriptTo }) {
   const student = data.student;
-  const query = search.trim().toLowerCase();
-
-  const groups = useMemo(() => {
-    const match = (course) => !query || `${course.code} ${course.name}`.toLowerCase().includes(query);
-    return {
-      current: sortRows(data.current.filter(match), sorts.current, sorters),
-      completed: sortRows(data.completed.filter(match), sorts.completed, sorters),
-      remaining: sortRows(
-        data.remaining.filter(match).filter((course) => !season || course.seasons.includes(season)),
-        sorts.remaining,
-        sorters
-      )
-    };
-  }, [data, query, season, sorts, sorters]);
-
-  const sortFor = (key) => (by) =>
-    setSorts((current) => {
-      const now = current[key];
-      const next = now.sortBy === by ? { sortBy: by, sortDir: now.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: by, sortDir: by === 'taken' ? 'desc' : 'asc' };
-      return { ...current, [key]: next };
-    });
+  const sorted = (rows) =>
+    [...rows].sort((a, b) => `${String(a.semester ?? 99).padStart(2, '0')} ${a.code}`.localeCompare(`${String(b.semester ?? 99).padStart(2, '0')} ${b.code}`));
+  const current = useMemo(() => sorted(data.current), [data]);
+  const completed = useMemo(() => [...data.completed].sort((a, b) => b.order - a.order || a.code.localeCompare(b.code)), [data]);
+  const remaining = useMemo(() => sorted(data.remaining), [data]);
 
   const locked = data.remaining.filter((course) => course.prerequisites.some((item) => item.status === 'missing')).length;
+  const failed = data.remaining.filter((course) => course.lastAttempt).length + data.current.filter((course) => course.note).length;
   const historySummary = [
     student.completedHours != null ? `${student.completedHours} h completed` : null,
     student.gpa != null ? `GPA ${student.gpa.toFixed(2)}` : null
@@ -123,83 +92,71 @@ export default function RecordsFolds({ data, columns, sorters, defaultSort, empt
         <GpaPlate
           gpa={student.gpa}
           standing="GUC scale, lower is better"
-          summary={[
-            student.major ? `${student.major}${MAJOR_NAMES[student.major] ? ` (${MAJOR_NAMES[student.major]})` : ''}` : 'No major yet',
-            student.advisor?.fullName ? `advisor ${student.advisor.fullName}` : 'no advisor yet',
-            student.completedHours != null ? `${student.completedHours} h completed` : null,
-            student.currentSemester != null ? `semester ${student.currentSemester} now${data.currentTerm ? ` (${data.currentTerm})` : ''}` : null
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          info={[
+            <>
+              <span title={MAJOR_NAMES[student.major] || undefined}>{student.major || 'No major yet'}</span>
+              {' · '}
+              {student.advisor?.fullName ? (
+                <>
+                  advisor <b>{student.advisor.fullName}</b>
+                </>
+              ) : (
+                'no advisor yet'
+              )}
+            </>,
+            <>
+              {student.completedHours != null && (
+                <>
+                  <b>{student.completedHours} h</b> completed
+                </>
+              )}
+              {student.completedHours != null && student.currentSemester != null && ' · '}
+              {student.currentSemester != null && (
+                <>
+                  semester <b>{student.currentSemester}</b> now
+                </>
+              )}
+            </>
+          ]}
           semesters={semestersOf(student, data.completed)}
         />
       </Fold>
 
-      <div className="rf-search" role="search" aria-label="Search the courses">
-        <Field
-          id="history-search"
-          label="Search"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Course code (CSEN 501) or name"
-          autoComplete="off"
-        />
-      </div>
-
       <GroupFold
         id="records.current"
         title="Current courses"
-        rows={groups.current}
-        total={data.current.length}
-        summary={data.current.length ? `${plural(data.current.length, 'course', 'courses')} · ${sumHours(data.current)} h` : 'None'}
-        columns={columns.current}
-        sort={sorts.current}
-        onSort={sortFor('current')}
+        rows={current}
+        summary={current.length ? `${plural(current.length, 'course', 'courses')} · ${sumHours(current)} h` : 'None'}
+        columns={plain(columns.current)}
         empty={emptyText.current}
-        filtered={Boolean(query)}
+        more="more"
       />
 
       <div className="g2 rf-pair">
         <GroupFold
           id="records.completed"
           title="Completed courses"
-          rows={groups.completed}
-          total={data.completed.length}
-          summary={data.completed.length ? `${plural(data.completed.length, 'course', 'courses')} · ${sumHours(data.completed)} h` : 'None'}
-          columns={columns.completed}
-          sort={sorts.completed}
-          onSort={sortFor('completed')}
+          rows={completed}
+          summary={
+            completed.length ? [plural(completed.length, 'course', 'courses'), failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · ') : 'None'
+          }
+          columns={plain(columns.completed)}
           empty={emptyText.completed}
-          filtered={Boolean(query)}
+          defaultOpen={false}
         />
 
         <GroupFold
           id="records.remaining"
           title="Remaining courses"
-          rows={groups.remaining}
-          total={data.remaining.length}
+          rows={remaining}
           summary={
-            data.remaining.length
-              ? [plural(data.remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
+            remaining.length
+              ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
               : 'None'
           }
-          columns={columns.remaining}
-          sort={sorts.remaining}
-          onSort={sortFor('remaining')}
+          columns={plain(columns.remaining)}
           empty={emptyText.remaining}
-          filtered={Boolean(query) || Boolean(season)}
-        >
-          <div className="rf-season">
-            <Field id="history-season" label="Offering season" as="select" value={season} onChange={(event) => setSeason(event.target.value)}>
-              <option value="">All seasons</option>
-              <option value="Winter">Winter</option>
-              <option value="Spring">Spring</option>
-              <option value="Summer">Summer</option>
-            </Field>
-          </div>
-          {legend}
-        </GroupFold>
+        />
       </div>
     </div>
   );

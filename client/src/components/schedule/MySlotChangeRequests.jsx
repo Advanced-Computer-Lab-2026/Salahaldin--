@@ -36,7 +36,12 @@ function ticketRight(request) {
     };
   }
   if (request.status === 'Pending') return { label: 'You asked to move', value: '?', sub: 'waiting for a reply', tone: 'none' };
-  return { label: 'You stay in', value: slot?.groupNumber != null ? String(slot.groupNumber) : '—', sub: [slotName(slot), slotWhen(slot)].filter(Boolean).join(' · '), tone: 'kept' };
+  return {
+    label: 'You stay in',
+    value: slot?.groupNumber != null ? String(slot.groupNumber) : '—',
+    sub: [slotName(slot), slotWhen(slot)].filter(Boolean).join(' · '),
+    tone: 'kept'
+  };
 }
 
 function replySlip(request) {
@@ -47,7 +52,10 @@ function replySlip(request) {
     return { head: 'Withdrawn', text: `You withdrew it${when ? ` on ${when}` : ''}, before anyone answered.`, tone: 'plain dim' };
   }
   const by = response?.respondedBy
-    ? { name: response.respondedBy.fullName, rest: ` · ${roleName(response.respondedBy.role)}${response.respondedAt ? ` · ${stamp(response.respondedAt)}` : ''}` }
+    ? {
+        name: response.respondedBy.fullName,
+        rest: ` · ${roleName(response.respondedBy.role)}${response.respondedAt ? ` · ${stamp(response.respondedAt)}` : ''}`
+      }
     : null;
   return {
     head: `Reply · ${request.status}`,
@@ -58,7 +66,7 @@ function replySlip(request) {
   };
 }
 
-export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
+export default function MySlotChangeRequests({ isFinal, deadline, onToast, onPending }) {
   const [state, setState] = useState({ status: 'loading', requests: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [filter, setFilter] = useState('All');
@@ -74,7 +82,7 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
       .then((data) => {
         const requests = Array.isArray(data?.requests) ? data.requests : [];
         setState({ status: 'ready', requests, error: '' });
-        setOpenId((current) => (current === null ? requests.find((r) => r.status === 'Pending')?.id ?? '' : current));
+        setOpenId((current) => (current === null ? (requests.find((r) => r.status === 'Pending')?.id ?? '') : current));
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
@@ -93,6 +101,10 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
   const all = state.requests;
   const count = (key) => (key === 'All' ? all.length : all.filter((r) => r.status === key).length);
   const pending = count('Pending');
+
+  useEffect(() => {
+    if (state.status === 'ready') onPending?.(pending);
+  }, [state.status, pending, onPending]);
   const rows = all.filter((r) => filter === 'All' || r.status === filter);
   const summary =
     state.status === 'error'
@@ -107,7 +119,9 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
     setWithdrawing(null);
     setState((current) => ({
       ...current,
-      requests: current.requests.map((r) => (r.id === request.id ? { ...r, ...(updated || {}), status: 'Withdrawn', updatedAt: updated?.updatedAt || new Date().toISOString() } : r))
+      requests: current.requests.map((r) =>
+        r.id === request.id ? { ...r, ...(updated || {}), status: 'Withdrawn', updatedAt: updated?.updatedAt || new Date().toISOString() } : r
+      )
     }));
     onToast?.(`Request withdrawn. You keep ${slotName(request.currentSlot)}.`);
     reload();
@@ -123,9 +137,9 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
           </span>
           <span className="fright msc-right">
             <span className="mut">Ask for a change from a course in Registered courses</span>
-            <a className="btn sm" href="#registered-courses">
+            <Link className="btn sm" to="/advising/schedule#registered-courses">
               Registered courses →
-            </a>
+            </Link>
           </span>
         </div>
 
@@ -141,7 +155,11 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
             <i className="ic ic-warn lg" aria-hidden="true" />
             <div className="col u-gap-8">
               <b className="px">Could not load your requests</b>
-              <span>{state.error === 'The server did not respond. Check your connection and try again.' ? 'The server did not respond. Your schedule above is still correct.' : `${state.error} Your schedule above is still correct.`}</span>
+              <span>
+                {state.error === 'The server did not respond. Check your connection and try again.'
+                  ? 'The server did not respond. Your schedule is still correct.'
+                  : `${state.error} Your schedule is still correct.`}
+              </span>
               <div>
                 <button type="button" className="btn sm" onClick={reload}>
                   Try again
@@ -198,9 +216,7 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
                     >
                       <span>
                         <span className="nm">{request.course?.courseCode || '—'}</span>
-                        <span className="sub">
-                          {[slot?.type, request.course?.courseName].filter(Boolean).join(' · ')}
-                        </span>
+                        <span className="sub">{[slot?.type, request.course?.courseName].filter(Boolean).join(' · ')}</span>
                       </span>
                       <span>
                         {[slotName(slot), slotWhen(slot)].filter(Boolean).join(' · ')}
@@ -294,4 +310,3 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast }) {
     </section>
   );
 }
-

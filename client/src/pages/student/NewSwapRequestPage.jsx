@@ -23,9 +23,7 @@ function headSub(data) {
   const label = data.academicTerm?.label;
   const date = data.deadline?.date;
   const left = daysLeft(date);
-  const deadline = date
-    ? `deadline ${formatDate(date)}${left != null && left >= 0 ? `, ${left} ${left === 1 ? 'day' : 'days'} left` : ''}`
-    : null;
+  const deadline = date ? `deadline ${formatDate(date)}${left != null && left >= 0 ? `, ${left} ${left === 1 ? 'day' : 'days'} left` : ''}` : null;
   return [label, deadline, 'one open request at a time'].filter(Boolean).join(' · ');
 }
 
@@ -118,11 +116,7 @@ export default function NewSwapRequestPage() {
       onBack={leave}
       help="Pick every group you would be happy in: the first student from any of them who accepts gets your group. You can withdraw the request from My swap requests."
     >
-      <PageHead
-        title="New swap request"
-        subtitle={headSub(data)}
-        box={canSubmit ? <NextBox>pick the groups you would move to.</NextBox> : null}
-      />
+      <PageHead title="New swap request" subtitle={headSub(data)} box={canSubmit ? <NextBox>pick the groups you would move to.</NextBox> : null} />
 
       {form.status === 'loading' && (
         <section className="win">

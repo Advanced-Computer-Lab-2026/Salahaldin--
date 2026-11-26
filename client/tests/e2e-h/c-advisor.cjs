@@ -98,11 +98,11 @@ const PLANS = [
 ];
 
 async function run() {
-  await both('P1 Advising students: no counts strip, quick views, rows open the student', () => base(), '/advisor/students', async (page) => {
+  await both('P1 Advising students: no counts strip, quick views, rows open the student', () => base(), '/advisor/students', async (page, mock, width) => {
     await seen(page, 'Farah Hesham');
     expect((await page.locator('.facts').count()) === 0, 'no facts strip');
-    const views = page.getByRole('group', { name: 'Show' });
-    await views.getByRole('button', { name: /My students/ }).waitFor();
+    if (width < 600) await page.locator('select.qsel option', { hasText: /My assigned students/ }).first().waitFor({ state: 'attached' });
+    else await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /My students/ }).waitFor();
     const row = page.getByRole('link', { name: "Open Farah Hesham's advising details" });
     expect((await row.getAttribute('href')) === '/advisor/students/st1', 'row links to the record');
     await page.locator('.stc-nx', { hasText: 'Your turn:' }).first().waitFor();
@@ -142,8 +142,7 @@ async function run() {
 
   for (const [tab, path] of [
     ['Overview', '/advisor/students/st1'],
-    ['Records', '/advisor/students/st1/records'],
-    ['Graduation', '/advisor/students/st1/graduation']
+    ['Records', '/advisor/students/st1/records']
   ]) {
     await both(`P3 ${tab} tab: sections are folds, Collapse all shows, the student loads once`, () => base().on('GET', '/graduationPlans/draft/st1', ok({ _id: 'g9', status: 'Draft', courseAssignments: [] })), path, async (page, mock) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
@@ -217,7 +216,7 @@ async function run() {
       const out = await page.evaluate(() => {
         const main = document.querySelector('.main') || document.body;
         const loose = [...main.querySelectorAll('.fhr, .fsec, h2, h3, .win, .tbl, .icard, .idc, .facts, .gp-foot, .btn, .alert')]
-          .filter((el) => !el.closest('.ph, .rec-frame, .modal, .back, .toast2') && el.getClientRects().length > 0)
+          .filter((el) => !el.closest('.ph, .rec-frame, .modal, .back, .toast2, .sbx-pin') && el.getClientRects().length > 0)
           .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}`);
         const frame = document.querySelector('.rec-frame');
         const body = frame?.querySelector(':scope > .rec-body');
@@ -243,10 +242,10 @@ async function run() {
   }
 
   await one('P3 Schedule tab shows the schedule status once', recordMock, '/advisor/students/st1/schedule', async (page) => {
-    await page.locator('#builder .rec-shd .chip', { hasText: 'Draft' }).waitFor();
-    await page.locator('#week').waitFor();
+    await page.locator('.ph .chip', { hasText: 'Draft' }).waitFor();
+    await page.getByRole('button', { name: /^Other courses/ }).waitFor();
     await page.waitForTimeout(500);
-    const chips = await page.locator('.rec-body .chip', { hasText: /^\s*Draft\s*$/ }).count();
+    const chips = await page.locator('.ph .chip, .rec-body .chip', { hasText: /^\s*Draft\s*$/ }).count();
     expect(chips === 1, `Draft chip shown ${chips} times`);
     await notSeen(page, 'Status Draft');
   });
@@ -280,10 +279,10 @@ async function run() {
   for (const [tab, path] of [
     ['Overview', '/advisor/students/st1'],
     ['Schedule', '/advisor/students/st1/schedule'],
-    ['Records', '/advisor/students/st1/records'],
-    ['Graduation', '/advisor/students/st1/graduation']
+    ['Records', '/advisor/students/st1/records']
   ]) {
-    await both(`P3 ${tab} open: tabs keep their order on one row, open tab in view, Collapse all below on phones`, recordMock, path, async (page, mock, width) => {
+    await one(`P3 ${tab} open: tabs keep their order on one row, open tab in view, Collapse all beside them`, recordMock, path, async (page) => {
+      const width = 1440;
       const nav = page.getByRole('navigation', { name: 'This student' });
       await nav.locator('a.tab[aria-current="page"]', { hasText: tab }).waitFor();
       await page.locator('.rec-frame').getByRole('button', { name: /Collapse all|Expand all/ }).waitFor();
@@ -312,11 +311,25 @@ async function run() {
       if (width === 390) expect(r.allBelow, 'Collapse all sits below the tab row on phones');
       else expect(r.allBeside, 'Collapse all sits beside the tabs on desktop');
     });
+    await both(`P3 ${tab} open on a phone: the Section select names the open tab`, recordMock, path, async (page, mock, width) => {
+      if (width >= 600) return;
+      const select = page.getByRole('combobox', { name: 'Section' });
+      await select.waitFor();
+      const names = (await select.locator('option').allTextContents()).map((t) => t.trim()).join();
+      expect(names === ORDER, `section order: ${names}`);
+      expect((await select.evaluate((el) => el.options[el.selectedIndex].textContent.trim())) === tab, 'open tab selected');
+    });
   }
+
+  await one('P3 Graduation tab has two folds, so no Collapse all', recordMock, '/advisor/students/st1/graduation', async (page) => {
+    await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
+    await page.waitForTimeout(500);
+    expect((await page.getByRole('button', { name: /Collapse all|Expand all/ }).count()) === 0, 'no Collapse all with two folds');
+  });
 
   await finish();
 }
 
 if (require.main === module) run();
 
-module.exports = { base, LIST, MONA };
+module.exports = { base, LIST, MONA, EXTRA, PLANS };
