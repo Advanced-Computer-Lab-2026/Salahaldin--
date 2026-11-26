@@ -4,7 +4,6 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
@@ -143,7 +142,6 @@ export default function ExtraHoursRequestFormPage() {
   // A course already in the draft is counted in `selected`; only new ones add hours.
   const after = selected + chosen.filter((course) => !course.inDraft).reduce((sum, course) => sum + course.hours, 0);
   const over = after > hardCap;
-  const aboveSoft = softCap !== null && after > softCap && !over;
   const total = chosen.reduce((sum, course) => sum + course.subtotal, 0);
 
   const block = (() => {
@@ -307,13 +305,8 @@ export default function ExtraHoursRequestFormPage() {
     { key: 'subtotal', header: 'Subtotal', width: '104px', align: 'right', render: (course) => formatMoney(course.subtotal) }
   ];
 
-  const sendWhy = chosen.length === 0 ? 'Tick at least one course' : over ? `Untick a course: ${after} hours is over the ${hardCap}-hour maximum` : '';
-  const fill = over ? 'over' : aboveSoft ? 'warn' : 'on';
-  const cells = Array.from({ length: hardCap }, (_, i) =>
-    [i < after && fill, i + 1 === allowed && 'lim', softCap !== null && softCap < hardCap && softCap !== allowed && i + 1 === softCap && 'soft']
-      .filter(Boolean)
-      .join(' ')
-  );
+  // Nothing ticked just leaves the button off; a reason shows only when the hours go over the maximum.
+  const sendWhy = over ? `Untick a course: ${after} hours is over the ${hardCap}-hour maximum` : '';
 
   return (
     <Shell
@@ -434,14 +427,6 @@ export default function ExtraHoursRequestFormPage() {
                   {fieldError}
                 </span>
               )}
-              <p className="help ehf-pad">
-                {project
-                  ? `${first} has the bachelor project this term, so every course with it is extra hours, including the ones already in the draft.`
-                  : `Courses ${first} can take this term that don't fit the remaining ${plural(remaining, 'hour', 'hours')}, each with its full credit hours.`}
-                Repeated-course hours cost {formatMoney(RATES.Repeated)} each and new-course hours {formatMoney(RATES.New)} each. The coordinator confirms the
-                itemized cost when approving.
-              </p>
-
               {serverError && (
                 <div className="alert ehf-pad" role="alert" tabIndex={-1} ref={serverRef}>
                   <i className="ic ic-warn lg" aria-hidden="true" />
@@ -458,11 +443,16 @@ export default function ExtraHoursRequestFormPage() {
                   Cancel
                 </Link>
                 <span className="sp" />
-                {sendWhy && <ReasonBox id="ehf-send-why">{sendWhy}</ReasonBox>}
-                <button type="submit" className="btn pri" disabled={sending || Boolean(sendWhy)} aria-describedby={sendWhy ? 'ehf-send-why' : undefined}>
+                <button type="submit" className="btn pri" disabled={sending || chosen.length === 0 || Boolean(sendWhy)} aria-describedby={sendWhy ? 'ehf-send-why' : undefined}>
                   {sending ? 'Sending…' : serverError ? 'Try again' : 'Send to coordinator'}
                 </button>
               </div>
+              {/* Under the buttons, so a long reason never pushes Send onto its own line. */}
+              {sendWhy && (
+                <div className="ehf-why">
+                  <ReasonBox id="ehf-send-why">{sendWhy}</ReasonBox>
+                </div>
+              )}
             </section>
 
             <div className="sash" aria-hidden="true" />
@@ -474,44 +464,9 @@ export default function ExtraHoursRequestFormPage() {
               <span className="ehf-line">
                 {selected} h in the draft → <b>{after} h</b> with this request
               </span>
-              <div className="ehf-bar" role="img" aria-label={`${after} of ${hardCap} hours; allowance ${allowed}, limit ${softCap} unless graduating`}>
-                {cells.map((cls, i) => (
-                  <i key={i} className={cls || undefined} />
-                ))}
-              </div>
               <span className="mut ehf-keys">
                 Allowance {allowed} h · limit {softCap} h, or {hardCap} h if {first} graduates within one year
               </span>
-              {over && (
-                <span className="msg-err" id="ehf-over">
-                  <i className="ic ic-warn" aria-hidden="true" />
-                  {plural(after, 'hour', 'hours')} is over the {hardCap}-hour maximum. Untick a course.
-                </span>
-              )}
-              {aboveSoft && (
-                <ReasonBox>
-                  {after} hours is more than {allowed} + {ABOVE_ALLOWANCE}. It is only allowed if {first} graduates within one year; otherwise the server
-                  refuses it.
-                </ReasonBox>
-              )}
-
-              <WhatHappens
-                title="Eligibility"
-                items={[
-                  { kind: 'y', text: `Not on probation (${data.summary?.student?.academicStanding || 'good standing'})` },
-                  { kind: over ? 'n' : 'y', text: `${after} of ${hardCap} hours with this request` },
-                  { kind: 'y', text: 'No other request waiting for the coordinator' }
-                ]}
-                footnote="Checked from the record. The server checks again when you send."
-              />
-
-              <WhatHappens
-                items={[
-                  { kind: 'd', text: `${first}'s schedule is Pending Approval and the builder is locked until the coordinator decides` },
-                  { kind: 'y', text: 'You can withdraw it from Plans & requests before the decision' },
-                  { kind: 'n', text: `Approved hours only count once ${first} pays or adds them to the next installment` }
-                ]}
-              />
             </aside>
           </div>
         </form>
