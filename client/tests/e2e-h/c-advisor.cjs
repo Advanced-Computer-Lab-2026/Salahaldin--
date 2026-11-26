@@ -160,7 +160,8 @@ async function run() {
           .waitFor();
       const row = page.getByRole('link', { name: "Open Farah Hesham's advising details" });
       expect((await row.getAttribute('href')) === '/advisor/students/st1', 'row links to the record');
-      await page.locator('.stc-nx', { hasText: 'Your turn:' }).first().waitFor();
+      // the Status column is only the chip: no blocking-step ("Your turn", "Waiting for …") lines
+      expect((await page.locator('.stc-nx').count()) === 0, 'no blocking-step line in the list');
       await seen(page, 'Karim Fawzy');
     }
   );

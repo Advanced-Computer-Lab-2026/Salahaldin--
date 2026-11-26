@@ -262,10 +262,11 @@ export default function AdvisingStudentsPage() {
       { key: 'advisingReason', header: 'Advising reason', width: '150px', sortKey: 'advisingReason', phone: 'line' },
       {
         key: 'workflow',
-        header: 'Status · blocking step',
-        width: 'minmax(0, 2fr)',
+        header: 'Status',
+        width: 'minmax(0, 1.2fr)',
         sortKey: 'workflowStatus',
-        render: (student) => <StatusCell student={student} viewer={viewer} />
+        // Only the status chip: the blocking-step and pending-request lines made the list too crowded.
+        render: (student) => <StatusCell student={student} viewer={viewer} chipOnly />
       },
       {
         key: 'lastUpdate',
@@ -306,7 +307,7 @@ export default function AdvisingStudentsPage() {
   };
 
   return (
-    <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Students marked Your turn are waiting on you. Open any row to see that student. My students shows only the ones assigned to you.">
+    <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Open any row to see that student. My students shows only the ones assigned to you.">
       <PageHead
         title="Advising students"
         actions={
