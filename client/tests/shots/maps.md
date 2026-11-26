@@ -54,12 +54,12 @@ Legend: **same** = matches the board · **fixed** = was different, now matches �
 | 3 Record · Schedule | Mandatory and Other courses tables, windows, Bachelor project fold, Save draft, preferences and lights on the right | `ScheduleBuilderPage` | fixed | Rebuilt; check lights fit their boxes |
 | 3 Record · Schedule (phone) | Head actions | `ScheduleBuilderPage` pinned bar | fixed | Phones hid the head actions and facts row, but the pinned bar carried only the main action: Schedule history, Reopen and the slot-change link were lost. The bar now carries them all; the facts row stays |
 | 3 Record · Records | Folds per group, 2 rows then more | `RecordsFolds` | fixed | |
-| 3 Record · Graduation (also N1) | Folder tree, exit exam, footer | `GraduationPlanPage` | fixed | "Saved" said once (fold right and footer); missing folder shows hours to place; select errors tied to the field |
+| 3 Record · Graduation (also N1) | Folder tree, checks before you submit, footer, Your turn box, exit exam | `GraduationPlanPage` | fixed | "Saved" said once; missing folder shows hours to place; select errors tied to the field; the four checks sit between the plan and the buttons, which now sit inside the plan fold; the head shows the next step as "Your turn" |
 | 9 Schedule builder list | Hours bar, problems, last update | `ScheduleBuilderListPage` | fixed | Hours as a bar; Not Started allowance from the advising summary |
 | 10 Plans & requests | Tabs in head, table, Withdraw… | `PlansRequestsPage` | fixed | Tabs in the head; Withdraw… in its own column |
 | 11 New extra-hours request | Courses, bar, Before you send | `ExtraHoursRequestFormPage` | fixed | Bar drawn with cells, no inline styles; next box in the head |
-| 11 Request details | Slip, Courses and cost, Eligibility, Status history | `ExtraHoursRequestPage` (advisor) | fixed | Full-width slip; cost columns Course / Hours / Cost type / Per hour / Subtotal; status history timeline on the right; no "0 checks" footer; labelled cost lines on phones |
-| N1 Graduation | see Record · Graduation | | kept | The newer Record board replaces the NGrad check list and inline exit-exam card for the same route |
+| 11 Request details | Slip, then one split window: Courses and cost with Eligibility under it, Status history on the right | `ExtraHoursRequestPage` (advisor) | fixed | Full-width slip; one split window with plain section headings instead of three striped windows; cost columns Course / Hours / Cost type / Per hour / Subtotal; eligibility as a check list |
+| N1 Graduation | see Record · Graduation | | same | Checks before you submit and the Your turn box come from this board |
 | N2 Advisor plans | Tabs in head, filters, table | `AdvisorPlansPage` | fixed | Tabs in the head; no Hide filters toggle |
 
 ## Remaining differences and their server reason
@@ -82,3 +82,28 @@ Legend: **same** = matches the board · **fixed** = was different, now matches �
 - Record · Graduation: the board shows Collapse all, but the tab has only two folds (plan and exit exam), and the rule allows Collapse all only from three.
 - Schedule tab on phones keeps the main action in a pinned bar under the page, so it stays reachable while scrolling a long draft.
 - Slot-change request head shows the disabled Approve reason as a ReasonBox (rule: a disabled button shows `.why`), where the board shows a plain next box.
+
+## 5. Coordinator pages
+
+### N7 Pending work (`PendingWorkPage`, `/coordinator/pending`) — built
+
+Shot: `N7-pending-1440.png` (board left, page right).
+
+| Board section | Page section | Result | Reason |
+|---|---|---|---|
+| Head: title, Refresh, subtitle "term · every student, worked out from what was done · updated time" | PageHead | fixed | Board subtitle; the update time moved into it |
+| "Your turn: N requests wait for a coordinator." | PageHead box | fixed | Added; "nothing waits for a coordinator." when there is none |
+| No KPI row | — | fixed | The facts row was removed |
+| Waiting on you strip, zero cards hidden, "No request waits for a coordinator right now." | First section of the window | fixed | Added; each card opens its inbox tab |
+| Filters: search, Workflow status, Advisor; More: Blocking step, Student type, dates | FilterBar | fixed | Blocking step and the date range added; Request awaiting action and Something waiting dropped (Group by request type and "Nothing blocks it" cover them). The date fields are labelled "Last update from / to" because they filter on the last update, not on a submission |
+| Group by row with "shown of total" | Caption row | fixed | |
+| Groups as folds in one window, Advising first, "N your turn" / "N waiting on you" chip | `Fold` per group | fixed | Status-count chips removed; no Collapse all (at most 2 folds by student type; the board shows none by request or advisor either) |
+| By advisor: each advisor, No advisor, Normal students (no advisor) | | fixed | Normal group added |
+| By request type: board groups and No request waiting | | fixed | Extra hours payment stays as its own group (server type) |
+| 5 rows, then Show all N | | fixed | |
+| Columns: Student, Advisor (No advisor in red), Workflow status, Blocking step with "Your turn:", Waiting, Last update, › | `DataTable` | fixed | |
+| Status chip colours: Not Started and Schedule Assigned plain, Schedule Not Assigned red | `statusChips.js` | fixed | NPending is the only board that defines these three |
+| Empty: "No student matches." + Clear all | | fixed | |
+| Normal group summary | | kept | "group swaps this term: N open, N completed" stays (requirement asks for open and completed swaps) |
+| Rail: Pending work 10, Requests inbox 10, Slot changes 3 | 7 · 7 · no count | kept | Server: slot changes wait on the advisor. The Slot changes card stays in the strip, but slot changes are not in the Your turn count or the rail |
+| Deactivated students | Red Deactivated chip | kept | Server field `isActive` |

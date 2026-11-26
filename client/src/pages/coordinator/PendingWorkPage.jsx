@@ -4,73 +4,57 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import FilterBar, { QuickViews } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import Fold from '../../components/paper/Fold.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
 import { pendingWorkApi } from '../../services/pendingWorkApi.js';
-import { BLOCKER_TONES, splitBlockingStep } from '../../config/advisingWorkflow.js';
 import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDate, formatDateTime, formatRelative } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import { formatDateTime, formatDay, formatRelative, formatTime } from '../../utils/formatDate.js';
 import './PendingWorkPage.css';
+
+const GROUPINGS = [
+  { value: 'type', label: 'Student type' },
+  { value: 'request', label: 'Request type' },
+  { value: 'advisor', label: 'Advisor' }
+];
+
+const REQUESTS = [
+  { type: 'Extra Hours', group: 'Extra hours', card: 'Extra hours', to: '/coordinator/inbox/extra-hours' },
+  { type: 'Slot Change', group: 'Slot change', card: 'Slot changes', to: '/coordinator/inbox/slot-changes' },
+  { type: 'Mandatory Course Removal', group: 'Course removal', card: 'Course removals', to: '/coordinator/inbox' },
+  { type: 'Exit Exam', group: 'Exit exam', card: 'Exit exams', to: '/coordinator/inbox/exit-exams' },
+  { type: 'Graduation Plan', group: 'Graduation plan', card: 'Graduation plans', to: '/coordinator/inbox/plans' },
+  { type: 'Swap Request', group: 'Swap request' },
+  { type: 'Extra Hours Payment', group: 'Extra hours payment' }
+];
+const CARD_ORDER = ['Mandatory Course Removal', 'Extra Hours', 'Slot Change', 'Exit Exam', 'Graduation Plan'];
+const requestName = (type) => REQUESTS.find((r) => r.type === type)?.group || type;
+
+const FILTER_KEYS = ['search', 'status', 'advisor', 'blocking', 'studentType', 'from', 'to'];
+const NO_ADVISOR = 'none';
+const NOTHING_BLOCKS = 'None';
+const SHOW = 5;
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const yours = (s) => s.blockingStep.startsWith('Coordinator');
+const day = (value) => (value ? String(value).slice(0, 10) : '');
 
 const swapLine = (swaps = []) => {
   const count = (status) => swaps.find((s) => s.status === status)?.count || 0;
   return ` · group swaps this term: ${count('Open')} open, ${count('Completed')} completed`;
 };
 
-const GROUPINGS = [
-  { key: 'type', label: 'Student type' },
-  { key: 'request', label: 'Request type' },
-  { key: 'advisor', label: 'Advisor' }
-];
-
-const WAITING_TONES = { Coordinator: 'violet', Advisor: 'green', Student: 'amber', 'Swap partner': 'blue' };
-
-const REQUEST_LINKS = {
-  'Mandatory Course Removal': (id) => `/coordinator/inbox/removals/${id}`,
-  'Exit Exam': (id) => `/coordinator/inbox/exit-exams/${id}`,
-  'Graduation Plan': (id) => `/coordinator/inbox/plans/${id}`
-};
-
-const FILTER_KEYS = ['search', 'studentType', 'status', 'requestType', 'advisor', 'waiting'];
-const NO_ADVISOR = 'none';
-
-function stepCell(row) {
-  const step = splitBlockingStep(row.blockingStep);
-  return (
-    <span className="row pending-step">
-      {step.who && <span className={`chip plain ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
-      <span className={step.who || row.isBlocked ? '' : 'mut'}>{row.isBlocked ? step.action : 'Nothing is blocking'}</span>
-    </span>
-  );
-}
-
-function requestsCell(row) {
-  if (row.pendingRequests.length === 0) return <span className="mut">None</span>;
-  return (
-    <span className="col pending-requests">
-      {row.pendingRequests.map((r) => (
-        <span key={`${r.type}-${r.id}`} className="row wrap pending-request">
-          <span className="chip amber">{r.type}</span>
-          <span className="sub">
-            {[r.detail, `waits on ${r.waitingOn.toLowerCase()}`, `since ${formatDate(r.since)}`].filter(Boolean).join(' · ')}
-          </span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-const STUDENT_COLUMNS = [
+const COLUMNS = [
   {
     key: 'student',
     header: 'Student',
-    width: 'minmax(0, 1.1fr)',
+    width: 'minmax(0, 1fr)',
     render: (s) => (
       <>
-        <b className="u-fw-400">{s.fullName}</b>
-        <span className="sub">
-          {[s.studentId, s.major, s.currentSemester ? `Semester ${s.currentSemester}` : null].filter(Boolean).join(' · ')}
-        </span>
+        <span className="nm">{s.fullName}</span>
+        <span className="sub">{[s.studentId, `${s.studentType} student`].filter(Boolean).join(' · ')}</span>
         {!s.isActive && <span className="chip red">Deactivated</span>}
       </>
     )
@@ -78,44 +62,80 @@ const STUDENT_COLUMNS = [
   {
     key: 'advisor',
     header: 'Advisor',
-    width: '160px',
+    width: 'minmax(0, .6fr)',
+    render: (s) => (s.studentType !== 'Advising' ? <span className="mut">—</span> : s.assignedAdvisor?.fullName || <span className="pw-noadv">No advisor</span>)
+  },
+  { key: 'status', header: 'Workflow status', width: '280px', render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> },
+  {
+    key: 'blocking',
+    header: 'Blocking step',
+    width: 'minmax(0, 1.15fr)',
     render: (s) =>
-      s.studentType === 'Advising' ? s.assignedAdvisor?.fullName || <span className="mut">Not assigned</span> : <span className="mut">—</span>
+      s.blockingStep === NOTHING_BLOCKS ? (
+        <span className="pw-blk none">Nothing blocks it</span>
+      ) : (
+        <span className="pw-blk">
+          {yours(s) && <b>Your turn:</b>} {s.blockingStep}
+        </span>
+      )
   },
   {
-    key: 'status',
-    header: 'Workflow status · blocking step',
-    width: 'minmax(0, 1.3fr)',
-    render: (s) => (
-      <span className="col u-gap-8 u-ai-flex-start">
-        <span className={`${statusChipClass(s.workflowStatus)} pending-status`}>{s.workflowStatus}</span>
-        {stepCell(s)}
-      </span>
-    )
+    key: 'waiting',
+    header: 'Waiting',
+    width: 'minmax(0, .85fr)',
+    render: (s) =>
+      s.pendingRequests.length ? (
+        <span className="pw-wait">{[...new Set(s.pendingRequests.map((r) => requestName(r.type)))].join(', ')}</span>
+      ) : (
+        <span className="mut">—</span>
+      )
   },
-  { key: 'requests', header: 'Requests awaiting action', width: 'minmax(0, 1.5fr)', render: requestsCell },
   {
     key: 'updated',
     header: 'Last update',
-    width: '140px',
-    render: (s) =>
-      s.lastUpdate ? (
-        <>
-          {formatRelative(s.lastUpdate)}
-          <span className="sub">{formatDateTime(s.lastUpdate)}</span>
-        </>
-      ) : (
-        <span className="mut">No activity yet</span>
-      )
+    width: '92px',
+    render: (s) => (s.lastUpdate ? <span title={formatDateTime(s.lastUpdate)}>{formatDay(s.lastUpdate)}</span> : <span className="mut">—</span>)
   }
 ];
+
+function Group({ group, navigate, grouping }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? group.rows : group.rows.slice(0, SHOW);
+  return (
+    <div className="sect pw-group">
+      <Fold
+        id={`pending.${grouping}.${group.key}`}
+        title={group.heading}
+        summary={group.summary}
+        right={group.chip ? <span className="chip amber">{group.chip}</span> : undefined}
+      >
+        <DataTable
+          label={group.heading}
+          className="pw-table"
+          columns={COLUMNS}
+          rows={rows}
+          getRowKey={(s) => s.id}
+          onRowClick={(s) => navigate(`/coordinator/people/${s.id}`)}
+          getRowLabel={(s) => `Open ${s.fullName}`}
+        />
+        {group.rows.length > SHOW && (
+          <button type="button" className="disc pw-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+            <span className="bx" aria-hidden="true">
+              {all ? '−' : '+'}
+            </span>
+            {all ? 'Show fewer' : `Show all ${group.rows.length}`}
+          </button>
+        )}
+      </Fold>
+    </div>
+  );
+}
 
 export default function PendingWorkPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const grouping = GROUPINGS.some((g) => g.key === searchParams.get('group')) ? searchParams.get('group') : 'type';
+  const grouping = GROUPINGS.some((g) => g.value === searchParams.get('group')) ? searchParams.get('group') : 'type';
   const filters = useMemo(() => Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || ''])), [searchParams]);
-  const hasFilters = FILTER_KEYS.some((key) => filters[key]);
 
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [refreshing, setRefreshing] = useState(false);
@@ -130,7 +150,8 @@ export default function PendingWorkPage() {
       if (message) setToast(message);
     } catch (err) {
       if (err.name === 'AbortError') return;
-      setView((current) => (keep && current.data ? { ...current, error: err.message } : { status: 'error', data: null, error: err.message }));
+      const error = cleanMessage(err.message);
+      setView((current) => (keep && current.data ? { ...current, error } : { status: 'error', data: null, error }));
     } finally {
       setRefreshing(false);
     }
@@ -172,7 +193,8 @@ export default function PendingWorkPage() {
   };
 
   const data = view.data;
-  const students = data?.students || [];
+  const students = useMemo(() => data?.students || [], [data]);
+  const dateError = Boolean(filters.from && filters.to && filters.from > filters.to);
 
   const advisors = useMemo(() => {
     const map = new Map();
@@ -183,71 +205,88 @@ export default function PendingWorkPage() {
   const statusOptions = useMemo(() => {
     if (!data) return [];
     if (filters.studentType) return data.statuses[filters.studentType];
-    return [...new Set([...data.statuses.Normal, ...data.statuses.Advising])];
+    return [...new Set([...data.statuses.Advising, ...data.statuses.Normal])];
   }, [data, filters.studentType]);
+
+  const blockingOptions = useMemo(() => {
+    const steps = [...new Set(students.map((s) => s.blockingStep).filter((b) => b && b !== NOTHING_BLOCKS))].sort();
+    return [...steps.map((b) => ({ value: b, label: b })), { value: NOTHING_BLOCKS, label: 'Nothing blocks it' }];
+  }, [students]);
 
   const visible = useMemo(() => {
     const text = filters.search.toLowerCase();
+    const compact = text.replace(/-/g, '');
     return students.filter((s) => {
-      if (text && ![s.fullName, s.gucEmail, s.studentId].some((v) => (v || '').toLowerCase().includes(text))) return false;
+      if (
+        text &&
+        ![s.fullName, s.gucEmail, s.studentId].some((v) => (v || '').toLowerCase().includes(text)) &&
+        !(s.studentId || '').replace(/-/g, '').includes(compact)
+      )
+        return false;
       if (filters.studentType && s.studentType !== filters.studentType) return false;
       if (filters.status && s.workflowStatus !== filters.status) return false;
-      if (filters.requestType && !s.pendingRequests.some((r) => r.type === filters.requestType)) return false;
+      if (filters.blocking && s.blockingStep !== filters.blocking) return false;
       if (filters.advisor === NO_ADVISOR && (s.studentType !== 'Advising' || s.assignedAdvisor)) return false;
       if (filters.advisor && filters.advisor !== NO_ADVISOR && String(s.assignedAdvisor?.id) !== filters.advisor) return false;
-      if (filters.waiting && !s.isBlocked && s.pendingRequests.length === 0) return false;
+      if (!dateError && filters.from && day(s.lastUpdate) < filters.from) return false;
+      if (!dateError && filters.to && day(s.lastUpdate) > filters.to) return false;
       return true;
     });
-  }, [students, filters]);
+  }, [students, filters, dateError]);
 
-  const kpis = useMemo(() => {
-    const requests = students.flatMap((s) => s.pendingRequests);
-    return {
-      students: students.length,
-      blocked: students.filter((s) => s.isBlocked).length,
-      requests: requests.length,
-      mine:
-        requests.filter((r) => r.waitingOn === 'Coordinator').length +
-        students.filter((s) => s.blockingStep.startsWith('Coordinator') && !s.pendingRequests.some((r) => r.waitingOn === 'Coordinator')).length
-    };
-  }, [students]);
+  const counts = useMemo(() => Object.fromEntries((data?.groups?.byRequestType || []).map((g) => [g.type, g])), [data]);
+  const cards = CARD_ORDER.map((type) => ({ ...REQUESTS.find((r) => r.type === type), n: Number(counts[type]?.count) || 0 })).filter((c) => c.n > 0);
+  const waitingOnYou = Object.values(counts)
+    .filter((g) => g.waitingOn === 'Coordinator')
+    .reduce((sum, g) => sum + (Number(g.count) || 0), 0);
 
   const groups = useMemo(() => {
     if (!data) return [];
-    if (grouping === 'type') {
-      return data.groups.byStudentType.map((g) => ({
-        key: g.studentType,
-        heading: `${g.studentType} students`,
-        summary: `${g.students} students · ${g.blocked} blocked · ${g.pendingRequests} open requests${
-          g.studentType === 'Normal' ? swapLine(data.groups.swaps) : ''
-        }`,
-        statusCounts: g.byStatus,
-        rows: visible.filter((s) => s.studentType === g.studentType)
-      }));
-    }
+    const summary = (rows, extra = '') => {
+      const blocked = rows.filter((s) => s.isBlocked).length;
+      return `${plural(rows.length, 'student', 'students')} · ${blocked ? `${blocked} blocked` : 'nothing blocked'}${extra}`;
+    };
+    const turnChip = (rows) => {
+      const n = rows.filter(yours).length;
+      return n ? `${n} your turn` : '';
+    };
+    let list;
     if (grouping === 'request') {
-      return data.groups.byRequestType.map((g) => ({
-        key: g.type,
-        heading: g.type,
-        waitingOn: g.waitingOn,
-        summary: `${g.count} open · waits on ${g.waitingOn.toLowerCase()}${g.oldestSince ? ` · oldest since ${formatDate(g.oldestSince)}` : ''}`,
-        requestType: g.type,
-        rows: visible.filter((s) => s.pendingRequests.some((r) => r.type === g.type))
-      }));
+      list = [
+        ...REQUESTS.map((r) => {
+          const rows = visible.filter((s) => s.pendingRequests.some((p) => p.type === r.type));
+          const onYou = counts[r.type]?.waitingOn === 'Coordinator';
+          return { key: r.type, heading: r.group, rows, summary: summary(rows), chip: onYou && rows.length ? `${rows.length} waiting on you` : '' };
+        }),
+        { key: 'none', heading: 'No request waiting', rows: visible.filter((s) => s.pendingRequests.length === 0) }
+      ].map((g) => ({ ...g, summary: g.summary || summary(g.rows) }));
+    } else if (grouping === 'advisor') {
+      list = [
+        ...advisors.map((a) => ({
+          key: String(a.id),
+          heading: a.fullName,
+          rows: visible.filter((s) => s.studentType === 'Advising' && String(s.assignedAdvisor?.id) === String(a.id))
+        })),
+        { key: NO_ADVISOR, heading: 'No advisor', rows: visible.filter((s) => s.studentType === 'Advising' && !s.assignedAdvisor) },
+        { key: 'normal', heading: 'Normal students (no advisor)', rows: visible.filter((s) => s.studentType === 'Normal'), extra: swapLine(data.groups?.swaps) }
+      ].map((g) => ({ ...g, summary: summary(g.rows, g.extra), chip: turnChip(g.rows) }));
+    } else {
+      list = [
+        { key: 'Advising', heading: 'Advising students', rows: visible.filter((s) => s.studentType === 'Advising') },
+        { key: 'Normal', heading: 'Normal students', rows: visible.filter((s) => s.studentType === 'Normal'), extra: swapLine(data.groups?.swaps) }
+      ].map((g) => ({ ...g, summary: summary(g.rows, g.extra), chip: turnChip(g.rows) }));
     }
-    return data.groups.byAdvisor.map((g) => ({
-      key: g.advisor ? String(g.advisor.id) : NO_ADVISOR,
-      heading: g.advisor ? g.advisor.fullName : 'No advisor assigned',
-      subheading: g.advisor?.gucEmail,
-      summary: `${g.students} advising students · ${g.blocked} blocked · ${g.waitingOnAdvisor} waiting on the advisor · ${g.pendingRequests} open requests`,
-      rows: visible.filter(
-        (s) => s.studentType === 'Advising' && (g.advisor ? String(s.assignedAdvisor?.id) === String(g.advisor.id) : !s.assignedAdvisor)
-      )
-    }));
-  }, [data, grouping, visible]);
+    return list.filter((g) => g.rows.length > 0);
+  }, [data, grouping, visible, advisors, counts]);
 
   const ready = view.status === 'ready';
   const closeToast = useCallback(() => setToast(''), []);
+  const updated = data?.generatedAt
+    ? formatRelative(data.generatedAt).startsWith('Today')
+      ? formatTime(data.generatedAt)
+      : formatDateTime(data.generatedAt)
+    : '';
+  const subtitle = [data?.academicTerm?.label, 'every student, worked out from what was done', updated && `updated ${updated}`].filter(Boolean).join(' · ');
 
   return (
     <Shell
@@ -257,49 +296,27 @@ export default function PendingWorkPage() {
     >
       <PageHead
         title="Pending work"
-        subtitle={data?.academicTerm ? `Every student's workflow in ${data.academicTerm.label}, and what is waiting for whom.` : "Every student's workflow and what is waiting for whom."}
+        subtitle={subtitle}
         actions={
-          <>
-            {data?.generatedAt && <span className="help">Updated {formatRelative(data.generatedAt).toLowerCase()}</span>}
-            <button type="button" className="btn" onClick={() => load({ keep: true, message: 'Pending work refreshed.' })} disabled={!ready || refreshing}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              {refreshing ? 'Refreshing…' : 'Refresh'}
-            </button>
-          </>
+          <button type="button" className="btn" onClick={() => load({ keep: true, message: 'Pending work updated.' })} disabled={!ready || refreshing}>
+            <i className="ic ic-clock" aria-hidden="true" />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        }
+        box={
+          ready ? (
+            <NextBox>
+              {' '}
+              {waitingOnYou ? `${plural(waitingOnYou, 'request waits', 'requests wait')} for a coordinator.` : 'nothing waits for a coordinator.'}
+            </NextBox>
+          ) : undefined
         }
       />
 
-      {ready && (
-        <div className="facts pending-facts">
-          <span>
-            <span className="k">Students</span>
-            {kpis.students ? `${kpis.students} normal and advising` : 'None yet'}
-          </span>
-          <span>
-            <span className="k">Blocked</span>
-            {kpis.blocked ? `${kpis.blocked} must wait for someone` : 'Nobody is blocked'}
-          </span>
-          <span>
-            <span className="k">Open requests</span>
-            {kpis.requests ? `${kpis.requests} awaiting an action` : 'None waiting'}
-          </span>
-          <span>
-            <span className="k">Waiting on you</span>
-            {kpis.mine ? (
-              <Link className="btn sm" to="/coordinator/inbox">
-                {kpis.mine} in the requests inbox →
-              </Link>
-            ) : (
-              'Nothing'
-            )}
-          </span>
-        </div>
-      )}
-
       {view.status === 'loading' && (
         <Window label="Pending work">
-          <div className="col pending-state" role="status">
-            <p className="px pending-loading">
+          <div className="col pw-state" role="status">
+            <p className="px pw-loading">
               Loading pending work
               <span className="cur" />
             </p>
@@ -314,7 +331,14 @@ export default function PendingWorkPage() {
             <b className="px">Could not load pending work</b>
             <span>{view.error}</span>
             <div>
-              <button type="button" className="btn sm" onClick={() => { setView({ status: 'loading', data: null, error: '' }); load(); }}>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  setView({ status: 'loading', data: null, error: '' });
+                  load();
+                }}
+              >
                 <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
@@ -326,151 +350,111 @@ export default function PendingWorkPage() {
       {ready && view.error && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <span>Could not refresh: {view.error} The figures below are from {formatRelative(data.generatedAt).toLowerCase()}.</span>
+          <span>
+            Could not refresh: {view.error} The list below is from {updated}.
+          </span>
         </div>
       )}
 
       {ready && (
-        <>
-          <Window label="Group and filter" bodyClassName={null}>
-            <FilterBar
-              id="pending-work"
-              views={{
-                label: 'Group by',
-                value: grouping,
-                options: GROUPINGS.map((g) => ({ value: g.key, label: `By ${g.label.toLowerCase()}` })),
-                onChange: (key) => setParam('group', key === 'type' ? '' : key)
-              }}
-              search={{ label: 'Search by student ID, name or GUC email', placeholder: 'Search by student ID (64-12345), name or GUC email', value: searchText, onChange: setSearchText }}
-              filters={[
-                { key: 'status', label: 'Workflow status', inline: true, value: filters.status, options: statusOptions.map((x) => ({ value: x, label: x })), onChange: (value) => setParam('status', value) },
-                {
-                  key: 'advisor',
-                  label: 'Advisor',
-                  inline: true,
-                  value: filters.advisor,
-                  options: [{ value: NO_ADVISOR, label: 'No advisor assigned' }, ...advisors.map((a) => ({ value: String(a.id), label: a.fullName }))],
-                  onChange: (value) => setParam('advisor', value)
-                },
-                {
-                  key: 'requestType',
-                  label: 'Request awaiting action',
-                  value: filters.requestType,
-                  options: data.requestTypes.map((r) => ({ value: r.type, label: r.type })),
-                  onChange: (value) => setParam('requestType', value)
-                },
-                {
-                  key: 'studentType',
-                  label: 'Student type',
-                  value: filters.studentType,
-                  options: [
-                    { value: 'Normal', label: 'Normal students' },
-                    { value: 'Advising', label: 'Advising students' }
-                  ],
-                  onChange: (value) => setParams({ studentType: value, status: '' })
-                },
-                {
-                  key: 'waiting',
-                  label: 'Something waiting',
-                  value: filters.waiting ? '1' : '',
-                  options: [{ value: '1', label: 'Only blocked or with a request waiting' }],
-                  chip: () => 'only blocked or with a request',
-                  onChange: (value) => setParam('waiting', value)
-                }
-              ]}
-              onClearAll={clearFilters}
-            />
-            <ResultCaption shown={visible.length} total={students.length} noun={students.length === 1 ? 'student' : 'students'} />
-          </Window>
+        <Window label="Pending work" bodyClassName={null}>
+          <div className="sect">
+            {cards.length > 0 ? (
+              <div className="pw-wq">
+                <span className="pw-wq-l">Waiting on you</span>
+                <div className="pw-wqs" role="group" aria-label="Requests waiting on you">
+                  {cards.map((c) => (
+                    <Link key={c.type} className="pw-wqc" to={c.to}>
+                      <small>{c.card}</small>
+                      <b>{c.n}</b>
+                      <span className="pw-go">Open →</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="why info">
+                <i className="ic ic-check" aria-hidden="true" />
+                <span>No request waits for a coordinator right now.</span>
+              </div>
+            )}
+          </div>
+
+          <FilterBar
+            id="pending-work"
+            search={{ label: 'Student ID or name', placeholder: 'Student ID or name', value: searchText, onChange: setSearchText }}
+            filters={[
+              {
+                key: 'status',
+                label: 'Workflow status',
+                inline: true,
+                value: filters.status,
+                options: statusOptions.map((x) => ({ value: x, label: x })),
+                onChange: (v) => setParam('status', v)
+              },
+              {
+                key: 'advisor',
+                label: 'Advisor',
+                inline: true,
+                value: filters.advisor,
+                options: [...advisors.map((a) => ({ value: String(a.id), label: a.fullName })), { value: NO_ADVISOR, label: 'No advisor' }],
+                onChange: (v) => setParam('advisor', v)
+              },
+              { key: 'blocking', label: 'Blocking step', value: filters.blocking, options: blockingOptions, onChange: (v) => setParam('blocking', v) },
+              {
+                key: 'studentType',
+                label: 'Student type',
+                value: filters.studentType,
+                options: [
+                  { value: 'Advising', label: 'Advising' },
+                  { value: 'Normal', label: 'Normal' }
+                ],
+                onChange: (v) => setParams({ studentType: v, status: '' })
+              },
+              {
+                key: 'from',
+                label: 'Last update from',
+                type: 'date',
+                value: filters.from,
+                chip: (v) => `from ${formatDay(v)}`,
+                onChange: (v) => setParam('from', v)
+              },
+              { key: 'to', label: 'Last update to', type: 'date', value: filters.to, chip: (v) => `to ${formatDay(v)}`, onChange: (v) => setParam('to', v) }
+            ]}
+            onClearAll={clearFilters}
+          />
+          {dateError && (
+            <p className="err pw-err" role="alert">
+              The from date must be on or before the to date.
+            </p>
+          )}
+
+          <div className="rescap pw-cap" aria-live="polite">
+            <span className="pw-lab">Group by</span>
+            <QuickViews label="Group by" value={grouping} options={GROUPINGS} onChange={(v) => setParam('group', v === 'type' ? '' : v)} />
+            <span className="sp" />
+            <b>
+              {visible.length === students.length
+                ? plural(students.length, 'student', 'students')
+                : `${visible.length} of ${plural(students.length, 'student', 'students')}`}
+            </b>
+          </div>
 
           {groups.map((group) => (
-            <Window
-              key={group.key}
-              label={group.heading}
-              bodyClassName={null}
-              footer={
-                <>
-                  <span aria-live="polite">
-                    Showing {group.rows.length} {group.rows.length === 1 ? 'student' : 'students'}
-                  </span>
-                  <span className="sp" />
-                  <span className="mut">{group.summary}</span>
-                </>
-              }
-            >
-              <div className="win-b col pending-group-head">
-                <div className="row wrap pending-group-row">
-                  <h2 className="px pending-group-t">{group.heading}</h2>
-                  {group.subheading && <span className="mut pending-email">{group.subheading}</span>}
-                  {group.waitingOn && <span className={`chip plain ${WAITING_TONES[group.waitingOn] || ''}`.trim()}>Waits on {group.waitingOn.toLowerCase()}</span>}
-                </div>
-                {group.statusCounts && (
-                  <div className="row wrap pending-counts" aria-label={`${group.heading} by status`}>
-                    {group.statusCounts.map((c) => (
-                      <button
-                        key={c.status}
-                        type="button"
-                        className={`chip ${statusChipClass(c.status).replace('chip', '').trim()} pending-count`.trim()}
-                        aria-pressed={filters.status === c.status}
-                        onClick={() =>
-                          setParams({ studentType: group.key, status: filters.status === c.status ? '' : c.status })
-                        }
-                      >
-                        {c.status} · {c.count}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {group.requestType && REQUEST_LINKS[group.requestType] && group.rows.length > 0 && (
-                  <span className="help">Open a request below to decide it, or open the student from the row.</span>
-                )}
-              </div>
-              <DataTable
-                label={group.heading}
-                className="pending-table"
-                columns={
-                  group.requestType && REQUEST_LINKS[group.requestType]
-                    ? [
-                        ...STUDENT_COLUMNS.slice(0, 3),
-                        {
-                          key: 'open',
-                          header: 'Request',
-                          width: 'minmax(0, 1.5fr)',
-                          render: (s) => (
-                            <span className="col pending-requests">
-                              <Link className="btn sm" to={`/coordinator/people/${s.id}`}>
-                                <i className="ic ic-user" aria-hidden="true" />
-                                Student details
-                              </Link>
-                              {s.pendingRequests
-                                .filter((r) => r.type === group.requestType)
-                                .map((r) => (
-                                  <Link key={r.id} className="btn sm" to={REQUEST_LINKS[r.type](r.id)}>
-                                    <i className="ic ic-file" aria-hidden="true" />
-                                    {r.detail || 'Open'} · {formatDate(r.since)}
-                                  </Link>
-                                ))}
-                            </span>
-                          )
-                        },
-                        STUDENT_COLUMNS[4]
-                      ]
-                    : STUDENT_COLUMNS
-                }
-                rows={group.rows}
-                getRowKey={(s) => s.id}
-                {...(group.requestType && REQUEST_LINKS[group.requestType]
-                  ? { onRowPick: (s) => navigate(`/coordinator/people/${s.id}`) }
-                  : {
-                      onRowClick: (s) => navigate(`/coordinator/people/${s.id}`),
-                      getRowLabel: (s) => `Open ${s.fullName}'s details`
-                    })}
-                emptyTitle={hasFilters ? 'No matches' : 'Nothing here'}
-                emptyMessage={hasFilters ? 'No student in this group matches the filters.' : grouping === 'request' ? 'No request of this type is waiting.' : 'No students in this group.'}
-              />
-            </Window>
+            <Group key={`${grouping}-${group.key}`} group={group} navigate={navigate} grouping={grouping} />
           ))}
-        </>
+
+          {groups.length === 0 && (
+            <div className="emp3">
+              <span>{students.length ? 'No student matches.' : 'No students yet.'}</span>
+              {students.length > 0 && (
+                <button type="button" className="btn sm" onClick={clearFilters}>
+                  Clear all
+                </button>
+              )}
+            </div>
+          )}
+        </Window>
       )}
 
       <Toast message={toast} onClose={closeToast} />
