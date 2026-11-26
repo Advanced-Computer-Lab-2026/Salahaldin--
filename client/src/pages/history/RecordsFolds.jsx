@@ -53,15 +53,15 @@ function GroupFold({ id, title, rows, summary, columns, empty, more, defaultOpen
   );
 }
 
-export default function RecordsFolds({ data, columns, emptyText, transcriptTo }) {
+// Current courses are on the Schedule tab and completed courses with their grades on the transcript, so the Records
+// tab links to both instead of repeating them.
+export default function RecordsFolds({ data, columns, emptyText, transcriptTo, scheduleTo }) {
   const student = data.student;
   const sorted = (rows) =>
     [...rows].sort((a, b) => `${String(a.semester ?? 99).padStart(2, '0')} ${a.code}`.localeCompare(`${String(b.semester ?? 99).padStart(2, '0')} ${b.code}`));
-  const completed = useMemo(() => [...data.completed].sort((a, b) => b.order - a.order || a.code.localeCompare(b.code)), [data]);
   const remaining = useMemo(() => sorted(data.remaining), [data]);
 
   const locked = data.remaining.filter((course) => course.prerequisites.some((item) => item.status === 'missing')).length;
-  const failed = data.remaining.filter((course) => course.lastAttempt).length + data.current.filter((course) => course.note).length;
   return (
     <div className="col rf-folds">
       <Fold
@@ -69,15 +69,25 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
         level="h2"
         title="Academic history"
         right={
-          transcriptTo && (
-            <Link className="btn sm" to={transcriptTo}>
-              <i className="ic ic-file" aria-hidden="true" />
-              View transcript →
-            </Link>
+          (transcriptTo || scheduleTo) && (
+            <span className="row rf-links">
+              {scheduleTo && (
+                <Link className="btn sm" to={scheduleTo}>
+                  <i className="ic ic-cal" aria-hidden="true" />
+                  Current courses →
+                </Link>
+              )}
+              {transcriptTo && (
+                <Link className="btn sm" to={transcriptTo}>
+                  <i className="ic ic-file" aria-hidden="true" />
+                  View transcript →
+                </Link>
+              )}
+            </span>
           )
         }
       >
-        {/* Just the three numbers; major and advisor are on the Overview, this term's courses on the Schedule tab. */}
+        {/* Req: the academic history shows the student's advisor, major, GPA, completed hours and current semester. */}
         <dl className="row wrap rf-stats">
           <div>
             <dt>GPA</dt>
@@ -97,35 +107,29 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
               <b>{student.currentSemester ?? '—'}</b>
             </dd>
           </div>
+          <div>
+            <dt>Major</dt>
+            <dd>{student.major || 'No major yet'}</dd>
+          </div>
+          <div>
+            <dt>Advisor</dt>
+            <dd>{student.advisor?.fullName || 'No advisor yet'}</dd>
+          </div>
         </dl>
       </Fold>
 
-      <div className="g2 rf-pair">
-        <GroupFold
-          id="records.completed"
-          title="Completed courses"
-          rows={completed}
-          summary={
-            completed.length ? [plural(completed.length, 'course', 'courses'), failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · ') : 'None'
-          }
-          columns={plain(columns.completed)}
-          empty={emptyText.completed}
-          defaultOpen={false}
-        />
-
-        <GroupFold
-          id="records.remaining"
-          title="Remaining courses"
-          rows={remaining}
-          summary={
-            remaining.length
-              ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
-              : 'None'
-          }
-          columns={plain(columns.remaining)}
-          empty={emptyText.remaining}
-        />
-      </div>
+      <GroupFold
+        id="records.remaining"
+        title="Remaining courses"
+        rows={remaining}
+        summary={
+          remaining.length
+            ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
+            : 'None'
+        }
+        columns={plain(columns.remaining)}
+        empty={emptyText.remaining}
+      />
     </div>
   );
 }

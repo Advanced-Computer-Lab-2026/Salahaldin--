@@ -248,14 +248,18 @@ async function run() {
   );
 
   await one(
-    'P3 Records: transcript link on the Academic history fold, GPA card, no current courses (on the Schedule tab)',
+    'P3 Records: GPA card with major and advisor, links to current courses (Schedule) and the transcript, remaining courses fold',
     () => base(),
     '/advisor/students/st1/records',
     async (page) => {
-      await page.locator('.fhr', { hasText: 'Academic history' }).getByRole('link', { name: 'View transcript →' }).waitFor();
-      await page.locator('.rf-stats', { hasText: 'GPA' }).waitFor();
-      for (const name of ['Completed courses', 'Remaining courses']) await page.locator('.fhr h2', { hasText: name }).waitFor();
-      expect((await page.locator('.fhr h2', { hasText: 'Current courses' }).count()) === 0, 'no Current courses fold');
+      const head = page.locator('.fhr', { hasText: 'Academic history' });
+      await head.getByRole('link', { name: 'View transcript →' }).waitFor();
+      await head.getByRole('link', { name: 'Current courses →' }).waitFor();
+      for (const key of ['GPA', 'Major', 'Advisor']) await page.locator('.rf-stats dt', { hasText: key }).waitFor();
+      await page.locator('.fhr h2', { hasText: 'Remaining courses' }).waitFor();
+      for (const name of ['Current courses', 'Completed courses']) {
+        expect((await page.locator('.fhr h2', { hasText: name }).count()) === 0, `no ${name} fold`);
+      }
     }
   );
 

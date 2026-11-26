@@ -27,9 +27,9 @@
   align-self: flex-start;
   width: fit-content;
   max-width: 100%;
-  gap: 6px 28px;
+  gap: 10px 40px;
   margin: 0;
-  padding: 8px 14px;
+  padding: 12px 20px;
   border: 3px solid var(--ink);
   background: var(--paper-3);
 }
@@ -44,10 +44,16 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin: 2px 0 0;
-  font-size: 18px;
+  margin: 4px 0 0;
+  font-size: 20px;
 }
 
 .rf-stats dd b {
-  font: 400 16px/1 var(--px);
+  font: 400 20px/1 var(--px);
+}
+
+.rf-links {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }

@@ -327,7 +327,7 @@ export default function AcademicHistoryPage() {
           </div>
         )}
 
-        {!isStudent && isReady && <RecordsFolds data={data} columns={STAFF_COLUMNS} emptyText={EMPTY_TEXT} transcriptTo={transcriptTo} />}
+        {!isStudent && isReady && <RecordsFolds data={data} columns={STAFF_COLUMNS} emptyText={EMPTY_TEXT} transcriptTo={transcriptTo} scheduleTo={`${recordTo(roleKey, studentId)}/schedule`} />}
         {!isStudent && isLoading && (
           <p className="px history-wait" role="status">
             Loading the academic history
