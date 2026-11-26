@@ -471,3 +471,25 @@
   background: var(--ok-soft);
   color: var(--green);
 }
+
+/* After the payment choice: the receipt across the page, history behind a toggle. */
+.ehp-done {
+  gap: 14px;
+}
+
+.ehp-done .rcp {
+  max-width: none;
+}
+
+.ehp-tg {
+  all: unset;
+  cursor: pointer;
+  font-size: 19px;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+.ehp-tg:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}

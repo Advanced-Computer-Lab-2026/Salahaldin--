@@ -113,3 +113,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* new request, kept short: course line, placement hint, explanation */
+.ee-new {
+  gap: 6px;
+  max-width: 760px;
+}
+
+.ee-course {
+  margin: 0;
+  font-size: 20px;
+}
+
+.ee-course b {
+  font: 400 13px/1 var(--px);
+  margin-right: 6px;
+}
+
+.ee-hint {
+  margin: 0 0 4px;
+  font-size: 18px;
+}

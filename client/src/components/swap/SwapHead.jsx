@@ -46,8 +46,7 @@ export function swapSubtitle(form, currentTerm) {
   }
   if (!data) return 'Swap your whole schedule with a student in another group.';
   return [
-    data.academicTerm?.label,
-    data.currentGroup != null ? `Your group ${data.currentGroup}` : null,
+    data.currentGroup != null ? `You're in group ${data.currentGroup}` : null,
     data.deadline?.date ? `Swap deadline ${formatDate(data.deadline.date)}` : null
   ]
     .filter(Boolean)
@@ -59,12 +58,12 @@ export function swapBlock(form) {
   if (form.status !== 'ready' || !data || data.canSubmit) return null;
   if (data.activeRequest) {
     return {
-      text: 'You already have an open swap request, and only one can be open at a time. New swap requests open again once it is withdrawn.',
+      text: 'You already have an open swap request.',
       mine: true
     };
   }
   if (!Array.isArray(data.eligibleGroups) || data.eligibleGroups.length === 0) return null;
-  return { text: `${cleanMessage(readableDates(data.reason), 'Swap requests are not open.')} You can still look at the groups below.`, mine: false };
+  return { text: cleanMessage(readableDates(data.reason), 'Swap requests are not open.'), mine: false };
 }
 
 export function SwapBlockStrip({ block, current }) {
@@ -75,7 +74,7 @@ export function SwapBlockStrip({ block, current }) {
       <span className="u-f-1">{block.text}</span>
       {block.mine && current !== 'requests' && (
         <Link className="btn sm" to="/student/swap/requests">
-          My swap requests →
+          View it →
         </Link>
       )}
     </div>

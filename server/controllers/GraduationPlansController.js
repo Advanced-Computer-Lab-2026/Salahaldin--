@@ -64,10 +64,29 @@ const isAssignedAdvisor = (student, user) =>
 // Why `user` cannot start a new plan for this advising student: { statusCode, message }, or null. createPlan and the
 // status endpoint share it, so the page can never offer a create that the server then refuses for one of these.
 // `current` is the student's Submitted or Accepted plan; `ownDraft` the caller's own draft.
+// Team rule: a graduation plan is for students near graduation, so only from semester 9 on. A plan has to fit every
+// remaining course within about a year (acceptance confirms that), which a student below semester 9 cannot do.
+const MIN_PLAN_SEMESTER = 9;
+function semesterBlocker(student) {
+  const semester = student.currentSemester;
+  if (!Number.isInteger(semester)) {
+    return { statusCode: 409, message: "The student's current semester is not recorded, so a graduation plan cannot be made yet" };
+  }
+  if (semester < MIN_PLAN_SEMESTER) {
+    return {
+      statusCode: 409,
+      message: `Graduation plans are for students in semester ${MIN_PLAN_SEMESTER} or later; this student is in semester ${semester}`,
+    };
+  }
+  return null;
+}
+
 function creationBlocker(student, user, { current, ownDraft }) {
   if (!isAssignedAdvisor(student, user)) {
     return { statusCode: 403, message: "Only the student's assigned advisor can create a graduation plan" };
   }
+  const tooEarly = semesterBlocker(student);
+  if (tooEarly) return tooEarly;
   if (current) return { statusCode: 409, message: `The student already has a ${current.status.toLowerCase()} graduation plan.` };
   if (ownDraft) return { statusCode: 409, message: "You already have a draft plan for this student. Update it instead (req 104)." };
   return null;
@@ -224,6 +243,8 @@ async function submitPlan(req, res) {
   const plan = await findOwnDraft(req, "submit", "This graduation plan has already been submitted");
 
   const student = await ExitExamService.findAdvisingStudent(String(plan.student));
+  const tooEarly = semesterBlocker(student);
+  if (tooEarly) fail(tooEarly.statusCode, tooEarly.message);
   const live = await GraduationPlan.findOne({ student: plan.student, status: { $in: ["Submitted", "Accepted"] } }).lean();
   if (live) fail(409, `The student already has a ${live.status.toLowerCase()} graduation plan`);
 
