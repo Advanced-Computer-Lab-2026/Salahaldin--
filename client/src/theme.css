@@ -742,6 +742,11 @@ a.tr:hover .nm,button.tr:hover .nm{text-decoration:underline;text-underline-offs
 .fpanel .fh b{flex:1;font:400 10px/1 var(--px);text-transform:uppercase}
 .fpanel .ff{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding-top:10px;border-top:2px dashed rgba(27,26,46,.35)}
 .fpanel .ddw>.dd{min-width:0}
+.tbar-compact{gap:8px;padding:8px 10px;border-bottom-width:2px}
+.tbar-compact .fb{gap:8px;align-items:center}
+.tbar-compact .ddw>.dd{min-width:0}
+.fpanel-c{align-self:flex-start;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:2px solid var(--ink);background:var(--paper-2);box-shadow:3px 3px 0 var(--ink)}
+.fpanel-c .mut{font-size:19px}
 .fpanel .field{min-width:0}
 .emp3{display:flex;gap:14px;align-items:center;margin:14px;padding:14px;border:3px dashed var(--ink);font-size:20px}
 .emp3>span{flex:1}
