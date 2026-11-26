@@ -72,25 +72,42 @@ export function notChosen(courses, types) {
   return Object.entries(counts).map(([type, n]) => `${n} ${type.toLowerCase()}${n === 1 ? '' : 's'} not chosen`);
 }
 
-export default function BuilderCourses({ courses, types, label, reasonOf, canChange, busy, onSlots, onRemove, empty }) {
+// mode: 'all' (course, hours, slots, actions), 'courses' (course, hours and Remove… only; slots are picked in a
+// later step) or 'slots' (course and its lecture/tutorial/lab with the slot picker, no hours or Remove…).
+// lead: an optional first row that isn't a course (the bachelor project), drawn with the same grid.
+export default function BuilderCourses({ courses, types, label, reasonOf, canChange, busy, onSlots, onRemove, empty, mode = 'all', lead }) {
+  const showHours = mode !== 'slots';
+  const showSlots = mode !== 'courses';
+  const grid = `sbx-ct${mode === 'courses' ? ' sbx-cc' : mode === 'slots' ? ' sbx-cs' : ''}`;
   return (
     <div className="tbl sbx-tbl" role="group" aria-label={label}>
-      <div className="th sbx-ct" aria-hidden="true">
+      <div className={`th ${grid}`} aria-hidden="true">
         <span>Course</span>
-        <span className="num">Hours</span>
-        <span>Slots</span>
+        {showHours && <span className="num">Hours</span>}
+        {showSlots && <span>Lecture · tutorial · lab</span>}
         <span />
       </div>
+      {lead && (
+        <div className={`tr ro ${grid} sbc-grid sbx-lead`}>
+          <span>
+            <span className="nm">{lead.title}</span>
+            <span className="sub">{lead.sub}</span>
+          </span>
+          {showHours && <span className="num">{lead.hours}</span>}
+          <span className="sbx-act">{lead.tag}</span>
+        </div>
+      )}
       {courses.map((course) => {
         const offered = types[course.id];
         const sub = [course.name, reasonOf?.(course)].filter(Boolean).join(' · ');
         return (
-          <div key={course.id || course.code} className="tr ro sbx-ct sbc-grid">
+          <div key={course.id || course.code} className={`tr ro ${grid} sbc-grid`}>
             <span>
               <span className="nm">{course.code}</span>
               <span className="sub">{sub}</span>
             </span>
-            <span className="num">{course.hours ?? '—'}</span>
+            {showHours && <span className="num">{course.hours ?? '—'}</span>}
+            {showSlots && (
             <span className="sbx-slots">
               {Array.isArray(offered) || Object.keys(course.parts || {}).length > 0 ? (
                 partsShown(course, offered).map((type) => (
@@ -103,10 +120,13 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
                 <span className="mut">Loading slots…</span>
               )}
             </span>
+            )}
             <span className="sbx-act">
-              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => onSlots(course)} disabled={Boolean(busy)}>
-                {canChange ? 'Change slots…' : 'View slots…'}
-              </button>
+              {showSlots && (
+                <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => onSlots(course)} disabled={Boolean(busy)}>
+                  {!canChange ? 'View slots…' : mode === 'slots' ? 'Pick slots…' : 'Change slots…'}
+                </button>
+              )}
               {canChange && onRemove && (
                 <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => onRemove(course)} disabled={Boolean(busy)} aria-label={`Remove ${course.code} from the draft…`}>
                   Remove…
@@ -116,7 +136,7 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
           </div>
         );
       })}
-      {courses.length === 0 && <div className="emp3">{empty}</div>}
+      {courses.length === 0 && !lead && <div className="emp3">{empty}</div>}
     </div>
   );
 }

@@ -6,12 +6,32 @@ import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { keepTerm, normalizeDraft, normalizeEligible } from '../../utils/draftSchedule.js';
 
 
+// Req 60: the server answers a refused course with short rules ("At most two core courses may accompany the
+// bachelor project", several joined by ". "). Turn each into what it means for this course and what to do instead.
+function explainRefusal(message, course, draft) {
+  const inDraft = (type) => draft.courses.filter((c) => c.type === type).map((c) => c.code);
+  const list = (codes) => (codes.length ? ` (${codes.join(', ')})` : '');
+  const lines = String(message || '')
+    .split(/\.\s+/)
+    .map((rule) => rule.trim().replace(/\.$/, ''))
+    .filter(Boolean)
+    .map((rule) => {
+      if (/only core and humanities/i.test(rule)) return 'Electives are not allowed with the project.';
+      if (/at most two core/i.test(rule)) return `Already 2 core courses${list(inDraft('Core'))}: the maximum.`;
+      if (/at most two humanities/i.test(rule)) return `Already 2 humanities${list(inDraft('Huma'))}: the maximum.`;
+      if (/at most four courses/i.test(rule)) return 'Already 4 courses: the maximum.';
+      return /[.!?]$/.test(rule) ? rule : `${rule}.`;
+    });
+  const project = /bachelor project/i.test(message);
+  return { title: project ? `${course.code} can't go with the bachelor project` : `Could not add ${course.code}`, lines };
+}
+
 export default function EligibleWindow({ studentId, draft, termLabel, name, canChange, mandatoryReady, remaining, allowed, refreshKey, onChanged, requestTo, onClose }) {
   const [view, setView] = useState({ status: 'loading', courses: [], error: '' });
   const [retryKey, setRetryKey] = useState(0);
   const [query, setQuery] = useState('');
   const [busyId, setBusyId] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,12 +55,12 @@ export default function EligibleWindow({ studentId, draft, termLabel, name, canC
   const add = async (course) => {
     if (!canChange || busyId || locked) return;
     setBusyId(course.id);
-    setError('');
+    setError(null);
     try {
       const next = normalizeDraft(await draftSchedulesApi.addCourse(studentId, draft.termId || undefined, course.id));
       onChanged(keepTerm(draft, next), `${course.code} was added to the draft.`);
     } catch (err) {
-      setError(`${course.code}: ${err.message}`);
+      setError(explainRefusal(err.message, course, draft));
     } finally {
       setBusyId('');
     }
@@ -143,8 +163,10 @@ export default function EligibleWindow({ studentId, draft, termLabel, name, canC
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col sb-g6">
-            <b className="px">Could not add the course</b>
-            <span>{error}</span>
+            <b className="px">{error.title}</b>
+            {error.lines.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
             <span>Nothing was changed.</span>
           </div>
         </div>

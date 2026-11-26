@@ -50,3 +50,16 @@
 .bp-grow {
   flex: 1 1 260px;
 }
+
+/* the radios say it already; kept for screen readers */
+.bp-hide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.bp-note {
+  font-size: 18px;
+}
