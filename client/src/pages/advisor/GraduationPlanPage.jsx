@@ -437,260 +437,262 @@ export default function GraduationPlanPage() {
         title={student.fullName || 'Graduation'}
         subtitle={student.fullName ? [student.studentId, student.major].filter(Boolean).join(' · ') : undefined}
       />
-      <RecordTabs studentId={studentId} current="graduation" isAdvising student={student.fullName ? student : null} failedStatus={load.code} />
+      <RecordTabs studentId={studentId} current="graduation" isAdvising student={student.fullName ? student : null} failedStatus={load.code}>
+        {load.status === 'error' && <ErrorAlert title="Could not load the plan data" message={load.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      {load.status === 'error' && <ErrorAlert title="Could not load the plan data" message={load.error} onRetry={() => setReloadKey((k) => k + 1)} />}
+        {load.status === 'not-advising' && (
+          <Window title="Graduation plan" icon="grad">
+            <div className="empty">
+              <b className="px">Not an advising student</b>
+              <br />
+              {load.error}
+            </div>
+          </Window>
+        )}
 
-      {load.status === 'not-advising' && (
-        <Window title="Graduation plan" icon="grad">
-          <div className="empty">
-            <b className="px">Not an advising student</b>
-            <br />
-            {load.error}
-          </div>
-        </Window>
-      )}
+        {load.status === 'loading' && (
+          <Window title="Graduation plan" icon="grad">
+            <p className="px" role="status">
+              Loading
+              <span className="cur" />
+            </p>
+          </Window>
+        )}
 
-      {load.status === 'loading' && (
-        <Window title="Graduation plan" icon="grad">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
-      )}
+        {load.status === 'ready' && (
+          <div className="col gp-plan" {...unsaved.formProps}>
+            <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError].flat()} />
 
-      {load.status === 'ready' && (
-        <div className="col gp-plan" {...unsaved.formProps}>
-          <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[serverError].flat()} />
-
-          {load.dropped > 0 && (
-            <div className="alert warn" role="status">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div>
-                {load.dropped === 1 ? 'One course' : `${load.dropped} courses`} in the saved draft no longer fit: the course is no longer remaining or its term
-                is no longer one of the next terms. Choose a term for {load.dropped === 1 ? 'it' : 'them'} again.
+            {load.dropped > 0 && (
+              <div className="alert warn" role="status">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <div>
+                  {load.dropped === 1 ? 'One course' : `${load.dropped} courses`} in the saved draft no longer fit: the course is no longer remaining or its
+                  term is no longer one of the next terms. Choose a term for {load.dropped === 1 ? 'it' : 'them'} again.
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <Fold
-            id="graduation.plan"
-            level="h2"
-            title="Graduation plan"
-            summary={planSummary}
-            right={<span className={planChip.cls}>{planChip.text}</span>}
-          >
-            <div className="col gp-body">
-              {notMine && (
-                <ReasonBox>
-                  Only {first}'s assigned advisor{advisorName ? `, ${advisorName},` : ''} can make or change {first}'s graduation plan.
-                </ReasonBox>
-              )}
+            <Fold id="graduation.plan" level="h2" title="Graduation plan" summary={planSummary} right={<span className={planChip.cls}>{planChip.text}</span>}>
+              <div className="col gp-body">
+                {notMine && (
+                  <ReasonBox>
+                    Only {first}'s assigned advisor
+                    {advisorName ? `, ${advisorName},` : ''} can make or change {first}'s graduation plan.
+                  </ReasonBox>
+                )}
 
-              {terms.length === 0 && (
-                <ReasonBox>There is no upcoming Winter, Spring or Summer term yet. An administrator creates them under Academic terms.</ReasonBox>
-              )}
+                {terms.length === 0 && (
+                  <ReasonBox>There is no upcoming Winter, Spring or Summer term yet. An administrator creates them under Academic terms.</ReasonBox>
+                )}
 
-              {lockedByExisting && (
-                <ReasonBox>
-                  {lockedByExisting.replace(/\.$/, '')}. A submitted plan is read-only while it waits for a coordinator, so nothing here can be changed or deleted.
-                </ReasonBox>
-              )}
+                {lockedByExisting && (
+                  <ReasonBox>
+                    {lockedByExisting.replace(/\.$/, '')}. A submitted plan is read-only while it waits for a coordinator, so nothing here can be changed or
+                    deleted.
+                  </ReasonBox>
+                )}
 
-              {submittedPlan && (
-                <div className="row wrap gp-meta">
-                  <Stamp status="Submitted" />
-                  <span>
-                    Submitted to a coordinator{submittedPlan.submittedAt ? ` on ${formatDateTime(submittedPlan.submittedAt)}` : ''}. It stays read-only until a
-                    coordinator decides.
-                  </span>
-                </div>
-              )}
+                {submittedPlan && (
+                  <div className="row wrap gp-meta">
+                    <Stamp status="Submitted" />
+                    <span>
+                      Submitted to a coordinator
+                      {submittedPlan.submittedAt ? ` on ${formatDateTime(submittedPlan.submittedAt)}` : ''}. It stays read-only until a coordinator decides.
+                    </span>
+                  </div>
+                )}
 
-              {returned && (
-                <Slip tone="rep" head={`Returned by the coordinator${draft.respondedAt ? ` · ${formatDateTime(draft.respondedAt)}` : ''}`}>
-                  {draft.responseNote}
-                </Slip>
-              )}
+                {returned && (
+                  <Slip tone="rep" head={`Returned by the coordinator${draft.respondedAt ? ` · ${formatDateTime(draft.respondedAt)}` : ''}`}>
+                    {draft.responseNote}
+                  </Slip>
+                )}
 
-              {!showTree && (
-                <div className="emp3 gp-none">
-                  <span>
-                    {first} has no graduation plan yet.
-                    {remaining.length > 0 && terms.length > 0
-                      ? ` Place each of ${first}'s ${plural(toPlaceCount, 'remaining course', 'remaining courses')} in ${terms.map(termName).join(', ')}.`
-                      : ` ${blockedReason}`}
-                  </span>
-                  <span className="sp" />
-                  <button type="button" className="btn pri" onClick={() => setStarted(true)} disabled={Boolean(startWhy)} aria-describedby={startWhy ? 'gp-start-why' : undefined}>
-                    New graduation plan
-                  </button>
-                </div>
-              )}
-              {!showTree && startWhy && <ReasonBox id="gp-start-why">{startWhy}</ReasonBox>}
+                {!showTree && (
+                  <div className="emp3 gp-none">
+                    <span>
+                      {first} has no graduation plan yet.
+                      {remaining.length > 0 && terms.length > 0
+                        ? ` Place each of ${first}'s ${plural(toPlaceCount, 'remaining course', 'remaining courses')} in ${terms.map(termName).join(', ')}.`
+                        : ` ${blockedReason}`}
+                    </span>
+                    <span className="sp" />
+                    <button
+                      type="button"
+                      className="btn pri"
+                      onClick={() => setStarted(true)}
+                      disabled={Boolean(startWhy)}
+                      aria-describedby={startWhy ? 'gp-start-why' : undefined}
+                    >
+                      New graduation plan
+                    </button>
+                  </div>
+                )}
+                {!showTree && startWhy && <ReasonBox id="gp-start-why">{startWhy}</ReasonBox>}
 
-              {showTree && (
-                <>
-                  <span className="gp-meta">
-                    {readOnly ? 'Submitted plan · read-only' : 'Private draft · only you can see it'}
-                    {!readOnly && draft ? (isClean ? ' · saved' : ' · changes not saved yet') : ''}
-                  </span>
-                  <FolderTree
-                    path={`C:\\${(first || 'STUDENT').toUpperCase()}\\GRADUATION PLAN`}
-                    label={`${first}'s graduation plan`}
-                    folders={folders}
-                    editable={!readOnly && !notMine}
-                    onMove={(course, key) => assign(course.id, key === 'missing' ? '' : key)}
-                    totalText={`${plannedHours} of ${remainingHours} hours placed`}
-                  />
-                  {!readOnly && <WhatHappens title="Checks before you submit" items={checks} />}
-                </>
-              )}
-            </div>
-          </Fold>
-
-          {showTree && (
-            <Fold
-              id="graduation.courses"
-              level="h2"
-              title={remaining.length > 0 ? `Remaining courses · ${remaining.length}` : 'Remaining courses'}
-              summary={`${assignedCount} of ${toPlaceCount} placed · ${remainingHours} h`}
-            >
-              <DataTable
-                label="Remaining courses"
-                className="gp-table"
-                columns={columns}
-                rows={remaining}
-                getRowKey={(c) => c.id}
-                emptyTitle="Nothing left"
-                emptyMessage={`${first} has no remaining courses, so there is nothing to plan.`}
-              />
-              <p className="help gp-exit">
-                {approvedExitExam
-                  ? `The approved exit exam replaces ${remaining.find((c) => c.id === exitExamCourseId)?.code}, so that course needs no term.`
-                  : 'With an approved exit exam, the single failed course it covers needs no term.'}
-              </p>
+                {showTree && (
+                  <>
+                    <span className="gp-meta">
+                      {readOnly ? 'Submitted plan · read-only' : 'Private draft · only you can see it'}
+                      {!readOnly && draft ? (isClean ? ' · saved' : ' · changes not saved yet') : ''}
+                    </span>
+                    <FolderTree
+                      path={`C:\\${(first || 'STUDENT').toUpperCase()}\\GRADUATION PLAN`}
+                      label={`${first}'s graduation plan`}
+                      folders={folders}
+                      editable={!readOnly && !notMine}
+                      onMove={(course, key) => assign(course.id, key === 'missing' ? '' : key)}
+                      totalText={`${plannedHours} of ${remainingHours} hours placed`}
+                    />
+                    {!readOnly && <WhatHappens title="Checks before you submit" items={checks} />}
+                  </>
+                )}
+              </div>
             </Fold>
-          )}
 
-          {showTree && !readOnly && !notMine && (
-            <div className="row wrap gp-foot">
-              {draft && (
+            {showTree && (
+              <Fold
+                id="graduation.courses"
+                level="h2"
+                title={remaining.length > 0 ? `Remaining courses · ${remaining.length}` : 'Remaining courses'}
+                summary={`${assignedCount} of ${toPlaceCount} placed · ${remainingHours} h`}
+              >
+                <DataTable
+                  label="Remaining courses"
+                  className="gp-table"
+                  columns={columns}
+                  rows={remaining}
+                  getRowKey={(c) => c.id}
+                  emptyTitle="Nothing left"
+                  emptyMessage={`${first} has no remaining courses, so there is nothing to plan.`}
+                />
+                <p className="help gp-exit">
+                  {approvedExitExam
+                    ? `The approved exit exam replaces ${remaining.find((c) => c.id === exitExamCourseId)?.code}, so that course needs no term.`
+                    : 'With an approved exit exam, the single failed course it covers needs no term.'}
+                </p>
+              </Fold>
+            )}
+
+            {showTree && !readOnly && !notMine && (
+              <div className="row wrap gp-foot">
+                {draft && (
+                  <button
+                    type="button"
+                    className="btn out-dan"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      setDeleteError('');
+                      setConfirmDelete(true);
+                    }}
+                    disabled={saving}
+                  >
+                    Delete plan…
+                  </button>
+                )}
+                <span className="sp" />
+                <span className="mut" aria-live="polite">
+                  {draft ? (isClean ? 'Saved' : 'Not saved yet') : 'Not saved yet'}
+                </span>
+                <button type="button" className="btn" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
+                  {saving ? 'Saving…' : 'Save plan'}
+                </button>
                 <button
                   type="button"
-                  className="btn out-dan"
+                  className="btn pri"
                   aria-haspopup="dialog"
+                  aria-describedby={submitBlockedReason ? 'gp-submit-why' : undefined}
                   onClick={() => {
-                    setDeleteError('');
-                    setConfirmDelete(true);
+                    setSubmitError('');
+                    setConfirmSubmit(true);
                   }}
-                  disabled={saving}
+                  disabled={Boolean(submitBlockedReason) || saving}
                 >
-                  Delete plan…
+                  Submit to coordinator…
                 </button>
-              )}
+              </div>
+            )}
+            {showTree && !readOnly && !notMine && submitBlockedReason && (
+              <div className="gp-why">
+                <ReasonBox id="gp-submit-why">{submitBlockedReason}</ReasonBox>
+              </div>
+            )}
+          </div>
+        )}
+
+        {unsaved.dialog}
+
+        {confirmSubmit && (
+          <Modal title={`Submit ${first}'s graduation plan?`} icon="up" onClose={() => !submitting && setConfirmSubmit(false)} busy={submitting}>
+            <WhatHappens
+              items={[
+                { kind: 'd', text: 'The plan is read-only until a coordinator decides' },
+                { kind: 'y', text: 'The coordinators get an alert' },
+                { kind: 'y', text: `If it is accepted, ${first} can see it` },
+                { kind: 'n', text: "If it is rejected, it comes back to you as a private draft with the coordinator's note" }
+              ]}
+              footnote="You can't take it back once it is sent. Every check runs again on the server first."
+            />
+            {submitError && (
+              <div className="alert" role="alert">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <div className="col gp-g6">
+                  <b className="px">Not submitted</b>
+                  <span>{submitError}</span>
+                </div>
+              </div>
+            )}
+            <div className="row gp-g12">
+              <button type="button" className="btn" onClick={() => setConfirmSubmit(false)} disabled={submitting} data-autofocus>
+                Go back
+              </button>
               <span className="sp" />
-              <span className="mut" aria-live="polite">
-                {draft ? (isClean ? 'Saved' : 'Not saved yet') : 'Not saved yet'}
-              </span>
-              <button type="button" className="btn" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
-                {saving ? 'Saving…' : 'Save plan'}
-              </button>
-              <button
-                type="button"
-                className="btn pri"
-                aria-haspopup="dialog"
-                aria-describedby={submitBlockedReason ? 'gp-submit-why' : undefined}
-                onClick={() => {
-                  setSubmitError('');
-                  setConfirmSubmit(true);
-                }}
-                disabled={Boolean(submitBlockedReason) || saving}
-              >
-                Submit to coordinator…
+              <button type="button" className="btn pri" onClick={submitPlan} disabled={submitting}>
+                {submitting ? 'Submitting…' : 'Submit plan'}
               </button>
             </div>
-          )}
-          {showTree && !readOnly && !notMine && submitBlockedReason && (
-            <div className="gp-why">
-              <ReasonBox id="gp-submit-why">{submitBlockedReason}</ReasonBox>
-            </div>
-          )}
-        </div>
-      )}
+          </Modal>
+        )}
 
-      {unsaved.dialog}
-
-      {confirmSubmit && (
-        <Modal title={`Submit ${first}'s graduation plan?`} icon="up" onClose={() => !submitting && setConfirmSubmit(false)} busy={submitting}>
-          <WhatHappens
-            items={[
-              { kind: 'd', text: 'The plan is read-only until a coordinator decides' },
-              { kind: 'y', text: 'The coordinators get an alert' },
-              { kind: 'y', text: `If it is accepted, ${first} can see it` },
-              { kind: 'n', text: "If it is rejected, it comes back to you as a private draft with the coordinator's note" }
-            ]}
-            footnote="You can't take it back once it is sent. Every check runs again on the server first."
-          />
-          {submitError && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col gp-g6">
-                <b className="px">Not submitted</b>
-                <span>{submitError}</span>
+        {confirmDelete && draft && (
+          <Modal title="Delete this graduation plan?" icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
+            <WhatHappens
+              items={[
+                { kind: 'n', text: `The private draft for ${first} is deleted, with every term you picked` },
+                { kind: 'y', text: `${first}'s schedule and records are not touched` }
+              ]}
+              footnote="This can't be undone."
+            />
+            {deleteError && (
+              <div className="alert" role="alert">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <div className="col gp-g6">
+                  <b className="px">Not deleted</b>
+                  <span>{deleteError}</span>
+                </div>
               </div>
+            )}
+            <div className="row gp-g12">
+              <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={deleting} data-autofocus>
+                Keep it
+              </button>
+              <span className="sp" />
+              <button type="button" className="btn dan" onClick={deletePlan} disabled={deleting}>
+                {deleting ? 'Deleting…' : 'Delete plan'}
+              </button>
             </div>
-          )}
-          <div className="row gp-g12">
-            <button type="button" className="btn" onClick={() => setConfirmSubmit(false)} disabled={submitting} data-autofocus>
-              Go back
-            </button>
-            <span className="sp" />
-            <button type="button" className="btn pri" onClick={submitPlan} disabled={submitting}>
-              {submitting ? 'Submitting…' : 'Submit plan'}
-            </button>
-          </div>
-        </Modal>
-      )}
+          </Modal>
+        )}
 
-      {confirmDelete && draft && (
-        <Modal title="Delete this graduation plan?" icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
-          <WhatHappens
-            items={[
-              { kind: 'n', text: `The private draft for ${first} is deleted, with every term you picked` },
-              { kind: 'y', text: `${first}'s schedule and records are not touched` }
-            ]}
-            footnote="This can't be undone."
-          />
-          {deleteError && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col gp-g6">
-                <b className="px">Not deleted</b>
-                <span>{deleteError}</span>
-              </div>
-            </div>
-          )}
-          <div className="row gp-g12">
-            <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={deleting} data-autofocus>
-              Keep it
-            </button>
-            <span className="sp" />
-            <button type="button" className="btn dan" onClick={deletePlan} disabled={deleting}>
-              {deleting ? 'Deleting…' : 'Delete plan'}
-            </button>
-          </div>
-        </Modal>
-      )}
+        {load.status === 'ready' && (
+          <RecordSection title="Exit exam" id="exit-exam">
+            <ExitExamPage />
+          </RecordSection>
+        )}
 
-      {load.status === 'ready' && (
-        <RecordSection title="Exit exam" id="exit-exam">
-          <ExitExamPage />
-        </RecordSection>
-      )}
-
-      <Toast message={toast} onClose={closeToast} />
+        <Toast message={toast} onClose={closeToast} />
+      </RecordTabs>
     </Shell>
   );
 }

@@ -219,6 +219,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
               <div className="th scr-grid" aria-hidden="true">
                 <span>Student</span>
                 <span>Course · part · now</span>
+                <span>Student&apos;s note</span>
                 {showAdvisor && <span>Advisor</span>}
                 <span>Submitted</span>
                 <span>Status · next step</span>
@@ -228,6 +229,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
             {shown.map((r) => {
               const next = nextStep(r);
               const slot = r.currentSlot;
+              const note = String(r.preferenceNote || '').trim();
               return (
                 <Link
                   key={r.id}
@@ -243,6 +245,13 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
                     {[r.course?.courseCode, slot?.type].filter(Boolean).join(' · ') || 'Course not found'}
                     <span className="sub">{slot ? `Now ${[slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ')}` : 'Slot no longer offered'}</span>
                   </span>
+                  {note ? (
+                    <span className="scr-note" title={note}>
+                      {note}
+                    </span>
+                  ) : (
+                    <span className="scr-note mut">No note</span>
+                  )}
                   {showAdvisor && <span>{r.advisor?.fullName || 'No advisor'}</span>}
                   <span className="scr-upd">
                     {dayMonth(r.submittedAt)}

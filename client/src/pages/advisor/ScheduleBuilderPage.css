@@ -259,7 +259,7 @@
 
 .th.sbc-grid,
 .tr.sbc-grid {
-  grid-template-columns: minmax(0, 1.3fr) 70px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 210px;
+  grid-template-columns: minmax(130px, 1.3fr) 56px minmax(90px, 1fr) minmax(90px, 1fr) minmax(70px, 1fr) 180px;
 }
 
 .sbc-tbl {
@@ -412,7 +412,7 @@
 
 .sb-pf-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 10px;
 }
@@ -481,8 +481,3 @@
   }
 }
 
-@media (max-width: 860px) {
-  .sb-pf-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}

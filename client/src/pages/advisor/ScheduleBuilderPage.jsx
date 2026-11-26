@@ -376,7 +376,6 @@ export default function ScheduleBuilderPage() {
           ? `fix the ${plural(blockingCount, 'problem', 'problems')}, then mark the draft ready for ${name}'s review.`
           : `finish the changes, then mark the draft ready for ${name}'s review.`;
 
-  const statusText = hasDraft ? data.status : draft.status === 'none' ? 'Not Started' : '–';
 
   return (
     <Shell
@@ -386,7 +385,13 @@ export default function ScheduleBuilderPage() {
     >
       <PageHead
         title="Schedule builder"
-        chip={hasDraft ? <span className={statusChipClass(data.status)}>{STATUS_LABEL[data.status] || data.status}</span> : null}
+        chip={
+          hasDraft ? (
+            <span className={statusChipClass(data.status)}>{STATUS_LABEL[data.status] || data.status}</span>
+          ) : draft.status === 'none' ? (
+            <span className={statusChipClass('Not Started')}>Not Started</span>
+          ) : null
+        }
         subtitle={
           student
             ? [student.fullName, student.studentId, termLabel, hasDraft && data.version != null ? `version ${data.version}` : null].filter(Boolean).join(' · ')
@@ -482,8 +487,6 @@ export default function ScheduleBuilderPage() {
       {profile.status !== 'error' && !(profile.status === 'ready' && !isAdvising) && (
         <>
           <div className="row sb-line">
-            <span className="px sb-key">Status</span>
-            <span className={statusChipClass(statusText)}>{statusText}</span>
             {termLabel && (
               <>
                 <span className="px sb-key">Term</span>

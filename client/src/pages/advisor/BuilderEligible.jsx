@@ -52,7 +52,7 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
     {
       key: 'course',
       header: 'Course',
-      width: 'minmax(0, 1fr)',
+      width: 'minmax(150px, 1.2fr)',
       render: (course) => (
         <>
           <span className="nm">{course.code}</span>
@@ -60,11 +60,11 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
         </>
       )
     },
-    { key: 'hours', header: 'Hours', width: '90px', render: (course) => course.hours ?? '—' },
+    { key: 'hours', header: 'Hours', width: '70px', render: (course) => course.hours ?? '—' },
     {
       key: 'prerequisites',
       header: 'Prerequisites',
-      width: '260px',
+      width: 'minmax(0, 1fr)',
       render: (course) =>
         course.prerequisites.length > 0 ? (
           <span className="row sb-tags">
@@ -81,7 +81,7 @@ export default function BuilderEligible({ studentId, draft, termLabel, name, can
     {
       key: 'action',
       header: '',
-      width: '220px',
+      width: '200px',
       render: (course) => {
         const short = remaining !== null && course.hours !== null ? course.hours - Math.max(remaining, 0) : 0;
         if (short > 0) {

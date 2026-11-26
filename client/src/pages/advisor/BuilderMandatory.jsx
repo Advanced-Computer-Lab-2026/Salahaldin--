@@ -108,7 +108,7 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
     {
       key: 'course',
       header: 'Course',
-      width: 'minmax(0, 1fr)',
+      width: 'minmax(150px, 1.2fr)',
       render: (course) => (
         <>
           <span className="nm">{course.code}</span>
@@ -116,11 +116,11 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
         </>
       )
     },
-    { key: 'hours', header: 'Hours', width: '90px', render: (course) => course.hours ?? '—' },
+    { key: 'hours', header: 'Hours', width: '70px', render: (course) => course.hours ?? '—' },
     {
       key: 'reasons',
       header: 'Why it is mandatory',
-      width: '230px',
+      width: 'minmax(130px, 1fr)',
       render: (course) => (
         <span className="row sb-tags">
           {course.reasons.map((reason) => (
@@ -134,7 +134,7 @@ export default function BuilderMandatory({ studentId, draft, termLabel, canChang
     {
       key: 'term',
       header: 'This term',
-      width: '260px',
+      width: 'minmax(0, 1fr)',
       render: (course) =>
         view.offered.has(course.id) ? (
           <span>Offered in {termLabel || 'this term'}</span>

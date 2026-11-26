@@ -20,12 +20,12 @@
 
 .th.scr-grid,
 .tr.scr-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 100px minmax(0, 1.4fr) 44px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 100px minmax(0, 1.4fr) 44px;
 }
 
 .scr-tbl.adv .th.scr-grid,
 .scr-tbl.adv .tr.scr-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 100px minmax(0, 1.4fr) 44px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 100px minmax(0, 1.4fr) 44px;
 }
 
 .scr-tbl {
@@ -54,8 +54,14 @@
   align-items: flex-start;
 }
 
-.scr-stc .chip {
-  white-space: normal;
+.scr-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 19px;
+  line-height: 1.15;
+  overflow-wrap: break-word;
 }
 
 .scr-nx {

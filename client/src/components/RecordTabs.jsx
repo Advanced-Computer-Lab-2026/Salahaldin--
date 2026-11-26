@@ -70,31 +70,41 @@ export function RecordSection({ title, id, summary, defaultOpen = true, children
   );
 }
 
-export default function RecordTabs({ studentId, current, isAdvising, student, failedStatus }) {
+export default function RecordTabs({ studentId, current, isAdvising, student, failedStatus, hidden = false, children }) {
   const { user } = useAuth();
   const section = useRecordSection();
   const roleKey = getRoleKey(user);
-  useStudentVisit(section ? null : studentId, student, failedStatus);
-  if (section || !studentId || failedStatus === 404 || failedStatus === 403) return null;
-  if (!student && roleKey !== 'advisor') return null;
+  useStudentVisit(section || hidden ? null : studentId, student, failedStatus);
   const keys = tabKeys(roleKey, isAdvising);
-  if (keys.length < 2) return null;
   const shown = current === 'overview' && !keys.includes('overview') ? 'details' : current;
+  const framed =
+    !hidden &&
+    !section &&
+    Boolean(studentId) &&
+    failedStatus !== 404 &&
+    failedStatus !== 403 &&
+    (Boolean(student) || roleKey === 'advisor') &&
+    keys.length >= 2;
 
   return (
-    <nav className="rtabs rec-tabs" aria-label="This student">
-      {keys.map((key) => {
-        const on = key === shown;
-        return (
-          <Link key={key} to={recordTo(roleKey, studentId, key)} className={`tab ${on ? 'on' : ''}`.trim()} aria-current={on ? 'page' : undefined}>
-            <i className={`ic ic-${TABS[key].icon}`} aria-hidden="true" />
-            {TABS[key].label}
-          </Link>
-        );
-      })}
-      <span className="rt-end">
-        <FoldAll bar={false} />
-      </span>
-    </nav>
+    <div className={framed ? 'rec-frame' : 'rec-plain'}>
+      {framed && (
+        <nav className="rtabs rec-tabs" aria-label="This student">
+          {keys.map((key) => {
+            const on = key === shown;
+            return (
+              <Link key={key} to={recordTo(roleKey, studentId, key)} className={`tab ${on ? 'on' : ''}`.trim()} aria-current={on ? 'page' : undefined}>
+                <i className={`ic ic-${TABS[key].icon}`} aria-hidden="true" />
+                {TABS[key].label}
+              </Link>
+            );
+          })}
+          <span className="rt-end">
+            <FoldAll bar={false} />
+          </span>
+        </nav>
+      )}
+      <div className={framed ? 'rec-body' : 'rec-plain'}>{children}</div>
+    </div>
   );
 }

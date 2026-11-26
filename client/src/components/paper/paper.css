@@ -80,3 +80,23 @@
 .back > .modal {
   margin-block: auto;
 }
+
+@media (max-width: 600px) {
+  .idc:not(.sm) .idc-b {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .idc:not(.sm) .idc-ph {
+    width: 64px;
+    height: 76px;
+    font-size: 18px;
+  }
+
+  .idc:not(.sm) .idc-f .k {
+    display: block;
+    width: auto;
+    margin-bottom: 3px;
+  }
+}

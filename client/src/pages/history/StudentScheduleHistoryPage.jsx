@@ -40,26 +40,26 @@ export default function StudentScheduleHistoryPage() {
         subtitle={student ? [student.studentId, student.gucEmail].filter(Boolean).join(' · ') : 'The processing and reopening of one advising schedule.'}
         actions={<ExportHistoryButton h={h} />}
       />
-      <RecordTabs studentId={studentId} current="history" isAdvising={student?.role === 'AdvisingStudent'} student={student} failedStatus={detail.code} />
-
-      {detail.status === 'error' && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col">
-            <b className="px">Could not open this student</b>
-            <span>{detail.error}</span>
-            <div>
-              <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
+      <RecordTabs studentId={studentId} current="history" isAdvising={student?.role === 'AdvisingStudent'} student={student} failedStatus={detail.code}>
+        {detail.status === 'error' && (
+          <div className="alert" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col">
+              <b className="px">Could not open this student</b>
+              <span>{detail.error}</span>
+              <div>
+                <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
+                  <i className="ic ic-clock" aria-hidden="true" />
+                  Try again
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <ScheduleHistoryWindow h={h} />
-      <Toast message={h.toast} onClose={h.closeToast} />
+        <ScheduleHistoryWindow h={h} />
+        <Toast message={h.toast} onClose={h.closeToast} />
+      </RecordTabs>
     </Shell>
   );
 }

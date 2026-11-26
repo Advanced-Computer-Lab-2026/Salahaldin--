@@ -97,7 +97,7 @@ const PLANS = [
   { id: 'g4', student: { id: 'st4', fullName: 'Omar Adel', studentId: '54-10604' }, status: 'Accepted', submittedAt: '2026-11-09T09:00:00Z', terms: ['Winter 2026'], totalHours: 26 }
 ];
 
-(async () => {
+async function run() {
   await both('P1 Advising students: no counts strip, quick views, rows open the student', () => base(), '/advisor/students', async (page) => {
     await seen(page, 'Farah Hesham');
     expect((await page.locator('.facts').count()) === 0, 'no facts strip');
@@ -198,5 +198,73 @@ const PLANS = [
     await seen(page.getByRole('dialog'), "You can't take it back once it is sent.");
   });
 
+  const recordMock = () =>
+    base()
+      .on('GET', '/graduationPlans/draft/st1', ok({ _id: 'g9', status: 'Draft', courseAssignments: [] }))
+      .on('GET', '/advisingSchedules/st1', ok({ student: { _id: 'st1', fullName: 'Farah Hesham', studentId: '51-10601' }, academicTerm: { _id: TERM._id, year: 2026, season: 'Winter' }, status: 'Draft', isFinal: false, version: 1, bachelorProject: { included: false }, courses: [], totalCreditHours: 0, weekly: {} }))
+      .on('GET', /^\/preferences\/st1/, ok({ preferences: { preferredDays: ['Sunday'], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [], preferredGroups: [], desiredDaysOff: [], note: '' } }));
+
+  for (const [tab, path] of [
+    ['Overview', '/advisor/students/st1'],
+    ['Schedule', '/advisor/students/st1/schedule'],
+    ['Records', '/advisor/students/st1/records'],
+    ['Graduation', '/advisor/students/st1/graduation']
+  ]) {
+    await both(`P3 ${tab} tab sits in one paper box joined to the open tab, nothing on the background`, recordMock, path, async (page) => {
+      await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
+      await page.locator('.rec-body .fhr').first().waitFor();
+      await page.waitForTimeout(300);
+      const out = await page.evaluate(() => {
+        const main = document.querySelector('.main') || document.body;
+        const loose = [...main.querySelectorAll('.fhr, .fsec, h2, h3, .win, .tbl, .icard, .idc, .facts, .gp-foot, .btn, .alert')]
+          .filter((el) => !el.closest('.ph, .rec-frame, .modal, .back, .toast2') && el.getClientRects().length > 0)
+          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}`);
+        const frame = document.querySelector('.rec-frame');
+        const body = frame?.querySelector(':scope > .rec-body');
+        const on = frame?.querySelector('.rtabs .tab.on');
+        const bg = frame ? getComputedStyle(frame).backgroundColor : '';
+        const paper = (() => {
+          const probe = document.createElement('i');
+          probe.style.background = 'var(--paper)';
+          document.body.appendChild(probe);
+          const c = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return c;
+        })();
+        const gap = on && body ? Math.round(body.getBoundingClientRect().top - on.getBoundingClientRect().bottom) : null;
+        return { loose, bg, paper, gap, frames: document.querySelectorAll('.rec-frame').length };
+      });
+      expect(out.frames === 1, `one record box, found ${out.frames}`);
+      expect(out.loose.length === 0, `on the background: ${out.loose.slice(0, 5).join(', ')}`);
+      expect(out.bg === out.paper, `box is paper: ${out.bg} vs ${out.paper}`);
+      expect(out.gap !== null && out.gap <= 0, `open tab joins the box (gap ${out.gap})`);
+    });
+  }
+
+  await one('P3 Schedule tab shows the schedule status once', recordMock, '/advisor/students/st1/schedule', async (page) => {
+    await page.locator('#builder .rec-shd .chip', { hasText: 'Draft' }).waitFor();
+    await page.locator('#week').waitFor();
+    await page.waitForTimeout(500);
+    const chips = await page.locator('.rec-body .chip', { hasText: /^\s*Draft\s*$/ }).count();
+    expect(chips === 1, `Draft chip shown ${chips} times`);
+    await notSeen(page, 'Status Draft');
+  });
+
+  const SLOTS = [
+    { id: 'q1', status: 'Pending', academicTerm: { id: TERM._id, label: 'Winter 2026' }, course: { id: 'c1', courseCode: 'CSEN 601', courseName: 'Computer Architecture' }, currentSlot: { type: 'Tutorial', groupNumber: 4, day: 'Sunday', startTime: '08:30', endTime: '10:00', room: 'C7.301' }, preferenceNote: 'I work on Sunday mornings, any later tutorial works.', submittedAt: '2026-11-24T09:15:00Z', updatedAt: '2026-11-24T09:15:00Z', response: null, student: { id: 'st1', fullName: 'Farah Hesham', studentId: '51-10601' }, advisor: MONA },
+    { id: 'q2', status: 'Approved', academicTerm: { id: TERM._id, label: 'Winter 2026' }, course: { id: 'c2', courseCode: 'DMET 503', courseName: 'Image Processing' }, currentSlot: { type: 'Lab', groupNumber: 2, day: 'Monday', startTime: '11:45', endTime: '13:15', room: 'C6.204' }, preferenceNote: '', submittedAt: '2026-11-20T10:00:00Z', updatedAt: '2026-11-21T10:00:00Z', response: { decision: 'Approved', note: '' }, student: { id: 'st2', fullName: 'Nada Khaled', studentId: '52-10602' }, advisor: MONA }
+  ];
+
+  await both("P10 Slot changes list shows the student's note", () => base().on('GET', '/slotChangeRequests', ok({ requests: SLOTS, total: 2 })), '/advisor/plans/slot-changes', async (page, mock, width) => {
+    await seen(page, 'Farah Hesham');
+    if (width === 1440) await page.locator('.scr-tbl .th', { hasText: "Student's note" }).waitFor();
+    await page.locator('.scr-row', { hasText: 'Farah Hesham' }).locator('.scr-note', { hasText: 'I work on Sunday mornings' }).waitFor();
+    await page.locator('.scr-row', { hasText: 'Nada Khaled' }).locator('.scr-note', { hasText: 'No note' }).waitFor();
+  });
+
   await finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { base, LIST, MONA };

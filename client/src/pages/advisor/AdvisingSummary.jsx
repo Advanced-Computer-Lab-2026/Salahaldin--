@@ -119,7 +119,13 @@ function TermCard({ data, firstName, mine }) {
         rows={[
           ['Advising reason', advisingReason || 'Not recorded'],
           ['Allowance', <b key="a" className="asum-n">{allowanceText(allowance)}</b>],
-          ['Schedule', <span key="s" className={statusChipClass(workflow.status)}>{waiting ? `${workflow.status} waiting on you` : workflow.status}</span>],
+          [
+            'Schedule',
+            <span key="s">
+              <span className={statusChipClass(workflow.status)}>{workflow.status}</span>
+              {waiting ? ' waiting on you' : ''}
+            </span>
+          ],
           ['Bachelor project', bp ? (bp.eligible ? 'Eligible' : 'Not eligible') : 'Cannot check']
         ]}
         wide={[
