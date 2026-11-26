@@ -142,7 +142,7 @@ async function run() {
     async (page) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
       expect((await current(page)) === 'Records', 'Records is open');
-      const link = page.getByRole('link', { name: 'View transcript →' });
+      const link = page.getByRole('link', { name: /^View transcript →/ });
       expect((await link.getAttribute('href')) === '/advisor/students/st1/transcript', 'transcript link');
       await link.click();
       await at(page, '/advisor/students/st1/transcript');

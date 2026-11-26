@@ -53,7 +53,7 @@ const SORTERS = {
   plan: (course) => `${String(course.semester ?? 99).padStart(2, '0')} ${course.code}`
 };
 
-const EMPTY_TEXT = {
+export const EMPTY_TEXT = {
   completed: ['No completed courses yet', 'Courses appear here after their grades are recorded.'],
   current: ['No current courses', 'Courses appear here once a schedule is processed for this term.'],
   remaining: ['No remaining courses', 'Every course in the study plan is completed or in progress.']
@@ -155,7 +155,7 @@ const COLUMNS = {
   ]
 };
 
-const STAFF_COLUMNS = {
+export const STAFF_COLUMNS = {
   current: [{ ...COLUMNS.current[0], render: (course) => <CourseCell course={course} tag={course.note} /> }, hoursColumn],
   completed: COLUMNS.completed,
   remaining: [
@@ -320,7 +320,14 @@ export default function AcademicHistoryPage() {
           </div>
         )}
 
-        {!isStudent && isReady && <RecordsFolds data={data} columns={STAFF_COLUMNS} emptyText={EMPTY_TEXT} transcriptTo={transcriptTo} scheduleTo={`${recordTo(roleKey, studentId)}/schedule`} />}
+        {!isStudent && isReady && (
+          <RecordsFolds
+            data={data}
+            transcriptTo={transcriptTo}
+            scheduleTo={`${recordTo(roleKey, studentId)}/schedule`}
+            remainingTo={`${recordTo(roleKey, studentId, 'records')}/remaining`}
+          />
+        )}
         {!isStudent && isLoading && (
           <p className="px history-wait" role="status">
             Loading the academic history
