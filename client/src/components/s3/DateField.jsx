@@ -200,7 +200,15 @@ export default function DateField({ id, label, value, onChange, onBlur, error, h
           value={text}
           aria-invalid={Boolean(shown)}
           aria-describedby={describedBy}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setText(next);
+            const parsed = parseDmy(next);
+            if (parsed) {
+              setBad(false);
+              if (parsed !== value) onChange(parsed);
+            }
+          }}
           onBlur={commit}
         />
         <button ref={btnRef} type="button" className="dp-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`Choose ${label.toLowerCase()} from a calendar`} onClick={() => setOpen((o) => !o)}>

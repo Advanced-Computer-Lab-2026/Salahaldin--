@@ -473,3 +473,5 @@
 .s3 .s3-dp{position:relative}
 .s3 .s3-dp .dpop{top:calc(100% + 8px);right:-3px}
 .s3 .s3-confirm p{margin:0}
+/* page wrapper inside the shell: keeps the shell's main gap and the sticky page head */
+div.s3:not(.app){display:contents}
