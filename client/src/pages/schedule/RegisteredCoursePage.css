@@ -9,3 +9,15 @@
 .rc-table .nm {
   display: block;
 }
+
+/* Student's slot-change notice, between the sessions heading and the table. */
+.rc-note {
+  display: flex;
+  padding: 10px 14px;
+}
+
+.rc-note > .why,
+.rc-note > * {
+  flex: 1;
+  margin: 0;
+}

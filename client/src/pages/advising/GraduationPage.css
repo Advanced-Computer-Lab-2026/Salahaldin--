@@ -4,26 +4,60 @@
 }
 
 .grd-win .sect {
-  padding: 12px 16px 16px;
+  padding: 16px;
 }
 
 .grd-win .sect + .sect {
   border-top: 3px solid var(--ink);
 }
 
-.grd-in {
-  margin: 12px 0 0;
+.grd-plan {
+  gap: 16px;
 }
 
-.grd-plst {
+.grd-none {
+  margin: 0;
+}
+
+/* Exit exam: a card like the pending cards on our other pages; reasons behind a toggle. */
+.grd-ecard {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 8px;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper-2);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 
-.grd-meta {
-  gap: 2px;
+.grd-ecard-h {
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 20px;
+}
+
+.grd-ecard-h .chip {
+  margin-left: auto;
+}
+
+.grd-ecard-l {
+  margin: 0;
+}
+
+/* Scoped so the window's own button styles don't win. */
+.grd-win .grd-tg {
+  all: unset;
+  cursor: pointer;
+  font-size: 19px;
+  color: var(--ink);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+.grd-win .grd-tg:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
 }
 
 .grd-eeg {
@@ -31,16 +65,21 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-  margin-top: 16px;
-}
-
-.grd-stk {
-  gap: 12px;
-  min-width: 0;
 }
 
 @media (max-width: 860px) {
   .grd-eeg {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The shared slip opens a quote but never closes it; close it on our page only. */
+.grd-win .slip .sb::after {
+  content: '\201D';
+  font: 400 16px/1 var(--px);
+  margin-left: 4px;
+}
+
+.grd-win .slip.plain .sb::after {
+  content: none;
 }
