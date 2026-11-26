@@ -37,4 +37,8 @@ const graduationPlanSchema = new Schema(
   { timestamps: true }
 );
 
+// One draft per Advisor per student (req 104), enforced by the database so two saves at the same moment
+// cannot both create a draft. Submitted and Accepted plans are not covered by this index.
+graduationPlanSchema.index({ student: 1, createdBy: 1 }, { unique: true, partialFilterExpression: { status: "Draft" } });
+
 module.exports = mongoose.model("GraduationPlan", graduationPlanSchema);
