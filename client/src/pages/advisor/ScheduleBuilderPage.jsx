@@ -767,12 +767,8 @@ export default function ScheduleBuilderPage() {
                     ◉
                   </span>
                   <span>
-                    <b>
-                      With {name} for review{data.readyForReviewAt ? ` since ${dayMonth(data.readyForReviewAt)}, ${formatTime(data.readyForReviewAt)}` : ''}
-                    </b>
-                    {name} sees this schedule read-only and can ask to change a slot
-                    {currentTerm?.advisingDeadline ? ` until ${dayMonth(currentTerm.advisingDeadline)}` : ' until the advising deadline'}. Slots are locked
-                    here; a change happens by approving a slot-change request.
+                    <b>{data.status === 'Change Request Pending' ? `${name} asked to change a slot` : `Ready for ${name}'s review`}</b>
+                    {data.readyForReviewAt ? `Since ${dayMonth(data.readyForReviewAt)}, ${formatTime(data.readyForReviewAt)}.` : ''}
                   </span>
                 </div>
               )}
@@ -837,7 +833,7 @@ export default function ScheduleBuilderPage() {
                   <div className="row sbx-top">
                     <BuilderHours studentId={studentId} termId={data.termId} refreshKey={changeKey} mandatoryHours={mandatoryHours} onLoaded={setHours} />
                     {/* Steps 1 and 2 pick courses only; a timetable only means something once slots are picked (step 3 on). */}
-                    {(view === 'week' || at >= 2) && (
+                    {editable && (view === 'week' || at >= 2) && (
                     <div className="seg sbx-vseg" role="group" aria-label="Show the draft as">
                       {[
                         ['list', 'Course list', 'list', 'Courses with their lecture, tutorial and lab groups'],
@@ -861,7 +857,8 @@ export default function ScheduleBuilderPage() {
 
                   <div className={`sbx-split ${panels.prefs ? '' : 'rail'}`.trim()}>
                     <div className="col sbx-main">
-                      {processable && (
+                      {/* Only when something still blocks processing; otherwise the header's Process button says enough. */}
+                      {processable && blockers.status === 'ready' && blockReason && (
                         <div className="sbx-sect">
                           <Fold
                             title="Before processing"
@@ -881,6 +878,18 @@ export default function ScheduleBuilderPage() {
 
                       <div ref={stepTop} className="sbx-anchor" />
 
+                      {/* Out of the draft (with the student, waiting, processed): no steps, just the timetable that was made. */}
+                      {!editable && (
+                        <section className="col sbx-body sbx-made" aria-label={`${name}'s schedule, ${termLabel}`}>
+                          {sessions.length ? (
+                            <WeeklyCalendar compact label={`${name}'s schedule, ${termLabel}`} sessions={sessions} />
+                          ) : (
+                            <div className="emp3">No lecture, tutorial or lab is chosen.</div>
+                          )}
+                        </section>
+                      )}
+
+                      {editable && (
                       <section className="col sbx-body" aria-labelledby={view === 'list' ? 'sbx-step-title' : undefined}>
                         {view === 'list' ? (
                           stepPage
@@ -891,8 +900,9 @@ export default function ScheduleBuilderPage() {
                         )}
                         {checkBlock}
                       </section>
+                      )}
 
-                      {(editable || view === 'list') && (
+                      {editable && (
                         <div className="row sbx-foot">
                           {view === 'list' && (
                             <button type="button" className="btn" onClick={() => goStep(at)} disabled={at === 0} aria-label={at > 0 ? `Back to step ${at}, ${steps[at - 1].title}` : 'Back'}>

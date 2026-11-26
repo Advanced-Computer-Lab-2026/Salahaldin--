@@ -94,6 +94,7 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
             <span className="sub">{lead.sub}</span>
           </span>
           {showHours && <span className="num">{lead.hours}</span>}
+          {showSlots && <span className="mut">—</span>}
           <span className="sbx-act">{lead.tag}</span>
         </div>
       )}
@@ -110,10 +111,17 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
             {showSlots && (
             <span className="sbx-slots">
               {Array.isArray(offered) || Object.keys(course.parts || {}).length > 0 ? (
-                partsShown(course, offered).map((type) => (
+                // All three parts, always: one the course's offering doesn't have is "not required", not missing.
+                TYPES.map((type) => (
                   <span key={type} className="sbx-sl">
                     <b>{type}</b>
-                    {course.parts?.[type] ? <span>{slotText(course.parts[type])}</span> : <span className="miss">not chosen</span>}
+                    {course.parts?.[type] ? (
+                      <span>{slotText(course.parts[type])}</span>
+                    ) : Array.isArray(offered) && !offered.includes(type) ? (
+                      <span className="mut">not required</span>
+                    ) : (
+                      <span className="miss">not chosen</span>
+                    )}
                   </span>
                 ))
               ) : (
