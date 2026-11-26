@@ -13,9 +13,7 @@ export function pickAdvisingTerm(terms, now = new Date()) {
   const at = now.getTime();
   const current = terms.find((term) => time(term.termStart) <= at && at <= time(term.termEnd));
   if (current) return current;
-  const upcoming = terms
-    .filter((term) => time(term.termStart) > at)
-    .sort((a, b) => time(a.termStart) - time(b.termStart));
+  const upcoming = terms.filter((term) => time(term.termStart) > at).sort((a, b) => time(a.termStart) - time(b.termStart));
   if (upcoming.length > 0) return upcoming[0];
   return [...terms].sort((a, b) => time(b.termStart) - time(a.termStart))[0];
 }
@@ -102,4 +100,21 @@ export function daysOffText(value) {
 
 export function listText(items, format = (item) => item) {
   return items.length > 0 ? items.map((item, index) => `${index + 1}. ${format(item)}`).join(', ') : 'None';
+}
+export function plannerOf(form) {
+  const days = {};
+  form.preferredDays.forEach((day) => (days[day] = 'Prefer'));
+  form.avoidedDays.forEach((day) => (days[day] = 'Avoid'));
+  const periods = {};
+  PERIODS.forEach((period) => {
+    const range = { start: period.startTime, end: period.endTime };
+    if (form.avoidedTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Avoid';
+    else if (form.preferredTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Prefer';
+  });
+  return { days, periods };
+}
+
+export function timesText(form) {
+  const lines = [...form.preferredTimeRanges.map((r) => `Prefer ${rangeText(r)}`), ...form.avoidedTimeRanges.map((r) => `Avoid ${rangeText(r)}`)];
+  return lines.length ? lines.map((line, i) => `${i + 1}. ${line}`).join('\n') : 'No preference';
 }

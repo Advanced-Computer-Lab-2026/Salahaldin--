@@ -312,3 +312,162 @@
     box-shadow: none;
   }
 }
+
+.ehp-in {
+  margin: 16px;
+}
+
+.ehp-list {
+  border: 0;
+}
+
+.ehp-list .nm,
+.ehp-list .sub {
+  display: block;
+}
+
+.ehp-stc {
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.ehp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.ehp-main {
+  gap: 18px;
+  min-width: 0;
+}
+
+.ehp-pane {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .ehp-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ehp-win,
+.ehp-pane.win {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.ehp-pb {
+  gap: 12px;
+}
+
+.ehp-go {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ehp-go .sp,
+.ehp-foot .sp {
+  flex: 1;
+}
+
+.ehp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding-top: 14px;
+  border-top: 3px solid var(--ink);
+}
+
+.ehp-blk {
+  align-self: stretch;
+  padding: 10px 12px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 20px;
+}
+
+.ehp-blk b {
+  display: block;
+  margin-bottom: 2px;
+  font: 400 10px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.rcp.att {
+  padding-bottom: 64px;
+}
+
+.rcp.att .stamp2 {
+  bottom: 14px;
+  right: 18px;
+}
+
+.stamp2.a {
+  color: var(--amber);
+}
+
+.ehp-ckl {
+  display: flex;
+  flex-direction: column;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.ehp-ckl-h {
+  padding: 6px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 9px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.ehp-ck {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 2px dashed var(--muted);
+  font-size: 20px;
+}
+
+.ehp-ck:last-child {
+  border-bottom: 0;
+}
+
+.ehp-ck.ft {
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 19px;
+}
+
+.ehp-ck i {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--ink);
+  font: 400 24px/1 var(--tx);
+  font-style: normal;
+}
+
+.ehp-ck i.d {
+  background: var(--paper);
+}
+
+.ehp-ck i.n {
+  background: var(--tomato);
+  color: var(--paper);
+}
+
+.ehp-ck i.y {
+  background: var(--ok-soft);
+  color: var(--green);
+}

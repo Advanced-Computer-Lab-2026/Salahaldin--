@@ -22,3 +22,50 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.prof-win {
+  display: flex;
+  flex-direction: column;
+}
+
+.prof-pro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-bottom: 3px solid var(--ink);
+}
+
+.prof-pro.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.prof-pro > .prof-blk + .prof-blk {
+  border-left: 3px solid var(--ink);
+}
+
+.prof-blk {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.prof-win > .prof-blk + .prof-blk {
+  border-top: 3px solid var(--ink);
+}
+
+.prof-schl {
+  align-items: center;
+  gap: 14px;
+}
+
+@media (max-width: 860px) {
+  .prof-pro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prof-pro > .prof-blk + .prof-blk {
+    border-left: 0;
+    border-top: 3px solid var(--ink);
+  }
+}

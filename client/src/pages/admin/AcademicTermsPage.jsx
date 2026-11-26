@@ -2,64 +2,62 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { formatDate } from '../../utils/formatDate.js';
-import { SEASONS, dateRange, deadlineOpen, termName, termStatus } from '../../utils/academicTerms.js';
+import { SEASONS, daysUntil, termName, termStatus } from '../../utils/academicTerms.js';
 import './AcademicTermsPage.css';
 
-const STATUSES = ['Current', 'Upcoming', 'Ended'];
-
-function Deadline({ date }) {
-  const open = deadlineOpen(date);
-  return (
-    <span className="terms-deadline">
-      {formatDate(date)}
-      <span className={`chip ${open ? 'amber' : ''}`.trim()}>{open ? 'Open' : 'Closed'}</span>
-    </span>
-  );
-}
+const STATUSES = ['Current', 'Upcoming', 'Past'];
+const statusOf = (t) => (termStatus(t).label === 'Ended' ? 'Past' : termStatus(t).label);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortDay = (value) => {
+  const text = formatDate(value);
+  return text.replace(/\s\d{4}$/, '');
+};
+const span = (from, to) => {
+  const a = formatDate(from);
+  const b = formatDate(to);
+  return a.slice(-4) === b.slice(-4) ? `${a.slice(0, -5)} – ${b}` : `${a} – ${b}`;
+};
 
 const COLUMNS = [
   {
     key: 'term',
     header: 'Term',
     width: 'minmax(0,1.3fr)',
-    sortKey: 'termStart',
     render: (t) => (
       <>
-        {termName(t)}
-        <span className="sub">{dateRange(t.termStart, t.termEnd)}</span>
+        <span className="nm">{termName(t)}</span>
+        <span className="sub">{span(t.termStart, t.termEnd)}</span>
       </>
     )
   },
-  { key: 'teaching', header: 'Teaching', width: 'minmax(0,1.2fr)', render: (t) => dateRange(t.teachingStart, t.teachingEnd) },
-  { key: 'advising', header: 'Advising deadline', width: '210px', render: (t) => <Deadline date={t.advisingDeadline} /> },
-  { key: 'swap', header: 'Swap deadline', width: '210px', render: (t) => <Deadline date={t.normalSwapDeadline} /> },
-  {
-    key: 'status',
-    header: 'Status',
-    width: '130px',
-    render: (t) => {
-      const status = termStatus(t);
-      return <span className={`chip ${status.chip}`.trim()}>{status.label}</span>;
-    }
-  },
-  {
-    key: 'edit',
-    header: '',
-    width: '96px',
-    render: () => (
-      <span className="terms-edit px" aria-hidden="true">
-        <i className="ic ic-file" />
-        Edit
-      </span>
-    )
-  }
+  { key: 'teaching', header: 'Teaching', width: 'minmax(0,1fr)', render: (t) => `${shortDay(t.teachingStart)} – ${shortDay(t.teachingEnd)}` },
+  { key: 'advising', header: 'Advising deadline', width: '150px', render: (t) => shortDay(t.advisingDeadline) },
+  { key: 'swap', header: 'Swap deadline', width: '140px', render: (t) => shortDay(t.normalSwapDeadline) },
+  { key: 'status', header: 'Status', width: '110px', render: (t) => statusOf(t) }
 ];
+
+function DeskCalendar({ term }) {
+  const days = daysUntil(term.advisingDeadline);
+  if (days == null || days < 0) return null;
+  const d = new Date(term.advisingDeadline);
+  return (
+    <div className="tm-desk" aria-label="Advising deadline">
+      <span className="tm-m">{MONTHS[d.getUTCMonth()]}</span>
+      <span className="tm-d">{d.getUTCDate()}</span>
+      <span className="tm-t">
+        <b className="u-fw-400">Advising deadline</b>
+        <span className="sub">
+          {termName(term)} · {days === 0 ? 'today' : `in ${days} ${days === 1 ? 'day' : 'days'}`}
+        </span>
+      </span>
+    </div>
+  );
+}
 
 function ErrorAlert({ title, message, onRetry }) {
   return (
@@ -86,7 +84,6 @@ export default function AcademicTermsPage() {
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [filters, setFilters] = useState({ search: '', season: '', status: '' });
-  const [sortDir, setSortDir] = useState('desc');
   const [toast, setToast] = useState('');
   const [createdId, setCreatedId] = useState(undefined);
 
@@ -114,13 +111,12 @@ export default function AcademicTermsPage() {
 
   const shown = useMemo(() => {
     const query = filters.search.trim().toLowerCase();
-    const factor = sortDir === 'asc' ? 1 : -1;
     return terms
       .filter((t) => !filters.season || t.season === filters.season)
-      .filter((t) => !filters.status || termStatus(t).label === filters.status)
+      .filter((t) => !filters.status || statusOf(t) === filters.status)
       .filter((t) => !query || termName(t).toLowerCase().includes(query))
-      .sort((a, b) => factor * (new Date(a.termStart) - new Date(b.termStart)));
-  }, [terms, filters, sortDir]);
+      .sort((a, b) => new Date(b.termStart) - new Date(a.termStart));
+  }, [terms, filters]);
 
   const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
   const clearFilters = () => setFilters({ search: '', season: '', status: '' });
@@ -140,28 +136,49 @@ export default function AcademicTermsPage() {
     >
       <PageHead
         title="Academic terms"
-        subtitle="Each term's dates, teaching period, advising deadline and whole-schedule swap deadline."
+        subtitle="Each term’s dates decide when students can still make changes"
         actions={
-          <Link className="btn pri" to="/admin/terms/new">
-            <i className="ic ic-plus" aria-hidden="true" />
-            New term
-          </Link>
+          <>
+            {current && <DeskCalendar term={current} />}
+            <Link className="btn pri" to="/admin/terms/new">
+              New term →
+            </Link>
+          </>
         }
       />
 
       {loadFailed && <ErrorAlert title="Could not load the terms" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      <Window label="Academic terms" bodyClassName={null}>
+      <section className="win" aria-label="Academic terms">
         <FilterBar
           id="terms"
-          search={{ label: 'Search by year or season', placeholder: 'Search by year or season, e.g. 2027 or Winter', value: filters.search, onChange: (value) => setFilter('search', value) }}
+          search={{
+            label: 'Search by year or season',
+            placeholder: 'Year or season, e.g. 2027 or Winter',
+            value: filters.search,
+            onChange: (value) => setFilter('search', value)
+          }}
           filters={[
-            { key: 'season', label: 'Season', inline: true, value: filters.season, options: SEASONS.map((x) => ({ value: x, label: x })), onChange: (value) => setFilter('season', value) },
-            { key: 'status', label: 'Status', inline: true, value: filters.status, options: STATUSES.map((x) => ({ value: x, label: x })), onChange: (value) => setFilter('status', value) }
+            {
+              key: 'season',
+              label: 'Season',
+              inline: true,
+              value: filters.season,
+              options: SEASONS.map((x) => ({ value: x, label: x })),
+              onChange: (value) => setFilter('season', value)
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              inline: true,
+              value: filters.status,
+              options: STATUSES.map((x) => ({ value: x, label: x })),
+              onChange: (value) => setFilter('status', value)
+            }
           ]}
           onClearAll={clearFilters}
         />
-        {!loadFailed && <ResultCaption loading={isLoading} shown={shown.length} total={terms.length} noun={terms.length === 1 ? 'term' : 'terms'} extra={current ? `Current: ${termName(current)}` : null} />}
+        {!loadFailed && <ResultCaption loading={isLoading} shown={shown.length} total={terms.length} always noun="terms" />}
         {loadFailed ? (
           <p className="mut win-b" role="status">
             The academic terms are not available right now.
@@ -176,14 +193,12 @@ export default function AcademicTermsPage() {
             onRowClick={(t) => navigate(`/admin/terms/${t._id}/edit`)}
             getRowLabel={(t) => `Edit ${termName(t)}`}
             selectedKey={createdId}
-            sort={{ sortBy: 'termStart', sortDir }}
-            onSort={() => setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'))}
             loading={isLoading}
             emptyTitle={hasFilters ? 'No matches' : 'No terms'}
             emptyMessage={hasFilters ? 'Try clearing a filter.' : 'Create the first term with New term.'}
           />
         )}
-      </Window>
+      </section>
 
       <Toast message={toast} onClose={closeToast} />
     </Shell>

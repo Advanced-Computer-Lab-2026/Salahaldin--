@@ -1,0 +1,11 @@
+.rc-in {
+  margin: 16px;
+}
+
+.rc-table {
+  border: 0;
+}
+
+.rc-table .nm {
+  display: block;
+}

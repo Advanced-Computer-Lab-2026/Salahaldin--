@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
-import { DAYS, SLOT_STYLE, SLOT_TYPES, termLabel } from '../../utils/offerings.js';
+import { DAYS, SLOT_TYPES, termLabel } from '../../utils/offerings.js';
 import { hoursLabel } from '../../utils/courses.js';
 import { deadlineState } from '../../utils/preferences.js';
 import { formatDate } from '../../utils/formatDate.js';
@@ -16,22 +17,25 @@ import { slotChangeRequestsApi } from '../../services/slotChangeRequestsApi.js';
 import SlotChangeModal from './SlotChangeModal.jsx';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
 import '../../components/schedule/RegisteredCourses.css';
+import './RegisteredCoursePage.css';
 
 const REVIEW_STATUSES = ['Ready for Student Review', 'Change Request Pending'];
 
+const PERIOD = { '08:15': '1st', '08:30': '1st', '10:00': '2nd', '11:45': '3rd', '13:45': '4th', '15:45': '5th' };
 const sessionGroup = (slot) => (slot.type === 'Lecture' ? `Group ${slot.groupNumber}` : `${slot.type} ${slot.groupNumber}`);
+const groupTag = (s) =>
+  s.type === 'Lecture' ? `L-${s.groupNumber}` : s.type === 'Tutorial' ? `T-${String(s.groupNumber).padStart(2, '0')}` : String(s.groupNumber).padStart(2, '0');
+const dayTime = (s) => {
+  if (!s.day) return '—';
+  const period = PERIOD[s.startTime];
+  return [`${String(s.day).slice(0, 3)}${period ? ` ${period}` : ''}`, s.startTime ? `${s.startTime}–${s.endTime}` : null].filter(Boolean).join(' · ');
+};
 
 const SESSION_COLUMNS = [
-  {
-    key: 'type',
-    header: 'Type',
-    width: '150px',
-    render: (s) => <span className={`chip ${SLOT_STYLE[s.type]?.chip || ''}`.trim()}>{s.type}</span>
-  },
-  { key: 'group', header: 'Group', width: 'minmax(0,1fr)', render: (s) => sessionGroup(s) },
-  { key: 'day', header: 'Day', width: 'minmax(0,1fr)', render: (s) => s.day || '—' },
-  { key: 'time', header: 'Time', width: '150px', render: (s) => (s.startTime ? `${s.startTime}–${s.endTime}` : '—') },
-  { key: 'room', header: 'Room', width: 'minmax(0,1fr)', render: (s) => s.room || '—' }
+  { key: 'type', header: 'Type', width: '120px', render: (s) => s.type },
+  { key: 'group', header: 'Group', width: 'minmax(0,0.7fr)', render: (s) => <span className="nm">{groupTag(s)}</span> },
+  { key: 'when', header: 'Day · time', width: 'minmax(0,1.3fr)', render: dayTime },
+  { key: 'room', header: 'Room', width: 'minmax(0,0.8fr)', render: (s) => s.room || '—' }
 ];
 
 export default function RegisteredCoursePage() {
@@ -71,7 +75,7 @@ export default function RegisteredCoursePage() {
       )
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setRequests({ status: 'error', term: null, pending: new Set(), error: err.message });
+        setRequests({ status: 'error', term: null, pending: new Set(), error: cleanMessage(err.message) });
       });
     return () => controller.abort();
   }, [reviewing, termId, requestKey]);
@@ -91,11 +95,11 @@ export default function RegisteredCoursePage() {
 
   const changeColumn = {
     key: 'change',
-    header: 'Change',
-    width: '220px',
+    header: '',
+    width: '200px',
     render: (s) =>
       requests.pending.has(String(s.slotId)) ? (
-        <span className="chip amber">Change requested</span>
+        <span className="chip amber">Change asked</span>
       ) : canRequest ? (
         <button
           type="button"
@@ -103,11 +107,9 @@ export default function RegisteredCoursePage() {
           onClick={() => setChanging(s)}
           aria-label={`Request a change to your ${course?.courseCode || ''} ${s.type.toLowerCase()} ${s.groupNumber}`.replace(/\s+/g, ' ')}
         >
-          Request a change
+          Ask for a change…
         </button>
-      ) : (
-        <span className="mut">—</span>
-      )
+      ) : null
   };
 
   useEffect(() => {
@@ -133,75 +135,24 @@ export default function RegisteredCoursePage() {
   return (
     <Shell path={path} backTo={backTo} help="Back returns to the schedule with this course highlighted.">
       <PageHead
-        title={course ? `${course.courseCode} · ${course.courseName}` : 'Course details'}
+        title={course?.courseCode || 'Course details'}
         subtitle={
           course
-            ? [isSelf ? null : student.data?.fullName, term].filter(Boolean).join(' · ')
+            ? [
+                isSelf ? null : student.data?.fullName,
+                course.courseName,
+                term,
+                hoursLabel(course.creditHours),
+                isAdvising && entry.isMandatory === true ? 'Mandatory' : isAdvising && entry.isMandatory === false ? 'Optional' : null
+              ]
+                .filter(Boolean)
+                .join(' · ')
             : loading
               ? 'Loading the course…'
               : 'This course could not be opened.'
         }
-      />
-
-      {failed && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Could not load the course</b>
-            <span>{error}</span>
-            <div>
-              <button type="button" className="btn sm" onClick={reload}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {loading && (
-        <Window title="Course details" icon="cal">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
-      )}
-
-      {missing && (
-        <Window title="Course details" icon="cal">
-          <div className="empty">
-            <b className="px">Course not found</b>
-            <br />
-            This course is not on {isSelf ? 'your' : 'this student’s'} schedule this term.
-          </div>
-          <div className="u-mt-12">
-            <Link className="btn" to={schedulePath}>
-              <i className="ic ic-left" aria-hidden="true" />
-              Back to the schedule
-            </Link>
-          </div>
-        </Window>
-      )}
-
-      {entry && (
-        <Window title={`Course details · ${course?.courseCode || 'Course'}`} icon="cal" bodyClassName="win-b col mc-details">
-          <dl className="dl">
-            <dt>Term</dt>
-            <dd>{term || '—'}</dd>
-            <dt>Credit hours</dt>
-            <dd>{hoursLabel(course?.creditHours)}</dd>
-            {isAdvising && (
-              <>
-                <dt>Type</dt>
-                <dd>{entry.isMandatory === true ? 'Mandatory' : entry.isMandatory === false ? 'Optional' : '—'}</dd>
-              </>
-            )}
-            {SLOT_TYPES.filter((type) => sessions.some((s) => s.type === type)).map((type) => (
-              <FragmentPair key={type} term={type} value={[...new Set(sessions.filter((s) => s.type === type).map(sessionGroup))].join(', ')} />
-            ))}
-          </dl>
-          {isSelf && isAdvising && sessions.length > 0 && (
+        box={
+          isSelf && isAdvising && sessions.length > 0 ? (
             <SlotChangeNotice
               status={schedule.data?.status}
               reviewing={reviewing}
@@ -210,19 +161,67 @@ export default function RegisteredCoursePage() {
               deadlineText={deadlineText}
               onRetry={() => setRequestKey((k) => k + 1)}
             />
-          )}
+          ) : null
+        }
+      />
+
+      {failed && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col u-gap-8">
+            <b className="px">Could not load the course</b>
+            <span>{cleanMessage(error)}</span>
+            <div>
+              <button type="button" className="btn sm" onClick={reload}>
+                Try again
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {loading && (
+        <p className="px" role="status">
+          Loading
+          <span className="cur" />
+        </p>
+      )}
+
+      {missing && (
+        <section className="win" aria-label="Course details">
+          <div className="empty rc-in">
+            <b className="px">Course not found</b>
+            <br />
+            This course is not on {isSelf ? 'your' : 'this student’s'} schedule this term.
+          </div>
+          <div className="rc-in">
+            <Link className="btn" to={schedulePath}>
+              Back to the schedule
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {entry && (
+        <section className="win" aria-label={`Sessions of ${course?.courseCode || 'this course'}`}>
+          <div className="rescap">
+            <b>Sessions · {sessions.length}</b>
+          </div>
           {sessions.length === 0 ? (
-            <p className="mut">No lecture, tutorial or lab is assigned for this course yet.</p>
+            <p className="mut rc-in">No lecture, tutorial or lab is assigned for this course yet.</p>
           ) : (
             <DataTable
               label={`Sessions of ${course?.courseCode || 'this course'}`}
-              className="mc-table"
+              className="mc-table rc-table"
               columns={isSelf && isAdvising ? [...SESSION_COLUMNS, changeColumn] : SESSION_COLUMNS}
               rows={sessions}
               getRowKey={(s) => String(s.slotId)}
             />
           )}
-        </Window>
+          {isAdvising && schedule.data?.bachelorProject?.included && (
+            <p className="mut rc-in">Bachelor project taken in {schedule.data.bachelorProject.season}.</p>
+          )}
+        </section>
       )}
 
       {changing && course && <SlotChangeModal course={course} slot={changing} termId={termId} onClose={() => setChanging(null)} onSent={requestSent} />}
@@ -232,62 +231,32 @@ export default function RegisteredCoursePage() {
 }
 
 function SlotChangeNotice({ status, reviewing, requests, deadline, deadlineText, onRetry }) {
-  if (!reviewing) {
-    return <p className="mut">Slot-change requests are open only while your schedule is Ready for Student Review. Your schedule is {status}.</p>;
-  }
+  if (!reviewing) return <span className="why">Changes can be asked for only while your schedule is ready for your review. It is {status}.</span>;
   if (requests.status === 'loading' || requests.status === 'idle') {
     return (
-      <p className="px" role="status">
+      <span className="px" role="status">
         Checking slot-change requests
         <span className="cur" />
-      </p>
+      </span>
     );
   }
   if (requests.status === 'error') {
     return (
-      <div className="alert" role="alert">
-        <i className="ic ic-warn lg" aria-hidden="true" />
-        <div className="col u-gap-8">
-          <b className="px">Could not check slot-change requests</b>
-          <span>{requests.error}</span>
-          <div>
-            <button type="button" className="btn sm" onClick={onRetry}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              Try again
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  if (deadline === 'open') {
-    return (
-      <div className="alert info" role="note">
-        <i className="ic ic-clock lg" aria-hidden="true" />
-        <span>
-          If a lecture, tutorial or lab doesn’t suit you, request a change to it until the advising deadline, {deadlineText}. You can’t change the slot
-          yourself: your advisor or the coordinator answers the request.
-        </span>
-      </div>
-    );
-  }
-  return (
-    <div className="alert warn" role="note">
-      <i className="ic ic-lock lg" aria-hidden="true" />
-      <span>
-        {deadline === 'passed'
-          ? `The advising deadline passed on ${deadlineText}, so slot-change requests are closed.`
-          : 'No advising deadline is set for this term yet, so slot-change requests are not open.'}
+      <span className="why" role="alert">
+        Could not check your requests: {cleanMessage(requests.error)}{' '}
+        <button type="button" className="btn sm" onClick={onRetry}>
+          Try again
+        </button>
       </span>
-    </div>
-  );
-}
-
-function FragmentPair({ term, value }) {
+    );
+  }
+  if (deadline === 'open')
+    return <NextBox turn={false}>Asking for a change doesn’t move you yet; your advisor or the coordinator decides. Open until {deadlineText}.</NextBox>;
   return (
-    <>
-      <dt>{term}</dt>
-      <dd>{value}</dd>
-    </>
+    <span className="why">
+      {deadline === 'passed'
+        ? `The advising deadline passed on ${deadlineText}, so changes are closed.`
+        : 'No advising deadline is set for this term yet, so changes are not open.'}
+    </span>
   );
 }

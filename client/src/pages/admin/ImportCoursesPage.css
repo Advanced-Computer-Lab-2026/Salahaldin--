@@ -1,26 +1,69 @@
-/* Import courses from CSV (req 128). Only theme tokens and existing theme classes. */
-.ci-choose,
-.ci-check {
-  gap: 16px;
+.ci-win {
+  display: flex;
+  flex-direction: column;
 }
 
-.ci-columns dt {
-  text-transform: none;
+.ci-hide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.ci-counts {
-  gap: 8px;
+.ci-cap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
-.ci-problems {
+.ci-pick {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 12px;
+  padding: 16px;
 }
 
-.ci-table .tr {
-  align-items: start;
+.ci-columns {
+  width: 100%;
+}
+
+.ci-in {
+  margin: 16px;
+}
+
+.ci-table {
+  border: 0;
+}
+
+.ci-table .nm,
+.ci-table .sub {
+  display: block;
+}
+
+.ci-ok {
+  color: var(--ok-ink);
+}
+
+.ci-bad {
+  display: flex;
+  flex-direction: column;
+  color: var(--tomato);
+}
+
+.ci-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 3px solid var(--ink);
+  background: var(--paper-2);
+}
+
+.ci-foot .sp {
+  flex: 1;
 }
 
 @media (max-width: 1100px) {
@@ -30,6 +73,6 @@
 
   .ci-table .th,
   .ci-table .tr {
-    min-width: 1000px;
+    min-width: 960px;
   }
 }

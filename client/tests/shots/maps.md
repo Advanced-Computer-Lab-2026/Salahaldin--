@@ -37,7 +37,7 @@ Legend: **same** = matches the board · **fixed** = was different, now matches �
 | H1 New swap request | Your week, groups you want, Send | `NewSwapRequestPage` | same | |
 | H1 My swap requests | Count caption, Newest first, table | `MySwapRequestsPage` | fixed | No window title bar; filters only from 6 requests; no "(0)" counts; header "Groups you asked for". Kept: "Moved into" column (requirement) |
 | H1 Requests to accept | Count caption, table | `RequestsToAcceptPage` | fixed | No window title bar; no ▴ in the header. Kept: Courses column |
-| H2 My slot changes | Own page under My schedule | `MySlotChangesPage` (new, `/advising/schedule/slot-changes`) | fixed | Was a section at the bottom of My schedule; now its own page with the schedule chip and "waiting for a reply" box |
+| H2 My slot changes | Own page under My schedule | `WeeklySchedulePage` (`/advising/schedule#slot-changes`) | fixed | Board 8 puts it back on My schedule as the last section; the old address redirects there |
 | H2 My slot changes (phone) | All / Pending / Approved / Rejected / Withdrawn | `MySlotChangeRequests` | fixed | A theme phone rule hid every quick-view row, so the filter vanished on phones; it now scrolls |
 | H3 List | Tabs, filters, table | `SlotChangeInboxPage` | fixed | Tabs in the head. Kept: Student's note column (asked for in review) |
 | H3 Pending request | What they asked, New group, Student | `SlotChangeRequestPage` | fixed | The current-slot row used class `cur` (the blinking cursor) and blew up to a huge blank block; renamed. Section padding added. "Your turn:" laid out inline |
@@ -216,3 +216,20 @@ Kept differences, each with its reason:
 - Financial record (15): the receipt also lists the request's courses and costs, and the timeline includes wallet movements and the decision. A requirement asks for the request and the wallet movements.
 - Financial record (15): Refund only appears for an approved request. The server refunds only approved requests.
 - Wording: "their" replaces the board's "her".
+
+## Admin, student and shared pages built (boards 7, 8, 16–25, N5, N6, N8)
+
+Kept differences and why:
+
+- Offerings (17): Seats left shows the fewest seats of any one type; the hover text has each type. A course is full when one part is full.
+- Offering details (17): each slot keeps its own Delete. The board drops it, but a requirement asks to delete a slot.
+- Offering editor (17): the detailed slot editors stay, inside a Slots fold, instead of the board's compact table. The server needs every field they hold.
+- Course details (16): Delete is blocked with the server's own usage reason.
+- Staff accounts (19): advisors not in the advising system show "Not in the system"; the server sends no student count for them.
+- My schedule (8): Print and Download PDF stay in the head. A requirement asks for both; they open only once the schedule is final.
+- My schedule (8): the Overview page is gone. Its advisor name, email and status now sit in the My schedule head; /advising/overview redirects there.
+- Academic history (20): no Graduation plan button in the head; it is in the menu.
+- Wallet (22): "N requests waiting to be paid" instead of an amount. The waiting count comes from the request list, which the page does not price.
+- Wallet (22): the Payment history tab stays. A requirement asks for every payment attempt and deferred charge.
+- Profile (24): staff see only their card and Display. The board's term, offerings and accounts counts need calls the profile does not make.
+- Another role's page (N8): the board names the right page for the signed-in role; the app links to the role's home page.

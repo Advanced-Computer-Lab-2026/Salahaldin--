@@ -30,7 +30,7 @@ import { EDITABLE, PROCESSABLE, keepTerm, normalizeDraft } from '../../utils/dra
 import { termName } from '../../utils/academicTerms.js';
 import { formatDateTime, formatRelative, formatTime } from '../../utils/formatDate.js';
 import { dayMonth } from '../../utils/swap.js';
-import { daysOffText, groupText, overlaps, rangeText, toForm } from '../../utils/preferences.js';
+import { daysOffText, groupText, plannerOf, timesText, toForm } from '../../utils/preferences.js';
 import { PERIODS } from '../../utils/offerings.js';
 import { RecordFacts, ScheduleChip } from '../../components/RecordHead.jsx';
 import { STAFF } from '../schedule/useStudentSchedule.js';
@@ -88,24 +88,6 @@ function Failure({ title, message, onRetry, extra }) {
       </div>
     </div>
   );
-}
-
-function plannerOf(form) {
-  const days = {};
-  form.preferredDays.forEach((day) => (days[day] = 'Prefer'));
-  form.avoidedDays.forEach((day) => (days[day] = 'Avoid'));
-  const periods = {};
-  PERIODS.forEach((period) => {
-    const range = { start: period.startTime, end: period.endTime };
-    if (form.avoidedTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Avoid';
-    else if (form.preferredTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Prefer';
-  });
-  return { days, periods };
-}
-
-function timesText(form) {
-  const lines = [...form.preferredTimeRanges.map((r) => `Prefer ${rangeText(r)}`), ...form.avoidedTimeRanges.map((r) => `Avoid ${rangeText(r)}`)];
-  return lines.length ? lines.map((line, i) => `${i + 1}. ${line}`).join('\n') : 'No preference';
 }
 
 function PreferencesPanel({ prefs, name, termLabel, onRetry, onHide }) {

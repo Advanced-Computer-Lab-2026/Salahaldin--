@@ -5,7 +5,8 @@ import { passwordResetApi } from '../../services/passwordResetApi.js';
 import { formatTime } from '../../utils/formatDate.js';
 import Floppy from '../../components/ui/Floppy.jsx';
 import Field from '../../components/ui/Field.jsx';
-import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import './LoginPage.css';
 import './ResetPasswordPage.css';
 
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
@@ -124,45 +125,23 @@ export default function ResetPasswordPage() {
   const summaryItems = order.filter((id) => errors[id]).map((id) => ({ id, text: errors[id] }));
 
   return (
-    <div className="app solo">
-      <header className="menubar">
-        <div className="logo">
-          <span className="lg" />
-          CAMPUS/OS
-        </div>
-        <div className="term">GUC · WINTER 2026</div>
-        <div className="ticker" aria-hidden="true">
-          <span>» PASSWORD RESET » CODES EXPIRE AFTER {CODE_MINUTES} MINUTES «</span>
-        </div>
-      </header>
-
-      <main className="main reset-main">
-        <div className="col reset-intro">
-          <div className="row u-gap-20 u-ai-flex-end">
-            <Floppy size={96} />
-            <div className="bubble">{TIPS[step]}</div>
+    <main className="lgn">
+      <div className="lgn-w">
+        <div className="lgn-l">
+          <h1>CAMPUS/OS</h1>
+          <p>Reset your password</p>
+          <div className="lgn-say">
+            <Floppy size={64} />
+            <span>{TIPS[step]}</span>
           </div>
-          <div className="pagehead">
-            <h1 className="h1">Reset your password</h1>
-          </div>
+          <span className="lgn-foot">
+            Step {step + 1} of {STEPS.length} · codes expire after {CODE_MINUTES} minutes · no email? Ask the university administrator.
+          </span>
         </div>
 
-        <section className="win reset-win" aria-labelledby="reset-title">
-          <div className="win-t">
-            <span className="t">
-              <i className="ic ic-lock" aria-hidden="true" />
-              Reset.exe
-            </span>
-            <span className="ctl" aria-hidden="true">
-              <i />
-              <i />
-            </span>
-          </div>
-
-          <div className="win-b col reset-body">
-            <h2 className="h2" id="reset-title">
-              {step === 2 ? 'Password changed' : 'Reset password'}
-            </h2>
+        <section className="lgn-r" aria-labelledby="reset-title">
+          <div className="col reset-body">
+            <h2 id="reset-title">{step === 2 ? 'Password changed' : 'Reset password'}</h2>
 
             <div className="steps" role="list" aria-label="Reset steps">
               {STEPS.map((label, i) => (
@@ -178,13 +157,16 @@ export default function ResetPasswordPage() {
               ))}
             </div>
 
-            <ErrorSummary ref={summaryRef} fieldErrors={summaryItems} messages={[formError]} />
+            {(formError || summaryItems.length > 0) && (
+              <div className="alert" role="alert" ref={summaryRef} tabIndex={-1}>
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <span>{formError ? cleanMessage(formError) : summaryItems[0]?.text || 'Check the highlighted fields.'}</span>
+              </div>
+            )}
 
             {step === 0 && (
               <form className="col reset-form" onSubmit={handleEmailSubmit} noValidate aria-label="Send a reset code">
-                <p className="mut u-m-0">
-                  We will email a 6-digit code to your GUC email. It works for students and staff.
-                </p>
+                <p className="mut u-m-0">We will email a 6-digit code to your GUC email. It works for students and staff.</p>
                 <Field
                   id="rp-email"
                   label="GUC email"
@@ -294,20 +276,7 @@ export default function ResetPasswordPage() {
             )}
           </div>
         </section>
-      </main>
-
-      <footer className="keybar">
-        <span>
-          <b>STEP</b>
-          {step + 1} of {STEPS.length}
-        </span>
-        <span>
-          <b>CODE</b>Expires after {CODE_MINUTES} minutes
-        </span>
-        <span>
-          <b>HELP</b>No email? Ask the university administrator.
-        </span>
-      </footer>
-    </div>
+      </div>
+    </main>
   );
 }

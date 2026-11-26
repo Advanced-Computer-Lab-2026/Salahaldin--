@@ -1,0 +1,46 @@
+.grd-win {
+  display: flex;
+  flex-direction: column;
+}
+
+.grd-win .sect {
+  padding: 12px 16px 16px;
+}
+
+.grd-win .sect + .sect {
+  border-top: 3px solid var(--ink);
+}
+
+.grd-in {
+  margin: 12px 0 0;
+}
+
+.grd-plst {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.grd-meta {
+  gap: 2px;
+}
+
+.grd-eeg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.grd-stk {
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .grd-eeg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

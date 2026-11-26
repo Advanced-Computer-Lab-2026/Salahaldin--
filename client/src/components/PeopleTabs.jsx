@@ -10,7 +10,7 @@ const TABS = {
   ],
   administrator: [
     { label: 'Students', to: '/admin/people', icon: 'grad', end: true },
-    { label: 'Staff', to: '/admin/people/staff', icon: 'user', end: false }
+    { label: 'Staff accounts', to: '/admin/people/staff', icon: 'user', end: false }
   ]
 };
 

@@ -1,28 +1,61 @@
-import Floppy from './ui/Floppy.jsx';
+import { useEffect, useState } from 'react';
+import { formatTime } from '../utils/formatDate.js';
+import './FullPageStatus.css';
 
-export default function FullPageStatus({ title, message, loading = false, action }) {
+const RETRY_MS = 10000;
+
+export default function FullPageStatus({ loading = false, title, message, onRetry }) {
+  const [lastTry, setLastTry] = useState(() => new Date());
+
+  useEffect(() => {
+    if (loading || !onRetry) return undefined;
+    const timer = setInterval(() => {
+      setLastTry(new Date());
+      onRetry();
+    }, RETRY_MS);
+    return () => clearInterval(timer);
+  }, [loading, onRetry]);
+
   return (
-    <div className="app solo">
-      <header className="menubar">
-        <div className="logo">
-          <span className="lg" />
+    <main className="boot">
+      <div className="boot-c" role={loading ? 'status' : 'alert'}>
+        <div className="boot-logo">
+          <span className="boot-sq" aria-hidden="true" />
           CAMPUS/OS
         </div>
-      </header>
-      <main className="main u-ai-center u-jc-center u-p-24">
-        <section className="win u-w-560max" role={loading ? 'status' : undefined}>
-          <div className="win-b col u-gap-16 u-ai-center u-ta-center u-p-28">
-            <Floppy size={96} />
-            <b className="px u-fs-13">
-              {title}
-              {loading && <span className="cur u-ml-8" />}
-            </b>
-            {message && <span>{message}</span>}
-            {action}
-          </div>
-        </section>
-      </main>
-      <footer className="keybar" />
-    </div>
+        {loading ? (
+          <>
+            <div className="boot-l">{title || 'Checking your session'}</div>
+            <div className="boot-bar" aria-hidden="true">
+              <i />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="why boot-why">
+              <span>
+                <b>{title || 'Can’t reach the server'}</b>
+                {message || 'Your data is safe. Check your connection; this screen tries again by itself every 10 seconds.'}
+              </span>
+            </div>
+            {onRetry && (
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn pri"
+                  onClick={() => {
+                    setLastTry(new Date());
+                    onRetry();
+                  }}
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+            <span className="mut">Last try {formatTime(lastTry)}</span>
+          </>
+        )}
+      </div>
+    </main>
   );
 }

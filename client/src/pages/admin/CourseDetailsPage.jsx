@@ -2,19 +2,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import IndexCard from '../../components/paper/IndexCard.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { coursesApi } from '../../services/coursesApi.js';
 import { formatDate } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { TYPE_STYLE, hoursLabel, readCatalogueView, requiredBy, saveCatalogueView } from '../../utils/courses.js';
 import './CourseDetailsPage.css';
 
 const codeList = (courses = []) => courses.map((c) => c.courseCode).join(', ');
-
-function TypeChip({ type }) {
-  return <span className={`chip plain ${TYPE_STYLE[type]?.chip || ''}`.trim()}>{type || 'No type'}</span>;
-}
 
 function ErrorAlert({ title, message, onRetry }) {
   return (
@@ -39,15 +36,20 @@ function ErrorAlert({ title, message, onRetry }) {
 function CourseLinks({ courses, empty }) {
   if (!courses.length) return empty;
   return (
-    <span className="row wrap u-gap-8">
+    <span className="ic-links">
       {courses.map((c) => (
-        <Link key={c._id} className="tag" to={`/admin/courses/${c._id}`} title={c.courseName} aria-label={`Open ${c.courseCode}, ${c.courseName}`}>
-          {c.courseCode}
+        <Link key={c._id} className="ic-l" to={`/admin/courses/${c._id}`}>
+          {c.courseCode} · {c.courseName} →
         </Link>
       ))}
     </span>
   );
 }
+
+const cardNumber = (code) => {
+  const digits = String(code || '').replace(/\D/g, '');
+  return digits ? `No. ${digits.padStart(4, '0')}` : undefined;
+};
 
 export default function CourseDetailsPage() {
   const { courseId } = useParams();
@@ -62,6 +64,17 @@ export default function CourseDetailsPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [toast, setToast] = useState('');
+  const [usage, setUsage] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setUsage(null);
+    coursesApi
+      .usage(courseId, { signal: controller.signal })
+      .then(setUsage)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [courseId, reloadKey]);
 
   useEffect(() => {
     if (!location.state?.toast) return;
@@ -123,8 +136,11 @@ export default function CourseDetailsPage() {
   const data = course.data;
   const catalogueReady = catalogue.status === 'ready';
   const dependents = data ? requiredBy(data._id, catalogue.data) : [];
-  const deleteReason =
-    dependents.length > 0
+  const deleteReason = usage
+    ? usage.canDelete
+      ? ''
+      : cleanMessage(usage.reason || 'Something still uses this course.')
+    : dependents.length > 0
       ? `Cannot delete: ${codeList(dependents)} ${dependents.length === 1 ? 'lists' : 'list'} it as a prerequisite. Edit ${dependents.length === 1 ? 'that course' : 'those courses'} first.`
       : catalogue.status === 'error'
         ? 'Cannot delete right now: the catalogue could not be loaded to check which courses need this one.'
@@ -140,7 +156,31 @@ export default function CourseDetailsPage() {
     >
       <PageHead
         title={data?.courseCode || 'Course details'}
-        subtitle={data ? data.courseName : course.status === 'error' ? 'This course could not be opened.' : 'Loading the course…'}
+        chip={data && <span className="chip blue">{TYPE_STYLE[data.courseType]?.label || data.courseType}</span>}
+        subtitle={
+          data ? `In the catalogue since ${formatDate(data.createdAt)}` : course.status === 'error' ? 'This course could not be opened.' : 'Loading the course…'
+        }
+        actions={
+          data && (
+            <>
+              <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => setConfirming(true)} disabled={Boolean(deleteReason)}>
+                Delete…
+              </button>
+              <Link className="btn pri" to={`/admin/courses/${data._id}/edit`}>
+                Edit course →
+              </Link>
+            </>
+          )
+        }
+        box={
+          data &&
+          deleteReason && (
+            <span className="why">
+              <i className="ic ic-warn" aria-hidden="true" />
+              {deleteReason}
+            </span>
+          )
+        }
       />
 
       {course.status === 'error' && (
@@ -156,99 +196,42 @@ export default function CourseDetailsPage() {
       )}
 
       {course.status === 'loading' && (
-        <Window title="Course details" icon="book">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
+        <p className="px" role="status">
+          Loading
+          <span className="cur" />
+        </p>
       )}
 
       {course.status === 'ready' && (
-        <Window
-          title="Course details"
-          icon="book"
-          className="cd-win"
-          footer={
-            <div className="row wrap cd-actions">
-              {deleteReason && <span className="help">{deleteReason}</span>}
-              <span className="sp" />
-              <button type="button" className="btn out-dan" onClick={() => setConfirming(true)} disabled={Boolean(deleteReason)}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Delete course
-              </button>
-              <Link className="btn pri" to={`/admin/courses/${data._id}/edit`}>
-                <i className="ic ic-file" aria-hidden="true" />
-                Edit course
-              </Link>
-            </div>
-          }
-        >
-          <div className="col u-gap-16">
-            <div className="row wrap u-gap-12">
-              <h2 className="h2">{data.courseCode}</h2>
-              <TypeChip type={data.courseType} />
-            </div>
-
-            <dl className="dl">
-              <dt>Course name</dt>
-              <dd>{data.courseName}</dd>
-              <dt>Credit hours</dt>
-              <dd>{hoursLabel(data.creditHours)}</dd>
-              <dt>Course type</dt>
-              <dd>{TYPE_STYLE[data.courseType]?.label || data.courseType || '—'}</dd>
-              <dt>Faculty / major</dt>
-              <dd>
-                {data.facultyMajor?.length ? (
-                  <span className="row wrap u-gap-8">
-                    {data.facultyMajor.map((major) => (
-                      <span key={major} className="tag">
-                        {major}
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  '—'
-                )}
-              </dd>
-              <dt>Recommended semester</dt>
-              <dd>{data.recommendedSemester ? `Semester ${data.recommendedSemester}` : '—'}</dd>
-              <dt>Offered in</dt>
-              <dd>
-                {data.offeringSeason?.length ? (
-                  <span className="row wrap u-gap-8">
-                    {data.offeringSeason.map((season) => (
-                      <span key={season} className="tag">
-                        {season}
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  '—'
-                )}
-              </dd>
-              <dt>Prerequisites</dt>
-              <dd>
-                <CourseLinks courses={data.prerequisites || []} empty="None. Students can take it without passing another course first." />
-              </dd>
-              <dt>Prerequisite of</dt>
-              <dd>
-                <CourseLinks
-                  courses={dependents}
-                  empty={catalogueReady ? 'No course needs it as a prerequisite.' : catalogue.status === 'error' ? 'Could not be checked.' : 'Checking…'}
-                />
-              </dd>
-              <dt>Added</dt>
-              <dd>{data.createdAt ? formatDate(data.createdAt) : '—'}</dd>
-              <dt>Last updated</dt>
-              <dd>{data.updatedAt ? formatDate(data.updatedAt) : '—'}</dd>
-            </dl>
-          </div>
-        </Window>
+        <IndexCard
+          title={data.courseCode}
+          subtitle={data.courseName}
+          number={cardNumber(data.courseCode)}
+          tail={false}
+          rows={[
+            ['Credit hours', data.creditHours ?? '—'],
+            ['Type', TYPE_STYLE[data.courseType]?.label || data.courseType || '—'],
+            ['Faculty / major', data.facultyMajor?.length ? data.facultyMajor.join(', ') : '—'],
+            ['Semester', data.recommendedSemester ? `${data.recommendedSemester} (recommended)` : '—'],
+            ['Offered in', data.offeringSeason?.length ? data.offeringSeason.join(', ') : '—'],
+            ['Updated', data.updatedAt ? formatDate(data.updatedAt) : '—']
+          ]}
+          wide={[
+            ['Requires', <CourseLinks key="r" courses={data.prerequisites || []} empty="Nothing: students can take it without another course first." />],
+            [
+              'Required by',
+              <CourseLinks
+                key="b"
+                courses={dependents}
+                empty={catalogueReady ? 'No course needs it.' : catalogue.status === 'error' ? 'Could not be checked.' : 'Checking…'}
+              />
+            ]
+          ]}
+        />
       )}
 
       {confirming && data && (
-        <Modal title="Delete course?" icon="warn" onClose={closeConfirm} busy={deleting}>
+        <Modal title={`Delete ${data.courseCode}?`} icon="warn" onClose={closeConfirm} busy={deleting}>
           <dl className="dl">
             <dt>Course</dt>
             <dd>{data.courseCode}</dd>
@@ -270,7 +253,7 @@ export default function CourseDetailsPage() {
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div className="col u-gap-6">
                 <b className="px">Could not delete the course</b>
-                <span className="cd-break">{deleteError}</span>
+                <span className="cd-break">{cleanMessage(deleteError)}</span>
                 <span>Nothing was changed.</span>
               </div>
             </div>

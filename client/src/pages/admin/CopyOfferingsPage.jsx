@@ -5,7 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Field from '../../components/ui/Field.jsx';
-import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { coursesApi } from '../../services/coursesApi.js';
 import { SEASONS } from '../../utils/courses.js';
@@ -56,7 +56,6 @@ const PREVIEW_COLUMNS = [
 
 export default function CopyOfferingsPage() {
   const [searchParams] = useSearchParams();
-  const summaryRef = useRef(null);
   const resultRef = useRef(null);
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [form, setForm] = useState({ sourceYear: '', sourceSeason: '', targetTerm: searchParams.get('term') || '' });
@@ -145,13 +144,11 @@ export default function CopyOfferingsPage() {
     setSubmit({ status: 'idle', error: '', result: null });
   };
 
-  const fieldErrors = submitted ? Object.entries(problems).map(([id, text]) => ({ id, text })) : [];
-
   const copy = async (event) => {
     event.preventDefault();
     setSubmitted(true);
     if (!valid || submit.status === 'saving') {
-      requestAnimationFrame(() => summaryRef.current?.focus());
+      requestAnimationFrame(() => document.querySelector('.co-win [aria-invalid="true"]')?.focus());
       return;
     }
     setSubmit({ status: 'saving', error: '', result: null });
@@ -162,7 +159,7 @@ export default function CopyOfferingsPage() {
       requestAnimationFrame(() => resultRef.current?.focus());
     } catch (err) {
       setSubmit({ status: 'idle', error: err.message, result: null });
-      requestAnimationFrame(() => summaryRef.current?.focus());
+      requestAnimationFrame(() => document.querySelector('.co-win [aria-invalid="true"]')?.focus());
     }
   };
 
@@ -175,7 +172,7 @@ export default function CopyOfferingsPage() {
       backTo={targetLink}
       help="Copies arrive as unpublished drafts with no students. Check them, fix any clash, then publish them."
     >
-      <PageHead title="Copy offerings" subtitle="Copy every course offering of a previous term into a later term, as unpublished drafts." />
+      <PageHead title="Copy offerings" subtitle="Copies arrive as unpublished drafts with no students. Check them, fix any clash, then publish." />
 
       {terms.status === 'error' && (
         <div className="alert" role="alert">
@@ -193,151 +190,131 @@ export default function CopyOfferingsPage() {
         </div>
       )}
 
-      <ErrorSummary
-        ref={summaryRef}
-        title={submit.error ? 'Nothing was copied' : 'There is a problem'}
-        fieldErrors={fieldErrors}
-        messages={[submit.error]}
-      />
-
-      <form onSubmit={copy} noValidate className="col co-form">
-        <Window
-          title="1 · Choose the terms"
-          icon="cal"
-          footer={<span className="mut">Only terms that already exist can be chosen. Create a term under Academic terms first.</span>}
-        >
-          <div className="row wrap co-fields">
-            <Field
-              id="co-year"
-              label="Copy from year"
-              as="select"
-              value={form.sourceYear}
-              onChange={(e) => setField('sourceYear', e.target.value)}
-              error={submitted ? problems['co-year'] : undefined}
-              disabled={terms.status !== 'ready'}
-            >
-              <option value="">Choose a year</option>
-              {years.map((year) => (
-                <option key={year} value={String(year)}>
-                  {year}
-                </option>
-              ))}
-            </Field>
-            <Field
-              id="co-season"
-              label="Copy from season"
-              as="select"
-              value={form.sourceSeason}
-              onChange={(e) => setField('sourceSeason', e.target.value)}
-              error={submitted || (form.sourceYear && form.sourceSeason) ? problems['co-season'] : undefined}
-              disabled={terms.status !== 'ready'}
-            >
-              <option value="">Choose a season</option>
-              {SEASONS.map((season) => (
-                <option key={season} value={season}>
-                  {season}
-                </option>
-              ))}
-            </Field>
-            <Field
-              id="co-target"
-              label="Copy into term"
-              as="select"
-              value={form.targetTerm}
-              onChange={(e) => setField('targetTerm', e.target.value)}
-              error={submitted || (source && target) ? problems['co-target'] : undefined}
-              disabled={terms.status !== 'ready'}
-            >
-              <option value="">Choose a term</option>
-              {sorted.map((t) => (
-                <option key={t._id} value={t._id}>
-                  {termLabel(t)}
-                </option>
-              ))}
-            </Field>
+      {!result && (
+        <form onSubmit={copy} noValidate className="win co-win">
+          <div className="co-sect">
+            <div className="shd">
+              <h2>Choose the terms</h2>
+            </div>
+            <div className="co-grid">
+              <Field
+                id="co-year"
+                label="Copy from year"
+                as="select"
+                value={form.sourceYear}
+                onChange={(e) => setField('sourceYear', e.target.value)}
+                error={submitted ? problems['co-year'] : undefined}
+                disabled={terms.status !== 'ready'}
+              >
+                <option value="">Choose a year</option>
+                {years.map((year) => (
+                  <option key={year} value={String(year)}>
+                    {year}
+                  </option>
+                ))}
+              </Field>
+              <Field
+                id="co-season"
+                label="Copy from season"
+                as="select"
+                value={form.sourceSeason}
+                onChange={(e) => setField('sourceSeason', e.target.value)}
+                error={submitted || (form.sourceYear && form.sourceSeason) ? problems['co-season'] : undefined}
+                disabled={terms.status !== 'ready'}
+              >
+                <option value="">Choose a season</option>
+                {SEASONS.map((season) => (
+                  <option key={season} value={season}>
+                    {season}
+                  </option>
+                ))}
+              </Field>
+              <Field
+                id="co-target"
+                label="Copy into term"
+                as="select"
+                value={form.targetTerm}
+                onChange={(e) => setField('targetTerm', e.target.value)}
+                error={submitted || (source && target) ? problems['co-target'] : undefined}
+                disabled={terms.status !== 'ready'}
+              >
+                <option value="">Choose a term</option>
+                {sorted.map((t) => (
+                  <option key={t._id} value={t._id}>
+                    {termLabel(t)}
+                  </option>
+                ))}
+              </Field>
+            </div>
+            <span className="help">Only terms that exist can be chosen</span>
           </div>
-        </Window>
-
-        {!result && (
-          <Window
-            title={source && target && valid ? `2 · Check · ${termLabel(source)} → ${termLabel(target)}` : '2 · Check'}
-            icon="list"
-            bodyClassName="win-b col co-preview"
-            footer={
-              <>
-                <Link className="btn" to={targetLink}>
-                  Cancel
-                </Link>
-                <span className="sp" />
-                <button
-                  type="submit"
-                  className="btn pri"
-                  disabled={submit.status === 'saving' || (valid && preview.status === 'ready' && toCopy === 0)}
-                >
-                  <i className="ic ic-file" aria-hidden="true" />
-                  {submit.status === 'saving'
-                    ? 'Copying…'
-                    : valid && preview.status === 'ready'
-                      ? `Copy ${plural(toCopy, 'offering', 'offerings')} as drafts`
-                      : 'Copy offerings'}
-                </button>
-              </>
-            }
-          >
-            {!valid && <p className="mut">Choose a previous term to copy from and a later term to copy into. Its offerings are listed here first.</p>}
-            {valid && preview.status === 'loading' && (
-              <p className="px" role="status">
-                Loading
-                <span className="cur" />
-              </p>
-            )}
-            {valid && preview.status === 'error' && (
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <span>Could not load the offerings to check them: {preview.error} You can still copy; the server checks everything.</span>
+          {submit.error && (
+            <div className="alert co-in" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <span>Nothing was copied. {cleanMessage(submit.error)}</span>
+            </div>
+          )}
+          {!valid && <p className="mut co-in">Choose a previous term to copy from and a later term to copy into. Its offerings are listed here first.</p>}
+          {valid && preview.status === 'loading' && (
+            <p className="px co-in" role="status">
+              Loading
+              <span className="cur" />
+            </p>
+          )}
+          {valid && preview.status === 'error' && (
+            <div className="alert co-in" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <span>Could not load the offerings to check them: {cleanMessage(preview.error)} You can still copy; the server checks everything.</span>
+            </div>
+          )}
+          {valid && preview.status === 'ready' && (
+            <>
+              <div className="rescap co-cap">
+                <b>
+                  {termLabel(source)} · {plural(rows.length, 'offering', 'offerings')}
+                </b>
+                <span className="mut">
+                  {[
+                    `${toCopy} will be copied`,
+                    already ? `${already} ${already === 1 ? 'is' : 'are'} already in ${termLabel(target)}` : null,
+                    offSeason ? `${offSeason} not offered in ${target.season}` : null
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               </div>
-            )}
-            {valid && preview.status === 'ready' && (
-              <>
-                <div className="row wrap co-counts" aria-label="What will happen">
-                  <span className="chip">
-                    {plural(rows.length, 'offering', 'offerings')} in {termLabel(source)}
-                  </span>
-                  <span className="chip blue">{toCopy} to copy</span>
-                  <span className="chip amber">
-                    {already} already in {termLabel(target)}
-                  </span>
-                  {offSeason > 0 && (
-                    <span className="chip amber">
-                      {offSeason} not offered in {target.season}
-                    </span>
-                  )}
-                </div>
-                {rows.length > 0 && (
-                  <div className="alert info" role="note">
-                    <i className="ic ic-file lg" aria-hidden="true" />
-                    <span>
-                      Copied: the course, instructors, eligible groups, and every lecture, tutorial and lab with its day, times, room and maximum
-                      capacity. Not copied: students, seat counts, schedules, swap or change requests, publication status and history. A course that
-                      is already in {termLabel(target)} is skipped, never overwritten, and so is a Winter-only or Spring-only course copied into
-                      the other season.
-                    </span>
-                  </div>
-                )}
-                <DataTable
-                  label={`Offerings of ${termLabel(source)}`}
-                  className="co-table"
-                  columns={PREVIEW_COLUMNS}
-                  rows={rows}
-                  getRowKey={(r) => r.offering._id}
-                  emptyTitle="Nothing to copy"
-                  emptyMessage={`${termLabel(source)} has no course offerings.`}
-                />
-              </>
-            )}
-          </Window>
-        )}
-      </form>
+              <DataTable
+                label={`Offerings of ${termLabel(source)}`}
+                className="co-table"
+                columns={PREVIEW_COLUMNS}
+                rows={rows}
+                getRowKey={(r) => r.offering._id}
+                emptyTitle="Nothing to copy"
+                emptyMessage={`${termLabel(source)} has no course offerings.`}
+              />
+              {rows.length > 0 && (
+                <p className="mut co-in">
+                  The course, instructors, eligible groups and every slot with its day, time, room and capacity are copied. Students, seat counts, schedules,
+                  requests, publication status and history are not. A course already in {termLabel(target)} is skipped, never overwritten.
+                </p>
+              )}
+            </>
+          )}
+          <div className="co-foot">
+            <span className="sp" />
+            <Link className="btn" to={targetLink}>
+              Cancel
+            </Link>
+            <button type="submit" className="btn pri" disabled={submit.status === 'saving' || (valid && preview.status === 'ready' && toCopy === 0)}>
+              {submit.status === 'saving'
+                ? 'Copying…'
+                : valid && preview.status === 'ready'
+                  ? `Copy ${plural(toCopy, 'offering', 'offerings')}`
+                  : 'Copy offerings'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {result && (
         <Window

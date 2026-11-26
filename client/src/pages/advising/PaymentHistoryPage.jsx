@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import DataTable from '../../components/ui/DataTable.jsx';
 import WalletTabs, { useWaitingExtraHours } from '../../components/wallet/WalletTabs.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
@@ -119,21 +119,24 @@ export default function PaymentHistoryPage() {
   return (
     <Shell
       path={['ADVISING_STUDENT', 'WALLET', 'PAYMENT_HISTORY']}
-      backTo={openedDirectly ? '/advising/overview' : undefined}
+      backTo={openedDirectly ? '/advising/schedule' : undefined}
       help="Every time you paid for extra hours, tried to, or added them to an installment, newest first."
     >
-      <PageHead title="Payment history" subtitle="Your extra-hours payments and deferred charges, with how you chose to settle each one and its status." />
-      <WalletTabs current="history" waiting={waiting} />
+      <PageHead
+        title="Wallet & extra hours"
+        subtitle="Every extra-hours payment and deferred charge, newest first"
+        subInline
+        tabs={<WalletTabs current="history" waiting={waiting} />}
+      />
 
       {list.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
           <div className="col u-gap-8">
             <b className="px">Could not load your payment history</b>
-            <span>{list.error}</span>
+            <span>{cleanMessage(list.error)}</span>
             <div>
               <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
                 Try again
               </button>
             </div>
@@ -149,16 +152,10 @@ export default function PaymentHistoryPage() {
       )}
 
       {list.status !== 'error' && (
-        <Window
-          title="Payment history"
-          icon="list"
-          bodyClassName="win-b col"
-          footer={
-            <span className="mut" aria-live="polite">
-              {list.status === 'loading' ? 'Loading…' : ready ? summary(records) : 'Not available yet'}
-            </span>
-          }
-        >
+        <section className="win" aria-label="Payment history">
+          <div className="rescap" aria-live="polite">
+            <b>{list.status === 'loading' ? 'Loading…' : ready ? summary(records) : 'Not available yet'}</b>
+          </div>
           <DataTable
             label="My extra-hours payments and deferred charges"
             className="ph-table"
@@ -170,14 +167,13 @@ export default function PaymentHistoryPage() {
             emptyMessage="When you pay for approved extra hours or add them to an installment, it shows here."
           />
           {ready && records.length === 0 && (
-            <div>
+            <div className="ph-in">
               <Link className="btn sm" to="/advising/extra-hours">
-                <i className="ic ic-clock" aria-hidden="true" />
-                See my extra hours
+                See my extra hours →
               </Link>
             </div>
           )}
-        </Window>
+        </section>
       )}
     </Shell>
   );

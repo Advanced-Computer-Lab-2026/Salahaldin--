@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext.jsx';
-import { getHomePath, getRoleKey } from '../config/navigation.js';
+import { ROLE_LABELS, getRoleKey } from '../config/navigation.js';
+import LostPage from './LostPage.jsx';
 import FullPageStatus from './FullPageStatus.jsx';
 
 export default function RequireRole({ roles, children }) {
@@ -8,22 +9,11 @@ export default function RequireRole({ roles, children }) {
   const location = useLocation();
 
   if (status === 'loading') {
-    return <FullPageStatus loading title="Loading" message="Checking your session." />;
+    return <FullPageStatus loading />;
   }
 
   if (status === 'error') {
-    return (
-      <FullPageStatus
-        title="Could not reach the server"
-        message="Your data is safe. Check your connection and try again."
-        action={
-          <button type="button" className="btn pri" onClick={refresh}>
-            <i className="ic ic-clock" aria-hidden="true" />
-            Try again
-          </button>
-        }
-      />
-    );
+    return <FullPageStatus onRetry={refresh} />;
   }
 
   if (!user) {
@@ -32,7 +22,14 @@ export default function RequireRole({ roles, children }) {
 
   const roleKey = getRoleKey(user);
   if (roles && !roles.includes(roleKey)) {
-    return <Navigate to={getHomePath(roleKey)} replace />;
+    const owners = roles.map((key) => ROLE_LABELS[key]?.toLowerCase()).filter(Boolean);
+    return (
+      <LostPage
+        denied
+        title={`This page is for ${owners.length === 1 ? `${owners[0]}s` : 'another role'}`}
+        message={`You are signed in as ${/^[aeiou]/i.test(ROLE_LABELS[roleKey] || '') ? 'an' : 'a'} ${(ROLE_LABELS[roleKey] || 'user').toLowerCase()}. Your own pages are in the menu.`}
+      />
+    );
   }
 
   return children;

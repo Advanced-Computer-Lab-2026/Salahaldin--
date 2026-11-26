@@ -11,7 +11,7 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hours || 0), 0);
 const plain = (columns) => columns.map(({ sortKey, ...column }) => column);
 
-function semestersOf(student, completed) {
+export function semestersOf(student, completed) {
   const now = student?.currentSemester;
   if (!Number.isFinite(now)) return [];
   const last = Math.max(10, now + 1);

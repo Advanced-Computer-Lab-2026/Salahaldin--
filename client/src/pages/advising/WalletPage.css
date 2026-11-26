@@ -16,7 +16,9 @@
   background: var(--ink);
   color: var(--paper);
   border: 3px solid var(--ink);
-  box-shadow: 6px 6px 0 var(--ink), inset 0 0 0 3px var(--muted);
+  box-shadow:
+    6px 6px 0 var(--ink),
+    inset 0 0 0 3px var(--muted);
   overflow: hidden;
 }
 
@@ -222,7 +224,6 @@
     font-size: 9px;
   }
 
-
   .wallet-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -242,4 +243,28 @@
   .wallet-table .tr {
     min-width: 1000px;
   }
+}
+.wal-sect {
+  padding: 16px;
+  border-bottom: 3px solid var(--ink);
+}
+
+.wal-side {
+  gap: 12px;
+  min-width: 0;
+}
+
+.wal-due {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wal-last {
+  gap: 4px;
+}
+
+.wallet-table {
+  border: 0;
 }
