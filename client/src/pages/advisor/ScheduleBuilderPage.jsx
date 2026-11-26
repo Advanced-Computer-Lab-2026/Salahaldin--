@@ -266,6 +266,8 @@ export default function ScheduleBuilderPage() {
   const inReview = hasDraft && REVIEW.includes(data.status);
   const advisorName = student?.assignedAdvisor?.fullName;
   const notMine = roleKey === 'advisor' && profile.status === 'ready' && !isMine;
+  // Only the student's own advisor (or the coordinator) builds the draft; anyone else just sees the schedule so far.
+  const viewOnly = hasDraft && (!editable || !canEdit);
   const types = useOfferingTypes(studentId, data?.termId, hasDraft ? data.courses : []);
   const mandatory = useMandatory(studentId, data?.termId, changeKey, hasDraft);
   const blockers = useProcessBlockers(studentId, hasDraft && isAdvising, `${blockKey}-${changeKey}`);
@@ -761,6 +763,17 @@ export default function ScheduleBuilderPage() {
 
           {profile.status !== 'error' && !(profile.status === 'ready' && !isAdvising) && (
             <>
+              {notMine && (
+                <div className="alert info" role="status">
+                  <i className="ic ic-user lg" aria-hidden="true" />
+                  <span>
+                    <b>Not your student.</b> {name} is {advisorName ? `${advisorName}'s` : "another advisor's"} student
+                    {editable ? `, and ${advisorName || 'their advisor'} is still building this draft` : ''}. You can see the schedule so far but not
+                    change it.
+                  </span>
+                </div>
+              )}
+
               {inReview && (
                 <div className="rvband" role="status">
                   <span className="rv-eye" aria-hidden="true">
@@ -833,7 +846,7 @@ export default function ScheduleBuilderPage() {
                   <div className="row sbx-top">
                     <BuilderHours studentId={studentId} termId={data.termId} refreshKey={changeKey} mandatoryHours={mandatoryHours} onLoaded={setHours} />
                     {/* Steps 1 and 2 pick courses only; a timetable only means something once slots are picked (step 3 on). */}
-                    {editable && (view === 'week' || at >= 2) && (
+                    {!viewOnly && (view === 'week' || at >= 2) && (
                     <div className="seg sbx-vseg" role="group" aria-label="Show the draft as">
                       {[
                         ['list', 'Course list', 'list', 'Courses with their lecture, tutorial and lab groups'],
@@ -879,7 +892,7 @@ export default function ScheduleBuilderPage() {
                       <div ref={stepTop} className="sbx-anchor" />
 
                       {/* Out of the draft (with the student, waiting, processed): no steps, just the timetable that was made. */}
-                      {!editable && (
+                      {viewOnly && (
                         <section className="col sbx-body sbx-made" aria-label={`${name}'s schedule, ${termLabel}`}>
                           {sessions.length ? (
                             <WeeklyCalendar compact label={`${name}'s schedule, ${termLabel}`} sessions={sessions} />
@@ -889,7 +902,7 @@ export default function ScheduleBuilderPage() {
                         </section>
                       )}
 
-                      {editable && (
+                      {!viewOnly && (
                       <section className="col sbx-body" aria-labelledby={view === 'list' ? 'sbx-step-title' : undefined}>
                         {view === 'list' ? (
                           stepPage
@@ -902,7 +915,7 @@ export default function ScheduleBuilderPage() {
                       </section>
                       )}
 
-                      {editable && (
+                      {!viewOnly && (
                         <div className="row sbx-foot">
                           {view === 'list' && (
                             <button type="button" className="btn" onClick={() => goStep(at)} disabled={at === 0} aria-label={at > 0 ? `Back to step ${at}, ${steps[at - 1].title}` : 'Back'}>
