@@ -21,3 +21,39 @@
 .rf-table .tr {
   align-items: start;
 }
+
+/* academic history: GPA, completed hours and semester, one small card sized to its content */
+.rf-stats {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  gap: 10px 40px;
+  margin: 0;
+  padding: 12px 20px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+}
+
+.rf-stats dt {
+  font: 400 9px/1.4 var(--px);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rf-stats dd {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+
+.rf-stats dd b {
+  font: 400 20px/1 var(--px);
+}
+
+.rf-links {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

@@ -240,6 +240,11 @@ export default function TranscriptPage() {
                 {totals.failed + totals.unattended > 0 ? ` · ${totals.failed + totals.unattended} not passed` : ''}
               </span>
             )}
+            {isReady && student.gpa != null && (
+              <span className="trn-gpa" title="GUC scale, lower is better">
+                Cumulative GPA <b>{student.gpa.toFixed(2)}</b>
+              </span>
+            )}
           </div>
 
           {view.status === 'loading' && (
@@ -254,7 +259,12 @@ export default function TranscriptPage() {
               <div className="trn-head" aria-hidden="true">
                 <span>GUC · OFFICE OF THE REGISTRAR</span>
                 <span>TRANSCRIPT · {label}</span>
-                <span>{[student?.fullName, student?.studentId, student?.major].filter(Boolean).join(' · ').toUpperCase()}</span>
+                <span>
+                  {[student?.fullName, student?.studentId, student?.major, student?.gpa != null ? `GPA ${student.gpa.toFixed(2)}` : null]
+                    .filter(Boolean)
+                    .join(' · ')
+                    .toUpperCase()}
+                </span>
               </div>
               {data.sections.map((section) => {
                 const passed = section.rows.filter((row) => row.result === 'passed').reduce((sum, row) => sum + (row.hours || 0), 0);
