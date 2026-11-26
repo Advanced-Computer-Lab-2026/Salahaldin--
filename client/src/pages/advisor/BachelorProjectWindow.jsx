@@ -87,6 +87,9 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
   const groups = splitCourses(draft.courses, info.types);
   const inThisTerm = season === termSeason;
   const problems = inThisTerm ? overLimit(groups) : [];
+  // The limits apply only once the project is saved for this term. Before that, picking "This term" is a preview:
+  // its problems are the reason "Add to this term" is off, not a check on the draft.
+  const liveHere = project.included && project.season === termSeason;
   const canChange = editable && canEdit && !busy;
   const blockedReason = !canEdit
     ? `Only ${name}'s assigned advisor or the coordinator can change the bachelor project.`
@@ -106,7 +109,15 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
       : sameSeason
         ? `It is already saved for ${when(season)}. Pick the other option to change it.`
         : problems.length > 0
-          ? 'Fix the course limits above first.'
+          ? liveHere
+            ? 'Fix the course limits above first.'
+            : `To add it this term, first remove ${[
+                groups.electives.length ? `${codes(groups.electives)} (${groups.electives.length === 1 ? 'an elective' : 'electives'})` : null,
+                groups.core.length > LIMITS.core ? plural(groups.core.length - LIMITS.core, 'core course', 'core courses') : null,
+                groups.huma.length > LIMITS.huma ? plural(groups.huma.length - LIMITS.huma, 'humanities course', 'humanities courses') : null
+              ]
+                .filter(Boolean)
+                .join(' and ')}.`
           : '';
 
   const save = async (body, message, onError = setError) => {
@@ -201,7 +212,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
             ))}
           </fieldset>
 
-          {inThisTerm ? (
+          {liveHere ? (
             <div className="row wrap sb-g8" aria-label="Courses with the bachelor project">
               <Count label="Core" value={groups.core.length} max={LIMITS.core} />
               <Count label="Humanities" value={groups.huma.length} max={LIMITS.huma} />
@@ -209,10 +220,10 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               <span className="mut bp-note">All extra hours.</span>
             </div>
           ) : (
-            <p className="mut sb-m0">Nothing changes in this draft.</p>
+            !inThisTerm && <p className="mut sb-m0">Nothing changes in this draft.</p>
           )}
 
-          {problems.length > 0 && (
+          {liveHere && problems.length > 0 && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
               <div className="col sb-g6">
