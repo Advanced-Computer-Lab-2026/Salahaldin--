@@ -14,10 +14,12 @@ function folderMeta(folder, hours) {
     .join(' · ');
 }
 
-export default function FolderTree({ path, label = 'Graduation plan', folders = [], editable = false, onMove, totalText, fieldId, errorOf }) {
+// An exit folder is a move target only when it says so (`target`), and its course can be moved out again only when it
+// is `movable`; `canMoveTo(course, folder)` can rule a target out for one course (only one course may take the exit exam).
+export default function FolderTree({ path, label = 'Graduation plan', folders = [], editable = false, onMove, totalText, fieldId, errorOf, canMoveTo }) {
   const [shut, setShut] = useState({});
   const shown = folders.filter((f) => f.courses.length > 0);
-  const targets = folders.filter((f) => f.kind !== 'exit');
+  const targets = folders.filter((f) => f.kind !== 'exit' || f.target);
   const planned = folders.filter((f) => f.kind !== 'missing').reduce((sum, f) => sum + f.courses.reduce((a, c) => a + (Number(c.hours) || 0), 0), 0);
 
   return (
@@ -61,7 +63,7 @@ export default function FolderTree({ path, label = 'Graduation plan', folders = 
                       <span>{course.name}</span>
                       <span className="off">{course.offered}</span>
                       <span className="ft-h2">{course.hours} h</span>
-                      {editable && folder.kind !== 'exit' && (
+                      {editable && (folder.kind !== 'exit' || folder.movable) && (
                         <select
                           id={id}
                           className="gsel"
@@ -73,7 +75,7 @@ export default function FolderTree({ path, label = 'Graduation plan', folders = 
                         >
                           <option value="">Move to…</option>
                           {targets
-                            .filter((t) => t.key !== folder.key)
+                            .filter((t) => t.key !== folder.key && canMoveTo?.(course, t) !== false)
                             .map((t) => (
                               <option key={t.key} value={t.key}>
                                 {t.name}

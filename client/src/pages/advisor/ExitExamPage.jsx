@@ -25,11 +25,14 @@ const termText = (term) => `${term.season} ${term.year}`;
 function placementNote(code, placement) {
   const offered = placement.terms.filter((term) => term.offered);
   const missing = placement.missingSeasons.length ? ` No upcoming ${placement.missingSeasons.join(' or ')} term is set up yet.` : '';
-  if (offered.length === 0) return `${code} is not offered in any of the next terms.${missing}`;
-  return `It is offered in ${offered.map(termText).join(', ')}, so explain why it still can't go there.${missing}`;
+  if (offered.length === 0) return `${code} is not offered in any of the next ${placement.terms.length} terms.${missing}`;
+  return `Offered in ${offered.map(termText).join(', ')}, so explain why it still can't go there.${missing}`;
 }
 
-export default function ExitExamPage() {
+// courseId (inside the graduation plan): only that course's exit exam; null means no course was put in the plan's
+// Exit exam folder, so none is needed. Left out, the page covers the student's eligible course as before.
+export default function ExitExamPage({ courseId } = {}) {
+  const scoped = courseId !== undefined;
   const { studentId } = useParams();
   const location = useLocation();
   const [openedDirectly] = useState(location.key === 'default');
@@ -57,8 +60,8 @@ export default function ExitExamPage() {
   const data = view.data;
   const student = data?.student;
   const first = student?.fullName?.split(' ')[0] || 'the student';
-  const course = data?.eligible ? data.failedCourses[0] : null;
-  const requests = data?.requests || [];
+  const course = data?.eligible && (!scoped || data.failedCourses[0]?.id === courseId) ? data.failedCourses[0] : null;
+  const requests = (data?.requests || []).filter((r) => !scoped || (courseId && r.course?.id === courseId));
   const latest = requests[0] || null;
   const earlier = requests.slice(1);
   const missing = noteMissing(justification, true);
@@ -121,7 +124,16 @@ export default function ExitExamPage() {
         </div>
       )}
 
-      {view.status === 'ready' && (
+      {view.status === 'ready' && scoped && !courseId && (
+        <div className="col ee-body">
+          <p className="ee-note mut">
+            No exit exam is needed: no course is in the Exit exam folder.
+            {data.eligible ? ` To use one, move ${data.failedCourses[0]?.courseCode || `${first}'s remaining failed course`} to Exit exam in step 1.` : ''}
+          </p>
+        </div>
+      )}
+
+      {view.status === 'ready' && !(scoped && !courseId) && (
         <div className="col ee-body">
           {latest && (
             <>
@@ -146,7 +158,6 @@ export default function ExitExamPage() {
                   )}
                 </div>
               </div>
-              {latest.status === 'Pending' && <ReasonBox>Waiting for a coordinator. You can&apos;t send another one for {first} until it is answered.</ReasonBox>}
               {latest.status === 'Approved' && (
                 <p className="ee-note">{first}&apos;s graduation plan can use an exit exam for {latest.course?.courseCode || 'the course'}, so it needs no term.</p>
               )}
@@ -159,57 +170,42 @@ export default function ExitExamPage() {
           {data.eligible && course && (
             <>
               {latest && <h3 className="ee-h">Send a new request</h3>}
-              <div className="ee-grid">
-                <div className="ee-stk">
-                  <div className="ccard ee-card">
-                    <span className="cc-c">{course.courseCode}</span>
-                    <span className="cc-b">
-                      <b>
-                        {course.courseName} · {course.creditHours ?? '—'} hours
-                      </b>
-                      <span>{first}&apos;s only remaining failed course</span>
-                      <span className="mut">
-                        {course.attempts.map(attemptText).join(' · ')} · offered in {course.offeringSeason.join(', ') || 'no season'}
-                      </span>
-                    </span>
-                  </div>
-                  <NoteField
-                    id={FIELD_ID}
-                    label="Why it can't be placed"
-                    required
-                    maxLength={MAX}
-                    rows={5}
-                    value={justification}
-                    onChange={setJustification}
-                    placeholder={`For example: it is only offered in Winter, and ${first} graduates before the next Winter term.`}
-                  />
-                </div>
-                {data.placement && (
-                  <WhatHappens
-                    title={`Where it could go · the next ${data.placement.terms.length} ${data.placement.terms.length === 1 ? 'term' : 'terms'}`}
-                    items={data.placement.terms.map((term) => ({ kind: term.offered ? 'y' : 'n', text: `${termText(term)} · ${term.offered ? 'offered' : 'not offered'}` }))}
-                    footnote={placementNote(course.courseCode, data.placement)}
-                  />
-                )}
+              {/* Kept short: the course on one line, where it could go as one hint, then the explanation. */}
+              <div className="col ee-new">
+                <p className="ee-course">
+                  <b>{course.courseCode}</b> {course.courseName} · {course.creditHours ?? '—'} h
+                  <span className="mut"> · failed {course.attempts.map((a) => `${a.season} ${a.academicYear}`).join(', ')}</span>
+                </p>
+                {data.placement && <p className="mut ee-hint">{placementNote(course.courseCode, data.placement)}</p>}
+                <NoteField
+                  id={FIELD_ID}
+                  label="Why it can't be placed"
+                  required
+                  maxLength={MAX}
+                  rows={3}
+                  value={justification}
+                  onChange={setJustification}
+                  placeholder={`For example: it is only offered in Winter, and ${first} graduates before the next Winter term.`}
+                />
               </div>
               <div className="row wrap ee-foot">
-                <span className="mut">A coordinator approves or rejects it. {first} sees the request and the decision.</span>
                 <span className="sp" />
                 <button
                   type="button"
                   className="btn pri"
                   aria-haspopup="dialog"
                   disabled={Boolean(sendWhy)}
-                  aria-describedby={sendWhy ? 'ee-send-why' : undefined}
+                  aria-describedby={tooLong ? 'ee-send-why' : undefined}
                   onClick={() => {
                     setServerError('');
                     setConfirming(true);
                   }}
                 >
-                  Send request…
+                  Request exit exam…
                 </button>
               </div>
-              {sendWhy && (
+              {/* An empty explanation needs no warning: the field is marked Required and the button stays off. */}
+              {tooLong && (
                 <div className="ee-why">
                   <ReasonBox id="ee-send-why">{sendWhy}</ReasonBox>
                 </div>
@@ -269,7 +265,7 @@ export default function ExitExamPage() {
           <WhatHappens
             items={[
               { kind: 'y', text: 'The coordinators get an alert and decide, with a note' },
-              { kind: 'd', text: `You can't send another one for ${first} while this one waits` },
+              { kind: 'w', text: `You can't send another one for ${first} while this one waits` },
               { kind: 'y', text: `If it is approved, ${first}'s plan can use an exit exam for ${course.courseCode}` },
               { kind: 'n', text: `If it is rejected, ${course.courseCode} must be placed in a term before you submit the plan` }
             ]}

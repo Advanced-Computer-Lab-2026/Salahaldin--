@@ -2947,6 +2947,12 @@ button[disabled] {
   bottom: 26px;
   right: 18px;
 }
+.rcp.rcp-stamp {
+  padding-bottom: 76px;
+}
+.rcp.rcp-stamp .stamp2 {
+  bottom: 14px;
+}
 .rcp .sig {
   padding-right: 190px;
   min-height: 64px;
@@ -3062,6 +3068,10 @@ button[disabled] {
 }
 .ckl .ck2 i.d {
   background: var(--paper);
+  color: var(--ink);
+}
+.ckl .ck2 i.w {
+  background: var(--amber);
   color: var(--ink);
 }
 .ckl .ck2.ft {

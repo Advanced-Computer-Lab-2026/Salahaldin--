@@ -2,7 +2,8 @@ import Stamp from './Stamp.jsx';
 
 export default function Receipt({ title, number, rows, signature, stamp }) {
   return (
-    <div className="rcp">
+    // A stamp with no signature beside it gets its own space under the rows instead of covering them.
+    <div className={stamp && !signature ? 'rcp rcp-stamp' : 'rcp'}>
       <div className="rcp-h">
         <span>{title}</span>
         {number && <span>{number}</span>}
