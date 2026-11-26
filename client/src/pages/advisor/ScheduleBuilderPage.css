@@ -1276,3 +1276,7 @@
     display: flex;
   }
 }
+
+.sbx-split.solo {
+  grid-template-columns: minmax(0, 1fr);
+}
