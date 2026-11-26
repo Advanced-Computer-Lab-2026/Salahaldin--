@@ -739,23 +739,25 @@ a.tr:hover .nm,button.tr:hover .nm{text-decoration:underline;text-underline-offs
 .fpanel .field{min-width:0}
 .emp3{display:flex;gap:14px;align-items:center;margin:14px;padding:14px;border:3px dashed var(--ink);font-size:20px}
 .emp3>span{flex:1}
-.rtabs{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;padding-left:8px;border-bottom:3px solid var(--ink)}
+.rt-row{display:flex;align-items:flex-end;gap:12px;padding-right:12px;background:linear-gradient(var(--ink),var(--ink)) left bottom/100% 3px no-repeat}
+.rtabs{position:relative;display:flex;flex:1;min-width:0;gap:6px;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:0 8px 3px;background:linear-gradient(var(--ink),var(--ink)) left bottom/100% 3px no-repeat;scrollbar-width:none}
+.rtabs::-webkit-scrollbar{display:none}
+.rtabs .tab{flex:none}
 .rtabs .tab{position:relative;text-decoration:none;color:var(--ink)}
 .rtabs .tab:hover{background:var(--paper-2);color:var(--ink)}
 .rtabs .tab.on:hover{background:var(--paper)}
 .rtabs .tab .c{padding:3px 4px;border:2px solid var(--ink);background:var(--tomato);color:#fff;font:400 9px/1 var(--px)}
-.rtabs .rt-end{margin-left:auto;padding-bottom:6px}
+.rt-end{flex:none;padding-bottom:9px}
 @media (max-width:860px){
   .fpanel{grid-template-columns:minmax(0,1fr)}
   .fb>.ddw{flex:1 1 100%}
-  .rtabs .rt-end{order:-1;display:flex;justify-content:flex-end;margin-left:0;flex:1 1 100%;padding-bottom:6px}
-  .rtabs .tab.on{order:1}
+  .rt-row{display:block;padding-right:0;background:none}
+  .rt-end{display:flex;justify-content:flex-end;padding:10px 10px 0}
 }
 .win>.tbl,.win>.lst>.tbl{border:0}
 .field.set input{background:var(--tut)}
 .rec-tabs{margin:0}
 .rec-frame{min-width:0;padding-top:10px;background:var(--paper);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
-.rec-frame>.rtabs{padding-right:12px}
 .rec-body{display:flex;flex-direction:column;gap:16px;min-width:0;padding:16px}
 .rec-plain{display:contents}
 .rec-sect{display:flex;flex-direction:column;gap:20px;margin-top:8px;min-width:0}
@@ -822,4 +824,6 @@ a.tr:hover .nm,button.tr:hover .nm{text-decoration:underline;text-underline-offs
 .facts .sm{display:block;font:400 19px/1.2 var(--tx);color:var(--muted)}
 @media (max-width:600px){
   .rec-body{padding:12px 10px}
+  .ic-row,.ic-row.ic-see{grid-template-columns:minmax(0,1fr);gap:0}
+  .ic-k{white-space:normal}
 }

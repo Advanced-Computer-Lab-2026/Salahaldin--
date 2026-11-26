@@ -4,7 +4,7 @@ import { getRoleKey } from '../config/navigation.js';
 import { useStudentVisit } from '../state/RecentStudents.jsx';
 import { RecordSectionContext, useRecordSection } from '../state/recordSection.js';
 import { FoldAll, useFold } from './paper/Fold.jsx';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 const BASES = {
   advisor: '/advisor/students',
@@ -85,24 +85,47 @@ export default function RecordTabs({ studentId, current, isAdvising, student, fa
     failedStatus !== 403 &&
     (Boolean(student) || roleKey === 'advisor') &&
     keys.length >= 2;
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    let live = true;
+    const reveal = () => {
+      const nav = navRef.current;
+      const on = nav?.querySelector('.tab.on');
+      if (!live || !nav || !on) return;
+      const right = on.offsetLeft + on.offsetWidth;
+      if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth + 8;
+      else if (on.offsetLeft < nav.scrollLeft) nav.scrollLeft = Math.max(0, on.offsetLeft - 8);
+    };
+    reveal();
+    document.fonts?.ready.then(reveal);
+    const watch = typeof ResizeObserver === 'function' && navRef.current ? new ResizeObserver(reveal) : null;
+    watch?.observe(navRef.current);
+    return () => {
+      live = false;
+      watch?.disconnect();
+    };
+  }, [shown, framed]);
 
   return (
     <div className={framed ? 'rec-frame' : 'rec-plain'}>
       {framed && (
-        <nav className="rtabs rec-tabs" aria-label="This student">
-          {keys.map((key) => {
-            const on = key === shown;
-            return (
-              <Link key={key} to={recordTo(roleKey, studentId, key)} className={`tab ${on ? 'on' : ''}`.trim()} aria-current={on ? 'page' : undefined}>
-                <i className={`ic ic-${TABS[key].icon}`} aria-hidden="true" />
-                {TABS[key].label}
-              </Link>
-            );
-          })}
+        <div className="rt-row">
+          <nav className="rtabs rec-tabs" aria-label="This student" ref={navRef}>
+            {keys.map((key) => {
+              const on = key === shown;
+              return (
+                <Link key={key} to={recordTo(roleKey, studentId, key)} className={`tab ${on ? 'on' : ''}`.trim()} aria-current={on ? 'page' : undefined}>
+                  <i className={`ic ic-${TABS[key].icon}`} aria-hidden="true" />
+                  {TABS[key].label}
+                </Link>
+              );
+            })}
+          </nav>
           <span className="rt-end">
             <FoldAll bar={false} />
           </span>
-        </nav>
+        </div>
       )}
       <div className={framed ? 'rec-body' : 'rec-plain'}>{children}</div>
     </div>

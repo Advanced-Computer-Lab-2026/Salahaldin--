@@ -147,7 +147,7 @@ async function run() {
   ]) {
     await both(`P3 ${tab} tab: sections are folds, Collapse all shows, the student loads once`, () => base().on('GET', '/graduationPlans/draft/st1', ok({ _id: 'g9', status: 'Draft', courseAssignments: [] })), path, async (page, mock) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
-      const all = page.getByRole('navigation', { name: 'This student' }).getByRole('button', { name: /Collapse all|Expand all/ });
+      const all = page.locator('.rec-frame').getByRole('button', { name: /Collapse all|Expand all/ });
       await all.waitFor();
       await page.waitForTimeout(300);
       const loads = mock.calls.filter((c) => c.method === 'GET' && c.path === '/users/st1').length;
@@ -231,7 +231,8 @@ async function run() {
           probe.remove();
           return c;
         })();
-        const gap = on && body ? Math.round(body.getBoundingClientRect().top - on.getBoundingClientRect().bottom) : null;
+        const line = frame?.querySelector('.rtabs');
+        const gap = on && body && line ? Math.round(line.getBoundingClientRect().bottom - on.getBoundingClientRect().bottom) : null;
         return { loose, bg, paper, gap, frames: document.querySelectorAll('.rec-frame').length };
       });
       expect(out.frames === 1, `one record box, found ${out.frames}`);
@@ -261,6 +262,57 @@ async function run() {
     await page.locator('.scr-row', { hasText: 'Farah Hesham' }).locator('.scr-note', { hasText: 'I work on Sunday mornings' }).waitFor();
     await page.locator('.scr-row', { hasText: 'Nada Khaled' }).locator('.scr-note', { hasText: 'No note' }).waitFor();
   });
+
+  for (const [label, reason, line] of [
+    ['a reason', 'Farah has 2 remaining failed courses.', false],
+    ['no reason and no failed course', '', true]
+  ]) {
+    await one(`P30 Exit exam with ${label} ${line ? 'says there is no failed course' : 'shows only the reason'}`, () => base().on('GET', /^\/exitExamRequests\/eligibility\/st1$/, ok({ eligible: false, reason, failedCourses: [], requests: [] })), '/advisor/students/st1/graduation', async (page) => {
+      const section = page.locator('#exit-exam');
+      await section.locator('.chip', { hasText: 'Not possible' }).waitFor();
+      await page.waitForTimeout(200);
+      expect((await section.getByText('No remaining failed course').count()) === (line ? 1 : 0), 'no-failed-course line');
+      expect((await section.locator('.why', { hasText: 'remaining failed courses' }).count()) === (reason ? 1 : 0), 'reason box');
+    });
+  }
+
+  const ORDER = 'Overview,Schedule,Records,Graduation';
+  for (const [tab, path] of [
+    ['Overview', '/advisor/students/st1'],
+    ['Schedule', '/advisor/students/st1/schedule'],
+    ['Records', '/advisor/students/st1/records'],
+    ['Graduation', '/advisor/students/st1/graduation']
+  ]) {
+    await both(`P3 ${tab} open: tabs keep their order on one row, open tab in view, Collapse all below on phones`, recordMock, path, async (page, mock, width) => {
+      const nav = page.getByRole('navigation', { name: 'This student' });
+      await nav.locator('a.tab[aria-current="page"]', { hasText: tab }).waitFor();
+      await page.locator('.rec-frame').getByRole('button', { name: /Collapse all|Expand all/ }).waitFor();
+      await page.waitForTimeout(200);
+      const r = await page.evaluate(() => {
+        const nav = document.querySelector('.rtabs');
+        const tabs = [...nav.querySelectorAll('a.tab')];
+        const on = nav.querySelector('a.tab.on').getBoundingClientRect();
+        const box = nav.getBoundingClientRect();
+        const all = document.querySelector('.rt-end .disc, .rt-end button').getBoundingClientRect();
+        const body = document.querySelector('.rec-body').getBoundingClientRect();
+        return {
+          names: tabs.map((t) => t.textContent.trim()).join(),
+          tops: tabs.map((t) => Math.round(t.getBoundingClientRect().top)),
+          inView: on.left >= box.left - 1 && on.right <= box.right + 1,
+          allBelow: all.top >= box.bottom - 1,
+          allBeside: all.bottom <= box.bottom + 1 && all.left >= box.right - 1,
+          gap: Math.round(box.bottom - on.bottom),
+          inside: body.top >= box.bottom - 1
+        };
+      });
+      expect(r.names === ORDER, `tab order: ${r.names}`);
+      expect(Math.max(...r.tops) - Math.min(...r.tops) <= 6, `one row: ${r.tops}`);
+      expect(r.inView, 'open tab scrolled into view');
+      expect(r.gap <= 0 && r.inside, `open tab covers the line and joins the box (gap ${r.gap})`);
+      if (width === 390) expect(r.allBelow, 'Collapse all sits below the tab row on phones');
+      else expect(r.allBeside, 'Collapse all sits beside the tabs on desktop');
+    });
+  }
 
   await finish();
 }

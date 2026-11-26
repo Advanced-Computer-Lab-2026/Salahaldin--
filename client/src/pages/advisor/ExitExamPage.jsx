@@ -220,7 +220,9 @@ export default function ExitExamPage() {
           {!data.eligible && !(latest && latest.status === 'Pending') && (
             <>
               {String(data.reason || '').trim() && <ReasonBox>{cleanMessage(data.reason)}</ReasonBox>}
-              {data.failedCourses.length === 0 && <p className="ee-note mut">No remaining failed course, so there is nothing for an exit exam to cover.</p>}
+              {data.failedCourses.length === 0 && !String(data.reason || '').trim() && (
+                <p className="ee-note mut">No remaining failed course, so there is nothing for an exit exam to cover.</p>
+              )}
               {data.failedCourses.length > 0 && (
                 <ul className="ee-list" aria-label="Remaining failed courses">
                   {data.failedCourses.map((c) => (

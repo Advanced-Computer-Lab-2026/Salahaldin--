@@ -127,7 +127,10 @@ const at = (page, path) => page.waitForURL((url) => url.pathname + url.search + 
       '/advisor/students/st1/graduation',
       async (page) => {
         const section = page.locator('#exit-exam');
-        await section.getByText('No remaining failed course').waitFor();
+        await section.locator('.chip', { hasText: 'Not possible' }).waitFor();
+        await page.waitForTimeout(200);
+        const empty = await section.getByText('No remaining failed course').count();
+        expect(empty === (shown ? 0 : 1), `no-failed-course line shown ${empty} times`);
         const boxes = section.locator('.why');
         expect((await boxes.count()) === (shown ? 1 : 0), `warning boxes: ${await boxes.count()}`);
         for (const text of await section.locator('.alert, .why').allTextContents()) expect(text.trim().length > 0, 'no empty alert');
