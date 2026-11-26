@@ -44,8 +44,8 @@ export const MENUS = {
           icon: 'list',
           count: 'swapAccept',
           subs: [
-            { label: 'Swap groups', to: '/student/swap' },
-            { label: 'My swap request', to: '/student/swap/requests', match: ['/student/swap/new'] },
+            { label: 'Swap groups', to: '/student/swap', match: ['/student/swap/new'] },
+            { label: 'My swap requests', to: '/student/swap/requests' },
             { label: 'Requests to accept', to: '/student/swap/accept', count: 'swapAccept' }
           ]
         }
@@ -67,7 +67,7 @@ export const MENUS = {
             { label: 'Overview', to: '/advising/overview' },
             { label: 'Registered courses', to: '/advising/schedule#registered-courses', match: ['/advising/schedule/courses'] },
             { label: 'My preferences', to: '/advising/preferences' },
-            { label: 'Slot changes', to: '/advising/schedule#slot-changes' }
+            { label: 'Slot changes', to: '/advising/schedule/slot-changes' }
           ]
         },
         {
@@ -147,7 +147,7 @@ export const MENUS = {
           subs: [
             { label: 'Course removals', to: '/coordinator/inbox', match: ['/coordinator/inbox/removals'], count: 'removals' },
             { label: 'Extra hours', to: '/coordinator/inbox/extra-hours', count: 'extraHours' },
-            { label: 'Slot changes', to: '/coordinator/inbox/slot-changes' },
+            { label: 'Slot changes', to: '/coordinator/inbox/slot-changes', count: 'slotChanges' },
             { label: 'Exit exams', to: '/coordinator/inbox/exit-exams', count: 'exitExams' },
             { label: 'Graduation plans', to: '/coordinator/inbox/plans', count: 'plans' }
           ]

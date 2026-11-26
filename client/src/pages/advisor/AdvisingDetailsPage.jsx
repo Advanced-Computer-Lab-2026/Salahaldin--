@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import Fold from '../../components/paper/Fold.jsx';
+import IdCard, { initialsOf } from '../../components/paper/IdCard.jsx';
 import RecordTabs from '../../components/RecordTabs.jsx';
 import { useRecordSection } from '../../state/recordSection.js';
 import { useAuth } from '../../state/AuthContext.jsx';
-import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
-import { BLOCKER_TONES, splitBlockingStep } from '../../config/advisingWorkflow.js';
+import { getRoleKey } from '../../config/navigation.js';
 import { studentsApi } from '../../services/studentsApi.js';
-import { mandatoryCoursesApi } from '../../services/mandatoryCoursesApi.js';
-import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
-import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDate, formatDateTime } from '../../utils/formatDate.js';
-import RemovalRequestModal from './RemovalRequestModal.jsx';
+import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
+import { EDITABLE, normalizeDraft, normalizeHours } from '../../utils/draftSchedule.js';
+import { ScheduleChip } from '../../components/RecordHead.jsx';
+import { formatDate } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import MandatoryWindow, { useMandatory } from './BuilderMandatory.jsx';
 import AdvisingSummary from './AdvisingSummary.jsx';
 import './AdvisingDetailsPage.css';
 
@@ -36,21 +38,32 @@ const VIEWERS = {
   }
 };
 
-const courseCell = (course) => (
-  <>
-    <b className="u-fw-400">{course.code}</b>
-    <span className="sub">{course.name}</span>
-  </>
-);
+const STATUS_LABEL = { 'Ready for Student Review': 'Ready for review' };
 
-const hoursCell = (course) => course.hours ?? '—';
+const breakable = (email) =>
+  email.split(/(?=[.@])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
 
 const CANDIDATE_COLUMNS = [
-  { key: 'course', header: 'Course', width: '300px', render: courseCell },
-  { key: 'hours', header: 'Hours', width: '90px', render: hoursCell },
+  {
+    key: 'course',
+    header: 'Course',
+    width: 'minmax(0, 1fr)',
+    render: (course) => (
+      <>
+        <span className="nm">{course.code}</span>
+        <span className="sub">{course.name}</span>
+      </>
+    )
+  },
+  { key: 'hours', header: 'Hours', width: '90px', phone: 'line', phonePrefix: 'hours', render: (course) => course.hours ?? '—' },
   {
     key: 'reasons',
-    header: 'Why it is mandatory',
+    header: "Why it's mandatory",
     width: '250px',
     render: (course) => (
       <span className="col details-why">
@@ -71,54 +84,12 @@ const CANDIDATE_COLUMNS = [
     )
   },
   {
-    key: 'attempts',
-    header: 'Attempts',
-    width: 'minmax(0, 1fr)',
-    render: (course) => (
-      <span className="col details-attempts">
-        {course.attempts.map((attempt) => (
-          <span key={attempt.key} className="details-attempt">
-            <b>{attempt.grade}</b>
-            <span>{attempt.term}</span>
-          </span>
-        ))}
-      </span>
-    )
-  },
-  {
-    key: 'seasons',
-    header: 'Offered in',
-    width: '190px',
-    render: (course) =>
-      course.seasons.length > 0 ? (
-        <span className="row details-seasons">
-          {course.seasons.map((season) => (
-            <span key={season} className="tag">
-              {season}
-            </span>
-          ))}
-        </span>
-      ) : (
-        <span className="mut">Not set</span>
-      )
-  }
-];
-
-const REMOVAL_COLUMNS = [
-  { key: 'course', header: 'Course', width: '300px', render: courseCell },
-  { key: 'hours', header: 'Hours', width: '90px', render: hoursCell },
-  { key: 'decision', header: 'Decision', width: '210px', render: () => <span className="chip green">Removal approved</span> },
-  {
-    key: 'approvedOn',
-    header: 'Approved on',
+    key: 'draft',
+    header: 'In the draft',
     width: '150px',
-    render: (course) => (course.approvedOn ? formatDate(course.approvedOn) : '—')
-  },
-  {
-    key: 'note',
-    header: "Coordinator's note",
-    width: 'minmax(0, 1fr)',
-    render: (course) => course.note || <span className="mut">No note</span>
+    phone: 'line',
+    phonePrefix: 'in the draft:',
+    render: (course) => (course.inDraft ? 'Yes' : <span className="details-no">Not yet</span>)
   }
 ];
 
@@ -132,8 +103,8 @@ function describeStudentError(error) {
       canRetry: false
     };
   }
-  if (error.status === 403) return { title: 'You cannot open this student', text: error.message, canRetry: false };
-  return { title: 'Could not load this student', text: error.message, canRetry: true };
+  if (error.status === 403) return { title: 'You cannot open this student', text: cleanMessage(error.message), canRetry: false };
+  return { title: 'Could not load this student', text: cleanMessage(error.message), canRetry: true };
 }
 
 export default function AdvisingDetailsPage() {
@@ -143,13 +114,14 @@ export default function AdvisingDetailsPage() {
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisor;
   const myId = user?.id ?? user?._id;
+  const showMandatory = viewer.showMandatory !== false;
 
   const [profile, setProfile] = useState({ status: 'loading', data: null, error: null });
   const [profileKey, setProfileKey] = useState(0);
-  const [mandatory, setMandatory] = useState({ status: 'loading', data: null, error: '' });
-  const [mandatoryKey, setMandatoryKey] = useState(0);
-  const [requesting, setRequesting] = useState(false);
-  const [sentNow, setSentNow] = useState({});
+  const [draft, setDraft] = useState({ status: 'loading', data: null });
+  const [changeKey, setChangeKey] = useState(0);
+  const [allowed, setAllowed] = useState(null);
+  const [choosing, setChoosing] = useState(false);
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -165,61 +137,98 @@ export default function AdvisingDetailsPage() {
     return () => controller.abort();
   }, [studentId, profileKey]);
 
-  const showMandatory = viewer.showMandatory !== false;
-
   useEffect(() => {
     if (!showMandatory) return undefined;
     const controller = new AbortController();
-    setMandatory({ status: 'loading', data: null, error: '' });
-    mandatoryCoursesApi
-      .get(studentId, { signal: controller.signal })
-      .then((data) => setMandatory({ status: 'ready', data: normalizeMandatoryCourses(data), error: '' }))
+    draftSchedulesApi
+      .get(studentId, undefined, { signal: controller.signal })
+      .then((data) => {
+        const next = normalizeDraft(data);
+        setDraft({ status: next.status === 'Not Started' ? 'none' : 'ready', data: next });
+      })
       .catch((err) => {
-        if (err.name !== 'AbortError') setMandatory({ status: 'error', data: null, error: err.message });
+        if (err.name !== 'AbortError') setDraft({ status: err.status === 404 ? 'none' : 'error', data: null });
       });
     return () => controller.abort();
-  }, [studentId, mandatoryKey, showMandatory]);
+  }, [studentId, showMandatory, changeKey]);
+
+  const hasDraft = draft.status === 'ready';
+  const termId = draft.data?.termId;
+
+  useEffect(() => {
+    if (!hasDraft) return undefined;
+    const controller = new AbortController();
+    draftSchedulesApi
+      .creditHours(studentId, termId || undefined, { signal: controller.signal })
+      .then((data) => {
+        const hours = normalizeHours(data);
+        setAllowed(hours.allowed + hours.extra);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [studentId, termId, hasDraft, changeKey]);
+
+  const mandatory = useMandatory(studentId, termId, changeKey, showMandatory && draft.status !== 'loading');
 
   const student = profile.data;
   const isAdvising = student?.role === 'AdvisingStudent';
   const isReady = profile.status === 'ready' && isAdvising;
   const isMine = roleKey === 'advisor' && Boolean(myId) && student?.assignedAdvisor?.id === myId;
-  const step = useMemo(() => splitBlockingStep(student?.blockingStep), [student?.blockingStep]);
   const isAdvisor = roleKey === 'advisor';
-  const mandatoryReady = mandatory.status === 'ready';
-  const courses = useMemo(() => {
-    if (!mandatory.data) return null;
-    const pending = { ...mandatory.data.pending, ...sentNow };
-    return {
-      ...mandatory.data,
-      pending,
-      candidates: mandatory.data.candidates.map((course) => ({
+  const first = student?.fullName?.split(' ')[0] || 'the student';
+
+  const inDraft = useMemo(
+    () => new Set(hasDraft ? draft.data.courses.filter((course) => course.mandatory).map((course) => course.id) : []),
+    [hasDraft, draft.data]
+  );
+  const rows = useMemo(
+    () =>
+      mandatory.candidates.map((course) => ({
         ...course,
-        pending: course.id in pending,
-        pendingOn: pending[course.id] || null
-      }))
-    };
-  }, [mandatory.data, sentNow]);
-  const pendingCount = courses ? courses.candidates.filter((course) => course.pending).length : 0;
-  const hasOpenCourse = Boolean(courses) && courses.candidates.some((course) => !course.pending);
-  const canRequest = isMine && hasOpenCourse;
-  const requestHelp = !isMine
-    ? `Only ${student?.fullName?.split(' ')[0] || 'this student'}'s assigned advisor can request a removal.`
-    : !hasOpenCourse
-      ? 'Every mandatory course already has a pending request.'
-      : '';
+        inDraft: inDraft.has(course.id),
+        pending: course.id in mandatory.pending,
+        pendingOn: mandatory.pending[course.id] || null
+      })),
+    [mandatory.candidates, mandatory.pending, inDraft]
+  );
+  const inCount = rows.filter((course) => course.inDraft).length;
+  const pendingCount = rows.filter((course) => course.pending).length;
 
-  const removalSent = (course, created) => {
-    setRequesting(false);
-    setSentNow((current) => ({ ...current, [course.id]: created?.createdAt || new Date().toISOString() }));
-    setToast(`Removal request for ${course.code} was sent. It stays mandatory until a coordinator approves it.`);
+  const canEdit = roleKey === 'coordinator' || isMine;
+  const editable = hasDraft && EDITABLE.includes(draft.data.status);
+  const chooseWhy = !canEdit
+    ? `Only ${first}'s assigned advisor can choose the mandatory courses.`
+    : draft.status === 'loading'
+      ? ''
+      : !hasDraft
+        ? `Open ${first}'s draft on the Schedule tab first.`
+        : !editable
+          ? `${first}'s draft is ${String(STATUS_LABEL[draft.data.status] || draft.data.status).toLowerCase()}, so it can't be changed now.`
+          : '';
+  const canChoose = canEdit && editable && mandatory.ready && rows.length > 0;
+
+  const chip = showMandatory && isReady ? <ScheduleChip status={hasDraft ? draft.data.status : draft.status === 'none' ? 'Not Started' : ''} /> : null;
+
+  const mandatorySummary = mandatory.ready
+    ? rows.length === 0
+      ? 'None'
+      : [
+          plural(rows.length, 'candidate', 'candidates'),
+          hasDraft ? `${inCount} in the draft` : 'no draft yet',
+          pendingCount > 0 ? plural(pendingCount, 'removal request pending', 'removal requests pending') : null
+        ]
+          .filter(Boolean)
+          .join(' · ')
+    : mandatory.status === 'error'
+      ? 'Not loaded'
+      : 'Loading…';
+
+  const chosen = (next, message) => {
+    setChoosing(false);
+    setDraft({ status: 'ready', data: next });
+    setChangeKey((key) => key + 1);
+    setToast(message);
   };
-
-  const mandatorySummary = mandatoryReady
-    ? `${plural(courses.candidates.length, 'mandatory course', 'mandatory courses')} · ${courses.hours} credit hours`
-    : mandatory.status === 'loading'
-      ? 'Loading…'
-      : 'Not loaded';
 
   return (
     <Shell
@@ -233,247 +242,172 @@ export default function AdvisingDetailsPage() {
             : 'The allowance, schedule status and bachelor-project eligibility are calculated by the system.'
       }
     >
-      <PageHead title={isReady ? student.fullName : 'Overview'} subtitle={isReady ? undefined : 'Academic and advising information of an advising student.'} />
-      <RecordTabs studentId={studentId} current="overview" isAdvising student={isReady ? student : null} failedStatus={profile.code} />
-
-      {profile.status === 'loading' && (
-        <Window title="Advising details" icon="user">
+      <PageHead title={isReady ? student.fullName : 'Overview'} chip={chip} />
+      <RecordTabs studentId={studentId} current="overview" isAdvising student={isReady ? student : null} failedStatus={profile.code}>
+        {profile.status === 'loading' && (
           <div className="col details-state" role="status">
-            <p className="px u-m-0 u-fs-13">
-              Loading advising details
-              <span className="cur u-ml-8" />
+            <p className="px details-wait">
+              Loading the student
+              <span className="cur" />
             </p>
           </div>
-        </Window>
-      )}
+        )}
 
-      {profile.status === 'error' && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">{profile.error.title}</b>
-            <span>{profile.error.text}</span>
-            {profile.error.canRetry && (
-              <div>
-                <button type="button" className="btn sm" onClick={() => setProfileKey((key) => key + 1)}>
-                  <i className="ic ic-clock" aria-hidden="true" />
-                  Try again
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {profile.status === 'ready' && !isAdvising && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Not an advising student</b>
-            <span>{student.fullName} is a normal student. Advising details exist for advising students only.</span>
-          </div>
-        </div>
-      )}
-
-      {isReady && (
-        <>
-          {!embedded && (
-            <div className="row wrap details-chips">
-              <span className="chip plain amber">Advising student</span>
-              <span className={`chip ${student.isActive ? 'green' : 'red'}`}>{student.isActive ? 'Active' : 'Deactivated'}</span>
-              {isMine && <span className="chip ink">Your student</span>}
-            </div>
-          )}
-
-          <AdvisingSummary studentId={student.id} />
-
-          {!embedded && (
-            <div className="g2">
-              <Window title="Profile" icon="user">
-                <dl className="dl">
-                  <dt>Student ID</dt>
-                  <dd>{student.studentId || '—'}</dd>
-                  <dt>GUC email</dt>
-                  <dd className="details-email">{student.gucEmail}</dd>
-                  <dt>Faculty</dt>
-                  <dd>{student.faculty || '—'}</dd>
-                  <dt>Major</dt>
-                  <dd>{student.major || '—'}</dd>
-                  <dt>Semester</dt>
-                  <dd>{student.currentSemester ?? '—'}</dd>
-                  <dt>Standing</dt>
-                  <dd>
-                    <span className={`chip ${student.academicStanding === 'Probation' ? 'red' : 'green'}`}>{student.academicStanding || '—'}</span>
-                  </dd>
-                  <dt>GPA</dt>
-                  <dd>{Number.isFinite(student.gpa) ? student.gpa.toFixed(2) : '—'}</dd>
-                  <dt>Completed</dt>
-                  <dd>{Number.isFinite(student.completedHours) ? `${student.completedHours} credit hours` : '—'}</dd>
-                </dl>
-              </Window>
-
-              <Window title="Scheduling workflow" icon="cal">
-                <dl className="dl">
-                  <dt>Term</dt>
-                  <dd>{student.academicTerm || '—'}</dd>
-                  <dt>Status</dt>
-                  <dd>
-                    <span className={statusChipClass(student.workflowStatus)}>{student.workflowStatus}</span>
-                  </dd>
-                  <dt>Blocking step</dt>
-                  <dd>
-                    <span className="row details-block">
-                      {step.who && <span className={`chip plain ${BLOCKER_TONES[step.who]}`}>{step.who}</span>}
-                      <span className={`details-step ${step.who ? '' : 'mut'}`}>{step.action}</span>
-                    </span>
-                  </dd>
-                  <dt>Last update</dt>
-                  <dd>{student.lastUpdate ? formatDateTime(student.lastUpdate) : 'No activity yet'}</dd>
-                  <dt>Advisor</dt>
-                  <dd>
-                    <div className="row wrap details-advisor">
-                      <span>
-                        {student.assignedAdvisor ? (
-                          <>
-                            {student.assignedAdvisor.fullName}
-                            <span className="sub mut details-email u-d-block">
-                              {student.assignedAdvisor.gucEmail}
-                            </span>
-                          </>
-                        ) : (
-                          'No advisor assigned yet'
-                        )}
-                      </span>
-                      {viewer.assignTo && (
-                        <Link className="btn sm" to={viewer.assignTo(student.id)}>
-                          <i className="ic ic-user" aria-hidden="true" />
-                          {student.assignedAdvisor ? 'Change advisor' : 'Assign advisor'}
-                        </Link>
-                      )}
-                    </div>
-                  </dd>
-                </dl>
-              </Window>
-            </div>
-          )}
-
-          {showMandatory && (
-            <Window
-              title="Mandatory courses"
-              icon="warn"
-              bodyClassName="win-b col details-mandatory"
-              footer={
-                <>
-                  <span aria-live="polite">{mandatorySummary}</span>
-                  <span className="sp" />
-                  {mandatoryReady && (
-                    <span className="mut">
-                      {pendingCount > 0 && `${plural(pendingCount, 'removal request', 'removal requests')} pending · `}
-                      {plural(courses.removals.length, 'approved removal', 'approved removals')}
-                    </span>
-                  )}
-                </>
-              }
-            >
-              <div className="alert info">
-                <i className="ic ic-book lg" aria-hidden="true" />
-                <span>
-                  Failed and unattended courses are mandatory unless an approved removal applies.
-                  {isAdvisor && " If one shouldn't be, request its removal and a coordinator decides."}
-                </span>
-              </div>
-
-              {mandatory.status === 'loading' && (
-                <div className="col details-state" role="status">
-                  <p className="px u-m-0 u-fs-13">
-                    Loading mandatory courses
-                    <span className="cur u-ml-8" />
-                  </p>
+        {profile.status === 'error' && (
+          <div className="alert" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col details-gap">
+              <b className="px">{profile.error.title}</b>
+              <span>{profile.error.text}</span>
+              {profile.error.canRetry && (
+                <div>
+                  <button type="button" className="btn sm" onClick={() => setProfileKey((key) => key + 1)}>
+                    <i className="ic ic-clock" aria-hidden="true" />
+                    Try again
+                  </button>
                 </div>
               )}
+            </div>
+          </div>
+        )}
 
-              {mandatory.status === 'error' && (
-                <div className="alert" role="alert">
-                  <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col u-gap-8">
-                    <b className="px">Could not load the mandatory courses</b>
-                    <span>{mandatory.error} The student's details above are still correct.</span>
+        {profile.status === 'ready' && !isAdvising && (
+          <div className="alert" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col details-gap">
+              <b className="px">Not an advising student</b>
+              <span>{student.fullName} is a normal student. Advising details exist for advising students only.</span>
+            </div>
+          </div>
+        )}
+
+        {isReady && (
+          <div className="col details-folds">
+            {!embedded && (
+              <Fold
+                id="overview.student"
+                level="h2"
+                title="Student"
+                summary={[
+                  student.fullName,
+                  [student.major, student.currentSemester].filter((x) => x != null && x !== '').join(' '),
+                  Number.isFinite(student.gpa) ? `GPA ${student.gpa.toFixed(2)}` : null
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              >
+                <div className="col details-who">
+                  <IdCard
+                    wide
+                    name={student.fullName}
+                    initials={initialsOf(student.fullName)}
+                    role="Student"
+                    rows={[
+                      ['ID', student.studentId || '—'],
+                      [
+                        'Major',
+                        [student.major || 'No major yet', student.currentSemester != null ? `Semester ${student.currentSemester}` : null]
+                          .filter(Boolean)
+                          .join(' · ')
+                      ],
+                      ['Email', student.gucEmail ? breakable(student.gucEmail) : '—'],
+                      ['Advisor', student.assignedAdvisor ? `${student.assignedAdvisor.fullName}${isMine ? ' (you)' : ''}` : 'No advisor yet']
+                    ]}
+                  />
+                  {viewer.assignTo && (
                     <div>
-                      <button type="button" className="btn sm" onClick={() => setMandatoryKey((key) => key + 1)}>
-                        <i className="ic ic-clock" aria-hidden="true" />
-                        Try again
-                      </button>
+                      <Link className="btn sm" to={viewer.assignTo(student.id)}>
+                        <i className="ic ic-user" aria-hidden="true" />
+                        {student.assignedAdvisor ? 'Change advisor →' : 'Assign advisor →'}
+                      </Link>
                     </div>
-                  </div>
+                  )}
                 </div>
-              )}
+              </Fold>
+            )}
 
-              {mandatoryReady && (
-                <>
-                  <div className="col details-section">
-                    <div className="row details-head">
-                      <span className="lbl">
-                        Mandatory-course candidates
-                        <b>{courses.candidates.length}</b>
-                      </span>
-                      <span className="sp" />
-                      {isAdvisor && !isMine && courses.candidates.length > 0 && (
-                        <span className="help">Only this student's assigned advisor can request a removal.</span>
-                      )}
-                      {isMine && courses.candidates.length > 0 && (
-                        <>
-                          {requestHelp && <span className="help">{requestHelp}</span>}
-                          <button type="button" className="btn sm" disabled={!canRequest} onClick={() => setRequesting(true)}>
-                            <i className="ic ic-x" aria-hidden="true" />
-                            Request a removal
+            <AdvisingSummary studentId={student.id} firstName={first} mine={isMine} />
+
+            {showMandatory && (
+              <Fold
+                id="overview.mandatory"
+                level="h2"
+                title={mandatory.ready && rows.length > 0 ? `Mandatory-course candidates · ${rows.length}` : 'Mandatory-course candidates'}
+                summary={mandatorySummary}
+                right={
+                  mandatory.ready && rows.length > 0 && (isAdvisor || roleKey === 'coordinator') ? (
+                    <span className="row details-acts">
+                      {!canChoose && chooseWhy && <ReasonBox id="choose-why">{chooseWhy}</ReasonBox>}
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={!canChoose}
+                        aria-describedby={!canChoose && chooseWhy ? 'choose-why' : undefined}
+                        aria-haspopup="dialog"
+                        onClick={() => setChoosing(true)}
+                      >
+                        Choose mandatory courses…
+                      </button>
+                    </span>
+                  ) : undefined
+                }
+              >
+                <div className="col details-mandatory">
+                  {(mandatory.status === 'loading' || draft.status === 'loading') && (
+                    <p className="px details-wait" role="status">
+                      Loading mandatory courses
+                      <span className="cur" />
+                    </p>
+                  )}
+
+                  {mandatory.status === 'error' && (
+                    <div className="alert" role="alert">
+                      <i className="ic ic-warn lg" aria-hidden="true" />
+                      <div className="col details-gap">
+                        <b className="px">Could not load the mandatory courses</b>
+                        <span>{cleanMessage(mandatory.error)} The student's details above are still correct.</span>
+                        <div>
+                          <button type="button" className="btn sm" onClick={mandatory.retry}>
+                            <i className="ic ic-clock" aria-hidden="true" />
+                            Try again
                           </button>
-                        </>
-                      )}
+                        </div>
+                      </div>
                     </div>
+                  )}
+
+                  {mandatory.ready && (
                     <DataTable
                       label="Mandatory-course candidates"
                       className="details-table"
                       columns={CANDIDATE_COLUMNS}
-                      rows={courses.candidates}
+                      rows={rows}
                       getRowKey={(course) => course.key}
                       emptyTitle="No mandatory courses"
-                      emptyMessage="This student has no failed or unattended course that still has to be passed."
+                      emptyMessage={`${first} has no failed or unattended course that still has to be passed.`}
                     />
-                  </div>
+                  )}
+                </div>
+              </Fold>
+            )}
+          </div>
+        )}
 
-                  <div className="col details-section">
-                    <span className="lbl">
-                      Removed by an approved request
-                      <b>{courses.removals.length}</b>
-                    </span>
-                    <DataTable
-                      label="Courses removed by an approved request"
-                      className="details-table"
-                      columns={REMOVAL_COLUMNS}
-                      rows={courses.removals}
-                      getRowKey={(course) => course.key}
-                      emptyTitle="No approved removals"
-                      emptyMessage="No course was taken off this student's mandatory list."
-                    />
-                  </div>
-                </>
-              )}
-            </Window>
-          )}
-        </>
-      )}
+        {choosing && hasDraft && (
+          <MandatoryWindow
+            studentId={studentId}
+            draft={draft.data}
+            mandatory={mandatory}
+            allowed={allowed}
+            name={first}
+            canChange={canChoose}
+            onClose={() => setChoosing(false)}
+            onChanged={chosen}
+          />
+        )}
 
-      {requesting && isReady && courses && (
-        <RemovalRequestModal
-          student={student}
-          candidates={courses.candidates}
-          failedCount={courses.failedCount}
-          onClose={() => setRequesting(false)}
-          onSent={removalSent}
-        />
-      )}
-
-      <Toast message={toast} onClose={closeToast} />
+        <Toast message={toast} onClose={closeToast} />
+      </RecordTabs>
     </Shell>
   );
 }

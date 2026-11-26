@@ -12,6 +12,7 @@ import { getRoleKey } from '../../config/navigation.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+import CoordinatorPlanReview from './CoordinatorPlanReview.jsx';
 import './GraduationPlanReviewPage.css';
 
 const VIEWERS = {
@@ -36,6 +37,11 @@ export function PlanSteps({ status, returned }) {
 }
 
 export default function GraduationPlanReviewPage() {
+  const { user } = useAuth();
+  return getRoleKey(user) === 'coordinator' ? <CoordinatorPlanReview /> : <AdvisorPlanReview />;
+}
+
+function AdvisorPlanReview() {
   const { user } = useAuth();
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisor;
@@ -77,7 +83,11 @@ export default function GraduationPlanReviewPage() {
       throw err;
     }
     setView({ status: 'ready', data: { ...result, acceptanceProblems: [] }, error: null });
-    setToast(decision === 'Accepted' ? `Accepted. ${name} can now see the plan.` : `Rejected. The plan went back to ${result.advisor?.fullName || 'its advisor'} as a draft.`);
+    setToast(
+      decision === 'Accepted'
+        ? `Accepted. ${name} can now see the plan.`
+        : `Rejected. The plan went back to ${result.advisor?.fullName || 'its advisor'} as a draft.`
+    );
   };
 
   const problems = plan?.acceptanceProblems || [];
@@ -96,13 +106,15 @@ export default function GraduationPlanReviewPage() {
     >
       <PageHead
         title={plan ? `Graduation plan: ${name}` : 'Graduation plan'}
-        subtitle={plan ? [plan.student?.studentId, plan.student?.major, plan.advisor ? `by ${plan.advisor.fullName}` : null].filter(Boolean).join(' · ') : 'A graduation plan.'}
+        subtitle={
+          plan
+            ? [plan.student?.studentId, plan.student?.major, plan.advisor ? `by ${plan.advisor.fullName}` : null].filter(Boolean).join(' · ')
+            : 'A graduation plan.'
+        }
       />
 
       {view.status === 'loading' && <LoadingWindow title="Graduation plan" text="Loading the plan" />}
-      {view.status === 'error' && (
-        <LoadError error={view.error} onRetry={() => setReloadKey((k) => k + 1)} backTo={viewer.back} backLabel={viewer.backLabel} />
-      )}
+      {view.status === 'error' && <LoadError error={view.error} onRetry={() => setReloadKey((k) => k + 1)} backTo={viewer.back} backLabel={viewer.backLabel} />}
 
       {view.status === 'ready' && (
         <>

@@ -189,7 +189,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
             filters={[
               { key: 'status', label: 'Status', inline: true, value: status, options: STATUSES.map((x) => ({ value: x, label: x })), onChange: (value) => setParams({ status: value }) },
               ...(showAdvisor ? [{ key: 'advisor', label: 'Advisor', inline: true, value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }] : []),
-              { key: 'course', label: 'Course', value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
+              { key: 'course', label: 'Course', inline: !showAdvisor, value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
               { key: 'from', label: 'Submitted from', type: 'date', value: from, chip: () => dayLabel(from), onChange: (value) => setParams({ from: value }) },
               { key: 'to', label: 'Submitted to', type: 'date', value: to, chip: () => dayLabel(to), onChange: (value) => setParams({ to: value }) }
             ]}
@@ -219,6 +219,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
               <div className="th scr-grid" aria-hidden="true">
                 <span>Student</span>
                 <span>Course · part · now</span>
+                <span>Student&apos;s note</span>
                 {showAdvisor && <span>Advisor</span>}
                 <span>Submitted</span>
                 <span>Status · next step</span>
@@ -228,6 +229,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
             {shown.map((r) => {
               const next = nextStep(r);
               const slot = r.currentSlot;
+              const note = String(r.preferenceNote || '').trim();
               return (
                 <Link
                   key={r.id}
@@ -243,6 +245,13 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
                     {[r.course?.courseCode, slot?.type].filter(Boolean).join(' · ') || 'Course not found'}
                     <span className="sub">{slot ? `Now ${[slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ')}` : 'Slot no longer offered'}</span>
                   </span>
+                  {note ? (
+                    <span className="scr-note" title={note}>
+                      {note}
+                    </span>
+                  ) : (
+                    <span className="scr-note mut">No note</span>
+                  )}
                   {showAdvisor && <span>{r.advisor?.fullName || 'No advisor'}</span>}
                   <span className="scr-upd">
                     {dayMonth(r.submittedAt)}

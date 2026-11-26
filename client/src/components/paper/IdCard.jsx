@@ -1,6 +1,6 @@
-export default function IdCard({ name, initials, role, rows, label = 'Student card' }) {
+export default function IdCard({ name, initials, role, rows, label = 'Student card', wide = false }) {
   return (
-    <div className="idc sm" role="group" aria-label={label}>
+    <div className={wide ? 'idc' : 'idc sm'} role="group" aria-label={label}>
       <div className="idc-top">
         <span>German University in Cairo</span>
         <span>{role}</span>

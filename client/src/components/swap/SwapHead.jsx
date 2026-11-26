@@ -97,8 +97,8 @@ export default function SwapHead({ current, form, acceptCount = 0 }) {
             </Link>
           ) : null
         }
+        tabs={<SwapTabs current={current} acceptCount={acceptCount} />}
       />
-      <SwapTabs current={current} acceptCount={acceptCount} />
     </>
   );
 }

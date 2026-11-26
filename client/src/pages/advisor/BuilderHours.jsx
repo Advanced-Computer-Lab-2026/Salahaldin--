@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react';
-import Window from '../../components/ui/Window.jsx';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { normalizeHours } from '../../utils/draftSchedule.js';
 
-export default function BuilderHours({ studentId, termId, refreshKey, onLoaded }) {
+function cells(hours, mandatoryHours) {
+  const cap = Math.max(hours.maximum || 0, hours.allowed + hours.extra, hours.selected, 1);
+  const mandatory = Math.min(mandatoryHours, hours.selected);
+  const other = Math.max(0, hours.selected - mandatory);
+  const limit = hours.allowed + hours.extra;
+  return Array.from({ length: cap }, (_, i) => {
+    const kind = i < mandatory ? 'm' : i < mandatory + other ? 'o' : i < limit ? 'f' : 'x';
+    return i === limit - 1 ? `${kind} lim` : kind;
+  });
+}
+
+export default function BuilderHours({ studentId, termId, refreshKey, mandatoryHours = 0, onLoaded }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [retryKey, setRetryKey] = useState(0);
 
@@ -24,60 +34,53 @@ export default function BuilderHours({ studentId, termId, refreshKey, onLoaded }
   }, [studentId, termId, refreshKey, retryKey]);
 
   const hours = view.data;
-  const cap = hours ? hours.allowed + hours.extra : 0;
-  const used = hours && cap > 0 ? Math.min(100, Math.round((hours.selected / cap) * 100)) : 0;
 
   return (
-    <Window title="Credit hours" icon="clock">
+    <div className="sbx-hours" role="group" aria-label="Credit hours" aria-busy={view.status === 'refreshing'}>
+      <span className="sbx-hl">Credit hours</span>
       {view.status === 'loading' && (
-        <p className="px u-m-0 u-fs-13" role="status">
-          Loading the credit hours
-          <span className="cur u-ml-8" />
-        </p>
+        <span className="px sb-wait" role="status">
+          Loading
+          <span className="cur" />
+        </span>
       )}
       {view.status === 'error' && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Could not load the credit hours</b>
-            <span>{view.error}</span>
-            <div>
-              <button type="button" className="btn sm" onClick={() => setRetryKey((key) => key + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
-            </div>
-          </div>
-        </div>
+        <>
+          <span className="sbx-err">Could not load the credit hours. {view.error}</span>
+          <button type="button" className="btn sm" onClick={() => setRetryKey((key) => key + 1)}>
+            <i className="ic ic-clock" aria-hidden="true" />
+            Try again
+          </button>
+        </>
       )}
       {hours && view.status !== 'error' && (
-        <div className="col sb-hours" aria-busy={view.status === 'refreshing'}>
-          <div className="sb-hours-row">
-            <div className="sb-hours-cell">
-              <span className="sb-hours-key">Selected</span>
-              <b>{hours.selected}</b>
-            </div>
-            <div className="sb-hours-cell">
-              <span className="sb-hours-key">Allowed</span>
-              <b>{hours.allowed}</b>
-            </div>
-            <div className="sb-hours-cell">
-              <span className="sb-hours-key">Extra (activated)</span>
-              <b>{hours.extra}</b>
-            </div>
-            <div className={`sb-hours-cell ${hours.remaining <= 0 ? 'zero' : ''}`.trim()}>
-              <span className="sb-hours-key">Remaining</span>
-              <b>{hours.remaining}</b>
-            </div>
-          </div>
-          <div className="sb-hours-bar" role="img" aria-label={`${hours.selected} of ${cap} credit hours used`}>
-            <i style={{ width: `${used}%` }} />
-          </div>
-          <span className="help">
-            {[hours.rule, `Maximum with extra hours: ${hours.maximum}.`, 'Mandatory courses are counted first.'].filter(Boolean).join(' ')}
+        <>
+          <span
+            className="sbx-disk"
+            role="img"
+            aria-label={`${hours.selected} of ${hours.allowed + hours.extra} credit hours used`}
+            title="Blue: mandatory · green: other courses · white: free up to the allowance · striped: extra hours only · red line: allowance"
+          >
+            <span className="sbx-dk">
+              {cells(hours, mandatoryHours).map((kind, i) => (
+                <i key={i} className={kind} />
+              ))}
+            </span>
           </span>
-        </div>
+          <span className="sbx-v">
+            <b>{hours.selected}</b>selected
+          </span>
+          <span className="sbx-v">
+            <b>{hours.allowed}</b>allowed
+          </span>
+          <span className="sbx-v">
+            <b>{hours.extra}</b>extra approved
+          </span>
+          <span className={`sbx-v ${hours.remaining > 0 ? 'ok' : 'no'}`}>
+            <b>{hours.remaining}</b>remaining
+          </span>
+        </>
       )}
-    </Window>
+    </div>
   );
 }

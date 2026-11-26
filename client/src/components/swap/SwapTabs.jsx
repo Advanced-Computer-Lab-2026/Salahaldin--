@@ -1,8 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import '../requests/InboxTabs.css';
-
-// The Normal Student's "Group swap" tabs: the groups they can swap with (req 34), their own swap requests
-// (req 38) and other students' open requests they can complete (req 36-37). Each tab has its own address, so Back and a reload keep the tab.
 
 const TABS = [
   { key: 'groups', label: 'Swap groups', icon: 'list', to: '/student/swap' },
@@ -11,15 +9,21 @@ const TABS = [
 ];
 
 export default function SwapTabs({ current, acceptCount = 0 }) {
+  const navRef = useRef(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const reveal = () => {
+      const on = nav?.querySelector('.tab.on');
+      if (!on || nav.scrollWidth <= nav.clientWidth) return;
+      nav.scrollLeft += on.getBoundingClientRect().right - nav.getBoundingClientRect().right + 8;
+    };
+    reveal();
+    document.fonts?.ready.then(reveal);
+  }, [current]);
   return (
-    <nav className="tabs inbox-tabs" aria-label="Group swap">
+    <nav ref={navRef} className="tabs inbox-tabs" aria-label="Group swap">
       {TABS.map((tab) => (
-        <Link
-          key={tab.key}
-          to={tab.to}
-          className={`tab ${tab.key === current ? 'on' : ''}`.trim()}
-          aria-current={tab.key === current ? 'page' : undefined}
-        >
+        <Link key={tab.key} to={tab.to} className={`tab ${tab.key === current ? 'on' : ''}`.trim()} aria-current={tab.key === current ? 'page' : undefined}>
           <i className={`ic ic-${tab.icon}`} aria-hidden="true" />
           {tab.label}
           {tab.key === 'accept' && acceptCount > 0 && (

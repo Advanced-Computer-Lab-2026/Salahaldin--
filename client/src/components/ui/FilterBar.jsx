@@ -62,23 +62,37 @@ function FilterControl({ filter, inline, baseId }) {
   );
 }
 
-export function QuickViews({ label, value, options, onChange }) {
+export function QuickViews({ label, value, options, onChange, only }) {
   return (
-    <div className="qseg" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button key={option.value} type="button" className={option.value === value ? 'on' : undefined} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
-          {option.label}
-          {option.count > 0 && <span className="c">{option.count}</span>}
-        </button>
-      ))}
-    </div>
+    <>
+      {only !== 'sel' && (
+      <div className="qseg" role="group" aria-label={label}>
+        {options.map((option) => (
+          <button key={option.value} type="button" className={option.value === value ? 'on' : undefined} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
+            {option.label}
+            {option.count > 0 && <span className="c">{option.count}</span>}
+          </button>
+        ))}
+      </div>
+      )}
+      {only !== 'seg' && (
+      <select className="qsel" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.phone || option.label}
+            {option.count > 0 ? ` (${option.count})` : ''}
+          </option>
+        ))}
+      </select>
+      )}
+    </>
   );
 }
 
-export function ResultCaption({ shown, total, noun, extra, loading }) {
+export function ResultCaption({ shown, total, noun, extra, loading, always }) {
   let text;
   if (loading) text = 'Loading…';
-  else if (total != null && total !== shown) text = `${shown} of ${total} ${noun}`;
+  else if (total != null && (always || total !== shown)) text = `${shown} of ${total} ${noun}`;
   else text = `${shown} ${noun}`;
   return (
     <div className="rescap" aria-live="polite">
@@ -90,8 +104,9 @@ export function ResultCaption({ shown, total, noun, extra, loading }) {
 
 export default function FilterBar({ id, search, lead, filters = [], extraChips = [], views, onClearAll, matchText, inlineCount = 2, children }) {
   const baseId = useId();
-  const [hidden, setHidden] = useState(() => readHidden(id));
+  const [hiddenSaved, setHidden] = useState(() => readHidden(id));
   const [panel, setPanel] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const panelId = `${baseId}-more`;
 
   const explicitInline = filters.some((f) => f.inline);
@@ -101,6 +116,8 @@ export default function FilterBar({ id, search, lead, filters = [], extraChips =
   const moreSet = more.filter((f) => isSet(f.value)).length;
   const searching = Boolean(search && search.value && search.value.trim());
   const anything = active.length > 0 || searching || extraChips.length > 0;
+  const canHide = filters.length > 1;
+  const hidden = canHide && hiddenSaved;
 
   const toggleHidden = () => {
     const next = !hidden;
@@ -110,8 +127,23 @@ export default function FilterBar({ id, search, lead, filters = [], extraChips =
   };
 
   return (
-    <div className="tbar">
-      {views && <QuickViews {...views} />}
+    <div className={`tbar${phoneOpen ? ' ph-open' : ''}`}>
+      {views && !views.head && <QuickViews {...views} only="seg" />}
+      {(filters.length > 0 || search || views) && (
+        <div className="fb-ph">
+          {views && <QuickViews {...views} only="sel" />}
+          {search && (
+            <button type="button" className="btn sm" aria-label={search.label || 'Search'} aria-expanded={phoneOpen} onClick={() => setPhoneOpen((open) => !open)}>
+              <i className="ic ic-search" aria-hidden="true" />
+            </button>
+          )}
+          {filters.length > 0 && (
+            <button type="button" className="btn sm" aria-expanded={phoneOpen} onClick={() => setPhoneOpen((open) => !open)}>
+              Filters{active.length + extraChips.length ? ` (${active.length + extraChips.length})` : ''}
+            </button>
+          )}
+        </div>
+      )}
       {!hidden && (
         <div className="fb" role="search" aria-label={search?.label || 'Filter the list'}>
           {lead}
@@ -134,7 +166,7 @@ export default function FilterBar({ id, search, lead, filters = [], extraChips =
           ))}
           {more.length > 0 && (
             <button type="button" className="btn sm" aria-expanded={panel} aria-controls={panelId} onClick={() => setPanel((p) => !p)}>
-              More filters{moreSet > 0 ? ` (${moreSet})` : ''} …
+              More filters{moreSet > 0 ? ` (${moreSet})` : ''}
             </button>
           )}
           {children}
@@ -187,7 +219,7 @@ export default function FilterBar({ id, search, lead, filters = [], extraChips =
           </button>
         )}
         <span className="sp" />
-        {(filters.length > 0 || search) && (
+        {canHide && (
           <button type="button" className="disc" aria-expanded={!hidden} onClick={toggleHidden}>
             <span className="bx" aria-hidden="true">
               {hidden ? '+' : '−'}

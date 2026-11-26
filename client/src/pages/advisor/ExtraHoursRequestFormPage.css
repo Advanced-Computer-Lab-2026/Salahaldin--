@@ -2,10 +2,6 @@
   gap: 22px;
 }
 
-.ehf-grid {
-  align-items: start;
-}
-
 .ehf-block {
   gap: 8px;
   min-width: 0;
@@ -33,52 +29,22 @@
   flex-wrap: wrap;
 }
 
-.ehf-checks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  gap: 12px;
-}
-
-.ehf-check {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 4px 14px;
-  align-items: start;
-}
-
-.ehf-rule {
-  gap: 2px;
-  min-width: 0;
-}
-
-.ehf-meter {
-  gap: 10px;
-}
-
-.ehf-meter-head {
-  gap: 12px;
-  align-items: baseline;
-  flex-wrap: wrap;
-}
-
-.ehf-meter-head b {
-  font-size: 18px;
-}
-
 .ehf-bar {
-  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   height: 24px;
   border: 3px solid var(--ink);
   background: var(--paper-3);
 }
 
 .ehf-bar i {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  background: var(--green);
+  position: relative;
+  display: block;
+}
+
+.ehf-bar i.on {
+  background: var(--ink);
 }
 
 .ehf-bar i.warn {
@@ -89,11 +55,18 @@
   background: var(--tomato);
 }
 
-.ehf-bar b {
+.ehf-bar i.lim::after,
+.ehf-bar i.soft::after {
+  content: '';
   position: absolute;
-  top: -3px;
-  bottom: -3px;
+  top: -7px;
+  bottom: -7px;
+  right: -2px;
   width: 3px;
+  background: var(--tomato);
+}
+
+.ehf-bar i.soft::after {
   background: var(--ink);
 }
 
@@ -103,10 +76,6 @@
   flex-wrap: wrap;
   color: var(--muted);
   font-size: 19px;
-}
-
-.ehf-courses {
-  gap: 12px;
 }
 
 .ehf-err .ehf-table {
@@ -122,28 +91,74 @@
   text-align: center;
 }
 
-.ehf-total {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-  border: 3px solid var(--ink);
-  border-top: 0;
-  background: var(--paper-3);
-  font-size: 22px;
-}
-
-.ehf-total b {
-  font-weight: 400;
-}
-
 .ehf-actions {
   gap: 12px;
 }
 
-@media (max-width: 600px) {
-  .ehf-check {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.ehf-split {
+  align-items: stretch;
+}
+
+.ehf-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.ehf-main .ehf-table {
+  border-left-width: 0;
+  border-right-width: 0;
+}
+
+.ehf-pad {
+  margin: 0 16px;
+}
+
+.ehf-actions {
+  padding: 14px 16px 0;
+  border-top: 3px solid var(--ink);
+  align-items: center;
+}
+
+.ehf-pane {
+  gap: 10px;
+}
+
+.ehf-ph {
+  font-size: 11px;
+  text-transform: uppercase;
+  padding-bottom: 8px;
+  border-bottom: 3px double var(--ink);
+}
+
+.ehf-k {
+  font-size: 9px;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+
+.ehf-line b {
+  font-weight: 400;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0 6px;
+}
+
+.ehf-wait {
+  margin: 0;
+  font-size: 13px;
+}
+
+.ehf-wait .cur {
+  margin-left: 8px;
+}
+
+.ehf-g6 {
+  gap: 6px;
+}
+
+.ehf-g8 {
+  gap: 8px;
 }

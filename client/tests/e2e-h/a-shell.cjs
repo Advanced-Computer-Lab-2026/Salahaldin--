@@ -44,7 +44,7 @@ function advisor(extra = (m) => m) {
 const nav = (page) => page.getByRole('navigation', { name: 'Main menu' });
 const crumb = (page) => page.getByRole('navigation', { name: 'You are here' });
 
-(async () => {
+async function run() {
   await both('A1 breadcrumb: folders are links, last part is current', () => advisor(), '/advisor/plans/slot-changes', async (page, mock, width) => {
     const bc = crumb(page);
     await bc.locator('[aria-current="page"]', { hasText: 'SLOT CHANGES' }).waitFor();
@@ -100,10 +100,10 @@ const crumb = (page) => page.getByRole('navigation', { name: 'You are here' });
       .on('GET', '/pendingWork/students', ok({ students: [] })),
   '/coordinator/people', async (page) => {
     const menu = nav(page);
-    await menu.locator('a', { hasText: 'Pending work' }).locator('.n.am', { hasText: '3' }).waitFor();
-    await menu.locator('a', { hasText: 'Requests inbox' }).locator('.n.am', { hasText: '3' }).waitFor();
+    await menu.locator('a', { hasText: 'Pending work' }).locator('.n.am', { hasText: '7' }).waitFor();
+    await menu.locator('a', { hasText: 'Requests inbox' }).locator('.n.am', { hasText: '7' }).waitFor();
     await menu.locator('a.subi', { hasText: 'Course removals' }).locator('.n.am', { hasText: '2' }).waitFor();
-    expect((await menu.locator('a.subi', { hasText: 'Slot changes' }).locator('.n').count()) === 0, 'slot changes wait on the advisor');
+    await menu.locator('a.subi', { hasText: 'Slot changes' }).locator('.n.am', { hasText: '4' }).waitFor();
     expect((await menu.locator('a.subi', { hasText: 'Exit exams' }).locator('.n').count()) === 0, 'no 0');
     for (const s of ['Students', 'Advisors', 'All templates', 'Assign students', 'Schedule history', 'Financial records', 'Graduation plans']) await menu.locator('a.subi', { hasText: s }).first().waitFor();
   });
@@ -120,7 +120,7 @@ const crumb = (page) => page.getByRole('navigation', { name: 'You are here' });
     expect((await current.count()) === 1, 'current marked');
     const name = current.locator('.nm');
     await name.waitFor({ state: 'visible' });
-    expect((await name.innerText()).trim() === 'Hassan Wael', `current name readable as typed: ${await name.innerText()}`);
+    expect((await name.textContent()).trim() === 'Hassan Wael', `current name kept as typed: ${await name.textContent()}`);
     const look = await current.evaluate((a) => {
       const st = getComputedStyle(a);
       return { width: a.getBoundingClientRect().width, color: st.color, bg: st.backgroundColor, anim: st.animationName };
@@ -128,7 +128,7 @@ const crumb = (page) => page.getByRole('navigation', { name: 'You are here' });
     expect(look.width > 60, `current name has room: ${look.width}px`);
     expect(look.color !== look.bg, 'current name contrasts with its background');
     expect(look.anim === 'none', 'current entry does not blink');
-    expect((await menu.locator('a.rec').nth(1).locator('.nm').innerText()).trim() === 'Tamer Hossam', 'other names not in capitals');
+    expect((await menu.locator('a.rec').nth(1).locator('.nm').textContent()).trim() === 'Tamer Hossam', 'other names kept as typed underneath the capitals');
     expect((await menu.locator('a.rec').first().getAttribute('aria-label')) === 'Hassan Wael · 54-10004', 'name · ID');
     await page.goto(`${BASE}/advisor/students/s2`);
     await page.locator('.ph h1', { hasText: 'Nada Khaled' }).waitFor();
@@ -167,6 +167,9 @@ const crumb = (page) => page.getByRole('navigation', { name: 'You are here' });
     const link = nav(page).locator('a[title="Advising students"]');
     expect(!(await nav(page).locator('a.subi').first().isVisible()), 'sub-items hidden');
     expect(!(await page.locator('.termc').isVisible()), 'deadline card hidden');
+    const flop = page.getByRole('button', { name: 'Ask Floppy about this page' });
+    expect(await flop.isVisible(), 'Floppy stays as an icon under the rail');
+    expect((await flop.boundingBox()).width <= 60, 'Floppy is rail-wide');
     await link.locator('.n.am').waitFor();
     await page.getByRole('button', { name: 'Show the full menu' }).click();
     await nav(page).locator('a.subi').first().waitFor();
@@ -254,4 +257,8 @@ const crumb = (page) => page.getByRole('navigation', { name: 'You are here' });
   }, 390);
 
   await finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { advisor, term, student };

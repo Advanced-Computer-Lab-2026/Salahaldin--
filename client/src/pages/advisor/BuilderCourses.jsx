@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import Window from '../../components/ui/Window.jsx';
-import BuilderSlotsModal from './BuilderSlotsModal.jsx';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { SHORT_DAY } from '../../utils/swap.js';
+import { PERIODS } from '../../utils/offerings.js';
 
 const TYPES = ['Lecture', 'Tutorial', 'Lab'];
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 export function useOfferingTypes(studentId, termId, courses) {
   const [types, setTypes] = useState({});
@@ -50,140 +48,75 @@ export function missingSlots(courses, types) {
   }, 0);
 }
 
-function partCell(course, type, offered) {
-  const part = course.parts?.[type];
-  if (part) {
-    return (
-      <span className="sbc-pt">
-        {type} {part.groupNumber ?? '?'}
-        {part.day && (
-          <span className="sub">
-            {SHORT_DAY[part.day] || part.day} {part.startTime}
-          </span>
-        )}
-      </span>
-    );
-  }
-  if (Array.isArray(offered) && !offered.includes(type)) return <span className="sbc-pt na">No {type.toLowerCase()}</span>;
-  if (!Array.isArray(offered)) return <span className="sbc-pt na">—</span>;
-  return <span className="sbc-pt miss">Not chosen</span>;
+const PERIOD_OF = Object.fromEntries(PERIODS.map((period) => [period.startTime, period.label]));
+const PREFIX = { Lecture: 'L-', Tutorial: 'T-', Lab: '' };
+const pad = (n) => String(n).padStart(2, '0');
+
+export function slotText(part) {
+  const group = part.groupNumber == null ? '?' : part.type === 'Lecture' ? part.groupNumber : pad(part.groupNumber);
+  const when = part.day ? ` · ${SHORT_DAY[part.day] || part.day} ${PERIOD_OF[part.startTime] || part.startTime}` : '';
+  return `${PREFIX[part.type] ?? ''}${group}${when}`;
 }
 
-export default function BuilderCourses({
-  studentId,
-  draft,
-  types,
-  name,
-  editable,
-  canEdit,
-  busy,
-  lockedText,
-  pending,
-  requestPath,
-  onRemove,
-  onChanged,
-  onReloadDraft,
-  title = 'Draft courses',
-  bare = false
-}) {
-  const [slotsFor, setSlotsFor] = useState(null);
-  const canChange = editable && canEdit;
+export function partsShown(course, offered) {
+  return TYPES.filter((type) => course.parts?.[type] || !Array.isArray(offered) || offered.includes(type));
+}
 
-  const table = (
-    <div className="tbl sbc-tbl">
-      <div className="th sbc-grid" aria-hidden="true">
+export function notChosen(courses, types) {
+  const counts = {};
+  courses.forEach((course) => {
+    const offered = types[course.id];
+    if (!Array.isArray(offered)) return;
+    offered.filter((type) => !course.parts?.[type]).forEach((type) => (counts[type] = (counts[type] || 0) + 1));
+  });
+  return Object.entries(counts).map(([type, n]) => `${n} ${type.toLowerCase()}${n === 1 ? '' : 's'} not chosen`);
+}
+
+export default function BuilderCourses({ courses, types, label, reasonOf, canChange, busy, onSlots, onRemove, empty }) {
+  return (
+    <div className="tbl sbx-tbl" role="group" aria-label={label}>
+      <div className="th sbx-ct" aria-hidden="true">
         <span>Course</span>
-        <span className="sbc-num">Hours</span>
-        <span>Lecture</span>
-        <span>Tutorial</span>
-        <span>Lab</span>
+        <span className="num">Hours</span>
+        <span>Slots</span>
         <span />
       </div>
-      {draft.courses.map((course) => {
+      {courses.map((course) => {
         const offered = types[course.id];
-        const tags = [course.name, course.mandatory ? 'mandatory' : null, course.type === 'Huma' ? 'humanities' : null].filter(Boolean).join(' · ');
+        const sub = [course.name, reasonOf?.(course)].filter(Boolean).join(' · ');
         return (
-          <div key={course.id || course.code} className="tr ro sbc-grid">
+          <div key={course.id || course.code} className="tr ro sbx-ct sbc-grid">
             <span>
               <span className="nm">{course.code}</span>
-              <span className="sub">{tags}</span>
+              <span className="sub">{sub}</span>
             </span>
-            <span className="sbc-num">{course.hours ?? '—'}</span>
-            {TYPES.map((type) => (
-              <span key={type} className="sbc-cell">
-                <span className="sbc-k">{type}</span>
-                {partCell(course, type, offered)}
-              </span>
-            ))}
-            <span className="sbc-act">
-              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setSlotsFor(course)} disabled={Boolean(busy)}>
-                {canChange ? 'Slots…' : 'View slots…'}
+            <span className="num">{course.hours ?? '—'}</span>
+            <span className="sbx-slots">
+              {Array.isArray(offered) || Object.keys(course.parts || {}).length > 0 ? (
+                partsShown(course, offered).map((type) => (
+                  <span key={type} className="sbx-sl">
+                    <b>{type}</b>
+                    {course.parts?.[type] ? <span>{slotText(course.parts[type])}</span> : <span className="miss">not chosen</span>}
+                  </span>
+                ))
+              ) : (
+                <span className="mut">Loading slots…</span>
+              )}
+            </span>
+            <span className="sbx-act">
+              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => onSlots(course)} disabled={Boolean(busy)}>
+                {canChange ? 'Change slots…' : 'View slots…'}
               </button>
-              {canChange && !course.mandatory && (
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => onRemove(course)}
-                  disabled={Boolean(busy)}
-                  aria-label={`Remove ${course.code} from the draft`}
-                >
-                  <i className="ic ic-x" aria-hidden="true" />
-                  Remove
+              {canChange && onRemove && (
+                <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => onRemove(course)} disabled={Boolean(busy)} aria-label={`Remove ${course.code} from the draft…`}>
+                  Remove…
                 </button>
               )}
             </span>
           </div>
         );
       })}
-      {draft.courses.length === 0 && (
-        <div className="emp3">
-          <i className="ic ic-file lg" aria-hidden="true" />
-          <span>No courses yet. Choose the mandatory courses below first, then add other eligible courses.</span>
-        </div>
-      )}
+      {courses.length === 0 && <div className="emp3">{empty}</div>}
     </div>
-  );
-
-  const pendingOf = (course) => (pending || []).find((r) => String(r.course?.id) === String(course.id));
-  const pendingRequest = slotsFor ? pendingOf(slotsFor) : null;
-
-  return (
-    <>
-      {bare ? (
-        table
-      ) : (
-        <Window
-          title={title}
-          icon="cal"
-          bodyClassName={null}
-          footer={
-            <>
-              <span aria-live="polite">
-                {plural(draft.courses.length, 'course', 'courses')} · {draft.hours} credit hours
-              </span>
-              <span className="sp" />
-              {canChange && <span className="mut">Mandatory courses can't be removed here: request a removal on the Overview tab.</span>}
-            </>
-          }
-        >
-          {table}
-        </Window>
-      )}
-      {slotsFor && (
-        <BuilderSlotsModal
-          studentId={studentId}
-          termId={draft.termId}
-          course={slotsFor}
-          name={name}
-          locked={!canChange}
-          lockedText={lockedText}
-          pending={pendingRequest ? { type: pendingRequest.currentSlot?.type, submittedAt: pendingRequest.submittedAt } : null}
-          requestTo={pendingRequest ? requestPath(pendingRequest.id) : null}
-          onChanged={onChanged}
-          onReloadDraft={onReloadDraft}
-          onClose={() => setSlotsFor(null)}
-        />
-      )}
-    </>
   );
 }

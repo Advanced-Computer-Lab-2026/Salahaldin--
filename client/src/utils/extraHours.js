@@ -171,3 +171,29 @@ export const NEEDS_STUDENT = ['choose', 'retry'];
 export function settlementOf(settlements, method) {
   return settlements.find((attempt) => (method === 'Deferred' ? attempt.method === 'Deferred' : attempt.method !== 'Deferred' && attempt.status === 'Paid')) || null;
 }
+
+const firstOf = (request) => request?.student?.fullName?.split(' ')[0] || 'the student';
+
+export function extraHoursState(request) {
+  const name = firstOf(request);
+  if (request.decision === 'Withdrawn') return { label: 'Withdrawn', text: 'You withdrew it. The coordinator no longer sees it.' };
+  if (request.decision === 'Rejected') {
+    const note = String(request.note || '').trim().replace(/\.$/, '');
+    return { label: 'Rejected', text: note ? `Rejected: ${note}.` : 'Rejected by the coordinator.' };
+  }
+  if (request.decision !== 'Approved') return { label: 'Pending', text: 'Waiting for the coordinator to decide.' };
+  switch (request.status) {
+    case 'Paid':
+      return { label: 'Paid', text: `Paid${request.option ? ` by ${request.option.toLowerCase()}` : ''}. The hours are active.` };
+    case 'Deferred to Next Installment':
+      return { label: request.status, text: `Added to ${name}'s next installment. The hours are active.` };
+    case 'Refunded':
+      return { label: 'Refunded', text: `Refunded to ${name}'s wallet. The hours were taken back.` };
+    case 'Cancelled':
+      return { label: 'Cancelled', text: 'Cancelled. The hours were taken back.' };
+    case 'Failed':
+      return { label: 'Failed', text: `The payment failed. Waiting for ${name} to try again.` };
+    default:
+      return { label: 'Awaiting Payment Choice', text: `Approved. Waiting for ${name} to choose how to pay.` };
+  }
+}

@@ -1,46 +1,49 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import ReasonBox from '../../components/ui/ReasonBox.jsx';
-import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import BuilderHours from './BuilderHours.jsx';
-import BuilderMandatory from './BuilderMandatory.jsx';
-import BuilderEligible from './BuilderEligible.jsx';
-import BuilderValidation from './BuilderValidation.jsx';
-import BachelorProjectWindow from './BachelorProjectWindow.jsx';
-import BuilderCourses, { missingSlots, useOfferingTypes } from './BuilderCourses.jsx';
-import { BeforeProcessing, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
+import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
+import RecordTabs from '../../components/RecordTabs.jsx';
 import Fold from '../../components/paper/Fold.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
+import WhatHappens from '../../components/paper/WhatHappens.jsx';
+import WeekPlanner, { ChoicesSummary } from '../../components/paper/WeekPlanner.jsx';
+import BuilderHours from './BuilderHours.jsx';
+import MandatoryWindow, { useMandatory } from './BuilderMandatory.jsx';
+import EligibleWindow from './BuilderEligible.jsx';
+import BuilderValidation from './BuilderValidation.jsx';
+import BuilderSlotsModal from './BuilderSlotsModal.jsx';
+import BachelorProjectWindow from './BachelorProjectWindow.jsx';
+import RemovalRequestModal from './RemovalRequestModal.jsx';
+import BuilderCourses, { missingSlots, notChosen, useOfferingTypes } from './BuilderCourses.jsx';
+import { BeforeProcessing, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
-import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
+import { getRoleKey } from '../../config/navigation.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { preferencesApi } from '../../services/preferencesApi.js';
 import { EDITABLE, PROCESSABLE, keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 import { termName } from '../../utils/academicTerms.js';
-import { formatDate, formatDateTime, formatTime } from '../../utils/formatDate.js';
+import { formatDateTime, formatRelative, formatTime } from '../../utils/formatDate.js';
 import { dayMonth } from '../../utils/swap.js';
-import { daysOffText, groupText, listText, rangeText, toForm } from '../../utils/preferences.js';
-import { statusChipClass } from '../../utils/statusChips.js';
+import { daysOffText, groupText, overlaps, rangeText, toForm } from '../../utils/preferences.js';
+import { PERIODS } from '../../utils/offerings.js';
+import { RecordFacts, ScheduleChip } from '../../components/RecordHead.jsx';
+import { STAFF } from '../schedule/useStudentSchedule.js';
 import './ScheduleBuilderPage.css';
 
 const VIEWERS = {
   advisor: {
-    path: ['ADVISOR', 'ADVISING_STUDENTS', 'SCHEDULE_BUILDER'],
-    backTo: (id) => `/advisor/students/${id}`,
     slotRequest: (id) => `/advisor/plans/slot-changes/${encodeURIComponent(id)}`,
     slotList: '/advisor/plans/slot-changes',
     extraRequest: (id) => `/advisor/plans/extra-hours/${encodeURIComponent(id)}`,
     history: null
   },
   coordinator: {
-    path: ['COORDINATOR', 'PEOPLE', 'SCHEDULE_BUILDER'],
-    backTo: (id) => `/coordinator/people/${id}`,
     slotRequest: (id) => `/coordinator/inbox/slot-changes/${encodeURIComponent(id)}`,
     slotList: '/coordinator/inbox/slot-changes',
     extraRequest: (id) => `/coordinator/inbox/extra-hours/${encodeURIComponent(id)}`,
@@ -48,18 +51,19 @@ const VIEWERS = {
   }
 };
 
-const STATUS_LABEL = { 'Ready for Student Review': 'Ready for review' };
 const REVIEW = ['Ready for Student Review', 'Change Request Pending'];
+const PHONE = '(max-width: 600px)';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const firstName = (student) => student?.fullName?.replace(/^Dr\.?\s+/i, '').split(' ')[0] || 'The student';
+const isPhone = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.(PHONE).matches);
 
 function Loading({ text }) {
   return (
     <div className="col sb-state" role="status">
-      <p className="px u-m-0 u-fs-13">
+      <p className="px sb-wait">
         {text}
-        <span className="cur u-ml-8" />
+        <span className="cur" />
       </p>
     </div>
   );
@@ -69,7 +73,7 @@ function Failure({ title, message, onRetry, extra }) {
   return (
     <div className="alert" role="alert">
       <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
+      <div className="col sb-g8">
         <b className="px">{title}</b>
         <span>{message}</span>
         {extra && <span>{extra}</span>}
@@ -86,58 +90,104 @@ function Failure({ title, message, onRetry, extra }) {
   );
 }
 
-function PreferencesWindow({ prefs, student, termLabel, onRetry }) {
+function plannerOf(form) {
+  const days = {};
+  form.preferredDays.forEach((day) => (days[day] = 'Prefer'));
+  form.avoidedDays.forEach((day) => (days[day] = 'Avoid'));
+  const periods = {};
+  PERIODS.forEach((period) => {
+    const range = { start: period.startTime, end: period.endTime };
+    if (form.avoidedTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Avoid';
+    else if (form.preferredTimeRanges.some((r) => overlaps(r, range))) periods[period.label] = 'Prefer';
+  });
+  return { days, periods };
+}
+
+function timesText(form) {
+  const lines = [...form.preferredTimeRanges.map((r) => `Prefer ${rangeText(r)}`), ...form.avoidedTimeRanges.map((r) => `Avoid ${rangeText(r)}`)];
+  return lines.length ? lines.map((line, i) => `${i + 1}. ${line}`).join('\n') : 'No preference';
+}
+
+function PreferencesPanel({ prefs, name, termLabel, onRetry, onHide }) {
   const form = prefs.data ? toForm(prefs.data) : null;
+  const planner = form ? plannerOf(form) : null;
+  const when =
+    prefs.status === 'ready'
+      ? prefs.data.updatedAt
+        ? `Last updated ${formatDateTime(prefs.data.updatedAt)}`
+        : 'Submitted'
+      : prefs.status === 'none'
+        ? 'None submitted'
+        : prefs.status === 'loading'
+          ? 'Loading…'
+          : 'Not loaded';
   return (
-    <Window id="preferences" title={`${firstName(student)}'s preferences`} icon="list">
-      {prefs.status === 'loading' && <Loading text="Loading the preferences" />}
-      {prefs.status === 'error' && <Failure title="Could not load the preferences" message={prefs.error} onRetry={onRetry} />}
-      {prefs.status === 'none' && (
-        <div className="empty">
-          <b className="px">No preferences</b>
-          <br />
-          {firstName(student)} has not submitted preferences{termLabel ? ` for ${termLabel}` : ''}. The draft can still be built.
-        </div>
-      )}
-      {prefs.status === 'ready' && form && (
-        <div className="col u-gap-12">
-          <dl className="sb-pref">
-            <dt>Preferred days</dt>
-            <dd>{listText(form.preferredDays)}</dd>
-            <dt>Avoided days</dt>
-            <dd>{listText(form.avoidedDays)}</dd>
-            <dt>Preferred times</dt>
-            <dd>{listText(form.preferredTimeRanges, rangeText)}</dd>
-            <dt>Avoided times</dt>
-            <dd>{listText(form.avoidedTimeRanges, rangeText)}</dd>
-            <dt>Groups</dt>
-            <dd>{listText(form.preferredGroups, groupText)}</dd>
-            <dt>Days off</dt>
-            <dd>{daysOffText(form.desiredDaysOff)}</dd>
-            <dt>Note</dt>
-            <dd>{form.note.trim() || <span className="mut">No note</span>}</dd>
-          </dl>
-          <span className="help">
-            {prefs.data.updatedAt ? `Submitted ${formatDate(prefs.data.updatedAt)}. ` : ''}Number 1 matters most. Preferences are not
-            guaranteed and never override academic rules.
-          </span>
-        </div>
-      )}
-    </Window>
+    <section id="preferences" className="sbx-panel" aria-label={`${name}'s preferences`}>
+      <div className="sbx-hd">
+        <b>
+          {name}'s preferences
+          <span className="sbx-when">{when}</span>
+        </b>
+        <button type="button" className="tg" aria-expanded="true" onClick={onHide}>
+          × Hide
+        </button>
+      </div>
+      <div className="sbx-bdy">
+        {prefs.status === 'loading' && <Loading text="Loading the preferences" />}
+        {prefs.status === 'error' && <Failure title="Could not load the preferences" message={prefs.error} onRetry={onRetry} />}
+        {prefs.status === 'none' && (
+          <p className="sbx-m0">
+            {name} has not submitted preferences{termLabel ? ` for ${termLabel}` : ''}. The draft can still be built.
+          </p>
+        )}
+        {prefs.status === 'ready' && form && (
+          <>
+            <WeekPlanner small term={termLabel} days={planner.days} periods={planner.periods} label={`${name}'s week`} />
+            <ChoicesSummary
+              small
+              label={`${name}'s choices`}
+              rows={[
+                ['Times', timesText(form)],
+                ['Groups', form.preferredGroups.length ? form.preferredGroups.map(groupText).join(', then ') : 'No preference'],
+                ['Days off', daysOffText(form.desiredDaysOff)],
+                ['Note', form.note.trim() || 'No note']
+              ]}
+            />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function toSessions(courses) {
+  return courses.flatMap((course) =>
+    Object.values(course.parts || {})
+      .filter((part) => part.day && part.startTime)
+      .map((part) => ({
+        key: `${course.id}-${part.type}`,
+        type: part.type,
+        code: course.code,
+        name: course.name,
+        room: part.room,
+        day: part.day,
+        startTime: part.startTime,
+        endTime: part.endTime,
+        groupNumber: part.groupNumber
+      }))
   );
 }
 
 export default function ScheduleBuilderPage() {
   const { user } = useAuth();
   const { studentId } = useParams();
-  const location = useLocation();
-  const [openedDirectly] = useState(location.key === 'default');
   const roleKey = getRoleKey(user);
   const viewer = VIEWERS[roleKey] || VIEWERS.advisor;
+  const staff = STAFF[roleKey] || STAFF.advisor;
   const myId = user?.id ?? user?._id;
   const currentTerm = useCurrentTerm();
 
-  const [profile, setProfile] = useState({ status: 'loading', data: null, error: '' });
+  const [profile, setProfile] = useState({ status: 'loading', data: null, error: '', code: null });
   const [profileKey, setProfileKey] = useState(0);
   const [draft, setDraft] = useState({ status: 'loading', data: null, error: '' });
   const [draftKey, setDraftKey] = useState(0);
@@ -151,8 +201,7 @@ export default function ScheduleBuilderPage() {
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
   const [changeKey, setChangeKey] = useState(0);
-  const [remaining, setRemaining] = useState(null);
-  const [mandatoryReady, setMandatoryReady] = useState(null);
+  const [hours, setHours] = useState(null);
   const [validation, setValidation] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [readyError, setReadyError] = useState('');
@@ -161,16 +210,20 @@ export default function ScheduleBuilderPage() {
   const [reopening, setReopening] = useState(false);
   const [processedAt, setProcessedAt] = useState(null);
   const [reopenNote, setReopenNote] = useState(null);
-  const [folds, setFolds] = useState({});
+  const [view, setView] = useState('list');
+  const [panels, setPanels] = useState(() => ({ prefs: !isPhone(), probs: !isPhone() }));
+  const [open, setOpen] = useState('');
+  const [slotsFor, setSlotsFor] = useState(null);
+  const [sentNow, setSentNow] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
-    setProfile({ status: 'loading', data: null, error: '' });
+    setProfile({ status: 'loading', data: null, error: '', code: null });
     studentsApi
       .detail(studentId, { signal: controller.signal })
-      .then((data) => setProfile({ status: 'ready', data, error: '' }))
+      .then((data) => setProfile({ status: 'ready', data, error: '', code: null }))
       .catch((err) => {
-        if (err.name !== 'AbortError') setProfile({ status: 'error', data: null, error: err.message });
+        if (err.name !== 'AbortError') setProfile({ status: 'error', data: null, error: err.message, code: err.status });
       });
     return () => controller.abort();
   }, [studentId, profileKey]);
@@ -231,11 +284,35 @@ export default function ScheduleBuilderPage() {
   const advisorName = student?.assignedAdvisor?.fullName;
   const notMine = roleKey === 'advisor' && profile.status === 'ready' && !isMine;
   const types = useOfferingTypes(studentId, data?.termId, hasDraft ? data.courses : []);
+  const mandatory = useMandatory(studentId, data?.termId, changeKey, hasDraft);
   const blockers = useProcessBlockers(studentId, hasDraft && isAdvising, `${blockKey}-${changeKey}`);
   const processedBy = useProcessedBy(studentId, processed, roleKey === 'coordinator', changeKey);
   const blockReason = processable ? blockerText(blockers, name) : '';
   const missing = hasDraft ? missingSlots(data.courses, types) : 0;
-  const allKnown = hasDraft && data.courses.every((course) => Array.isArray(types[course.id]));
+  const mandatoryCourses = hasDraft ? data.courses.filter((course) => course.mandatory) : [];
+  const otherCourses = hasDraft ? data.courses.filter((course) => !course.mandatory) : [];
+  const mandatoryHours = mandatoryCourses.reduce((sum, course) => sum + (course.hours || 0), 0);
+  const otherHours = otherCourses.reduce((sum, course) => sum + (course.hours || 0), 0);
+  const offeredLeftOut = mandatory.candidates.filter((course) => mandatory.offered.has(course.id) && !mandatoryCourses.some((c) => c.id === course.id));
+  const mandatoryDone = mandatory.ready ? offeredLeftOut.length === 0 : null;
+  const pendingRemoval = { ...mandatory.pending, ...sentNow };
+  const removable = mandatory.candidates.filter((course) => !(course.id in pendingRemoval));
+  const canRequestRemoval = roleKey === 'advisor' && isMine && mandatory.ready && removable.length > 0;
+  const removalWhy =
+    roleKey !== 'advisor'
+      ? ''
+      : !isMine
+        ? `Only ${name}'s assigned advisor can request a removal.`
+        : mandatory.ready && mandatory.candidates.length === 0
+          ? `${name} has no mandatory course.`
+          : mandatory.ready && removable.length === 0
+            ? 'Every mandatory course already has a pending request.'
+            : '';
+  const reasonOf = (course) => {
+    const found = mandatory.candidates.find((c) => c.id === course.id);
+    return found ? found.reasons.map((reason) => reason.text.toLowerCase()).join(', ') : course.type === 'Huma' ? 'humanities' : '';
+  };
+
   const reloadAll = () => {
     setDraftKey((key) => key + 1);
     setChangeKey((key) => key + 1);
@@ -246,9 +323,7 @@ export default function ScheduleBuilderPage() {
     setSavedAt(new Date().toISOString());
     reloadAll();
   };
-  const coursesLine = hasDraft
-    ? `${plural(data.courses.length, 'course', 'courses')} · ${data.hours} hours${allKnown && missing === 0 && data.courses.length > 0 ? ' · every slot assigned' : ''}`
-    : '';
+  const coursesLine = hasDraft ? `${plural(data.courses.length, 'course', 'courses')} · ${data.hours} hours` : '';
   const lockedText = processed
     ? `${name}'s schedule is processed, so slots can't be changed here. Reopen it to change them.`
     : inReview
@@ -261,6 +336,7 @@ export default function ScheduleBuilderPage() {
     setDraft({ status: 'ready', data: next, error: '' });
     setSavedAt(next.updatedAt || new Date().toISOString());
     setChangeKey((key) => key + 1);
+    setOpen('');
     setToast(message);
   };
 
@@ -270,8 +346,11 @@ export default function ScheduleBuilderPage() {
     setActionError(null);
     try {
       const opened = normalizeDraft(await draftSchedulesApi.create(studentId, termId || undefined));
-      const view = await draftSchedulesApi.get(studentId, opened.termId || undefined).then(normalizeDraft).catch(() => opened);
-      draftChanged(keepTerm(opened, view), `Draft opened for ${opened.term ? termName(opened.term) : 'this term'}. ${name} can't see it yet.`);
+      const fresh = await draftSchedulesApi
+        .get(studentId, opened.termId || undefined)
+        .then(normalizeDraft)
+        .catch(() => opened);
+      draftChanged(keepTerm(opened, fresh), `Draft opened for ${opened.term ? termName(opened.term) : 'this term'}. ${name} can't see it yet.`);
       setSavedAt(opened.updatedAt);
     } catch (err) {
       setActionError({ title: 'Could not open the draft', message: err.message });
@@ -330,400 +409,560 @@ export default function ScheduleBuilderPage() {
     }
   };
 
-  const blockingCount = validation?.blocking ?? 0;
-  const barNote =
-    blockedHelp ||
-    (locked
-      ? `${data.status}: nothing can be changed or saved.`
-      : !validation
-        ? 'Changes are kept as you make them. The schedule can be marked ready once the check below finishes with nothing blocking.'
-        : blockingCount > 0
-          ? `Fix the ${plural(blockingCount, 'blocking issue', 'blocking issues')} in Validation issues before marking the schedule ready. Save draft keeps it as an incomplete Draft.`
-          : `Nothing blocks review. Marking it ready lets ${name} see it read-only; Save draft keeps it hidden as a Draft.`);
+  const removalSent = (course, created) => {
+    setOpen('');
+    setSentNow((current) => ({ ...current, [course.id]: created?.createdAt || new Date().toISOString() }));
+    setToast(`Removal request for ${course.code} was sent. It stays mandatory until a coordinator approves it.`);
+  };
 
-  const statusText = hasDraft ? data.status : draft.status === 'none' ? 'Not Started' : '–';
+  const blockingCount = validation?.blocking ?? 0;
+  const markWhy = busy
+    ? 'wait for the change to finish.'
+    : !validation
+      ? 'wait for the check to finish, then mark the draft ready.'
+      : missing > 0
+        ? `give every course its lecture, tutorial and lab (${plural(missing, 'slot', 'slots')} missing), then mark the draft ready.`
+        : blockingCount > 0
+          ? `fix the ${plural(blockingCount, 'problem', 'problems')}, then mark the draft ready for ${name}'s review.`
+          : `finish the changes, then mark the draft ready for ${name}'s review.`;
+
+  const pendingOf = (course) => (blockers.pendingSlots || []).find((r) => String(r.course?.id) === String(course.id));
+  const pendingRequest = slotsFor ? pendingOf(slotsFor) : null;
+  const sessions = hasDraft ? toSessions(data.courses) : [];
+
+  const mainAction =
+    editable && canEdit ? (
+      <button
+        type="button"
+        className="btn pri"
+        aria-haspopup="dialog"
+        aria-describedby={canMark ? undefined : 'mark-why'}
+        onClick={() => {
+          setReadyError('');
+          setConfirming(true);
+        }}
+        disabled={!canMark}
+      >
+        Mark ready for review…
+      </button>
+    ) : processable && !notMine ? (
+      <button
+        type="button"
+        className="btn pri"
+        aria-haspopup="dialog"
+        onClick={() => setProcessing(true)}
+        aria-describedby={blockReason ? 'process-why' : undefined}
+        disabled={Boolean(blockReason) || blockers.status !== 'ready'}
+      >
+        Process schedule…
+      </button>
+    ) : null;
+
+  const box = !hasDraft ? null : notMine && (processable || processed) ? (
+    <NextBox warn>
+      Only {name}'s assigned advisor{advisorName ? `, ${advisorName},` : ''} or a coordinator can process or reopen it.
+    </NextBox>
+  ) : processed ? (
+    <NextBox turn={false}>Done. The schedule is final.</NextBox>
+  ) : processable ? (
+    blockReason ? (
+      <ReasonBox id="process-why">
+        <span>
+          <b className="yt">Your turn:</b> {blockReason}
+        </span>
+      </ReasonBox>
+    ) : (
+      <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
+    )
+  ) : editable && canEdit ? (
+    canMark ? (
+      <NextBox>finish the changes and mark it ready for {name}'s review.</NextBox>
+    ) : (
+      <ReasonBox id="mark-why">
+        <span>
+          <b className="yt">Your turn:</b> {markWhy}
+        </span>
+      </ReasonBox>
+    )
+  ) : null;
+
+  const facts = <RecordFacts student={student} advisorName={advisorName} />;
+
+  const chip = <ScheduleChip status={hasDraft ? data.status : draft.status === 'none' ? 'Not Started' : ''} />;
+
+  const listView = (
+    <>
+      <div className="sbx-sect">
+        <Fold
+          id="builder.mandatory"
+          title="Mandatory: failed and unattended courses"
+          summary={[plural(mandatoryCourses.length, 'course', 'courses'), `${mandatoryHours} h`, ...notChosen(mandatoryCourses, types)].join(' · ')}
+          right={
+            editable && (
+              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setOpen('mandatory')} disabled={!mandatory.ready || Boolean(busy)}>
+                Choose mandatory courses…
+              </button>
+            )
+          }
+        >
+          <div className="col sbx-g10">
+            {mandatory.status === 'error' && <Failure title="Could not load the mandatory courses" message={mandatory.error} onRetry={mandatory.retry} />}
+            {editable && mandatoryDone === false && (
+              <div className="alert warn">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <span>
+                  {offeredLeftOut.map((course) => course.code).join(', ')} {offeredLeftOut.length === 1 ? 'is' : 'are'} offered this term but not in the draft.
+                  Choose the mandatory courses first.
+                </span>
+              </div>
+            )}
+            <BuilderCourses
+              label="Mandatory courses in the draft"
+              courses={mandatoryCourses}
+              types={types}
+              reasonOf={reasonOf}
+              canChange={editable && canEdit}
+              busy={busy}
+              onSlots={setSlotsFor}
+              empty={
+                mandatory.ready && mandatory.candidates.length === 0
+                  ? `${name} has no failed or unattended course.`
+                  : 'No mandatory course is in the draft yet.'
+              }
+            />
+            {roleKey === 'advisor' && (
+              <div className="row sbx-rm">
+                <span className="mut">Mandatory courses can't be removed here; the coordinator decides on a removal request.</span>
+                <button
+                  type="button"
+                  className="btn sm"
+                  aria-haspopup="dialog"
+                  disabled={!canRequestRemoval}
+                  aria-describedby={removalWhy ? 'removal-why' : undefined}
+                  onClick={() => setOpen('removal')}
+                >
+                  Request a removal…
+                </button>
+                {removalWhy && <ReasonBox id="removal-why">{removalWhy}</ReasonBox>}
+              </div>
+            )}
+          </div>
+        </Fold>
+      </div>
+      <div className="sbx-sect">
+        <Fold
+          id="builder.other"
+          title="Other courses"
+          summary={[plural(otherCourses.length, 'course', 'courses'), `${otherHours} h`, ...notChosen(otherCourses, types)].join(' · ')}
+          right={
+            editable && (
+              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setOpen('eligible')} disabled={Boolean(busy)}>
+                <i className="ic ic-plus" aria-hidden="true" />
+                Add eligible course…
+              </button>
+            )
+          }
+        >
+          <div className="col sbx-g10">
+            <BuilderCourses
+              label="Other courses in the draft"
+              courses={otherCourses}
+              types={types}
+              canChange={editable && canEdit}
+              busy={busy}
+              onSlots={setSlotsFor}
+              onRemove={(course) => {
+                setRemoveError('');
+                setRemoving(course);
+              }}
+              empty="No other course yet. Add an eligible course once the mandatory courses are in."
+            />
+            {isAdvising && (
+              <BachelorProjectWindow studentId={studentId} draft={data} editable={editable} canEdit={canEdit} name={name} onSaved={draftChanged} />
+            )}
+          </div>
+        </Fold>
+      </div>
+    </>
+  );
+
+  const sideActions = (
+    <>
+      {inReview && !notMine && (
+        <Link className="btn" to={`${viewer.slotList}${student?.studentId ? `?search=${encodeURIComponent(student.studentId)}` : ''}`}>
+          {name}'s slot-change requests →
+        </Link>
+      )}
+      {processed && !notMine && viewer.history && (
+        <Link className="btn" to={viewer.history(studentId)}>
+          Schedule history →
+        </Link>
+      )}
+      {processed && !notMine && (
+        <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => setReopening(true)}>
+          Reopen schedule…
+        </button>
+      )}
+    </>
+  );
 
   return (
     <Shell
-      path={viewer.path}
-      backTo={openedDirectly ? viewer.backTo(studentId) : undefined}
-      help={editable || !hasDraft ? "Every change is kept as you make it. Save draft when you stop for now." : "This schedule is past the draft stage, so it is read-only here."}
+      path={[...staff.path, student?.fullName || 'STUDENT']}
+      backTo={staff.listTo}
+      help="Change slots… on a course picks its lecture, tutorial and lab. Seats left are live, and a group that clashes says which course it clashes with."
     >
-      <PageHead
-        title="Schedule builder"
-        chip={hasDraft ? <span className={statusChipClass(data.status)}>{STATUS_LABEL[data.status] || data.status}</span> : null}
-        subtitle={
-          student
-            ? [student.fullName, student.studentId, termLabel, hasDraft && data.version != null ? `version ${data.version}` : null].filter(Boolean).join(' · ')
-            : "Build an advising student's draft schedule."
-        }
-        actions={
-          processable && !notMine ? (
+      <div className="sbx-page">
+        <PageHead
+          title={student?.fullName || 'Schedule'}
+          chip={chip}
+          subtitle={facts}
+          actions={
+            <>
+              {hours && (
+                <span className="sbx-cmh">
+                  Credit hours <b>{hours.selected}</b> of {hours.allowed + hours.extra} · {Math.max(hours.remaining, 0)} left
+                </span>
+              )}
+              {sideActions}
+              {mainAction}
+            </>
+          }
+          box={box}
+        />
+        <RecordTabs studentId={studentId} current="schedule" isAdvising={isAdvising} student={student} failedStatus={profile.code}>
+          {profile.status === 'error' && (
+            <Failure title="Could not load this student" message={profile.error} onRetry={() => setProfileKey((key) => key + 1)} />
+          )}
+
+          {profile.status === 'ready' && !isAdvising && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col sb-g8">
+                <b className="px">Not an advising student</b>
+                <span>{student.fullName} is a normal student. Their schedule comes from a schedule template, not the builder.</span>
+              </div>
+            </div>
+          )}
+
+          {profile.status !== 'error' && !(profile.status === 'ready' && !isAdvising) && (
             <>
               {inReview && (
-                <Link className="btn" to={`${viewer.slotList}${student?.studentId ? `?search=${encodeURIComponent(student.studentId)}` : ''}`}>
-                  {name}'s slot-change requests →
-                </Link>
-              )}
-              <button
-                type="button"
-                className="btn pri"
-                aria-haspopup="dialog"
-                onClick={() => setProcessing(true)}
-                disabled={Boolean(blockReason) || blockers.status !== 'ready'}
-              >
-                Process schedule…
-              </button>
-            </>
-          ) : processed && !notMine ? (
-            <>
-              {viewer.history && (
-                <Link className="btn" to={viewer.history(studentId)}>
-                  Schedule history →
-                </Link>
-              )}
-              <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => setReopening(true)}>
-                Reopen schedule…
-              </button>
-            </>
-          ) : null
-        }
-        box={
-          !hasDraft ? null : notMine && (processable || processed) ? (
-            <NextBox warn>
-              Only {name}'s assigned advisor{advisorName ? `, ${advisorName},` : ''} or a coordinator can process or reopen it.
-            </NextBox>
-          ) : processed ? (
-            <NextBox turn={false}>Done. The schedule is final.</NextBox>
-          ) : processable ? (
-            blockReason ? (
-              <NextBox>{blockReason}</NextBox>
-            ) : (
-              <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
-            )
-          ) : editable && canEdit ? (
-            missing > 0 ? (
-              <NextBox>
-                give every course its lecture, tutorial and lab. Mark ready needs {plural(missing, 'missing slot', 'missing slots')}.
-              </NextBox>
-            ) : (
-              <NextBox>finish the changes and mark it ready for review.</NextBox>
-            )
-          ) : null
-        }
-      />
-
-      {profile.status === 'error' && (
-        <Failure title="Could not load this student" message={profile.error} onRetry={() => setProfileKey((key) => key + 1)} />
-      )}
-
-      {profile.status === 'ready' && !isAdvising && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Not an advising student</b>
-            <span>{student.fullName} is a normal student. Their schedule comes from a schedule template, not the builder.</span>
-          </div>
-        </div>
-      )}
-
-      {profile.status !== 'error' && !(profile.status === 'ready' && !isAdvising) && (
-        <>
-          <div className="row sb-line">
-            <span className="px sb-key">Status</span>
-            <span className={statusChipClass(statusText)}>{statusText}</span>
-            {termLabel && (
-              <>
-                <span className="px sb-key">Term</span>
-                <span>{termLabel}</span>
-              </>
-            )}
-            {savedAt && (
-              <>
-                <span className="px sb-key">Last saved</span>
-                <span>{formatDateTime(savedAt)}</span>
-              </>
-            )}
-          </div>
-
-          {inReview && (
-            <div className="rvband" role="status">
-              <span className="rv-eye" aria-hidden="true">
-                ◉
-              </span>
-              <span>
-                <b>
-                  With {name} for review{data.readyForReviewAt ? ` since ${dayMonth(data.readyForReviewAt)}, ${formatTime(data.readyForReviewAt)}` : ''}
-                </b>
-                {name} sees this schedule read-only and can ask to change a slot
-                {currentTerm?.advisingDeadline ? ` until ${dayMonth(currentTerm.advisingDeadline)}` : ' until the advising deadline'}. Slots are locked
-                here; a change happens by approving a slot-change request.
-              </span>
-            </div>
-          )}
-
-          {editable && (reopenNote || data.status === 'Reopened') && (
-            <div className="alert info" role="status">
-              <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">Reopened{data.version != null ? ` · version ${data.version}` : ''}</b>
-                <span>
-                  {name} can't see the schedule until you mark it ready for review again. The courses, slots and seats were kept.
-                  {reopenNote?.reason ? ` Reason: "${reopenNote.reason}"` : ''}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {locked && data.status === 'Pending Approval' && (
-            <div className="alert warn" role="status">
-              <i className="ic ic-lock lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">{data.status === 'Pending Approval' ? 'Waiting for the coordinator' : "This schedule can't be edited now"}</b>
-                <span>
-                  {data.status === 'Pending Approval'
-                    ? `An extra-hours request for ${name} is waiting for the coordinator's decision, so the schedule is locked until then.`
-                    : `It is ${data.status}. Courses can only change while the schedule is a Draft or Reopened.`}
-                </span>
-                {data.status === 'Pending Approval' && (
-                  <span>
-                    <Link className="btn sm" to={roleKey === 'coordinator' ? '/coordinator/inbox/extra-hours' : '/advisor/plans'}>
-                      {roleKey === 'coordinator' ? 'Open extra-hours requests' : 'Open Plans & requests'}
-                    </Link>
+                <div className="rvband" role="status">
+                  <span className="rv-eye" aria-hidden="true">
+                    ◉
                   </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {actionError && (
-            <Failure
-              title={actionError.title}
-              message={actionError.message}
-              extra="Nothing was changed. Try again in a moment."
-            />
-          )}
-
-          <div className="sb-main">
-            <div className="col sb-col">
-              {draft.status === 'loading' && (
-                <Window title="Draft schedule" icon="cal">
-                  <Loading text="Loading the draft" />
-                </Window>
+                  <span>
+                    <b>
+                      With {name} for review{data.readyForReviewAt ? ` since ${dayMonth(data.readyForReviewAt)}, ${formatTime(data.readyForReviewAt)}` : ''}
+                    </b>
+                    {name} sees this schedule read-only and can ask to change a slot
+                    {currentTerm?.advisingDeadline ? ` until ${dayMonth(currentTerm.advisingDeadline)}` : ' until the advising deadline'}. Slots are locked
+                    here; a change happens by approving a slot-change request.
+                  </span>
+                </div>
               )}
 
-              {draft.status === 'error' && (
-                <Failure title="Could not load the draft" message={draft.error} onRetry={() => setDraftKey((key) => key + 1)} />
+              {editable && (reopenNote || data.status === 'Reopened') && (
+                <div className="alert info" role="status">
+                  <i className="ic ic-clock lg" aria-hidden="true" />
+                  <div className="col sb-g6">
+                    <b className="px">Reopened{data.version != null ? ` · version ${data.version}` : ''}</b>
+                    <span>
+                      {name} can't see the schedule until you mark it ready for review again. The courses, slots and seats were kept.
+                      {reopenNote?.reason ? ` Reason: "${reopenNote.reason}"` : ''}
+                    </span>
+                  </div>
+                </div>
               )}
+
+              {locked && data.status === 'Pending Approval' && (
+                <div className="alert warn" role="status">
+                  <i className="ic ic-lock lg" aria-hidden="true" />
+                  <div className="col sb-g6">
+                    <b className="px">Waiting for the coordinator</b>
+                    <span>An extra-hours request for {name} is waiting for the coordinator's decision, so the schedule is locked until then.</span>
+                    <span>
+                      <Link className="btn sm" to={roleKey === 'coordinator' ? '/coordinator/inbox/extra-hours' : '/advisor/plans'}>
+                        {roleKey === 'coordinator' ? 'Extra-hours requests →' : 'Plans & requests →'}
+                      </Link>
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {actionError && <Failure title={actionError.title} message={actionError.message} extra="Nothing was changed. Try again in a moment." />}
+
+              {draft.status === 'loading' && <Loading text="Loading the draft" />}
+              {draft.status === 'error' && <Failure title="Could not load the draft" message={draft.error} onRetry={() => setDraftKey((key) => key + 1)} />}
 
               {draft.status === 'none' && (
-                <Window title="Draft schedule" icon="cal">
-                  <div className="col sb-empty">
-                    <b className="px">No draft{termLabel ? ` for ${termLabel}` : ''} yet</b>
-                    <span>
-                      Open a draft to start choosing {name}'s courses. {name} can't see it until it is marked Ready for Student Review.
-                    </span>
-                    <div className="row sb-create">
-                      <button type="button" className="btn pri" onClick={create} aria-describedby="schedulebuilder-why-0" disabled={!canEdit || Boolean(busy) || profile.status !== 'ready'}>
-                        <i className="ic ic-plus" aria-hidden="true" />
-                        {busy === 'create' ? 'Opening…' : 'Create draft'}
-                      </button>
-                      {blockedHelp && <ReasonBox id="schedulebuilder-why-0">{blockedHelp}</ReasonBox>}
+                <div className="col sb-empty">
+                  <b className="px">No draft{termLabel ? ` for ${termLabel}` : ''} yet</b>
+                  <span>
+                    Open a draft to start choosing {name}'s courses. {name} can't see it until it is marked Ready for Student Review.
+                  </span>
+                  <div className="row sb-create">
+                    <button
+                      type="button"
+                      className="btn pri"
+                      onClick={create}
+                      aria-describedby={blockedHelp ? 'schedulebuilder-why-0' : undefined}
+                      disabled={!canEdit || Boolean(busy) || profile.status !== 'ready'}
+                    >
+                      <i className="ic ic-plus" aria-hidden="true" />
+                      {busy === 'create' ? 'Opening…' : 'Create draft'}
+                    </button>
+                    {blockedHelp && <ReasonBox id="schedulebuilder-why-0">{blockedHelp}</ReasonBox>}
+                  </div>
+                </div>
+              )}
+
+              {hasDraft && (
+                <>
+                  <div className="row sbx-top">
+                    <BuilderHours studentId={studentId} termId={data.termId} refreshKey={changeKey} mandatoryHours={mandatoryHours} onLoaded={setHours} />
+                    <div className="seg sbx-vseg" role="group" aria-label="Show the draft as">
+                      {[
+                        ['list', 'Course list', 'list', 'Courses with their lecture, tutorial and lab groups'],
+                        ['week', 'Timetable', 'cal', 'Days and periods, like the GUC timetable']
+                      ].map(([key, label, icon, tip]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className={view === key ? 'on' : undefined}
+                          aria-pressed={view === key}
+                          title={tip}
+                          onClick={() => setView(key)}
+                        >
+                          <i className={`ic ic-${icon}`} aria-hidden="true" />
+                          {label}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                </Window>
-              )}
 
-              {editable && (
-                <BuilderHours studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={(hours) => setRemaining(hours.remaining)} />
-              )}
+                  <div className={`sbx-split ${panels.prefs || panels.probs || !editable ? '' : 'rail'}`.trim()}>
+                    <div className="col sbx-main">
+                      {processable && (
+                        <div className="sbx-sect">
+                          <Fold
+                            title="Before processing"
+                            summary={
+                              blockers.status !== 'ready'
+                                ? 'Checking'
+                                : blockReason
+                                  ? '1 thing still blocks it'
+                                  : 'All 4 settled · validation is checked when you process'
+                            }
+                            id="builder.process"
+                          >
+                            <BeforeProcessing draft={data} blockers={blockers} name={name} slotPath={viewer.slotRequest} extraPath={viewer.extraRequest} />
+                          </Fold>
+                        </div>
+                      )}
 
-              {editable && (
-                <BuilderCourses
-                  studentId={studentId}
-                  draft={data}
-                  types={types}
-                  name={name}
-                  editable={editable}
-                  canEdit={canEdit}
-                  busy={busy}
-                  lockedText={lockedText}
-                  pending={blockers.pendingSlots}
-                  requestPath={viewer.slotRequest}
-                  onRemove={(course) => {
-                    setRemoveError('');
-                    setRemoving(course);
-                  }}
-                  onChanged={slotChanged}
-                  onReloadDraft={reloadAll}
-                />
-              )}
+                      {view === 'list' ? (
+                        listView
+                      ) : sessions.length ? (
+                        <WeeklyCalendar compact label={`${name}'s draft, ${termLabel}`} sessions={sessions} />
+                      ) : (
+                        <div className="emp3">No lecture, tutorial or lab is chosen yet.</div>
+                      )}
 
-              {processable && (
-                <section className="win sbp-win">
-                  <div className="sect">
-                    <Fold
-                      title="Before processing"
-                      summary={
-                        blockers.status !== 'ready'
-                          ? 'Checking'
-                          : blockReason
-                            ? '1 thing still blocks it'
-                            : 'All 4 settled · validation is checked when you process'
-                      }
-                      open={folds.chk ?? Boolean(blockReason)}
-                      onToggle={() => setFolds((f) => ({ ...f, chk: !(f.chk ?? Boolean(blockReason)) }))}
-                    >
-                      <BeforeProcessing draft={data} blockers={blockers} name={name} slotPath={viewer.slotRequest} extraPath={viewer.extraRequest} />
-                    </Fold>
+                      {processed && (
+                        <div className="sbx-sect">
+                          <ProcessedPanel draft={data} student={student} name={name} entry={processedBy} processedAt={processedAt} coursesLine={coursesLine} />
+                        </div>
+                      )}
+
+                      {editable && (
+                        <div className="row sbx-foot">
+                          <span className="sp" />
+                          {savedAt && <span className="mut">Saved {formatRelative(savedAt).replace(/^Today, /, 'today at ')}</span>}
+                          <button type="button" className="btn" onClick={save} disabled={!canEdit || Boolean(busy)}>
+                            {busy === 'save' ? 'Saving…' : 'Save draft'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <aside className="col sbx-side" aria-label="While you build">
+                      {panels.prefs ? (
+                        <PreferencesPanel
+                          prefs={prefs}
+                          name={name}
+                          termLabel={termLabel}
+                          onRetry={() => setPrefsKey((key) => key + 1)}
+                          onHide={() => setPanels((p) => ({ ...p, prefs: false }))}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          className={`sbx-pbar ${editable && !panels.probs ? 'alone' : ''}`.trim()}
+                          onClick={() => setPanels((p) => ({ ...p, prefs: true }))}
+                        >
+                          <i className="ic ic-list" aria-hidden="true" />
+                          <span>{name}'s preferences</span>
+                          <b>+ Show</b>
+                        </button>
+                      )}
+                      {editable &&
+                        (panels.probs ? (
+                          <BuilderValidation
+                            studentId={studentId}
+                            termId={data.termId}
+                            refreshKey={changeKey}
+                            onLoaded={setValidation}
+                            onHide={() => setPanels((p) => ({ ...p, probs: false }))}
+                          />
+                        ) : (
+                          <>
+                            <span className="sbx-quiet">
+                              <BuilderValidation studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={setValidation} />
+                            </span>
+                            <button
+                              type="button"
+                              className={`sbx-pbar warn ${panels.prefs ? '' : 'alone'}`.trim()}
+                              onClick={() => setPanels((p) => ({ ...p, probs: true }))}
+                            >
+                              <i className="ic ic-warn" aria-hidden="true" />
+                              <span>
+                                {validation
+                                  ? validation.blocking > 0
+                                    ? `${plural(validation.blocking, 'problem blocks', 'problems block')} "Mark ready"`
+                                    : 'Nothing blocks "Mark ready"'
+                                  : 'Problems'}
+                              </span>
+                              <b>+ Show</b>
+                            </button>
+                          </>
+                        ))}
+                      {editable && !panels.prefs && !panels.probs && (
+                        <div className="sbx-vrail" role="group" aria-label="Hidden panels">
+                          <button
+                            type="button"
+                            className="sbx-vtab"
+                            onClick={() => setPanels((p) => ({ ...p, prefs: true }))}
+                            aria-label={`Show ${name}'s preferences`}
+                            title={`Show ${name}'s preferences`}
+                          >
+                            <i className="ic ic-list" aria-hidden="true" />
+                            <span>Prefs</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="sbx-vtab warn"
+                            onClick={() => setPanels((p) => ({ ...p, probs: true }))}
+                            aria-label="Show the problems"
+                            title="Show the problems"
+                          >
+                            <i className="ic ic-warn" aria-hidden="true" />
+                            <span>Issues</span>
+                            {validation?.blocking > 0 && <em>{validation.blocking}</em>}
+                          </button>
+                        </div>
+                      )}
+                    </aside>
                   </div>
-                </section>
+                </>
               )}
-
-              {processed && (
-                <Window title="Processed schedule" icon="check">
-                  <ProcessedPanel draft={data} student={student} name={name} entry={processedBy} processedAt={processedAt} coursesLine={coursesLine} />
-                </Window>
-              )}
-
-              {locked && (
-                <section className="win sbp-win">
-                  <div className="sect">
-                    <Fold
-                      title="Courses"
-                      summary={coursesLine}
-                      id="builder.courses"
-                      defaultOpen={false}
-                    >
-                      <BuilderCourses
-                        bare
-                        studentId={studentId}
-                        draft={data}
-                        types={types}
-                        name={name}
-                        editable={false}
-                        canEdit={canEdit}
-                        busy={busy}
-                        lockedText={lockedText}
-                        pending={blockers.pendingSlots}
-                        requestPath={viewer.slotRequest}
-                        onRemove={() => {}}
-                        onChanged={slotChanged}
-                        onReloadDraft={reloadAll}
-                      />
-                    </Fold>
-                  </div>
-                </section>
-              )}
-
-              {hasDraft && isAdvising && (
-                <BachelorProjectWindow
-                  studentId={studentId}
-                  draft={data}
-                  editable={editable}
-                  canEdit={canEdit}
-                  name={name}
-                  onSaved={draftChanged}
-                />
-              )}
-
-              {editable && (
-                <BuilderMandatory
-                  studentId={studentId}
-                  draft={data}
-                  termLabel={termLabel}
-                  name={name}
-                  canChange={canChange}
-                  refreshKey={changeKey}
-                  onChanged={draftChanged}
-                  onStatus={setMandatoryReady}
-                />
-              )}
-
-              {editable && (
-                <BuilderEligible
-                  studentId={studentId}
-                  draft={data}
-                  termLabel={termLabel}
-                  name={name}
-                  canChange={canChange}
-                  mandatoryReady={mandatoryReady}
-                  remaining={remaining}
-                  refreshKey={changeKey}
-                  onChanged={draftChanged}
-                  requestTo={roleKey === 'advisor' && isMine ? `/advisor/students/${studentId}/extra-hours/new` : null}
-                />
-              )}
-
-              {editable && <BuilderValidation studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={setValidation} />}
-            </div>
-
-            <PreferencesWindow prefs={prefs} student={student} termLabel={termLabel} onRetry={() => setPrefsKey((key) => key + 1)} />
-          </div>
-
-          {editable && (
-            <div className="row sb-bar">
-              <span className="sb-note" aria-live="polite">{barNote}</span>
-              <button type="button" className="btn" onClick={save} disabled={!editable || !canEdit || Boolean(busy)}>
-                <i className="ic ic-disk" aria-hidden="true" />
-                {busy === 'save' ? 'Saving…' : 'Save draft'}
-              </button>
-              <button
-                type="button"
-                className="btn pri"
-                onClick={() => {
-                  setReadyError('');
-                  setConfirming(true);
-                }}
-                disabled={!canMark}
-              >
-                <i className="ic ic-check" aria-hidden="true" />
-                Mark ready for student review
-              </button>
-            </div>
+            </>
           )}
-        </>
+        </RecordTabs>
+        {(mainAction || box || processed || inReview) && (
+          <div className="sbx-pin">
+            {sideActions}
+            {mainAction}
+            {box}
+          </div>
+        )}
+      </div>
+
+      {open === 'mandatory' && hasDraft && (
+        <MandatoryWindow
+          studentId={studentId}
+          draft={data}
+          mandatory={mandatory}
+          allowed={hours ? hours.allowed + hours.extra : null}
+          name={name}
+          canChange={canChange}
+          onClose={() => setOpen('')}
+          onChanged={draftChanged}
+        />
+      )}
+
+      {open === 'eligible' && hasDraft && (
+        <EligibleWindow
+          studentId={studentId}
+          draft={data}
+          termLabel={termLabel}
+          name={name}
+          canChange={canChange}
+          mandatoryReady={mandatoryDone}
+          remaining={hours ? hours.remaining : null}
+          allowed={hours ? hours.allowed + hours.extra : null}
+          refreshKey={changeKey}
+          onChanged={draftChanged}
+          onClose={() => setOpen('')}
+          requestTo={roleKey === 'advisor' && isMine ? `/advisor/students/${studentId}/extra-hours/new` : null}
+        />
+      )}
+
+      {open === 'removal' && student && (
+        <RemovalRequestModal
+          student={student}
+          candidates={mandatory.candidates.map((course) => ({ ...course, pending: course.id in pendingRemoval, pendingOn: pendingRemoval[course.id] || null }))}
+          failedCount={mandatory.failedCount}
+          onClose={() => setOpen('')}
+          onSent={removalSent}
+        />
+      )}
+
+      {slotsFor && hasDraft && (
+        <BuilderSlotsModal
+          studentId={studentId}
+          termId={data.termId}
+          course={slotsFor}
+          name={name}
+          locked={!(editable && canEdit)}
+          lockedText={lockedText}
+          pending={pendingRequest ? { type: pendingRequest.currentSlot?.type, submittedAt: pendingRequest.submittedAt } : null}
+          requestTo={pendingRequest ? viewer.slotRequest(pendingRequest.id) : null}
+          onChanged={slotChanged}
+          onReloadDraft={reloadAll}
+          onClose={() => setSlotsFor(null)}
+        />
       )}
 
       {removing && (
         <Modal title={`Remove ${removing.code} from the draft?`} icon="warn" onClose={() => setRemoving(null)} busy={busy === 'remove'}>
-          <dl className="dl">
-            <dt>Course</dt>
-            <dd>
-              {removing.code} · {removing.name}
-            </dd>
-            <dt>Credit hours</dt>
-            <dd>{removing.hours ?? '—'}</dd>
-            <dt>Slots</dt>
-            <dd>{removing.slots.length > 0 ? removing.slots.join(' · ') : 'None assigned yet'}</dd>
-          </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>
-                {removing.code} leaves {name}'s draft and any lecture, tutorial or lab seats it holds are given back. You can add it again later if it
-                is still eligible.
-              </span>
-            </div>
-          </div>
+          <p className="sbx-m0">
+            Its lecture, tutorial and lab seats are given back, and {removing.hours ?? 'its'} hours are freed. You can add it again later if seats are left.
+          </p>
+          <WhatHappens
+            items={[
+              { kind: 'n', text: `${removing.code} leaves ${name}'s draft` },
+              { kind: 'y', text: `Its seats are given back and ${removing.hours ?? 'its'} hours are freed` },
+              { kind: 'd', text: 'You can add it again later if it is still eligible and seats are left' }
+            ]}
+            footnote="You can undo this by adding the course again."
+          />
           {removeError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">Could not remove the course</b>
                 <span>{removeError}</span>
                 <span>Nothing was changed.</span>
               </div>
             </div>
           )}
-          <div className="row u-gap-12">
+          <div className="row sb-g12 sbx-end">
             <button type="button" className="btn" onClick={() => setRemoving(null)} disabled={busy === 'remove'} data-autofocus>
-              Cancel
+              Keep it
             </button>
-            <span className="sp" />
             <button type="button" className="btn dan" onClick={remove} disabled={busy === 'remove'}>
-              <i className="ic ic-x" aria-hidden="true" />
               {busy === 'remove' ? 'Removing…' : 'Remove course'}
             </button>
           </div>
@@ -748,31 +987,28 @@ export default function ScheduleBuilderPage() {
                 : 'Checking again'}
             </dd>
           </dl>
-          <div className="alert warn">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>
-                {name} is notified and can see the schedule read-only, and can ask for slot changes before it is processed. You can't change courses
-                or slots while it is Ready for Student Review.
-              </span>
-            </div>
-          </div>
+          <WhatHappens
+            items={[
+              { kind: 'y', text: `${name} is notified and sees the schedule read-only` },
+              { kind: 'y', text: `${name} can ask for slot changes until it is processed` },
+              { kind: 'n', text: "You can't change courses or slots while it is with the student" }
+            ]}
+            footnote="You can't take it back from here. A change goes through a slot-change request."
+          />
           {readyError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
+              <div className="col sb-g6">
                 <b className="px">Could not mark it ready</b>
                 <span>{readyError}</span>
                 <span>Nothing was changed. The issues were checked again.</span>
               </div>
             </div>
           )}
-          <div className="row u-gap-12">
+          <div className="row sb-g12 sbx-end">
             <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy === 'ready'} data-autofocus>
-              Cancel
+              Keep it
             </button>
-            <span className="sp" />
             <button type="button" className="btn pri" onClick={markReady} disabled={busy === 'ready' || !canMark}>
               <i className="ic ic-check" aria-hidden="true" />
               {busy === 'ready' ? 'Marking…' : readyError ? 'Try again' : 'Mark ready'}

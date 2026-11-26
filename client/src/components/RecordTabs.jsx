@@ -1,9 +1,10 @@
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, useNavigate, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext.jsx';
 import { getRoleKey } from '../config/navigation.js';
 import { useStudentVisit } from '../state/RecentStudents.jsx';
 import { RecordSectionContext, useRecordSection } from '../state/recordSection.js';
-import { FoldAll } from './paper/Fold.jsx';
+import { FoldAll, useFold } from './paper/Fold.jsx';
+import { useEffect, useId, useRef } from 'react';
 
 const BASES = {
   advisor: '/advisor/students',
@@ -57,41 +58,87 @@ export function RecordRedirect({ base, to = '', hash = '' }) {
   return <Navigate replace to={`${base}/${studentId}${to}${location.search}${location.hash || hash}`} />;
 }
 
-export function RecordSection({ title, id, children }) {
+export function RecordSection({ title, id, summary, defaultOpen = true, children }) {
+  const [open, toggle] = useFold(`record.${id}`, defaultOpen);
+  const bodyId = useId();
   return (
-    <RecordSectionContext.Provider value={{ title }}>
-      <section className="rec-sect" id={id} aria-label={title}>
+    <RecordSectionContext.Provider value={{ title, summary, open, toggle, bodyId }}>
+      <section className={`rec-sect ${open ? 'open' : 'shut'}`} id={id} aria-label={title}>
         {children}
       </section>
     </RecordSectionContext.Provider>
   );
 }
 
-export default function RecordTabs({ studentId, current, isAdvising, student, failedStatus }) {
+export default function RecordTabs({ studentId, current, isAdvising, student, failedStatus, hidden = false, children }) {
   const { user } = useAuth();
   const section = useRecordSection();
   const roleKey = getRoleKey(user);
-  useStudentVisit(section ? null : studentId, student, failedStatus);
-  if (section || !studentId || failedStatus === 404 || failedStatus === 403) return null;
-  if (!student && roleKey !== 'advisor') return null;
+  useStudentVisit(section || hidden ? null : studentId, student, failedStatus);
   const keys = tabKeys(roleKey, isAdvising);
-  if (keys.length < 2) return null;
   const shown = current === 'overview' && !keys.includes('overview') ? 'details' : current;
+  const framed =
+    !hidden &&
+    !section &&
+    Boolean(studentId) &&
+    failedStatus !== 404 &&
+    failedStatus !== 403 &&
+    (Boolean(student) || roleKey === 'advisor') &&
+    keys.length >= 2;
+  const navRef = useRef(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let live = true;
+    const reveal = () => {
+      const nav = navRef.current;
+      const on = nav?.querySelector('.tab.on');
+      if (!live || !nav || !on) return;
+      const right = on.offsetLeft + on.offsetWidth;
+      if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth + 8;
+      else if (on.offsetLeft < nav.scrollLeft) nav.scrollLeft = Math.max(0, on.offsetLeft - 8);
+    };
+    reveal();
+    document.fonts?.ready.then(reveal);
+    const watch = typeof ResizeObserver === 'function' && navRef.current ? new ResizeObserver(reveal) : null;
+    watch?.observe(navRef.current);
+    return () => {
+      live = false;
+      watch?.disconnect();
+    };
+  }, [shown, framed]);
 
   return (
-    <nav className="rtabs rec-tabs" aria-label="This student">
-      {keys.map((key) => {
-        const on = key === shown;
-        return (
-          <Link key={key} to={recordTo(roleKey, studentId, key)} className={`tab ${on ? 'on' : ''}`.trim()} aria-current={on ? 'page' : undefined}>
-            <i className={`ic ic-${TABS[key].icon}`} aria-hidden="true" />
-            {TABS[key].label}
-          </Link>
-        );
-      })}
-      <span className="rt-end">
-        <FoldAll bar={false} />
-      </span>
-    </nav>
+    <div className={framed ? 'rec-frame' : 'rec-plain'}>
+      {framed && (
+        <div className="rt-row">
+          <label className="rt-sel">
+            <span>Section:</span>
+            <select aria-label="Section" value={shown} onChange={(event) => navigate(recordTo(roleKey, studentId, event.target.value))}>
+              {keys.map((key) => (
+                <option key={key} value={key}>
+                  {TABS[key].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <nav className="rtabs rec-tabs" aria-label="This student" ref={navRef}>
+            {keys.map((key) => {
+              const on = key === shown;
+              return (
+                <Link key={key} to={recordTo(roleKey, studentId, key)} className={`tab ${on ? 'on' : ''}`.trim()} aria-current={on ? 'page' : undefined}>
+                  <i className={`ic ic-${TABS[key].icon}`} aria-hidden="true" />
+                  {TABS[key].label}
+                </Link>
+              );
+            })}
+          </nav>
+          <span className="rt-end">
+            <FoldAll bar={false} />
+          </span>
+        </div>
+      )}
+      <div className={framed ? 'rec-body' : 'rec-plain'}>{children}</div>
+    </div>
   );
 }

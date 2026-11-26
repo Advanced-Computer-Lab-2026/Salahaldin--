@@ -9,8 +9,8 @@ function base(rows = myRequests(), extra = (m) => m) {
   return extra(m);
 }
 
-(async () => {
-  await both('H2 list of four, counts, details', () => base(), '/advising/schedule', async (page) => {
+async function run() {
+  await both('H2 list of four, counts, details', () => base(), '/advising/schedule/slot-changes', async (page) => {
     await seen(page, 'My slot-change requests');
     await seen(page, '4 requests · 1 pending');
     const seg = page.getByRole('group', { name: 'Show' });
@@ -32,7 +32,7 @@ function base(rows = myRequests(), extra = (m) => m) {
     await seen(page, 'before anyone answered');
   });
 
-  await one('H2 zero count hidden and filter', () => base(myRequests().filter((r) => r.status !== 'Rejected')), '/advising/schedule', async (page) => {
+  await one('H2 zero count hidden and filter', () => base(myRequests().filter((r) => r.status !== 'Rejected')), '/advising/schedule/slot-changes', async (page) => {
     await seen(page, '3 requests · 1 pending');
     const rej = page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Rejected' });
     expect((await rej.locator('.c').count()) === 0, 'no count box for 0');
@@ -49,7 +49,7 @@ function base(rows = myRequests(), extra = (m) => m) {
     ['500', () => fail(500, 'Boom'), 'Could not withdraw', true],
     ['network', () => NET, 'Could not withdraw', true]
   ]) {
-    await one(`H2 withdraw ${label}`, () => base(myRequests(), (m) => m.on('DELETE', '/slotChangeRequests/r1', reply)), '/advising/schedule', async (page, mock) => {
+    await one(`H2 withdraw ${label}`, () => base(myRequests(), (m) => m.on('DELETE', '/slotChangeRequests/r1', reply)), '/advising/schedule/slot-changes', async (page, mock) => {
       await page.getByRole('button', { name: 'Withdraw request…' }).click();
       const dialog = page.getByRole('dialog');
       await seen(dialog, 'What happens');
@@ -80,7 +80,7 @@ function base(rows = myRequests(), extra = (m) => m) {
     });
   }
 
-  await both('H2 empty list', () => base([]), '/advising/schedule', async (page) => {
+  await both('H2 empty list', () => base([]), '/advising/schedule/slot-changes', async (page) => {
     await seen(page, 'You have not asked for a slot change this term.');
     expect((await page.getByRole('group', { name: 'Show' }).count()) === 0, 'no filter row');
     await seen(page, 'None yet');
@@ -89,12 +89,16 @@ function base(rows = myRequests(), extra = (m) => m) {
   await one('H2 load error then retry', () => {
     let n = 0;
     return base([], (m) => m.on('GET', '/slotChangeRequests/mine', () => (n++ === 0 ? fail(500, 'Database down') : ok({ requests: myRequests(), counts: {} }))));
-  }, '/advising/schedule', async (page) => {
+  }, '/advising/schedule/slot-changes', async (page) => {
     await seen(page, 'Could not load your requests');
-    await seen(page, 'Your schedule above is still correct.');
+    await seen(page, 'Your schedule is still correct.');
     await page.getByRole('button', { name: 'Try again' }).click();
     await seen(page, '4 requests · 1 pending');
   });
 
   await finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { base };

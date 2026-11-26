@@ -51,62 +51,62 @@ export default function StudentDetailsPage() {
         title={student?.fullName || 'Student details'}
         subtitle={student ? undefined : detail.status === 'error' ? 'This student could not be opened.' : 'Loading the student…'}
       />
-      <RecordTabs studentId={studentId} current="overview" isAdvising={isAdvising} student={student} failedStatus={detail.code} />
-
-      {detail.status === 'error' && (
-        <div className="col u-gap-16">
-          <div className="alert" role="alert">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-8">
-              <b className="px">Could not open this student</b>
-              <span>{detail.error}</span>
-              <div>
-                <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                  <i className="ic ic-clock" aria-hidden="true" />
-                  Try again
-                </button>
+      <RecordTabs studentId={studentId} current="overview" isAdvising={isAdvising} student={student} failedStatus={detail.code}>
+        {detail.status === 'error' && (
+          <div className="col u-gap-16">
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col u-gap-8">
+                <b className="px">Could not open this student</b>
+                <span>{detail.error}</span>
+                <div>
+                  <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
+                    <i className="ic ic-clock" aria-hidden="true" />
+                    Try again
+                  </button>
+                </div>
               </div>
             </div>
+            <div>
+              <Link className="btn" to={listPath}>
+                <i className="ic ic-left" aria-hidden="true" />
+                Back to the student list
+              </Link>
+            </div>
           </div>
-          <div>
-            <Link className="btn" to={listPath}>
-              <i className="ic ic-left" aria-hidden="true" />
-              Back to the student list
-            </Link>
-          </div>
-        </div>
-      )}
+        )}
 
-      {detail.status !== 'error' && (
-        <Window title="Student details" icon="user">
-          {detail.status === 'loading' ? (
-            <p className="px" role="status">
-              Loading
-              <span className="cur" />
-            </p>
-          ) : (
-            <StudentDetail student={student} assignTo={canOpenHistory ? `/coordinator/people/${student.id}/advisor` : null} />
-          )}
-        </Window>
-      )}
+        {detail.status !== 'error' && (
+          <Window title="Student details" icon="user">
+            {detail.status === 'loading' ? (
+              <p className="px" role="status">
+                Loading
+                <span className="cur" />
+              </p>
+            ) : (
+              <StudentDetail student={student} assignTo={canOpenHistory ? `/coordinator/people/${student.id}/advisor` : null} />
+            )}
+          </Window>
+        )}
 
-      {isAdmin && detail.status === 'ready' && (
-        <AccountStatusPanel
-          account={student}
-          onChange={(isActive) => {
-            setDetail((prev) => ({ ...prev, data: { ...prev.data, isActive } }));
-            setToast(`${student.fullName}'s account was ${isActive ? 'activated' : 'deactivated'}.`);
-          }}
-        />
-      )}
+        {isAdmin && detail.status === 'ready' && (
+          <AccountStatusPanel
+            account={student}
+            onChange={(isActive) => {
+              setDetail((prev) => ({ ...prev, data: { ...prev.data, isActive } }));
+              setToast(`${student.fullName}'s account was ${isActive ? 'activated' : 'deactivated'}.`);
+            }}
+          />
+        )}
 
-      {isAdvising && detail.status === 'ready' && (
-        <RecordSection title="Advising" id="advising">
-          <AdvisingDetailsPage />
-        </RecordSection>
-      )}
+        {isAdvising && detail.status === 'ready' && (
+          <RecordSection title="Advising" id="advising">
+            <AdvisingDetailsPage />
+          </RecordSection>
+        )}
 
-      <Toast message={toast} onClose={closeToast} />
+        <Toast message={toast} onClose={closeToast} />
+      </RecordTabs>
     </Shell>
   );
 }

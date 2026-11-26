@@ -53,11 +53,7 @@ export default function SlotChangeModal({ course, slot, termId, onClose, onSent 
             <span className={`chip ${SLOT_STYLE[slot.type]?.chip || ''}`.trim()}>{slot.type}</span>
           </dd>
           <dt>Current slot</dt>
-          <dd>
-            {[sessionGroup(slot), slot.day, slot.startTime ? `${slot.startTime}–${slot.endTime}` : null, slot.room]
-              .filter(Boolean)
-              .join(' · ')}
-          </dd>
+          <dd>{[sessionGroup(slot), slot.day, slot.startTime ? `${slot.startTime}–${slot.endTime}` : null, slot.room].filter(Boolean).join(' · ')}</dd>
         </dl>
 
         <div className="col u-gap-4">
@@ -80,8 +76,8 @@ export default function SlotChangeModal({ course, slot, termId, onClose, onSent 
         <div className="alert info">
           <i className="ic ic-file lg" aria-hidden="true" />
           <span>
-            Your schedule does not change now. Your advisor or the coordinator reviews the request and, if they approve it, picks the new
-            slot. You can send one request per slot at a time.
+            Your schedule does not change now. Your advisor or the coordinator reviews the request and, if they approve it, picks the new slot. You can send one
+            request per slot at a time.
           </span>
         </div>
 

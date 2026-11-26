@@ -13,8 +13,11 @@ export default function SlotChangeInboxPage() {
       path={['COORDINATOR', 'REQUESTS_INBOX', 'SLOT_CHANGES']}
       help="Every advising student's requests to change a lecture, tutorial or lab, newest first. Pending ones are waiting for an answer."
     >
-      <PageHead title="Requests inbox" subtitle="Advising students' requests to change one lecture, tutorial or lab." />
-      <InboxTabs current="slotChanges" counts={counts} />
+      <PageHead
+        title="Requests inbox"
+        subtitle="Advising students' requests to change one lecture, tutorial or lab."
+        tabs={<InboxTabs current="slotChanges" counts={counts} />}
+      />
       <SlotChangeRequestsList
         showAdvisor
         emptyText="No advising student has asked to change a lecture, tutorial or lab yet."

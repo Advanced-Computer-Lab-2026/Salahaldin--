@@ -29,7 +29,7 @@ function lockedBuilder(user = USERS.advisor) {
     .on('GET', '/extraHoursRequests', ok([]));
 }
 
-const coursesFold = (page) => page.locator('#builder').getByRole('button', { name: /^Courses/ });
+const coursesFold = (page) => page.getByRole('button', { name: /^Other courses/ });
 
 const PEOPLE = [
   { id: 'p1', fullName: 'Farah Hesham', studentId: '51-10606', studentType: 'Advising', role: 'AdvisingStudent', major: 'MET', workflowStatus: 'Draft', isActive: true, lastUpdate: '2026-11-20T10:00:00Z' },
@@ -84,7 +84,7 @@ function mySchedule(width) {
     .on('GET', /^\/normalSchedules\/u-normal$/, ok({ academicTerm: { _id: TERM._id, season: 'Winter', year: 2026 }, groupNumber: 3, isFinal: true, weekly, courses: [], totalCreditHours: 12 }));
 }
 
-(async () => {
+async function run() {
   await one('S8 Display: three modes, picked mode drives a remembered fold', () => lockedBuilder(), '/profile', async (page) => {
     const group = page.getByRole('radiogroup', { name: 'How sections open' });
     await group.waitFor();
@@ -109,21 +109,23 @@ function mySchedule(width) {
 
   await one('S8 Remember mode keeps a fold across reloads; Reset forgets it', () => lockedBuilder(), '/advisor/students/st1/schedule', async (page) => {
     await coursesFold(page).waitFor();
-    expect((await coursesFold(page).getAttribute('aria-expanded')) === 'false', 'starts at its default');
+    const start = await coursesFold(page).getAttribute('aria-expanded');
+    const flipped = start === 'true' ? 'false' : 'true';
     await coursesFold(page).click();
     await page.reload();
     await coursesFold(page).waitFor();
-    expect((await coursesFold(page).getAttribute('aria-expanded')) === 'true', 'remembered open');
+    expect((await coursesFold(page).getAttribute('aria-expanded')) === flipped, 'remembered after a reload');
     await page.goto(`${BASE}/profile`);
     await page.getByRole('button', { name: 'Reset remembered sections' }).click();
     await seen(page, 'Sections are back to their defaults.');
     await page.goto(`${BASE}/advisor/students/st1/schedule`);
     await coursesFold(page).waitFor();
-    expect((await coursesFold(page).getAttribute('aria-expanded')) === 'false', 'back to default');
+    expect((await coursesFold(page).getAttribute('aria-expanded')) === start, 'back to default');
   });
 
-  await both('S6 FilterBar: inline filter, chip, caption and Clear all', () => directory(), '/coordinator/people', async (page) => {
+  await both('S6 FilterBar: inline filter, chip, caption and Clear all', () => directory(), '/coordinator/people', async (page, mock, width) => {
     await page.locator('.rescap', { hasText: '3 students' }).waitFor();
+    if (width < 600) await page.locator('.fb-ph').getByRole('button', { name: /^Filters/ }).click();
     await pick(page, 'Student type', 'Normal');
     await page.locator('.rescap', { hasText: /^2 students/ }).waitFor();
     await page.locator('.chips .chipx', { hasText: 'Student type: Normal' }).waitFor();
@@ -197,6 +199,15 @@ function mySchedule(width) {
     expect(near(sunday.x, first[0]) && near(sunday.x + sunday.width, first[1]), 'the 09:00 lab sits inside the 1st period');
     expect((await cal.locator('[role="cell"]', { hasText: 'Free' }).filter({ hasText: 'Free' }).count()) >= 4, 'Sunday keeps four free periods');
     if (width === 390) {
+      const off = cal.locator('.off', { hasText: 'Day off' }).first();
+      const start = await off.evaluate((el) => {
+        const cell = el.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        return { gap: text.left - cell.left, right: cell.right - text.right };
+      });
+      expect(start.gap < 16 && start.right > start.gap, `Day off sits at the start of the row on phones: ${JSON.stringify(start)}`);
       const fits = await page.evaluate(() => {
         const box = document.querySelector('.wk-scroll');
         return box.scrollWidth > box.clientWidth && getComputedStyle(box).overflowX !== 'visible';
@@ -206,4 +217,8 @@ function mySchedule(width) {
   });
 
   finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { lockedBuilder, directory, mySchedule };

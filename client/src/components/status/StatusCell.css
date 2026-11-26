@@ -1,0 +1,24 @@
+.stc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.stc-nx {
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+.stc-nx b {
+  font-weight: 400;
+  background: var(--ink);
+  color: var(--amber);
+  padding: 1px 5px;
+}
+
+.stc-pd {
+  font-size: 18px;
+  color: var(--muted);
+}

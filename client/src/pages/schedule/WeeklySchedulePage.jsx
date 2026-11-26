@@ -8,14 +8,13 @@ import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
 import CalendarSync from '../../components/schedule/CalendarSync.jsx';
-import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests.jsx';
-import { useCurrentTerm } from '../../state/useCurrentTerm.js';
-import RecordTabs, { RecordSection } from '../../components/RecordTabs.jsx';
+import RecordTabs from '../../components/RecordTabs.jsx';
 import ScheduleBuilderPage from '../advisor/ScheduleBuilderPage.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { schedulesApi } from '../../services/schedulesApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
+import './WeeklySchedulePage.css';
 import { DAYS, termLabel } from '../../utils/offerings.js';
 import { saveFile } from '../../utils/saveFile.js';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
@@ -56,7 +55,6 @@ export default function WeeklySchedulePage() {
   const roleKey = getRoleKey(user);
   const staff = STAFF[roleKey];
   const withBuilder = !isSelf && isAdvising && (roleKey === 'advisor' || roleKey === 'coordinator');
-  const currentTerm = useCurrentTerm(isSelf && isAdvising);
 
   const data = schedule.data;
   const term = data ? termLabel(data.academicTerm) : '';
@@ -112,7 +110,7 @@ export default function WeeklySchedulePage() {
   };
 
   const exportActions = isSelf && schedule.status === 'ready' && (
-    <div className="col u-gap-6 u-ai-flex-end">
+    <div className="col ws-g6 ws-end">
       <div className="row wrap">
         <button type="button" className="btn" onClick={printPdf} disabled={!canExport || pdf.busy !== ''}>
           <i className="ic ic-print" aria-hidden="true" />
@@ -126,6 +124,8 @@ export default function WeeklySchedulePage() {
       {!canExport && <ReasonBox id="weeklyschedule-why-0">Download and print open once your schedule is processed.</ReasonBox>}
     </div>
   );
+
+  if (withBuilder) return <ScheduleBuilderPage />;
 
   return (
     <Shell
@@ -149,163 +149,143 @@ export default function WeeklySchedulePage() {
         }
         actions={isSelf ? exportActions : undefined}
       />
-      {!isSelf && (
-        <RecordTabs
-          studentId={paramId}
-          current="schedule"
-          isAdvising={isAdvising}
-          student={student.status === 'ready' ? student.data : null}
-          failedStatus={student.code}
-        />
-      )}
-
-      {withBuilder && (
-        <>
-          <RecordSection title="Schedule builder" id="builder">
-            <ScheduleBuilderPage />
-          </RecordSection>
-          <div className="shd wk-head" id="week">
-            <h2>Registered schedule this term</h2>
-          </div>
-        </>
-      )}
-
-      {pdf.error && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Could not get the PDF</b>
-            <span>{pdf.error}</span>
-            <span>Your schedule below is still correct.</span>
-          </div>
-        </div>
-      )}
-
-      {failed && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Could not load the schedule</b>
-            <span>{error}</span>
-            <div>
-              <button type="button" className="btn sm" onClick={reload}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
+      <RecordTabs
+        hidden={isSelf}
+        studentId={paramId}
+        current="schedule"
+        isAdvising={isAdvising}
+        student={student.status === 'ready' ? student.data : null}
+        failedStatus={student.code}
+      >
+        {pdf.error && (
+          <div className="alert" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col ws-g8">
+              <b className="px">Could not get the PDF</b>
+              <span>{pdf.error}</span>
+              <span>Your schedule below is still correct.</span>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {loading && (
-        <Window title="Weekly schedule" icon="cal">
-          <p className="px" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
-      )}
-
-      {schedule.status === 'none' && (
-        <Window title="Weekly schedule" icon="cal">
-          <div className="empty">
-            <b className="px">{isSelf && isAdvising ? 'Not ready yet' : 'No schedule yet'}</b>
-            <br />
-            {emptyMessage({ isSelf, isAdvising })}
-          </div>
-          {isSelf && isAdvising && (
-            <div className="u-mt-12">
-              <Link className="btn" to="/advising/overview">
-                See my schedule status
-              </Link>
-            </div>
-          )}
-        </Window>
-      )}
-
-      {schedule.status === 'ready' && data && (
-        <>
-          {isSelf && isAdvising && data.status && (
-            <div className={`alert ${data.isFinal ? 'ok' : 'info'}`} role="status">
-              <i className={`ic ic-${data.isFinal ? 'check' : 'clock'} lg`} aria-hidden="true" />
-              <div className="col u-gap-6">
-                <span>
-                  Status: <span className={statusChipClass(data.status)}>{data.status}</span>
-                </span>
-                <span>
-                  {data.isFinal ? 'Your schedule is processed and final.' : 'This is your completed draft. It becomes final once your advisor processes it.'}
-                </span>
-                {['Ready for Student Review', 'Change Request Pending'].includes(data.status) && (
-                  <span>To ask for a different lecture, tutorial or lab, open its course below and choose Request a change.</span>
-                )}
-              </div>
-            </div>
-          )}
-          {!isSelf && isAdvising && HIDDEN_FROM_STUDENT.includes(data.status) && (
-            <div className="alert warn" role="status">
-              <i className="ic ic-warn lg" aria-hidden="true" />
+        {failed && (
+          <div className="alert" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col ws-g8">
+              <b className="px">Could not load the schedule</b>
+              <span>{error}</span>
               <div>
-                Status <b>{data.status}</b>: the student cannot see this schedule yet. They will once it is marked Ready for Student Review.
+                <button type="button" className="btn sm" onClick={reload}>
+                  <i className="ic ic-clock" aria-hidden="true" />
+                  Try again
+                </button>
               </div>
             </div>
-          )}
-
-          <div className="facts n4">
-            <span>
-              <span className="k">Status</span>
-              <span className={`${statusChipClass(data.status)} u-as-flex-start`}>
-                {data.status}
-              </span>
-              <small className="sm">{data.isFinal ? 'Final schedule' : 'Not final yet'}</small>
-            </span>
-            <span>
-              <span className="k">Courses</span>
-              <b className="v big">{data.courses.length}</b>
-              <small className="sm">
-                {isAdvising ? plural(mandatory, 'mandatory course', 'mandatory courses') : data.groupNumber != null ? `Study group ${data.groupNumber}` : term}
-              </small>
-            </span>
-            <span>
-              <span className="k">Credit hours</span>
-              <b className="v big">{data.totalCreditHours}</b>
-              <small className="sm">Registered this term</small>
-            </span>
-            <span>
-              <span className="k">Classes a week</span>
-              <b className="v big">{sessions.length}</b>
-              <small className="sm">{daysOff.length ? `Day off: ${daysOff.join(', ')}` : 'No day off'}</small>
-            </span>
           </div>
+        )}
 
-          <Window title={`Week · ${term}`} icon="cal">
-            {sessions.length ? (
-              <WeeklyCalendar label={`${name}, ${term}`} sessions={sessions} />
-            ) : (
-              <div className="empty">
-                <b className="px">No classes yet</b>
-                <br />
-                No lecture, tutorial or lab is assigned on this schedule yet.
+        {loading && (
+          <Window title="Weekly schedule" icon="cal">
+            <p className="px" role="status">
+              Loading
+              <span className="cur" />
+            </p>
+          </Window>
+        )}
+
+        {schedule.status === 'none' && (
+          <Window title="Weekly schedule" icon="cal">
+            <div className="empty">
+              <b className="px">{isSelf && isAdvising ? 'Not ready yet' : 'No schedule yet'}</b>
+              <br />
+              {emptyMessage({ isSelf, isAdvising })}
+            </div>
+            {isSelf && isAdvising && (
+              <div className="ws-mt12">
+                <Link className="btn" to="/advising/overview">
+                  See my schedule status
+                </Link>
               </div>
             )}
           </Window>
+        )}
 
-          <div id="registered-courses">
-            <RegisteredCourses schedule={data} isAdvising={isAdvising} coursePath={(courseId) => `${location.pathname}/courses/${courseId}`} />
-          </div>
+        {schedule.status === 'ready' && data && (
+          <>
+            {isSelf && isAdvising && data.status && (
+              <div className={`alert ${data.isFinal ? 'ok' : 'info'}`} role="status">
+                <i className={`ic ic-${data.isFinal ? 'check' : 'clock'} lg`} aria-hidden="true" />
+                <div className="col ws-g6">
+                  <span>
+                    Status: <span className={statusChipClass(data.status)}>{data.status}</span>
+                  </span>
+                  <span>
+                    {data.isFinal ? 'Your schedule is processed and final.' : 'This is your completed draft. It becomes final once your advisor processes it.'}
+                  </span>
+                  {['Ready for Student Review', 'Change Request Pending'].includes(data.status) && (
+                    <span>To ask for a different lecture, tutorial or lab, open its course below and choose Request a change.</span>
+                  )}
+                </div>
+              </div>
+            )}
+            {!isSelf && isAdvising && HIDDEN_FROM_STUDENT.includes(data.status) && (
+              <div className="alert warn" role="status">
+                <i className="ic ic-warn lg" aria-hidden="true" />
+                <div>{name.split(' ')[0]} can't see this schedule until it is marked Ready for Student Review.</div>
+              </div>
+            )}
 
-          {isSelf && isAdvising && (
-            <MySlotChangeRequests
-              isFinal={Boolean(data.isFinal)}
-              deadline={currentTerm && String(currentTerm._id || currentTerm.id) === String(data.academicTerm?._id) ? currentTerm.advisingDeadline : null}
-              onToast={setToast}
-            />
-          )}
+            <div className="facts n4">
+              <span>
+                <span className="k">Status</span>
+                <span className={`${statusChipClass(data.status)} ws-self`}>{data.status}</span>
+                <small className="sm">{data.isFinal ? 'Final schedule' : 'Not final yet'}</small>
+              </span>
+              <span>
+                <span className="k">Courses</span>
+                <b className="v big">{data.courses.length}</b>
+                <small className="sm">
+                  {isAdvising
+                    ? plural(mandatory, 'mandatory course', 'mandatory courses')
+                    : data.groupNumber != null
+                      ? `Study group ${data.groupNumber}`
+                      : term}
+                </small>
+              </span>
+              <span>
+                <span className="k">Credit hours</span>
+                <b className="v big">{data.totalCreditHours}</b>
+                <small className="sm">Registered this term</small>
+              </span>
+              <span>
+                <span className="k">Classes a week</span>
+                <b className="v big">{sessions.length}</b>
+                <small className="sm">{daysOff.length ? `Day off: ${daysOff.join(', ')}` : 'No day off'}</small>
+              </span>
+            </div>
 
-          {isSelf && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}
-        </>
-      )}
+            <Window title={`Week · ${term}`} icon="cal">
+              {sessions.length ? (
+                <WeeklyCalendar label={`${name}, ${term}`} sessions={sessions} />
+              ) : (
+                <div className="empty">
+                  <b className="px">No classes yet</b>
+                  <br />
+                  No lecture, tutorial or lab is assigned on this schedule yet.
+                </div>
+              )}
+            </Window>
 
-      <Toast message={toast} onClose={closeToast} />
+            <div id="registered-courses">
+              <RegisteredCourses schedule={data} isAdvising={isAdvising} coursePath={(courseId) => `${location.pathname}/courses/${courseId}`} />
+            </div>
+
+            {isSelf && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}
+          </>
+        )}
+
+        <Toast message={toast} onClose={closeToast} />
+      </RecordTabs>
     </Shell>
   );
 }

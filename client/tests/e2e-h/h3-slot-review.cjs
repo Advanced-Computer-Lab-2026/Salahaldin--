@@ -111,9 +111,10 @@ function base(user = USERS.coordinator, extra = (m) => m) {
 
 const LIST_URL = '/coordinator/inbox/slot-changes';
 
-(async () => {
-  await both('H3 filters: status, advisor, chips, caption', () => base(), LIST_URL, async (page) => {
+async function run() {
+  await both('H3 filters: status, advisor, chips, caption', () => base(), LIST_URL, async (page, mock, width) => {
     await seen(page, '5 of 5 requests');
+    if (width < 600) await page.locator('.fb-ph').getByRole('button', { name: /^Filters/ }).click();
     await pick(page, 'Status', 'Pending');
     await seen(page, '2 of 5 requests');
     await seen(page, 'Status: Pending');
@@ -264,4 +265,8 @@ const LIST_URL = '/coordinator/inbox/slot-changes';
   });
 
   await finish();
-})();
+}
+
+if (require.main === module) run();
+
+module.exports = { base, row, detail, alternatives };

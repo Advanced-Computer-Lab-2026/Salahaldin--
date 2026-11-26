@@ -1,0 +1,19 @@
+.ws-g6 {
+  gap: 6px;
+}
+
+.ws-g8 {
+  gap: 8px;
+}
+
+.ws-end {
+  align-items: flex-end;
+}
+
+.ws-self {
+  align-self: flex-start;
+}
+
+.ws-mt12 {
+  margin-top: 12px;
+}

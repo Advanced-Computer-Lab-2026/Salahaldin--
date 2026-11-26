@@ -1,4 +1,3 @@
-/* Group swap (req 34). Only theme tokens and existing theme classes. */
 .sg-details {
   gap: 16px;
 }
@@ -24,4 +23,12 @@
   .sg-table .tr {
     min-width: 640px;
   }
+}
+
+.sg-table .tr {
+  align-items: center;
+}
+
+.sg-table .tr .disc {
+  white-space: nowrap;
 }

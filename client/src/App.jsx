@@ -54,6 +54,7 @@ import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
 import SlotChangeInboxPage from './pages/coordinator/SlotChangeInboxPage.jsx';
 import AdvisorSlotChangesPage from './pages/advisor/AdvisorSlotChangesPage.jsx';
 import SlotChangeRequestPage from './pages/requests/SlotChangeRequestPage.jsx';
+import MySlotChangesPage from './pages/schedule/MySlotChangesPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
 import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
@@ -64,7 +65,6 @@ import PendingWorkPage from './pages/coordinator/PendingWorkPage.jsx';
 import AdvisorPlansPage from './pages/advisor/AdvisorPlansPage.jsx';
 import GraduationPlanReviewPage from './pages/plans/GraduationPlanReviewPage.jsx';
 import GraduationPage from './pages/advising/GraduationPage.jsx';
-import ComingSoonPage, { COMING_SOON_PATHS } from './pages/ComingSoonPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
 
 function CompareRedirect() {
@@ -92,7 +92,7 @@ export default function App() {
             <AlertsPage />
           </RequireRole>
         }
-        />
+      />
       <Route
         path="/profile"
         element={
@@ -488,6 +488,14 @@ export default function App() {
         }
       />
       <Route
+        path="/advising/schedule/slot-changes"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <MySlotChangesPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/advising/schedule/courses/:courseId"
         element={
           <RequireRole roles={['advisingStudent']}>
@@ -748,17 +756,6 @@ export default function App() {
           </RequireRole>
         }
       />
-      {COMING_SOON_PATHS.map((path) => (
-        <Route
-          key={path}
-          path={path}
-          element={
-            <RequireRole roles={[path.startsWith('/coordinator') ? 'coordinator' : path.startsWith('/advisor') ? 'advisor' : 'administrator']}>
-              <ComingSoonPage path={path} />
-            </RequireRole>
-          }
-        />
-      ))}
       <Route
         path="/advisor/schedule-builder"
         element={

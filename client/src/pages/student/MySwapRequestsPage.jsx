@@ -52,6 +52,7 @@ function matches(r, search) {
   return [before, after, ...(r.desiredGroupNumbers || [])].includes(Number(wanted));
 }
 
+const FILTER_FROM = 5;
 const notBuiltYet = (err) => err?.status === 501 || err?.status === 404;
 
 const COLUMNS = [
@@ -67,7 +68,7 @@ const COLUMNS = [
     )
   },
   { key: 'before', header: 'Your group', width: '110px', render: (r) => groupText(sides(r).before) || '—' },
-  { key: 'asked', header: 'Groups asked for', width: 'minmax(150px, 1fr)', render: (r) => groupsText(r.desiredGroupNumbers) || '—' },
+  { key: 'asked', header: 'Groups you asked for', width: 'minmax(150px, 1fr)', render: (r) => groupsText(r.desiredGroupNumbers) || '—' },
   { key: 'after', header: 'Moved into', width: '110px', render: (r) => groupText(sides(r).after) || '—' },
   {
     key: 'date',
@@ -268,10 +269,7 @@ export default function MySwapRequestsPage() {
     setParams({ search: '', status: '' });
   };
 
-  const shown = useMemo(
-    () => view.rows.filter((r) => (!status || r.status === status) && (!search || matches(r, search))),
-    [view.rows, status, search]
-  );
+  const shown = useMemo(() => view.rows.filter((r) => (!status || r.status === status) && (!search || matches(r, search))), [view.rows, status, search]);
   const counts = useMemo(() => Object.fromEntries(STATUSES.map((s) => [s, view.rows.filter((r) => r.status === s).length])), [view.rows]);
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
@@ -360,67 +358,69 @@ export default function MySwapRequestsPage() {
 
       {ready && (
         <>
-          <Window title="Your swap requests" icon="list" bodyClassName={null}>
-            <div className="tbar">
-              <form className="fb" role="search" aria-label="Search your swap requests" onSubmit={(e) => e.preventDefault()}>
-                <Field
-                  id="msr-search"
-                  label="Search"
-                  type="search"
-                  value={searchText}
-                  onChange={onSearchChange}
-                  onKeyDown={onSearchKey}
-                  placeholder="Group number (3) or course code (CSEN 401)"
-                  autoComplete="off"
-                  className="msr-search"
-                />
-                <Field
-                  id="msr-status"
-                  label="Status"
-                  as="select"
-                  value={status}
-                  onChange={(e) => setParams({ status: e.target.value })}
-                  className={`msr-status ${status ? 'set' : ''}`.trim()}
-                >
-                  <option value="">All statuses ({view.rows.length})</option>
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s} ({counts[s]})
-                    </option>
-                  ))}
-                </Field>
-              </form>
-              {filtered && (
-                <div className="row wrap msr-chips" aria-label="Active filters">
-                  {status && (
-                    <span className="chipx">
-                      Status: {status}
-                      <button type="button" aria-label={`Remove the filter Status: ${status}`} onClick={() => setParams({ status: '' })}>
-                        ×
-                      </button>
-                    </span>
-                  )}
-                  {search && (
-                    <span className="chipx">
-                      Search: {search}
-                      <button
-                        type="button"
-                        aria-label={`Remove the search ${search}`}
-                        onClick={() => {
-                          setSearchText('');
-                          setParams({ search: '' });
-                        }}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  )}
-                  <button type="button" className="btn sm" onClick={clearAll}>
-                    Clear all
-                  </button>
-                </div>
-              )}
-            </div>
+          <Window label="Your swap requests" bodyClassName={null}>
+            {(view.rows.length > FILTER_FROM || filtered) && (
+              <div className="tbar">
+                <form className="fb" role="search" aria-label="Search your swap requests" onSubmit={(e) => e.preventDefault()}>
+                  <Field
+                    id="msr-search"
+                    label="Search"
+                    type="search"
+                    value={searchText}
+                    onChange={onSearchChange}
+                    onKeyDown={onSearchKey}
+                    placeholder="Group number (3) or course code (CSEN 401)"
+                    autoComplete="off"
+                    className="msr-search"
+                  />
+                  <Field
+                    id="msr-status"
+                    label="Status"
+                    as="select"
+                    value={status}
+                    onChange={(e) => setParams({ status: e.target.value })}
+                    className={`msr-status ${status ? 'set' : ''}`.trim()}
+                  >
+                    <option value="">All statuses</option>
+                    {STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {counts[s] > 0 ? `${s} (${counts[s]})` : s}
+                      </option>
+                    ))}
+                  </Field>
+                </form>
+                {filtered && (
+                  <div className="row wrap msr-chips" aria-label="Active filters">
+                    {status && (
+                      <span className="chipx">
+                        Status: {status}
+                        <button type="button" aria-label={`Remove the filter Status: ${status}`} onClick={() => setParams({ status: '' })}>
+                          ×
+                        </button>
+                      </span>
+                    )}
+                    {search && (
+                      <span className="chipx">
+                        Search: {search}
+                        <button
+                          type="button"
+                          aria-label={`Remove the search ${search}`}
+                          onClick={() => {
+                            setSearchText('');
+                            setParams({ search: '' });
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                    <button type="button" className="btn sm" onClick={clearAll}>
+                      Clear all
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {view.rows.length > 0 && (
               <div className="rescap" aria-live="polite">
@@ -432,6 +432,8 @@ export default function MySwapRequestsPage() {
                       : plural(view.rows.length, 'request', 'requests')}
                 </b>
                 {statusLine && <span className="mut">{statusLine}</span>}
+                <span className="sp" />
+                <span className="mut">Newest first</span>
               </div>
             )}
 
@@ -484,13 +486,7 @@ export default function MySwapRequestsPage() {
       )}
 
       {withdrawing && (
-        <WithdrawSwapRequestModal
-          request={withdrawing}
-          deadline={deadline}
-          onClose={() => setWithdrawing(null)}
-          onDone={onWithdrawn}
-          onRefused={retry}
-        />
+        <WithdrawSwapRequestModal request={withdrawing} deadline={deadline} onClose={() => setWithdrawing(null)} onDone={onWithdrawn} onRefused={retry} />
       )}
       <Toast message={toast} onClose={closeToast} />
     </Shell>

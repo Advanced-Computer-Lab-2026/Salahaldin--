@@ -1,60 +1,64 @@
-/* Graduation plan (req 103). Only theme tokens and existing theme classes. */
 .gp-plan {
   gap: 20px;
 }
-.gp-terms {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
+
+.gp-body {
+  gap: 14px;
 }
 
-.gp-prereqs {
-  display: flex;
+.gp-meta {
+  gap: 12px;
+  align-items: center;
+  font-size: 19px;
+  color: var(--muted);
+}
+
+.gp-none {
+  margin: 0;
   flex-wrap: wrap;
-  gap: 6px;
 }
 
-.gp-attempt {
-  margin-top: 4px;
+.gp-end {
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 3px solid var(--ink);
 }
 
-.gp-table .tr {
-  align-items: start;
+.gp-saved {
+  font-size: 19px;
+  white-space: nowrap;
 }
 
-.gp-table select {
-  min-height: 40px;
-}
-
-.gp-table .msg-err {
-  font-size: 18px;
-}
-
-.gp-term:focus {
-  outline: none;
-}
-
-.gp-term:focus-visible {
-  outline: 3px dashed var(--ink);
-  outline-offset: 2px;
-}
-
-.gp-actions {
+.gp-foot {
+  gap: 12px;
   align-items: center;
 }
 
-/* req 107: the Submit row under Save, with its reason when it cannot be used yet. */
-.gp-submit {
-  flex-wrap: wrap;
+.gp-why {
+  display: flex;
+  justify-content: flex-end;
 }
 
-@media (max-width: 1100px) {
-  .gp-table {
-    overflow-x: auto;
-  }
+.gp-g6 {
+  gap: 6px;
+}
 
-  .gp-table .th,
-  .gp-table .tr {
-    min-width: 900px;
-  }
+.gp-g8 {
+  gap: 8px;
+}
+
+.gp-g12 {
+  gap: 12px;
+}
+
+.gp-checks {
+  margin-top: 4px;
+}
+
+.gp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }

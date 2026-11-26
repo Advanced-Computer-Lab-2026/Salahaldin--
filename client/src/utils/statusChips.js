@@ -1,7 +1,6 @@
-// Status -> chip colour, exactly as THEME.md section 8. Unknown statuses fall back to the neutral chip.
 const STATUS_CHIP = {
   Processed: 'green',
-  'Schedule Assigned': 'green',
+  'Schedule Assigned': '',
   'Swap Completed': 'green',
   'Ready for Student Review': 'amber',
   'Change Request Pending': 'amber',
@@ -13,21 +12,19 @@ const STATUS_CHIP = {
   'Not Started': 'blue',
   Reopened: 'blue',
   'Deferred to Next Installment': 'blue',
-  'Schedule Not Assigned': 'blue',
+  'Schedule Not Assigned': 'red',
   'Swap Expired': 'red',
   'Swap Withdrawn': '',
-  // Request decisions (req 65)
   Pending: 'amber',
   Approved: 'green',
   Rejected: 'red',
-  // Graduation plans (req 110): a submitted plan waits on the Coordinator; an accepted one is done.
+  Returned: 'red',
+  Withdrawn: '',
   Submitted: 'amber',
   Accepted: 'green',
   Paid: 'green',
   Failed: 'red',
   Refunded: 'blue',
-  // Extra-hours financial records (req 98): a deferred charge waits like "Deferred to Next Installment"; a cancelled
-  // charge is closed, like a withdrawn swap.
   Deferred: 'blue',
   Cancelled: ''
 };

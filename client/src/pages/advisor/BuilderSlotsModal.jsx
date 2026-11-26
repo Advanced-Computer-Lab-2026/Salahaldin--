@@ -212,7 +212,7 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
             {error && (
               <div className="alert" role="alert">
                 <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col u-gap-6">
+                <div className="col sb-g6">
                   <b className="px">{error.title}</b>
                   <span>{error.text}</span>
                 </div>
@@ -312,7 +312,7 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
       {view.status === 'error' && (
         <div className="alert" role="alert">
           <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
+          <div className="col sb-g8">
             <b className="px">Could not load the slots</b>
             <span>{view.error}</span>
             <div>

@@ -3,7 +3,11 @@ export function SemesterStrip({ semesters = [], label }) {
   const now = semesters.find((s) => s.state === 'now');
   const text =
     label ||
-    [done.length ? `Semesters ${done[0]} to ${done[done.length - 1]} done` : null, now ? `${now.number} now` : null, semesters.some((s) => s.state === 'next') ? 'the rest ahead' : null]
+    [
+      done.length ? `Semesters ${done[0]} to ${done[done.length - 1]} done` : null,
+      now ? `${now.number} now` : null,
+      semesters.some((s) => s.state === 'next') ? 'the rest ahead' : null
+    ]
       .filter(Boolean)
       .join(', ');
   return (
@@ -18,7 +22,7 @@ export function SemesterStrip({ semesters = [], label }) {
   );
 }
 
-export default function GpaPlate({ gpa, standing, summary, semesters = [] }) {
+export default function GpaPlate({ gpa, standing, summary, info, semesters = [] }) {
   const value = gpa != null && Number.isFinite(Number(gpa)) ? Number(gpa).toFixed(2) : '—';
   return (
     <section className="win prog" aria-label="GPA and semesters">
@@ -28,10 +32,17 @@ export default function GpaPlate({ gpa, standing, summary, semesters = [] }) {
         {standing && <span>{standing}</span>}
       </div>
       <div className="pg-map">
-        <div className="pg-top">
-          <span className="k">Semesters</span>
-          {summary && <span>{summary}</span>}
-        </div>
+        {info ? (
+          <div className="pg-top">
+            <span>{info[0]}</span>
+            <span>{info[1]}</span>
+          </div>
+        ) : (
+          <div className="pg-top">
+            <span className="k">Semesters</span>
+            {summary && <span>{summary}</span>}
+          </div>
+        )}
         {semesters.length > 0 && <SemesterStrip semesters={semesters} />}
       </div>
     </section>
