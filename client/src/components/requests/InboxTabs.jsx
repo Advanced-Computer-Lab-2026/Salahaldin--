@@ -6,11 +6,11 @@ import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import './InboxTabs.css';
 
 const TABS = [
-  { key: 'removals', label: 'Removals', icon: 'x', to: '/coordinator/inbox' },
+  { key: 'removals', label: 'Course removals', icon: 'x', to: '/coordinator/inbox' },
   { key: 'extraHours', label: 'Extra hours', icon: 'clock', to: '/coordinator/inbox/extra-hours' },
-  { key: 'slotChanges', label: 'Slot changes', icon: 'file', to: '/coordinator/inbox/slot-changes' },
-  { key: 'exitExams', label: 'Exit exams', icon: 'grad', to: '/coordinator/inbox/exit-exams' },
-  { key: 'plans', label: 'Graduation plans', icon: 'clock', to: '/coordinator/inbox/plans' }
+  { key: 'slotChanges', label: 'Slot changes', icon: 'cal', to: '/coordinator/inbox/slot-changes' },
+  { key: 'exitExams', label: 'Exit exams', icon: 'file', to: '/coordinator/inbox/exit-exams' },
+  { key: 'plans', label: 'Graduation plans', icon: 'grad', to: '/coordinator/inbox/plans' }
 ];
 
 export function useInboxCounts(refreshKey) {

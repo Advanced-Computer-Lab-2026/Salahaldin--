@@ -137,17 +137,30 @@ const dash = () => ({
     ]
   }
 });
-const coord = () => new Mock(USERS.coordinator).on('GET', '/academicTerms', ok([TERM])).on('GET', '/pendingWork', () => ok(dash()));
+const coord = () =>
+  new Mock(USERS.coordinator)
+    .on('GET', '/academicTerms', ok([TERM]))
+    .on('GET', '/pendingWork', () => ok(dash()))
+    .on(
+      'GET',
+      /^\/users\/s4$/,
+      ok({ id: 's4', _id: 's4', fullName: 'Hassan Wael', studentId: '52-10510', role: 'AdvisingStudent', studentType: 'Advising', isActive: true })
+    );
 
 const main = (page) => page.locator('main');
 const groupHeads = async (page) => (await main(page).locator('.pw-group h3').allTextContents()).map((t) => t.trim());
 
 async function run() {
-  await one('N7 head: board subtitle, Your turn box counts every request a coordinator decides, slot changes included, no KPI row', coord, '/coordinator/pending', async (page) => {
-    await seen(page, 'every student, worked out from what was done');
-    await page.locator('.ph .nextbox', { hasText: '10 requests wait for a coordinator.' }).waitFor();
-    expect((await page.locator('.facts').count()) === 0, 'no KPI facts row');
-  });
+  await one(
+    'N7 head: board subtitle, Your turn box counts every request a coordinator decides, slot changes included, no KPI row',
+    coord,
+    '/coordinator/pending',
+    async (page) => {
+      await seen(page, 'every student, worked out from what was done');
+      await page.locator('.ph .nextbox', { hasText: '10 requests wait for a coordinator.' }).waitFor();
+      expect((await page.locator('.facts').count()) === 0, 'no KPI facts row');
+    }
+  );
 
   await one(
     'N7 Waiting on you strip: one card per request type with a count, zero types hidden, cards open the inbox',

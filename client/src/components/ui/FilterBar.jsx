@@ -89,10 +89,10 @@ export function QuickViews({ label, value, options, onChange, only }) {
   );
 }
 
-export function ResultCaption({ shown, total, noun, extra, loading }) {
+export function ResultCaption({ shown, total, noun, extra, loading, always }) {
   let text;
   if (loading) text = 'Loading…';
-  else if (total != null && total !== shown) text = `${shown} of ${total} ${noun}`;
+  else if (total != null && (always || total !== shown)) text = `${shown} of ${total} ${noun}`;
   else text = `${shown} ${noun}`;
   return (
     <div className="rescap" aria-live="polite">

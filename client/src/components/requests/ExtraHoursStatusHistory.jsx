@@ -152,7 +152,7 @@ function timelineEvents(data) {
 const oldestFirst = (rows, dateKey, prefix) =>
   rows.map((row, i) => ({ ...row, key: `${prefix}-${i}` })).sort((a, b) => (Date.parse(a[dateKey]) || 0) - (Date.parse(b[dateKey]) || 0));
 
-export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, compact = false }) {
+export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, compact = false, bare = false }) {
   const [history, setHistory] = useState({ status: 'loading', data: null, error: '' });
   const [retryKey, setRetryKey] = useState(0);
 
@@ -191,7 +191,8 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, com
       {data.settlementOption ? ` (${data.settlementOption})` : ''}
     </span>
   ) : undefined;
-  const Frame = compact ? Pane : Window;
+  const Frame = bare ? Bare : compact ? Pane : Window;
+  const short = compact || bare;
 
   return (
     <Frame title="Status history" icon="clock" bodyClassName="win-b col" footer={now}>
@@ -235,14 +236,14 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, com
             </div>
           )}
 
-          {compact &&
+          {short &&
             (data.events.length + data.settlements.length > 0 ? (
               <Timeline label="Status history" events={timelineEvents(data)} />
             ) : (
               <p className="mut u-m-0">The request, the Coordinator’s decision and the payment choice appear here as they happen.</p>
             ))}
 
-          {!compact && (
+          {!short && (
             <>
               <div className="col u-gap-8">
                 <span className="lbl">Steps</span>
@@ -286,5 +287,14 @@ function Pane({ title, footer, children }) {
       <div className="col ehh-pb">{children}</div>
       {footer && <div className="ehh-now">{footer}</div>}
     </section>
+  );
+}
+
+function Bare({ footer, children }) {
+  return (
+    <div className="col ehh-pb ehh-bare">
+      {children}
+      {footer && <div className="ehh-now">{footer}</div>}
+    </div>
   );
 }

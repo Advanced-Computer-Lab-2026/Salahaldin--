@@ -1,0 +1,12 @@
+.rrq-form {
+  padding-top: 24px;
+}
+
+.rrq-links {
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.rrq-text {
+  overflow-wrap: anywhere;
+}

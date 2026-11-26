@@ -2,15 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import DecisionPanel from '../../components/requests/DecisionPanel.jsx';
-import { DecisionResult, LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
+import Stamp from '../../components/paper/Stamp.jsx';
+import { DecidedPane, DecisionPane, Split } from '../../components/requests/Decide.jsx';
+import { LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
 import { removalRequestsApi } from '../../services/requestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDateTime } from '../../utils/formatDate.js';
+import { formatDay, formatTime } from '../../utils/formatDate.js';
+import './RemovalRequestPage.css';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const when = (value) => (value ? `${formatDay(value)}, ${formatTime(value)}` : '—');
+const firstName = (name) => String(name || 'the student').split(/\s+/)[0];
 
 export default function RemovalRequestPage() {
   const { requestId } = useParams();
@@ -37,7 +41,8 @@ export default function RemovalRequestPage() {
   useEffect(() => setNotice(''), [requestId]);
 
   const request = view.data;
-  const courseCode = request?.course?.courseCode || 'the course';
+  const code = request?.course?.courseCode || 'the course';
+  const first = firstName(request?.student?.fullName);
   const schedules = request?.affectedSchedules || [];
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -55,23 +60,22 @@ export default function RemovalRequestPage() {
     setView({ status: 'ready', data: { ...request, ...result, affectedSchedules: [] }, error: null });
     setToast(
       decision === 'Approved'
-        ? `Approved. ${result.course?.courseCode} is no longer mandatory${
-            result.removedFromSchedules
-              ? ` and was removed from ${plural(result.removedFromSchedules, 'unprocessed schedule', 'unprocessed schedules')}`
-              : ''
+        ? `Approved. ${code} is no longer mandatory${
+            result.removedFromSchedules ? ` and was removed from ${plural(result.removedFromSchedules, 'unprocessed schedule', 'unprocessed schedules')}` : ''
           }.`
-        : `Rejected. ${result.course?.courseCode} stays mandatory.`
+        : `Rejected. ${code} stays mandatory.`
     );
   };
 
-  const approveConsequence =
-    `${courseCode} will be taken off ${request?.student?.fullName || 'the student'}'s mandatory list` +
-    (schedules.length
-      ? ` and removed from ${plural(schedules.length, 'unprocessed schedule', 'unprocessed schedules')} (${schedules
-          .map((s) => `${s.academicTerm}, ${s.status}`)
-          .join('; ')}).`
-      : '. No unprocessed schedule holds it right now.') +
-    ' This cannot be undone.';
+  const pending = request?.status === 'Pending';
+  const approveText = `Remove ${code} from ${first}'s mandatory list${
+    schedules.length
+      ? ` and from ${plural(schedules.length, 'unprocessed schedule', 'unprocessed schedules')} (${schedules.map((s) => s.academicTerm).join(', ')})`
+      : ''
+  }.${schedules.length ? '' : ' No unprocessed schedule holds it right now.'}`;
+
+  const student = request?.student;
+  const course = request?.course;
 
   return (
     <Shell
@@ -81,11 +85,18 @@ export default function RemovalRequestPage() {
       help="Back returns to the inbox with your search and filters as you left them."
     >
       <PageHead
-        title={request ? `Remove ${courseCode}` : 'Removal request'}
-        subtitle={
-          request
-            ? `Mandatory-course removal for ${request.student?.fullName} · ${request.student?.studentId || 'no student ID'}`
-            : 'A mandatory-course removal request.'
+        title="Course removal request"
+        chip={request && <span className={statusChipClass(request.status)}>{request.status}</span>}
+        subtitle={request ? `From ${request.advisor?.fullName || 'an unknown advisor'} · ${when(request.submittedAt)}` : 'A mandatory-course removal request.'}
+        box={
+          request &&
+          (pending ? (
+            <NextBox> approve or reject, with a note.</NextBox>
+          ) : (
+            <NextBox turn={false} icon="check">
+              {request.status === 'Approved' ? `Approved. ${code} is no longer mandatory for ${first}.` : `Rejected. ${code} stays mandatory.`}
+            </NextBox>
+          ))
         }
       />
 
@@ -94,105 +105,111 @@ export default function RemovalRequestPage() {
         <LoadError error={view.error} onRetry={() => setReloadKey((k) => k + 1)} backTo="/coordinator/inbox" backLabel="Requests inbox" />
       )}
 
+      {notice && (
+        <div className="alert warn" role="status">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
       {view.status === 'ready' && (
-        <>
-          <div className="row wrap request-chips">
-            <span className={statusChipClass(request.status)}>{request.status}</span>
-            <span className="mut">Submitted {formatDateTime(request.submittedAt)}</span>
-          </div>
-
-          <div className="g2">
-            <Window title="Request" icon="file">
-              <dl className="dl">
-                <dt>Course</dt>
-                <dd>
-                  {request.course.courseCode} · {request.course.courseName}
-                </dd>
-                <dt>Credit hours</dt>
-                <dd>{request.course.creditHours ?? '—'}</dd>
-                <dt>Offered in</dt>
-                <dd>{request.course.offeringSeason.join(', ') || 'Not set'}</dd>
-                <dt>Requested by</dt>
-                <dd>
-                  {request.advisor?.fullName || 'Unknown advisor'}
-                  <span className="request-sub request-email">{request.advisor?.gucEmail}</span>
-                </dd>
-                <dt>Reason</dt>
-                <dd className="request-text">{request.reason || '—'}</dd>
-              </dl>
-            </Window>
-
-            <Window title="Student" icon="user">
-              <dl className="dl">
-                <dt>Name</dt>
-                <dd>{request.student.fullName}</dd>
-                <dt>Student ID</dt>
-                <dd>{request.student.studentId || '—'}</dd>
-                <dt>GUC email</dt>
-                <dd className="request-email">{request.student.gucEmail}</dd>
-                <dt>Major</dt>
-                <dd>{request.student.major || '—'}</dd>
-                <dt>Semester</dt>
-                <dd>{request.student.currentSemester ?? '—'}</dd>
-                <dt>Advising reason</dt>
-                <dd>{request.studentAdvising?.advisingReason || '—'}</dd>
-                <dt>Advisor</dt>
-                <dd>{request.studentAdvising?.assignedAdvisor?.fullName || 'No advisor assigned'}</dd>
-              </dl>
-              <div className="row wrap request-actions">
-                <Link className="btn sm" to={`/coordinator/people/${request.student.id}`}>
-                  <i className="ic ic-user" aria-hidden="true" />
-                  Student record
-                </Link>
-                <Link className="btn sm" to={`/coordinator/people/${request.student.id}/records`}>
-                  <i className="ic ic-book" aria-hidden="true" />
-                  Academic history
-                </Link>
+        <Split decided={!pending}>
+          <section className="win" aria-label="The request">
+            <div className="rrq-form">
+              <div className="cform">
+                <div className="cf-head">
+                  <b>Course removal request</b>
+                  <span>Form CR · copy for the coordinator</span>
+                </div>
+                <div className="cf-row">
+                  <span className="cf-k">Student</span>
+                  <span className="cf-v">
+                    {[
+                      student?.fullName,
+                      student?.studentId || 'no student ID',
+                      [student?.major, student?.currentSemester != null && `semester ${student.currentSemester}`].filter(Boolean).join(', ')
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+                <div className="cf-row">
+                  <span className="cf-k">Advising reason</span>
+                  <span className="cf-v">{request.studentAdvising?.advisingReason || '—'}</span>
+                </div>
+                <div className="cf-row">
+                  <span className="cf-k">Course</span>
+                  <span className="cf-v">
+                    {[course?.courseCode, course?.courseName, course?.creditHours != null && `${course.creditHours} h`].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+                <div className="cf-row">
+                  <span className="cf-k">Offered in</span>
+                  <span className="cf-v">{course?.offeringSeason?.join(', ') || 'Not set'}</span>
+                </div>
+                <div className="cf-row tall">
+                  <span className="cf-k">Reason</span>
+                  <span className="cf-v rrq-text">{request.reason || '—'}</span>
+                </div>
+                <div className="cf-sign">
+                  <span>
+                    <span className="cf-k">Requested by</span>
+                    <span className="cf-v sig">{request.advisor?.fullName || 'Unknown advisor'}</span>
+                  </span>
+                  <span>
+                    <span className="cf-k">Date</span>
+                    <span className="cf-v">{when(request.submittedAt)}</span>
+                  </span>
+                  <span>
+                    <span className="cf-k">Decision</span>
+                    {pending ? (
+                      <span className="cf-v cf-empty">your stamp goes here</span>
+                    ) : (
+                      <span className="cf-v cf-st">
+                        <Stamp status={request.status} />
+                      </span>
+                    )}
+                  </span>
+                </div>
+                {student?.id && (
+                  <div className="row rrq-links">
+                    <Link className="btn sm" to={`/coordinator/people/${student.id}`}>
+                      Advising details →
+                    </Link>
+                    <Link className="btn sm" to={`/coordinator/people/${student.id}/records`}>
+                      Academic history →
+                    </Link>
+                  </div>
+                )}
               </div>
-            </Window>
-          </div>
-
-          {notice && (
-            <div className="alert warn" role="status">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <span>{notice}</span>
             </div>
-          )}
-
-          {request.status === 'Pending' ? (
-            <>
-              <div className="alert info" role="status">
-                <i className="ic ic-cal lg" aria-hidden="true" />
-                <span>
-                  {schedules.length
-                    ? `If you approve, ${courseCode} is removed from: ${schedules
-                        .map((s) => `${s.academicTerm} (${s.status})`)
-                        .join(', ')}.`
-                    : `No unprocessed schedule of this student holds ${courseCode} right now.`}{' '}
-                  Processed schedules are never changed.
-                </span>
-              </div>
-              <DecisionPanel
-                idPrefix="removal"
-                intro="Approve to take the course off the mandatory list. Reject to keep it mandatory."
-                noteHelp="Required. Saved with your decision."
-                options={[
-                  {
-                    value: 'Rejected',
-                    label: 'Reject',
-                    tone: 'dan',
-                    icon: 'x',
-                    consequence: `${courseCode} stays mandatory for ${request.student.fullName}. This cannot be undone.`
-                  },
-                  { value: 'Approved', label: 'Approve', tone: 'ok', icon: 'check', consequence: approveConsequence }
-                ]}
-                onDecide={decide}
-              />
-            </>
+          </section>
+          {pending ? (
+            <DecisionPane
+              id="removal"
+              approveText={approveText}
+              rejectText={`${code} stays mandatory.`}
+              placeholder="Why you approved or rejected. The advisor and student see it."
+              onDecide={decide}
+            />
           ) : (
-            <DecisionResult item={request} />
+            <DecidedPane
+              receipt={{
+                title: 'Course removal decision',
+                number: `No. ${String(request.id).slice(-6).toUpperCase()}`,
+                rows: [
+                  ['Course', code],
+                  ['Result', request.status === 'Approved' ? `${code} is no longer mandatory` : `${code} stays mandatory`],
+                  ['Decided on', when(request.respondedAt)]
+                ],
+                signature: request.respondedBy ? { name: request.respondedBy.fullName, role: 'Coordinator' } : null,
+                stamp: { status: request.status, tone: request.status === 'Approved' ? 'g' : 'r', text: request.status.toUpperCase() }
+              }}
+              note={request.responseNote}
+              foot={`${request.advisor?.fullName || 'The advisor'} and ${first} got an alert with this decision.`}
+            />
           )}
-        </>
+        </Split>
       )}
 
       <Toast message={toast} onClose={closeToast} />

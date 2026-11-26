@@ -4,10 +4,17 @@ import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../ui/FilterBar.jsx';
 import { advisorsApi } from '../../services/advisorsApi.js';
-import { formatTime } from '../../utils/formatDate.js';
 import './ReviewList.css';
 
-const KEYS = ['search', 'status', 'advisor', 'submittedFrom', 'submittedTo'];
+const KEYS = ['search', 'status', 'advisor', 'submitted', 'submittedFrom', 'submittedTo'];
+const PRESETS = [
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' }
+];
+const daysAgo = (days) => {
+  const d = new Date(Date.now() - days * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const SEARCH_DELAY = 300;
 export default function ReviewList({
   idPrefix,
@@ -18,23 +25,24 @@ export default function ReviewList({
   rowsKey,
   statuses,
   showAdvisorFilter = false,
+  filterOrder = ['status', 'advisor', 'range'],
+  pendingStatus,
   searchLabel = 'Search',
   searchPlaceholder,
   dateLabel = 'Submitted',
+  caption,
   columns,
   onOpen,
   getRowLabel,
   emptyAll,
-  onRefresh
+  noMatch
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => Object.fromEntries(KEYS.map((key) => [key, searchParams.get(key) || ''])), [searchParams]);
   const search = filters.search;
   const hasFilters = KEYS.some((key) => filters[key]);
   const dateError =
-    filters.submittedFrom && filters.submittedTo && filters.submittedFrom > filters.submittedTo
-      ? 'The "from" date must be on or before the "to" date.'
-      : '';
+    filters.submittedFrom && filters.submittedTo && filters.submittedFrom > filters.submittedTo ? 'The "from" date must be on or before the "to" date.' : '';
 
   const [view, setView] = useState({ status: 'loading', rows: [], total: 0, error: '', loadedAt: null });
   const [retryKey, setRetryKey] = useState(0);
@@ -47,12 +55,11 @@ export default function ReviewList({
     setView((current) => ({ ...current, status: current.status === 'ready' ? 'refreshing' : 'loading', error: '' }));
     const params = {};
     KEYS.forEach((key) => {
-      if (filters[key] && (key !== 'advisor' || showAdvisorFilter)) params[key] = filters[key];
+      if (filters[key] && key !== 'submitted' && (key !== 'advisor' || showAdvisorFilter)) params[key] = filters[key];
     });
+    if (filters.submitted) params.submittedFrom = daysAgo(Number(filters.submitted));
     load(params, { signal: controller.signal })
-      .then((data) =>
-        setView({ status: 'ready', rows: data?.[rowsKey] || [], total: data?.total ?? 0, error: '', loadedAt: new Date() })
-      )
+      .then((data) => setView({ status: 'ready', rows: data?.[rowsKey] || [], total: data?.total ?? 0, error: '', loadedAt: new Date() }))
       .catch((err) => {
         if (err.name !== 'AbortError') setView({ status: 'error', rows: [], total: 0, error: err.message, loadedAt: null });
       });
@@ -99,11 +106,6 @@ export default function ReviewList({
     setSearchText((typed) => (typed.trim() === search ? typed : search));
   }, [search]);
 
-  const refresh = () => {
-    setRetryKey((key) => key + 1);
-    onRefresh?.();
-  };
-
   const clearFilters = () => {
     setSearchText('');
     setParams(Object.fromEntries(KEYS.map((key) => [key, ''])));
@@ -111,59 +113,78 @@ export default function ReviewList({
 
   const advisorOptions = [
     ...(filters.advisor && !advisors.list.some((advisor) => advisor.id === filters.advisor) ? [{ value: filters.advisor, label: 'Selected advisor' }] : []),
-    ...advisors.list.map((advisor) => ({ value: advisor.id, label: advisor.inAdvisingSystem === false ? `${advisor.fullName} (not in advising)` : advisor.fullName }))
+    ...advisors.list.map((advisor) => ({
+      value: advisor.id,
+      label: advisor.inAdvisingSystem === false ? `${advisor.fullName} (not in advising)` : advisor.fullName
+    }))
   ];
-  const filterDefs = [
-    { key: 'status', label: 'Status', inline: true, value: filters.status, options: statuses.map((x) => ({ value: x, label: x })), onChange: (value) => setParams({ status: value }) },
-    ...(showAdvisorFilter ? [{ key: 'advisor', label: 'Advisor', inline: true, value: filters.advisor, options: advisorOptions, onChange: (value) => setParams({ advisor: value }) }] : []),
-    {
-      key: 'submittedFrom',
-      label: `${dateLabel} from`,
-      type: 'date',
-      value: filters.submittedFrom,
-      max: filters.submittedTo || undefined,
-      onChange: (value) => setParams({ submittedFrom: value })
+  const defs = {
+    status: {
+      key: 'status',
+      label: 'Status',
+      inline: true,
+      value: filters.status,
+      options: statuses.map((x) => ({ value: x, label: x })),
+      onChange: (value) => setParams({ status: value })
     },
-    {
-      key: 'submittedTo',
-      label: `${dateLabel} to`,
-      type: 'date',
-      value: filters.submittedTo,
-      min: filters.submittedFrom || undefined,
-      onChange: (value) => setParams({ submittedTo: value })
-    }
-  ];
+    advisor: {
+      key: 'advisor',
+      label: 'Advisor',
+      inline: true,
+      value: filters.advisor,
+      options: advisorOptions,
+      onChange: (value) => setParams({ advisor: value })
+    },
+    submitted: {
+      key: 'submitted',
+      label: dateLabel,
+      inline: true,
+      value: filters.submitted,
+      options: PRESETS,
+      onChange: (value) => setParams({ submitted: value })
+    },
+    range: [
+      {
+        key: 'submittedFrom',
+        label: `${dateLabel} from`,
+        type: 'date',
+        value: filters.submittedFrom,
+        max: filters.submittedTo || undefined,
+        onChange: (value) => setParams({ submittedFrom: value })
+      },
+      {
+        key: 'submittedTo',
+        label: `${dateLabel} to`,
+        type: 'date',
+        value: filters.submittedTo,
+        min: filters.submittedFrom || undefined,
+        onChange: (value) => setParams({ submittedTo: value })
+      }
+    ]
+  };
+  const filterDefs = filterOrder.filter((key) => key !== 'advisor' || showAdvisorFilter).flatMap((key) => defs[key]);
+  const rows = useMemo(() => {
+    if (!pendingStatus) return view.rows;
+    const time = (row) => new Date(row.submittedAt || 0).getTime();
+    return [...view.rows].sort((a, b) => (b.status === pendingStatus) - (a.status === pendingStatus) || time(b) - time(a));
+  }, [view.rows, pendingStatus]);
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const nothingAtAll = ready && view.total === 0;
-  const footer = (
-    <>
-      <span className="sp" />
-      {!dateError && view.loadedAt && <span className="mut">Updated {formatTime(view.loadedAt)}</span>}
-      <button
-        type="button"
-        className="btn sm"
-        onClick={refresh}
-        disabled={Boolean(dateError) || view.status === 'loading' || view.status === 'refreshing'}
-      >
-        <i className="ic ic-clock" aria-hidden="true" />
-        Refresh
-      </button>
-    </>
-  );
-
   return (
     <div className="col review-list">
-      <Window label={title} bodyClassName={null} footer={footer}>
+      <Window label={title} bodyClassName={null}>
         <FilterBar
           id={`review-${idPrefix}`}
           search={{ label: searchLabel, placeholder: searchPlaceholder, value: searchText, onChange: setSearchText }}
           filters={filterDefs}
           onClearAll={clearFilters}
         />
-        {showAdvisorFilter && advisors.status === 'error' && <p className="help review-note">The advisor list could not be loaded. Reload the page to try again.</p>}
+        {showAdvisorFilter && advisors.status === 'error' && (
+          <p className="help review-note">The advisor list could not be loaded. Reload the page to try again.</p>
+        )}
         {ready && !dateError && (
-          <ResultCaption shown={view.rows.length} total={view.total} noun={view.total === 1 ? noun[0] : noun[1]} extra={view.rows.length > 0 ? 'Newest first' : null} />
+          <ResultCaption shown={rows.length} total={view.total} noun={view.total === 1 ? noun[0] : noun[1]} extra={rows.length > 0 ? caption : null} always />
         )}
         {view.status === 'loading' && !dateError && (
           <div className="win-b col review-state" role="status">
@@ -212,12 +233,12 @@ export default function ReviewList({
               label={label}
               className="review-table"
               columns={columns}
-              rows={view.rows}
+              rows={rows}
               getRowKey={(row) => row.id}
               onRowClick={onOpen}
               getRowLabel={getRowLabel}
               loading={view.status === 'refreshing'}
-              emptyTitle={nothingAtAll ? emptyAll.title : 'No matches'}
+              emptyTitle={nothingAtAll ? emptyAll.title : noMatch || 'No matches'}
               emptyMessage={
                 nothingAtAll ? (
                   emptyAll.text

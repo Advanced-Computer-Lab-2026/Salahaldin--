@@ -34,3 +34,7 @@
   border-top: 2px dashed rgba(27, 26, 46, 0.35);
   font-size: 19px;
 }
+
+.ehh-bare {
+  padding: 0;
+}

@@ -6,7 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
-import { dateCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
+import { dayCell, nextCell, studentCell, twoLineCell } from '../../components/requests/requestCells.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
 import {
   DECISIONS,
@@ -18,48 +18,45 @@ import {
   filterExtraHours,
   normalizeExtraHoursList
 } from '../../utils/extraHours.js';
-import { formatTime } from '../../utils/formatDate.js';
+import '../../components/requests/ReviewList.css';
 import './ExtraHoursInboxPage.css';
 
 const SEARCH_DELAY = 300;
+
+const SETTLED = {
+  Paid: 'Approved · paid.',
+  'Deferred to Next Installment': 'Approved · added to the next installment.',
+  'Awaiting Payment Choice': 'Approved · the student chooses how to pay.',
+  Failed: 'Approved · the payment failed.',
+  Cancelled: 'Approved · the charge was cancelled.',
+  Refunded: 'Approved · refunded to the wallet.'
+};
+
+function decisionCell(r) {
+  if (r.decision === 'Pending') return nextCell('Pending', 'approve or reject these hours and their cost.', true);
+  if (r.decision === 'Rejected') return nextCell('Rejected', 'Done. The hours are not added.');
+  if (r.decision === 'Withdrawn') return nextCell('Withdrawn', 'Withdrawn by the advisor.');
+  if (r.status) return nextCell(r.status, SETTLED[r.status] || 'Approved.');
+  return nextCell('Approved', SETTLED['Awaiting Payment Choice']);
+}
 
 const COLUMNS = [
   { key: 'student', header: 'Student', width: 'minmax(0, 1fr)', render: (r) => studentCell(r.student) },
   {
     key: 'courses',
-    header: 'Courses',
-    width: 'minmax(0, 0.9fr)',
+    header: 'Courses · hours',
+    width: 'minmax(0, 1fr)',
     render: (r) =>
-      r.courses.length > 0 ? (
-        <span className="row ehi-tags">
-          {r.courses.map((course) => (
-            <span key={course.key} className="tag">
-              {course.code}
-            </span>
-          ))}
-        </span>
-      ) : (
-        <span className="mut">No courses</span>
+      twoLineCell(
+        r.courses.length > 0 ? r.courses.map((course) => course.code).join(', ') : 'No courses',
+        [`${r.hours} ${r.hours === 1 ? 'hour' : 'hours'}`, Number.isFinite(r.total) ? `${r.total.toLocaleString('en-US')} EGP` : null]
+          .filter(Boolean)
+          .join(' · ')
       )
   },
-  { key: 'hours', header: 'Hours', width: '64px', render: (r) => r.hours },
-  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.8fr)', render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span> },
-  { key: 'submitted', header: 'Submitted', width: '120px', render: (r) => dateCell(r.submittedAt) },
-  { key: 'decision', header: 'Decision', width: '130px', render: (r) => statusCell(r.decision) },
-  {
-    key: 'settlement',
-    header: 'Settlement',
-    width: '330px',
-    render: (r) =>
-      r.status ? (
-        <span className="ehi-set">
-          {statusCell(r.status)}
-          <span className="sub">{r.option || 'Not chosen yet'}</span>
-        </span>
-      ) : (
-        <span className="mut">—</span>
-      )
-  }
+  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span> },
+  { key: 'submitted', header: 'Submitted', width: '110px', render: (r) => dayCell(r.submittedAt) },
+  { key: 'decision', header: 'Decision · settlement', width: 'minmax(0, 1.3fr)', render: decisionCell }
 ];
 
 export default function ExtraHoursInboxPage() {
@@ -117,41 +114,24 @@ export default function ExtraHoursInboxPage() {
   };
 
   const advisors = useMemo(() => advisorsOf(view.rows), [view.rows]);
-  const rows = useMemo(() => filterExtraHours(view.rows, filters), [view.rows, filters]);
+  const rows = useMemo(() => {
+    const time = (row) => new Date(row.submittedAt || 0).getTime();
+    return filterExtraHours(view.rows, filters).sort((a, b) => (b.decision === 'Pending') - (a.decision === 'Pending') || time(b) - time(a));
+  }, [view.rows, filters]);
   const ready = view.status === 'ready' || view.status === 'refreshing';
-  const footer = (
-    <>
-      <span className="sp" />
-      {view.loadedAt && <span className="mut">Updated {formatTime(view.loadedAt)}</span>}
-      <button
-        type="button"
-        className="btn sm"
-        onClick={() => setRetryKey((key) => key + 1)}
-        disabled={view.status === 'loading' || view.status === 'refreshing'}
-      >
-        <i className="ic ic-clock" aria-hidden="true" />
-        Refresh
-      </button>
-    </>
-  );
-
   return (
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX', 'EXTRA_HOURS']}
       showBack={false}
       help="Search by student ID. Filter by the advisor who asked, the decision, and how and whether it was paid. Open a row to see the whole request."
     >
-      <PageHead
-        title="Requests inbox"
-        subtitle="Requests from advisors that need a coordinator's decision."
-        tabs={<InboxTabs current="extraHours" counts={counts} />}
-      />
+      <PageHead title="Requests inbox" subtitle="Requests from advisors and students that need you" tabs={<InboxTabs current="extraHours" counts={counts} />} />
 
       <div className="col ehi-page">
-        <Window label="Extra-hours requests" bodyClassName={null} footer={footer}>
+        <Window label="Extra hours" bodyClassName={null}>
           <FilterBar
             id="inbox-extra-hours"
-            search={{ label: 'Search by student ID', placeholder: 'Search by student ID (64-12345)', value: searchText, onChange: setSearchText }}
+            search={{ label: 'Search by student ID', placeholder: 'Search by student ID', value: searchText, onChange: setSearchText }}
             filters={[
               {
                 key: 'advisor',
@@ -168,7 +148,7 @@ export default function ExtraHoursInboxPage() {
               },
               {
                 key: 'decision',
-                label: 'Decision',
+                label: 'Coordinator decision',
                 inline: true,
                 value: filters.decision,
                 options: DECISIONS.map((d) => ({ value: d, label: d })),
@@ -191,14 +171,7 @@ export default function ExtraHoursInboxPage() {
             ]}
             onClearAll={clearFilters}
           />
-          {ready && (
-            <ResultCaption
-              shown={rows.length}
-              total={view.rows.length}
-              noun={view.rows.length === 1 ? 'request' : 'requests'}
-              extra={rows.length > 0 ? 'Newest first' : null}
-            />
-          )}
+          {ready && <ResultCaption shown={rows.length} total={view.rows.length} noun={view.rows.length === 1 ? 'request' : 'requests'} always />}
           {view.status === 'loading' && (
             <div className="win-b col ehi-state" role="status">
               <p className="px u-m-0 u-fs-13">
