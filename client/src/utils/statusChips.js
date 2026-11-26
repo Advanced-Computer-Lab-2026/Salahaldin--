@@ -9,7 +9,7 @@ const STATUS_CHIP = {
   'Ready to Process': 'amber',
   'Swap Request Open': 'amber',
   Draft: 'blue',
-  'Not Started': '',
+  'Not Started': 'blue',
   Reopened: 'blue',
   'Deferred to Next Installment': 'blue',
   'Schedule Not Assigned': 'red',

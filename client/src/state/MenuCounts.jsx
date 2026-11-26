@@ -18,6 +18,7 @@ const cacheKey = (userId) => `campusos-counts:${userId}`;
 const INBOX_TYPES = {
   'Mandatory Course Removal': 'removals',
   'Extra Hours': 'extraHours',
+  'Slot Change': 'slotChanges',
   'Exit Exam': 'exitExams',
   'Graduation Plan': 'plans'
 };
@@ -38,15 +39,15 @@ const LOADERS = {
       .then((data) => ({ advisorReturned: listOf(data, 'plans').filter((p) => p.responseNote || p.returnedByCoordinator).length }))
   }),
   coordinator: (options) => ({
-    'pending removals extraHours exitExams plans inbox': pendingWorkApi.get(options).then((data) => {
-      const rows = (data?.groups?.byRequestType || []).filter((g) => g.waitingOn === 'Coordinator');
-      const out = { pending: 0, removals: 0, extraHours: 0, exitExams: 0, plans: 0 };
+    'pending removals extraHours slotChanges exitExams plans inbox': pendingWorkApi.get(options).then((data) => {
+      const rows = (data?.groups?.byRequestType || []).filter((g) => INBOX_TYPES[g.type]);
+      const out = { pending: 0, removals: 0, extraHours: 0, slotChanges: 0, exitExams: 0, plans: 0 };
       rows.forEach((g) => {
         const n = Number(g.count) || 0;
         out.pending += n;
         if (INBOX_TYPES[g.type]) out[INBOX_TYPES[g.type]] += n;
       });
-      out.inbox = out.removals + out.extraHours + out.exitExams + out.plans;
+      out.inbox = out.removals + out.extraHours + out.slotChanges + out.exitExams + out.plans;
       return out;
     })
   }),

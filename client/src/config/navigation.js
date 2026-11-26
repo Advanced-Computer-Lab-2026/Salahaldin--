@@ -147,7 +147,7 @@ export const MENUS = {
           subs: [
             { label: 'Course removals', to: '/coordinator/inbox', match: ['/coordinator/inbox/removals'], count: 'removals' },
             { label: 'Extra hours', to: '/coordinator/inbox/extra-hours', count: 'extraHours' },
-            { label: 'Slot changes', to: '/coordinator/inbox/slot-changes' },
+            { label: 'Slot changes', to: '/coordinator/inbox/slot-changes', count: 'slotChanges' },
             { label: 'Exit exams', to: '/coordinator/inbox/exit-exams', count: 'exitExams' },
             { label: 'Graduation plans', to: '/coordinator/inbox/plans', count: 'plans' }
           ]

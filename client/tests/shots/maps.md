@@ -101,9 +101,96 @@ Shot: `N7-pending-1440.png` (board left, page right).
 | By advisor: each advisor, No advisor, Normal students (no advisor) | | fixed | Normal group added |
 | By request type: board groups and No request waiting | | fixed | Extra hours payment stays as its own group (server type) |
 | 5 rows, then Show all N | | fixed | |
-| Columns: Student, Advisor (No advisor in red), Workflow status, Blocking step with "Your turn:", Waiting, Last update, › | `DataTable` | fixed | |
-| Status chip colours: Not Started and Schedule Assigned plain, Schedule Not Assigned red | `statusChips.js` | fixed | NPending is the only board that defines these three |
+| Columns: Student, Advisor (No advisor in red), Workflow status, Blocking step with "Your turn:", Waiting, Last update, › | `DataTable` | fixed | Workflow status is wide enough for "Deferred to next installment" |
+| Status chip colours: Schedule Assigned plain, Schedule Not Assigned red | `statusChips.js` | fixed | Only normal students have these. Not Started stays blue as on board 1 |
 | Empty: "No student matches." + Clear all | | fixed | |
 | Normal group summary | | kept | "group swaps this term: N open, N completed" stays (requirement asks for open and completed swaps) |
-| Rail: Pending work 10, Requests inbox 10, Slot changes 3 | 7 · 7 · no count | kept | Server: slot changes wait on the advisor. The Slot changes card stays in the strip, but slot changes are not in the Your turn count or the rail |
+| Rail: Pending work 10, Requests inbox 10, Slot changes 3 | Same counts | fixed | Slot changes count as coordinator work everywhere (strip, Your turn, menu, inbox): a coordinator can decide them (`POST /slotChangeRequests/:id/decide`) |
 | Deactivated students | Red Deactivated chip | kept | Server field `isActive` |
+
+### Requests inbox (boards 12, N3, N4) — map for approval
+
+Shots of the pages before the change (board left, page right): `12-inbox-removals`, `12-removal`, `12-inbox-extra`, `12-extra`, `N4-exit-list`, `N4-exit-pending`, `N4-exit-done`, `N3-plans-list`, `N3-plan`, `N3-plan-done` (all `-1440.png`). Slot changes were done under H3.
+
+#### Shared head and tabs (all five lists)
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Subtitle "Requests from advisors and students that need you" | "…that need a coordinator's decision." | different | Use the board's words |
+| Tab "Course removals" | "Removals" | different | Board label |
+| Caption "N of M requests" + sort note ("Pending first, then newest") | "N requests" + "Newest first" | different | Board caption; pending (Submitted for plans) first, then newest |
+| No footer | Footer "Updated 09:07 · Refresh" | different | Remove it: the board has none, and the list reloads when you come back to it |
+| "Status · next step" column: chip, then "Your turn: …" on pending rows, or what happened ("Done. The course stays mandatory.", "Approved · paid from the wallet.") | Status chip only | different | Add the next step |
+
+#### 12 Course removals list
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Columns: Student, Course, Requested by · reason, Submitted, Status · next step, › | Reason in its own column; advisor email under the name | different | Reason goes under the advisor on one line, cut with … and the full text on hover. Email stays searchable |
+| Filters inline: Advisor, Status, Submitted (Last 7 days / Last 30 days) | Status, Advisor; More: Submitted from / to | different | Board presets, sent as `submittedFrom`. The from / to range stays under More filters so any range can still be picked |
+
+#### 12 Course removal request
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Head: "Course removal request", chip, "From Mona Saleh · 17 Nov, 09:40", Your turn box | "Remove CSEN 601", chip and date under the head | different | Board head |
+| Left: form "Course removal request · copy for the coordinator" (Student, Advising reason, Course, Offered in, Reason, Requested by / Date / Decision stamp line, Advising details → / Academic history →) | Request and Student windows side by side | different | One form, like the advisor's copy on board 11 |
+| Right pane "Your decision": Approve / Reject cards saying what each does, Response note (Required), Confirm… with the reason it is off | Note box and red Reject / green Approve buttons | different | Board pane; Confirm… opens "Confirm your decision" with What happens. Red and green main buttons break the amber-only rule |
+| — | Blue note "No unprocessed schedule of this student holds CSEN 601 right now…" | kept | Server field; it moves into the Approve card's text |
+| Decided: stamp on the form's Decision line, note slip | Coordinator decision window | different | As on the decided exit exam |
+
+#### 12 Extra hours list
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Columns: Student, Courses · hours (codes, then "6 hours · 11,500 EGP"), Requested by, Submitted, Decision · settlement (one chip + next step), › | Course code chips, Hours, Requested by, Submitted, Decision, Settlement | different | Board columns: one chip (Pending / Rejected, or the settlement once approved) with "Approved · …" under it |
+| Filters: Requested by, Coordinator decision; More: Settlement option, Settlement status | Requested by, Decision, More filters | different | Board filters and labels |
+
+#### 12 Extra-hours request (coordinator)
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Head: title, chip, "Farah Hesham · 51-10606 · from Karim Fawzy · 18 Nov, 21:05", Your turn box | Subtitle plus separate Decision / Settlement chips | different | Board head |
+| Collapse all, then one split window: folds Courses and cost (receipt with total), Eligibility checks · saved when sent (✓ list), Settlement | Request, Eligibility, Courses and cost and Settlement as striped windows | different | Folds in one split window; the Request window's fields are already in the head |
+| Right pane "Your decision" (as removals) | Decision window with coloured buttons | different | Board pane and confirm window |
+| — | Status history window | kept | Requirement asks for it; it becomes a fourth fold with the timeline |
+
+#### N4 Exit exams list
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Columns: Student, Course, Requested by, Submitted, Status · next step, › | Extra "Why it cannot be placed" column | different | Board columns; the reason is on the request page |
+| Search "Student ID, name or course code" | Longer hint | different | Board hint |
+
+#### N4 Exit-exam request (pending and decided)
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Head: "Exit-exam request", chip, Reject… / Approve… in the head, "Farah Hesham · 51-10606 · from Karim Fawzy · 21 Nov, 10:15", Your turn box | "Exit exam for CSEN 702", decision window at the bottom | different | Board head; Reject… `out-dan`, Approve… amber; each opens a confirm window with What happens and the Response note |
+| Fold "The request": course card (code, name · hours, "her only remaining failed course", past grades, offered in), slip "Why it can't be placed · advisor · date", check list "Where it could go · the next 3 terms" | Request window with rows | different | Board parts. Past grades come from the student's academic history; the three terms from the upcoming terms and the course's seasons |
+| Fold "Student": ID card, Advising details → / Academic history → | Student window | different | Board fold and ID card |
+| Decided: split with a "Decision" receipt (number, result, decided on, signature and stamp), response note slip, "Karim and Farah got an alert" | Coordinator decision window | different | Board receipt pane |
+
+#### N3 Graduation plans list
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Columns: Student, Plan ("3 terms + exit exam", "40 hours · ends Summer 2027"), Advisor (+ email), Submitted, Status · next step, › | Advisor before Plan; plan as courses · hours · exit exam + term list | different | Board order and wording |
+| Caption "4 of 4 submitted plans · Waiting first, then newest · drafts stay private to their advisor" | "2 plans · Newest first" | different | Board caption |
+
+#### N3 Graduation plan (submitted and decided)
+
+| Board section | Page now | Result | Change / reason |
+|---|---|---|---|
+| Head: "Graduation plan", chip, Reject… / Accept… in the head, "Farah Hesham · 51-10606 · by Karim Fawzy · submitted 21 Nov, 12:40", Your turn box | "Graduation plan: Farah Hesham", step tracker, facts row | different | Board head; the step tracker and the facts row go (no KPI rows) |
+| Collapse all; folds The plan (read-only folder tree, "18 of 28 h · 4 courses" per term, Exit exam folder), Checks ("Checked by the system · again when you accept"), Student (ID card, links) | Plan-by-term tables, Student window, Your decision window | different | Board folds. The 28-hour limit comes from the advising summary; Checks show the server's `acceptanceProblems` (none: the four checks pass) |
+| Confirm windows: What happens + Response note (Required, 0 / 1000) | Note box on the page | different | Board confirm windows |
+| Decided: plan and Student folds on the left, "Decision" receipt on the right | Coordinator decision window | different | Board receipt pane |
+
+#### Kept, with the server reason
+
+| Where | Board shows | Page will show | Server reason |
+|---|---|---|---|
+| Exit-exam request | "Checked when the request was sent." | "Checked against the next 3 terms." | The request doesn't store the check; the page works it out when it opens |
+| ID card | Standing | No standing line | No academic-standing field |
+| Exit-exam decision receipt | "No. 7C30E1" | Last 6 characters of the request id | No receipt-number field |

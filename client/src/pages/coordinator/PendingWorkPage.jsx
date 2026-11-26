@@ -65,7 +65,7 @@ const COLUMNS = [
     width: 'minmax(0, .6fr)',
     render: (s) => (s.studentType !== 'Advising' ? <span className="mut">—</span> : s.assignedAdvisor?.fullName || <span className="pw-noadv">No advisor</span>)
   },
-  { key: 'status', header: 'Workflow status', width: '280px', render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> },
+  { key: 'status', header: 'Workflow status', width: '340px', render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> },
   {
     key: 'blocking',
     header: 'Blocking step',
@@ -236,9 +236,7 @@ export default function PendingWorkPage() {
 
   const counts = useMemo(() => Object.fromEntries((data?.groups?.byRequestType || []).map((g) => [g.type, g])), [data]);
   const cards = CARD_ORDER.map((type) => ({ ...REQUESTS.find((r) => r.type === type), n: Number(counts[type]?.count) || 0 })).filter((c) => c.n > 0);
-  const waitingOnYou = Object.values(counts)
-    .filter((g) => g.waitingOn === 'Coordinator')
-    .reduce((sum, g) => sum + (Number(g.count) || 0), 0);
+  const waitingOnYou = CARD_ORDER.reduce((sum, type) => sum + (Number(counts[type]?.count) || 0), 0);
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -255,7 +253,7 @@ export default function PendingWorkPage() {
       list = [
         ...REQUESTS.map((r) => {
           const rows = visible.filter((s) => s.pendingRequests.some((p) => p.type === r.type));
-          const onYou = counts[r.type]?.waitingOn === 'Coordinator';
+          const onYou = CARD_ORDER.includes(r.type);
           return { key: r.type, heading: r.group, rows, summary: summary(rows), chip: onYou && rows.length ? `${rows.length} waiting on you` : '' };
         }),
         { key: 'none', heading: 'No request waiting', rows: visible.filter((s) => s.pendingRequests.length === 0) }

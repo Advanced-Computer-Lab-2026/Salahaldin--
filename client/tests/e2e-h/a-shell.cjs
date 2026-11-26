@@ -100,10 +100,10 @@ async function run() {
       .on('GET', '/pendingWork/students', ok({ students: [] })),
   '/coordinator/people', async (page) => {
     const menu = nav(page);
-    await menu.locator('a', { hasText: 'Pending work' }).locator('.n.am', { hasText: '3' }).waitFor();
-    await menu.locator('a', { hasText: 'Requests inbox' }).locator('.n.am', { hasText: '3' }).waitFor();
+    await menu.locator('a', { hasText: 'Pending work' }).locator('.n.am', { hasText: '7' }).waitFor();
+    await menu.locator('a', { hasText: 'Requests inbox' }).locator('.n.am', { hasText: '7' }).waitFor();
     await menu.locator('a.subi', { hasText: 'Course removals' }).locator('.n.am', { hasText: '2' }).waitFor();
-    expect((await menu.locator('a.subi', { hasText: 'Slot changes' }).locator('.n').count()) === 0, 'slot changes wait on the advisor');
+    await menu.locator('a.subi', { hasText: 'Slot changes' }).locator('.n.am', { hasText: '4' }).waitFor();
     expect((await menu.locator('a.subi', { hasText: 'Exit exams' }).locator('.n').count()) === 0, 'no 0');
     for (const s of ['Students', 'Advisors', 'All templates', 'Assign students', 'Schedule history', 'Financial records', 'Graduation plans']) await menu.locator('a.subi', { hasText: s }).first().waitFor();
   });
