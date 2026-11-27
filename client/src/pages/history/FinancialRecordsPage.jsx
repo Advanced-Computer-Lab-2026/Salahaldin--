@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
 import { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
@@ -50,6 +51,7 @@ const COLUMNS = [
     key: 'student',
     header: 'Student · request',
     width: 'minmax(0,1.2fr)',
+    sortKey: 'student',
     render: (r) => (
       <>
         <span className="nm">{r.student?.fullName || 'Student no longer exists'}</span>
@@ -57,11 +59,12 @@ const COLUMNS = [
       </>
     )
   },
-  { key: 'amount', header: 'Amount', width: '130px', align: 'right', render: (r) => <span className="fin-money">{formatMoney(r.amount)}</span> },
+  { key: 'amount', header: 'Amount', width: '130px', align: 'right', sortKey: 'amount', render: (r) => <span className="fin-money">{formatMoney(r.amount)}</span> },
   {
     key: 'option',
     header: 'Settlement · reference',
     width: 'minmax(0,1.5fr)',
+    sortKey: 'option',
     render: (r) => (
       <>
         {settlementText(r)}
@@ -69,11 +72,12 @@ const COLUMNS = [
       </>
     )
   },
-  { key: 'date', header: 'Date', width: '96px', render: (r) => <span className="fin-upd">{formatDay(r.createdAt)}</span> },
+  { key: 'date', header: 'Date', width: '96px', sortKey: 'date', render: (r) => <span className="fin-upd">{formatDay(r.createdAt)}</span> },
   {
     key: 'status',
     header: 'Status',
     width: 'minmax(0,1.1fr)',
+    sortKey: 'status',
     render: (r) => (
       <span className="fin-stc">
         <span className={`chip ${STATUS_CHIP[r.status] || ''}`.trim()}>{STATUS_TEXT[r.status] || r.status}</span>
@@ -152,9 +156,17 @@ export default function FinancialRecordsPage() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  const records = dateError ? [] : list.data;
+  // Every column sorts (newest first to start), then pages.
+  const { sort, onSort, sortRows } = useSort('date', 'desc', ['date', 'amount']);
+  const records = sortRows(dateError ? [] : list.data, {
+    student: (r) => (r.student?.fullName || '~').toLowerCase(),
+    amount: (r) => r.amount ?? 0,
+    option: (r) => settlementText(r),
+    date: (r) => (r.createdAt ? new Date(r.createdAt).getTime() : 0),
+    status: (r) => STATUS_TEXT[r.status] || r.status || ''
+  });
   // The shared list footer: Show 5/10/25/50 and the pages.
-  const { pageRows, pager } = usePagedRows(records, { id: 'financialRecords', resetKey: queryKey });
+  const { pageRows, pager } = usePagedRows(records, { id: 'financialRecords', resetKey: queryKey + JSON.stringify(sort) });
   const ready = list.status === 'ready' && !dateError;
 
   const [exporting, setExporting] = useState(false);
@@ -291,8 +303,10 @@ export default function FinancialRecordsPage() {
             </div>
           )}
           {ready && <ResultCaption shown={records.length} total={total ?? undefined} always={total != null} noun="records" />}
-          <DataTable
+          <SortTable
             label="Extra-hours financial records"
+            sort={sort}
+            onSort={onSort}
             className="fin-table"
             columns={COLUMNS}
             rows={pageRows}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
 import { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
 import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
@@ -25,31 +25,35 @@ const TABLE_COLUMNS = [
     key: 'fullName',
     header: 'Student · GUC email',
     width: 'minmax(0,1.4fr)',
+    sortKey: 'fullName',
     render: (s) => (
       <>
-        <b className="u-fw-400">{s.fullName}</b>
+        <span className="nm">{s.fullName}</span>
         <span className="sub">{s.studentId || 'No student ID'}</span>
         <span className="sub review-email">{s.gucEmail}</span>
         {s.isActive === false && <span className="sdir-off">Account deactivated</span>}
       </>
     )
   },
+  { key: 'studentType', header: 'Type', width: '110px', sortKey: 'studentType', render: (s) => `${s.studentType} student` },
   {
-    key: 'studentType',
-    header: 'Type · major · semester',
-    width: 'minmax(0,.9fr)',
+    key: 'major',
+    header: 'Major',
+    width: '100px',
+    sortKey: 'major',
     render: (s) => (
       <>
-        {s.studentType} student
-        <span className="sub">{[s.major || 'No major', s.currentSemester != null ? `Semester ${s.currentSemester}` : null].filter(Boolean).join(' · ')}</span>
+        {s.major || 'No major'}
+        {s.currentSemester != null && <span className="sub">Semester {s.currentSemester}</span>}
       </>
     )
   },
-  { key: 'advisor', header: 'Assigned advisor', width: '140px', render: (s) => s.assignedAdvisor?.fullName || '—' },
+  { key: 'advisor', header: 'Assigned advisor', width: '140px', sortKey: 'advisor', render: (s) => s.assignedAdvisor?.fullName || '—' },
   {
     key: 'workflowStatus',
     header: 'Workflow status · blocking step',
     width: 'minmax(0,1.8fr)',
+    sortKey: 'workflowStatus',
     render: (s) => {
       const text =
         !s.blockingStep || s.blockingStep === 'None'
@@ -59,7 +63,7 @@ const TABLE_COLUMNS = [
       return nextCell(s.workflowStatus, mine ? text.slice(TURN.length) : text, mine);
     }
   },
-  { key: 'lastUpdate', header: 'Last update', width: '96px', render: (s) => dayCell(s.lastUpdate) }
+  { key: 'lastUpdate', header: 'Last update', width: '110px', sortKey: 'lastUpdate', render: (s) => dayCell(s.lastUpdate) }
 ];
 
 const EMPTY_FILTERS = {
@@ -84,7 +88,12 @@ export default function StudentsDirectoryPage() {
 
   const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...(saved.filters || START) }));
   const [debouncedSearch, setDebouncedSearch] = useState(() => (saved.filters?.search || '').trim());
-  const sort = { sortBy: 'fullName', sortDir: 'asc' };
+  // Every column sorts; the server does the sorting (it pages too).
+  const [sort, setSort] = useState({ sortBy: 'fullName', sortDir: 'asc' });
+  const changeSort = (key) => {
+    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'lastUpdate' ? 'desc' : 'asc' }));
+    setPage(1);
+  };
   const [page, setPage] = useState(() => saved.page || 1);
   const [pageSize, setPageSize] = useState(() => readPageSize('students'));
 
@@ -139,6 +148,8 @@ export default function StudentsDirectoryPage() {
     filters.accountStatus,
     page,
     pageSize,
+    sort.sortBy,
+    sort.sortDir,
     reloadKey
   ]);
 
@@ -277,7 +288,7 @@ export default function StudentsDirectoryPage() {
         {list.status === 'ready' && students.length === 0 && hasFilters ? (
           <NoMatch onClearAll={clearFilters} text="No student matches these filters." />
         ) : (
-          <DataTable
+          <SortTable
             label="Students"
             className="students-table review-table"
             columns={TABLE_COLUMNS}
@@ -286,6 +297,8 @@ export default function StudentsDirectoryPage() {
             onRowClick={openStudent}
             getRowLabel={(student) => `Open details for ${student.fullName}`}
             isRowOff={(student) => student.isActive === false}
+            sort={sort}
+            onSort={changeSort}
             loading={isLoading}
             emptyTitle="No students yet"
             emptyMessage="There are no students in the system yet."

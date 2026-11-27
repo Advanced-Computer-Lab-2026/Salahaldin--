@@ -43,7 +43,7 @@ const ADVISING_REASONS = [
   "Transfer",
 ];
 const ACCOUNT_STATUSES = ["active", "inactive"];
-const SORT_FIELDS = ["fullName", "studentId", "currentSemester", "workflowStatus", "lastUpdate"];
+const SORT_FIELDS = ["fullName", "studentId", "studentType", "major", "currentSemester", "advisor", "workflowStatus", "lastUpdate"];
 const MAX_PAGE_SIZE = 100;
 
 function httpError(statusCode, message) {
@@ -181,9 +181,11 @@ async function listStudents(req, res) {
   if (blockingStep) rows = rows.filter((r) => r.blockingStep === blockingStep);
 
   const direction = sortDir === "desc" ? -1 : 1;
+  // "advisor" sorts by the assigned advisor's name; every other field is a column of the row.
+  const valueOf = (row) => (sortBy === "advisor" ? row.assignedAdvisor?.fullName ?? null : row[sortBy]);
   rows.sort((a, b) => {
-    const x = a[sortBy];
-    const y = b[sortBy];
+    const x = valueOf(a);
+    const y = valueOf(b);
     if (x === y) return a.fullName.localeCompare(b.fullName);
     if (x === null || x === undefined) return 1;
     if (y === null || y === undefined) return -1;

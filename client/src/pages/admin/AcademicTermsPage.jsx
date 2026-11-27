@@ -6,6 +6,7 @@ import Toast from '../../components/ui/Toast.jsx';
 import ListToolbar from '../../components/s3/ListToolbar.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { SortHead, useSort } from '../../components/s3/sortHead.jsx';
 import '../../components/s3/s3.css';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { formatDate } from '../../utils/formatDate.js';
@@ -78,7 +79,7 @@ export default function AcademicTermsPage() {
   const [query, setQuery] = useState('');
   const [season, setSeason] = useState('');
   const [status, setStatus] = useState('');
-  const [newest, setNewest] = useState(true);
+  const { sort, onSort, sortRows } = useSort('term', 'desc', ['term', 'teaching', 'advising', 'swap']);
   const [toast, setToast] = useState('');
   const [createdId, setCreatedId] = useState(undefined);
 
@@ -110,14 +111,22 @@ export default function AcademicTermsPage() {
   );
 
   const shown = useMemo(() => {
-    const factor = newest ? -1 : 1;
-    return base
-      .filter((t) => !status || termStatus(t).label === status)
-      .sort((a, b) => factor * (new Date(a.termStart) - new Date(b.termStart)));
-  }, [base, status, newest]);
+    const time = (d) => (d ? new Date(d).getTime() : 0);
+    return sortRows(
+      base.filter((t) => !status || termStatus(t).label === status),
+      {
+        term: (t) => time(t.termStart),
+        teaching: (t) => time(t.teachingStart),
+        advising: (t) => time(t.advisingDeadline),
+        swap: (t) => time(t.normalSwapDeadline),
+        status: (t) => STATUSES.indexOf(termStatus(t).label)
+      }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, status, sort]);
 
   // Pages instead of a scroll box: the shared list footer (Show 5/10/25/50 and the pages).
-  const { pageRows, pager } = usePagedRows(shown, { id: 'terms', resetKey: JSON.stringify([query, season, status, newest]) });
+  const { pageRows, pager } = usePagedRows(shown, { id: 'terms', resetKey: JSON.stringify([query, season, status, sort]) });
 
   const views = [{ value: '', label: 'All', count: base.length }].concat(
     STATUSES.map((s) => ({ value: s, label: s, count: base.filter((t) => termStatus(t).label === s).length }))
@@ -239,18 +248,20 @@ export default function AcademicTermsPage() {
                 <div className="tbl tt">
                   <div className="th" role="row">
                     <span>
-                      <button
-                        type="button"
-                        aria-label={`Sort by term, ${newest ? 'newest first' : 'oldest first'}`}
-                        onClick={() => setNewest((v) => !v)}
-                      >
-                        Term <i className={`ic ic-${newest ? 'dn' : 'up'}`} aria-hidden="true" />
-                      </button>
+                      <SortHead label="Term" sortKey="term" sort={sort} onSort={onSort} />
                     </span>
-                    <span>Teaching</span>
-                    <span>Advising deadline</span>
-                    <span>Swap deadline</span>
-                    <span>Status</span>
+                    <span>
+                      <SortHead label="Teaching" sortKey="teaching" sort={sort} onSort={onSort} />
+                    </span>
+                    <span>
+                      <SortHead label="Advising deadline" sortKey="advising" sort={sort} onSort={onSort} />
+                    </span>
+                    <span>
+                      <SortHead label="Swap deadline" sortKey="swap" sort={sort} onSort={onSort} />
+                    </span>
+                    <span>
+                      <SortHead label="Status" sortKey="status" sort={sort} onSort={onSort} />
+                    </span>
                     <span />
                   </div>
                   <div className="tt-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Terms list, scrolls">

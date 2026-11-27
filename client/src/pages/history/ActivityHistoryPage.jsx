@@ -6,8 +6,9 @@ import Toast from '../../components/ui/Toast.jsx';
 import { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
-import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
+import ActivityHistoryTable, { HISTORY_SORTERS } from '../../components/ActivityHistoryTable.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -182,9 +183,11 @@ export function ExportHistoryButton({ h }) {
 
 export function ScheduleHistoryWindow({ h }) {
   // The shared list footer: Show 5/10/25/50 and the pages. Export still takes every matching entry.
-  const { pageRows, pager } = usePagedRows(h.entries, {
+  const { sort, onSort, sortRows } = useSort('date', 'desc', ['date']);
+  const sortedEntries = sortRows(h.entries, HISTORY_SORTERS);
+  const { pageRows, pager } = usePagedRows(sortedEntries, {
     id: 'scheduleHistory',
-    resetKey: JSON.stringify([h.searchText, h.action, h.range, h.from, h.to])
+    resetKey: JSON.stringify([h.searchText, h.action, h.range, h.from, h.to, sort])
   });
   return (
     <>
@@ -271,6 +274,8 @@ export function ScheduleHistoryWindow({ h }) {
           )}
           <ActivityHistoryTable
             entries={pageRows}
+            sort={sort}
+            onSort={onSort}
             showStudent={!h.isStudentView}
             loading={h.history.status === 'loading' && !h.dateError}
             emptyTitle={h.dateError ? 'Check the dates' : h.filtered ? 'No matches' : 'No history yet'}
