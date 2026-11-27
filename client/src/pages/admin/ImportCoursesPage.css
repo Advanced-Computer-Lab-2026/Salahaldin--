@@ -1,0 +1,32 @@
+/* Import courses: the same step page as My preferences (StepHead + step-nav), in one window. */
+.ci-body {
+  gap: 16px;
+}
+
+/* Step 1: Upload and the sample on the left, the file format (folded) on the right. */
+.ci-pick-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.ci-acts {
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ci-format {
+  gap: 10px;
+  min-width: 0;
+}
+
+.ci-done-sec {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 760px) {
+  .ci-pick-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

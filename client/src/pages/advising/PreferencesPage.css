@@ -40,47 +40,6 @@
   padding-left: 20px;
 }
 
-/* Step page head, the same as the advisor's schedule builder (ScheduleBuilderPage .sbx-ph). */
-.prefs-ph {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-bottom: 10px;
-  border-bottom: 2px dashed var(--ink);
-}
-
-.prefs-of {
-  font: 400 11px/1 var(--px);
-  text-transform: uppercase;
-}
-
-.prefs-pt {
-  margin: 0;
-  font: 400 14px/1.4 var(--px);
-  text-transform: uppercase;
-}
-
-.prefs-num {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  margin-right: 10px;
-  border: 3px solid var(--ink);
-  background: var(--amber);
-  font: 400 11px/1 var(--px);
-  vertical-align: middle;
-}
-
-.prefs-sum {
-  font-size: 19px;
-  color: var(--muted);
-}
-
-.prefs-flip {
-  transform: scaleX(-1);
-}
-
 .prefs-step {
   gap: 14px;
 }
@@ -177,13 +136,6 @@
   border-top: 2px dashed rgba(27, 26, 46, 0.35);
   background: var(--paper);
   overflow-x: auto;
-}
-
-.prefs-nav {
-  align-items: center;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 3px solid var(--ink);
 }
 
 /* Confirm step: the same panel the advisor sees in their schedule builder. */
