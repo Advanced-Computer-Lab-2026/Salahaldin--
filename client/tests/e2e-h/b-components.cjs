@@ -155,6 +155,8 @@ async function run() {
     () => lockedBuilder(),
     '/profile',
     async (page) => {
+      // the settings open from the Display settings button
+      await page.getByRole('button', { name: 'Display settings' }).click();
       const group = page.getByRole('radiogroup', { name: 'How sections open' });
       await group.waitFor();
       expect((await group.getByRole('radio').count()) === 3, 'three modes');
@@ -166,6 +168,7 @@ async function run() {
       await coursesFold(page).waitFor();
       expect((await coursesFold(page).getAttribute('aria-expanded')) === 'true', 'expanded mode opens it');
       await page.goto(`${BASE}/profile`);
+      await page.getByRole('button', { name: 'Display settings' }).click();
       await page.getByRole('radio', { name: /Always collapsed/ }).click();
       await page.goto(`${BASE}/advisor/students/st1/schedule`);
       await coursesFold(page).waitFor();
@@ -190,6 +193,7 @@ async function run() {
       await coursesFold(page).waitFor();
       expect((await coursesFold(page).getAttribute('aria-expanded')) === flipped, 'remembered after a reload');
       await page.goto(`${BASE}/profile`);
+      await page.getByRole('button', { name: 'Display settings' }).click();
       await page.getByRole('button', { name: 'Reset remembered sections' }).click();
       await seen(page, 'Sections are back to their defaults.');
       await page.goto(`${BASE}/advisor/students/st1/schedule`);
