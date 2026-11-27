@@ -45,4 +45,8 @@ const courseOfferingSchema = new Schema(
   { timestamps: true }
 );
 
+// One offering per course per term (req 22-24), enforced by the database so two duplicate-term
+// requests at the same moment cannot copy every course twice.
+courseOfferingSchema.index({ course: 1, academicTerm: 1 }, { unique: true });
+
 module.exports = mongoose.model("CourseOffering", courseOfferingSchema);

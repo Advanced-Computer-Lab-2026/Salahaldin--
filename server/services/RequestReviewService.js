@@ -60,7 +60,8 @@ function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// A NUL character is dropped: MongoDB refuses it inside a pattern, and no stored name, ID or code contains one.
+const escapeRegex = (text) => text.replace(/\0/g, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A query parameter as a trimmed string; "" and missing both mean "not set".
 function readText(query, name) {

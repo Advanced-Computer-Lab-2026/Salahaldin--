@@ -138,30 +138,57 @@ export function BeforeProcessing({ draft, blockers, name, slotPath, extraPath })
     }
   ];
 
+  const [showRest, setShowRest] = useState(false);
+  const classOf = (row) => {
+    const bad = !row.later && row.ok === false;
+    return bad ? 'no' : row.later && row.ok !== false ? 'later' : row.ok === false ? 'no' : '';
+  };
+  const blocking = rows.filter((row) => classOf(row) === 'no');
+  const rest = rows.filter((row) => classOf(row) !== 'no');
+  const passedCount = rest.filter((row) => classOf(row) === '').length;
+  const renderRow = (row) => {
+    const cls = classOf(row);
+    return (
+      <div key={row.key} className={`sbx-ckr ${cls}`.trim()} role="listitem">
+        <span className="sbx-ckm" aria-hidden="true">
+          {cls === 'no' ? '✕' : cls === 'later' ? '…' : '✓'}
+        </span>
+        <span>
+          <b>{row.title}</b>
+          <span className="sub">{row.text}</span>
+        </span>
+        {row.go && cls === 'no' ? (
+          <Link className="btn sm" to={row.go.to}>
+            {row.go.label}
+          </Link>
+        ) : (
+          <span />
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="sbx-chk" role="list" aria-label="Before processing">
-      {rows.map((row) => {
-        const bad = !row.later && row.ok === false;
-        const cls = bad ? 'no' : row.later && row.ok !== false ? 'later' : row.ok === false ? 'no' : '';
-        return (
-          <div key={row.key} className={`sbx-ckr ${cls}`.trim()} role="listitem">
-            <span className="sbx-ckm" aria-hidden="true">
-              {cls === 'no' ? '✕' : cls === 'later' ? '…' : '✓'}
-            </span>
-            <span>
-              <b>{row.title}</b>
-              <span className="sub">{row.text}</span>
-            </span>
-            {row.go && cls === 'no' ? (
-              <Link className="btn sm" to={row.go.to}>
-                {row.go.label}
-              </Link>
-            ) : (
-              <span />
-            )}
-          </div>
-        );
-      })}
+      {/* Only what blocks is listed; checks that passed or run at processing sit behind one line. */}
+      {blocking.map(renderRow)}
+      {rest.length > 0 && (
+        <div className="sbx-ckr sbx-ckrest" role="listitem">
+          <span className="sbx-ckm" aria-hidden="true">
+            ✓
+          </span>
+          <span>
+            <b>
+              {blocking.length ? `${rest.length} more ${rest.length === 1 ? 'check' : 'checks'}` : `All ${rest.length} checks`}
+              {passedCount === rest.length ? ' passed' : ` · ${passedCount} passed, ${rest.length - passedCount} checked when you process`}
+            </b>
+          </span>
+          <button type="button" className="btn sm" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
+            {showRest ? 'Hide' : 'Show'}
+          </button>
+        </div>
+      )}
+      {showRest && rest.map(renderRow)}
     </div>
   );
 }

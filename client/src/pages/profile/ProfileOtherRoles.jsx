@@ -114,6 +114,72 @@ export default function ProfileOtherRoles() {
   const [foldMode, setFoldMode] = useState(readFoldMode);
   const isStudent = roleKey === 'normalStudent' || roleKey === 'advisingStudent';
   const blocks = profile.status === 'ready' && isStudent ? StudentBlocks({ profile: data }) : null;
+  const beside = !isStudent;
+  const display = (
+    <div className="prof-blk">
+      <div className="shd">
+        <h2>Display</h2>
+        <span className="mut">Applies to your pages as {(data && ROLE_LABELS[getRoleKey(data)]) || 'this role'}, on this browser</span>
+      </div>
+      <div className="prof-modes" role="radiogroup" aria-label="How sections open">
+        {MODES.map((mode) => (
+          <button
+            key={mode.key}
+            type="button"
+            className={`radio ${foldMode === mode.key ? 'on' : ''}`.trim()}
+            role="radio"
+            aria-checked={foldMode === mode.key}
+            onClick={() => {
+              if (foldMode === mode.key) return;
+              saveFoldMode(mode.key);
+              setFoldMode(mode.key);
+              setToast(`Sections: ${mode.title.toLowerCase()}.`);
+            }}
+          >
+            <span className="dot" aria-hidden="true" />
+            <span>
+              <b>{mode.title}</b>
+              {mode.text}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="row wrap prof-acts">
+        <button
+          type="button"
+          className="btn sm"
+          onClick={() => {
+            resetRememberedFolds();
+            setToast('Sections are back to their defaults.');
+          }}
+        >
+          Reset remembered sections
+        </button>
+        {recents.enabled && (
+          <>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={recents.students.length === 0}
+              aria-describedby={recents.students.length === 0 ? 'prof-rec-why' : undefined}
+              onClick={() => {
+                recents.clear();
+                setToast('Recent students cleared.');
+              }}
+            >
+              Clear recent students
+            </button>
+            {recents.students.length === 0 && (
+              <span className="why" id="prof-rec-why">
+                The recent students list is empty
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      {recents.enabled && <span className="mut">The menu lists the last 3 students whose record you opened. Only you see this list, on this browser.</span>}
+    </div>
+  );
 
   return (
     <Shell
@@ -147,7 +213,7 @@ export default function ProfileOtherRoles() {
       <section className="win prof-win" aria-label="Profile">
         {profile.status === 'ready' && (
           <>
-            <div className={blocks?.side ? 'prof-pro' : 'prof-pro one'}>
+            <div className={blocks?.side || beside ? 'prof-pro' : 'prof-pro one'}>
               <div className="prof-blk">
                 <div className="shd">
                   <h2>Me</h2>
@@ -170,74 +236,13 @@ export default function ProfileOtherRoles() {
                 />
               </div>
               {blocks?.side}
+              {beside && display}
             </div>
             {blocks?.schedule}
           </>
         )}
 
-        <div className="prof-blk">
-          <div className="shd">
-            <h2>Display</h2>
-            <span className="mut">Applies on every page, on this browser</span>
-          </div>
-          <div className="prof-modes" role="radiogroup" aria-label="How sections open">
-            {MODES.map((mode) => (
-              <button
-                key={mode.key}
-                type="button"
-                className={`radio ${foldMode === mode.key ? 'on' : ''}`.trim()}
-                role="radio"
-                aria-checked={foldMode === mode.key}
-                onClick={() => {
-                  if (foldMode === mode.key) return;
-                  saveFoldMode(mode.key);
-                  setFoldMode(mode.key);
-                  setToast(`Sections: ${mode.title.toLowerCase()}.`);
-                }}
-              >
-                <span className="dot" aria-hidden="true" />
-                <span>
-                  <b>{mode.title}</b>
-                  {mode.text}
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="row wrap prof-acts">
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => {
-                resetRememberedFolds();
-                setToast('Sections are back to their defaults.');
-              }}
-            >
-              Reset remembered sections
-            </button>
-            {recents.enabled && (
-              <>
-                <button
-                  type="button"
-                  className="btn sm"
-                  disabled={recents.students.length === 0}
-                  aria-describedby={recents.students.length === 0 ? 'prof-rec-why' : undefined}
-                  onClick={() => {
-                    recents.clear();
-                    setToast('Recent students cleared.');
-                  }}
-                >
-                  Clear recent students
-                </button>
-                {recents.students.length === 0 && (
-                  <span className="why" id="prof-rec-why">
-                    The recent students list is empty
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-          {recents.enabled && <span className="mut">The menu lists the last 3 students whose record you opened. Only you see this list, on this browser.</span>}
-        </div>
+        {(!beside || profile.status !== 'ready') && display}
       </section>
       <Toast message={toast} onClose={closeToast} />
     </Shell>

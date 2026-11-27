@@ -73,8 +73,9 @@ async function createDraft(req, res) {
     if (!term) fail(404, "No academic term is available");
   }
 
+  const scheduleFields = "student academicTerm status courses bachelorProject readyForReviewAt processedAt version createdAt updatedAt";
   const matches = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id })
-    .select("student academicTerm status courses bachelorProject readyForReviewAt processedAt version createdAt updatedAt")
+    .select(scheduleFields)
     .limit(2)
     .lean();
   if (matches.length > 1) {
@@ -84,23 +85,31 @@ async function createDraft(req, res) {
   let schedule = matches[0] || null;
   let created = false;
   if (!schedule) {
-    schedule = await AdvisingStudentSchedule.create({
-      student: student._id,
-      academicTerm: term._id,
-      status: "Draft",
-      courses: [],
-      bachelorProject: { included: false },
-    });
-    schedule = schedule.toObject();
-    created = true;
-  } else if (schedule.status === "Not Started") {
+    try {
+      schedule = (await AdvisingStudentSchedule.create({
+        student: student._id,
+        academicTerm: term._id,
+        status: "Draft",
+        courses: [],
+        bachelorProject: { included: false },
+      })).toObject();
+      created = true;
+    } catch (error) {
+      // Two opens at the same moment (a double click): the unique index lets only one insert, and this
+      // request opens the draft the other one just made.
+      if (error?.code !== 11000) throw error;
+      schedule = await AdvisingStudentSchedule.findOne({ student: student._id, academicTerm: term._id }).select(scheduleFields).lean();
+      if (!schedule) throw error;
+    }
+  }
+  if (!created && schedule.status === "Not Started") {
     schedule = await AdvisingStudentSchedule.findOneAndUpdate(
       { _id: schedule._id, status: "Not Started" },
       { $set: { status: "Draft" } },
       { returnDocument: "after", runValidators: true }
     ).lean();
     if (!schedule) fail(409, "The schedule changed while the draft was being opened; retry the request");
-  } else if (!["Draft", "Reopened"].includes(schedule.status)) {
+  } else if (!created && !["Draft", "Reopened"].includes(schedule.status)) {
     fail(409, `A draft cannot be opened while the schedule is ${schedule.status}`);
   }
 

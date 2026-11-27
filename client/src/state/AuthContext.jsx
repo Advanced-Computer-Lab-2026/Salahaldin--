@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../services/api.js';
+import { setFoldScope } from './folds.js';
 
 const AuthContext = createContext(null);
 
@@ -25,12 +26,13 @@ export function AuthProvider({ children }) {
     refresh();
   }, [refresh]);
 
-   const logout = useCallback(async () => {
+  const logout = useCallback(async () => {
     await api.post('/auth/logout').catch(() => {});
     setUser(null);
     setStatus('signed-out');
   }, []);
 
+  setFoldScope(user?.role || '');
   const value = useMemo(() => ({ user, status, setUser, refresh, logout }), [user, status, refresh, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

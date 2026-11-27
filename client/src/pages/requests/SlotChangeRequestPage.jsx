@@ -9,8 +9,7 @@ import TicketStrip from '../../components/paper/TicketStrip.jsx';
 import Slip from '../../components/paper/Slip.jsx';
 import Receipt from '../../components/paper/Receipt.jsx';
 import WhatHappens from '../../components/paper/WhatHappens.jsx';
-import IdCard, { initialsOf } from '../../components/paper/IdCard.jsx';
-import Fold from '../../components/paper/Fold.jsx';
+import { Section } from '../../components/paper/Fold.jsx';
 import NextBox, { Empty } from '../../components/paper/NextBox.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -101,7 +100,6 @@ export default function SlotChangeRequestPage() {
   const [modalError, setModalError] = useState(null);
   const [alert, setAlert] = useState(null);
   const [toast, setToast] = useState('');
-  const [folds, setFolds] = useState({ ask: true, stu: false });
   const closeToast = useCallback(() => setToast(''), []);
 
   useEffect(() => {
@@ -201,12 +199,10 @@ export default function SlotChangeRequestPage() {
   const response = data.response;
   const replacement = response?.replacementSlot;
   const sent = stamp(data.submittedAt);
-  // An advisor only ever opens their own students' requests.
   const isOwnAdvisor = viewer === VIEWERS.advisor;
   const subtitle = [
     student?.fullName || 'Unknown student',
     student?.studentId,
-    // The advisor looking at it doesn't need their own name; a coordinator does.
     isOwnAdvisor ? null : data.advisor?.fullName ? `advisor ${data.advisor.fullName}` : 'no advisor',
     sent ? `sent ${sent}` : null
   ]
@@ -269,80 +265,35 @@ export default function SlotChangeRequestPage() {
     }
   };
 
-  const adv = data.studentAdvising;
-  const studentSummary = [
-    adv?.major ? `${adv.major}${adv.currentSemester != null ? ` semester ${adv.currentSemester}` : ''}` : null,
-    adv?.academicStanding ? String(adv.academicStanding).toLowerCase() : null,
-    adv?.advisingReason ? String(adv.advisingReason).toLowerCase() : null
-  ]
-    .filter((v, i, all) => v && all.indexOf(v) === i)
-    .join(' · ');
-  const studentFold = (
-    <Fold
-      title="Student"
-      summary={studentSummary}
-      open={folds.stu}
-      onToggle={() => setFolds((f) => ({ ...f, stu: !f.stu }))}
-      right={
-        student?.id ? (
-          <>
-            <Link className="btn sm" to={viewer.advising(student.id)}>
-              Student record →
-            </Link>
-            <Link className="btn sm" to={viewer.builder(student.id)}>
-              Schedule builder →
-            </Link>
-          </>
-        ) : null
-      }
-    >
-      <div className="scq-stu">
-        {/* Same card as the student record (AdvisingDetailsPage): same rows, same size. */}
-        <IdCard
-          wide
-          name={student?.fullName || 'Unknown student'}
-          initials={initialsOf(student?.fullName)}
-          role="Student"
-          rows={[
-            ['ID', student?.studentId || '—'],
-            ['Major', [adv?.major || 'No major yet', adv?.currentSemester != null ? `Semester ${adv.currentSemester}` : null].filter(Boolean).join(' · ')],
-            ['Standing', adv?.academicStanding === 'Probation' ? 'Probation' : 'Advising student'],
-            ['Email', student?.gucEmail || '—'],
-            ['Advisor', data.advisor?.fullName ? `${data.advisor.fullName}${isOwnAdvisor ? ' (you)' : ''}` : 'No advisor yet']
-          ]}
-        />
-      </div>
-    </Fold>
-  );
+  const studentLinks = student?.id ? (
+    <>
+      <Link className="btn" to={viewer.advising(student.id)}>
+        Student record →
+      </Link>
+      <Link className="btn" to={viewer.builder(student.id)}>
+        Schedule →
+      </Link>
+    </>
+  ) : null;
 
   const askFold = (
-    <Fold
-      title={`What ${first} asked`}
-      summary={[`${courseCode} ${typeWord}`, pending ? `leave ${from}, ${startText(slot)}` : `${from}, ${startText(slot)}`, pending && note2 ? 'with a note' : null]
-        .filter(Boolean)
-        .join(' · ')}
-      open={folds.ask}
-      onToggle={() => setFolds((f) => ({ ...f, ask: !f.ask }))}
-    >
+    <Section title={`What ${first} asked`}>
       <div className={`scq-ask ${pending ? '' : 'one'}`.trim()}>
-        <TicketStrip
-          left={{ label: 'Leaves', value: from, sub: fromWhere }}
-          right={
-            pending
-              ? { label: 'Moves to', value: picked ? pickedText : 'Pick a group', sub: picked ? pickedWhere : 'in the New group table', tone: picked ? '' : 'none' }
-              : data.status === 'Approved'
-                ? { label: 'Moved to', value: slotName(replacement), sub: [startText(replacement), replacement?.room].filter(Boolean).join(' · ') }
-                : { label: 'Stays in', value: from, sub: fromWhere, tone: 'kept' }
-          }
-        />
+        {data.status === 'Approved' ? (
+          <TicketStrip
+            left={{ label: 'Leaves', value: from, sub: fromWhere }}
+            right={{ label: 'Moved to', value: slotName(replacement), sub: [startText(replacement), replacement?.room].filter(Boolean).join(' · ') }}
+          />
+        ) : (
+          <TicketStrip left={{ label: data.status === 'Rejected' ? 'Stays in' : 'Still in', value: from, sub: fromWhere, tone: 'kept' }} />
+        )}
         <Slip head={`${first}'s note · ${dayMonth(data.submittedAt)}`} tone={note2 ? '' : 'plain dim'}>
           {note2 || `${first} sent it without a note.`}
         </Slip>
       </div>
-    </Fold>
+    </Section>
   );
 
-  // Pending: the request itself, always open, without the course's other parts (the ticket shows the slot).
   const askSection = (
     <>
       <div className="shd">
@@ -373,6 +324,7 @@ export default function SlotChangeRequestPage() {
         actions={
           pending ? (
             <>
+              {studentLinks}
               <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => openConfirm('R')}>
                 Reject…
               </button>
@@ -382,7 +334,9 @@ export default function SlotChangeRequestPage() {
                 </button>
               )}
             </>
-          ) : null
+          ) : (
+            studentLinks
+          )
         }
         box={
           pending && !noApprove && !picked ? (
@@ -464,7 +418,6 @@ export default function SlotChangeRequestPage() {
                         </div>
                         {alternatives.map((g) => {
                           const on = !g.isCurrent && pick === g.groupNumber && g.isAvailable;
-                          // Seats and clashes have their own columns; only other reasons are spelled out.
                           const reason = g.isCurrent || g.isFull || g.clashes?.length ? '' : whyNot(g, first, current);
                           return (
                             <button
@@ -520,14 +473,12 @@ export default function SlotChangeRequestPage() {
                   </>
                 )}
             </div>
-            <div className="sect">{studentFold}</div>
           </section>
         </>
       ) : (
         <div className="scq-done">
           <section className="win scq-win">
             <div className="sect">{askFold}</div>
-            <div className="sect">{studentFold}</div>
           </section>
           <section className="scq-pane" aria-labelledby="scq-dec">
             <h2 className="scq-ph3" id="scq-dec">

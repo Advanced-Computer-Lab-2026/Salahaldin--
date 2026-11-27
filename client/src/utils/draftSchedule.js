@@ -33,6 +33,25 @@ function slotParts(entry) {
   return parts;
 }
 
+// Every chosen session, in order (a course can have two tutorials); `parts` keeps only the first of each type.
+function slotSessions(entry) {
+  const offeringSlots = Array.isArray(entry.offering?.slots) ? entry.offering.slots : [];
+  return (Array.isArray(entry.slots) ? entry.slots : [])
+    .map((slot) => {
+      const full = slot.groupNumber != null ? slot : offeringSlots.find((item) => idOf(item) === idOf(slot.slotId)) || slot;
+      return {
+        slotId: idOf(slot.slotId ?? full._id),
+        type: full.type || slot.type || null,
+        groupNumber: full.groupNumber ?? null,
+        day: full.day || null,
+        startTime: full.startTime || null,
+        endTime: full.endTime || null,
+        room: full.room || null
+      };
+    })
+    .filter((s) => s.type);
+}
+
 function slotLabels(entry) {
   const offeringSlots = Array.isArray(entry.offering?.slots) ? entry.offering.slots : [];
   return (Array.isArray(entry.slots) ? entry.slots : [])
@@ -59,7 +78,8 @@ function toCourse(entry) {
     type: course.courseType || (isHumanities(course) ? 'Huma' : null), // "Huma" = humanities (req 60)
     mandatory: entry.isMandatory === true,
     slots: slotLabels(entry),
-    parts: slotParts(entry)
+    parts: slotParts(entry),
+    sessions: slotSessions(entry)
   };
 }
 

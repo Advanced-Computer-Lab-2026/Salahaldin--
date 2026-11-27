@@ -23,8 +23,6 @@ export function termSummary(data) {
     .filter(Boolean)
     .join(' · ');
 }
-
-// bare: the card alone, without the "Advising this term" fold (the overview shows it next to the ID card).
 export default function AdvisingSummary({ studentId, firstName = 'the student', mine = false, bare = false, showSchedule = !bare }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -34,7 +32,7 @@ export default function AdvisingSummary({ studentId, firstName = 'the student', 
     setView({ status: 'loading', data: null, error: '' });
     studentsApi
       .advisingSummary(studentId, { signal: controller.signal })
-      .then((data) => setView({ status: 'ready', data, error: '' }))
+      .then((data) => setView(data ? { status: 'ready', data, error: '' } : { status: 'error', data: null, error: 'The server sent no summary.' }))
       .catch((err) => {
         if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: cleanMessage(err.message) });
       });
@@ -95,7 +93,6 @@ function TermCard({ data, firstName, mine, bare, showSchedule = true }) {
               {bare && !allowance.onProbation && allowance.allowedHours != null ? `${allowance.allowedHours} h` : allowanceText(allowance)}
             </b>
           ],
-          // Hidden only where the page header already shows the schedule status chip next to the name.
           showSchedule && [
             'Schedule',
             <span key="s">
@@ -106,7 +103,6 @@ function TermCard({ data, firstName, mine, bare, showSchedule = true }) {
           ['Bachelor project', bp ? (bp.eligible ? 'Eligible' : 'Not eligible') : 'Cannot check']
         ]}
         wide={[
-          // bare: only explain when the student is not eligible; "Eligible" needs no reason next to the ID card.
           bare && bp?.eligible
             ? null
             : bp

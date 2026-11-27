@@ -33,4 +33,8 @@ mandatoryCourseRemovalRequestSchema.index({ student: 1, course: 1 });
 mandatoryCourseRemovalRequestSchema.index({ requestedBy: 1 });
 mandatoryCourseRemovalRequestSchema.index({ course: 1 });
 
+// One Pending removal request per student and course (req 64), enforced by the database so two submits
+// at the same moment cannot both create one.
+mandatoryCourseRemovalRequestSchema.index({ student: 1, course: 1 }, { unique: true, partialFilterExpression: { status: "Pending" }, name: "one_pending_per_student_course" });
+
 module.exports = mongoose.model("MandatoryCourseRemovalRequest", mandatoryCourseRemovalRequestSchema);

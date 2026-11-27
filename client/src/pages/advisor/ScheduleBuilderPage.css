@@ -539,7 +539,6 @@
   }
 }
 
-
 .sbx-m0 {
   margin: 0;
 }
@@ -728,12 +727,10 @@
   align-items: start;
 }
 
-/* step 1 and 2 tables: course, hours, actions (slots are picked in step 3) */
 .sbx-ct.sbx-cc {
   grid-template-columns: minmax(0, 1fr) 54px 150px !important;
 }
 
-/* step 3 table: course, its lecture/tutorial/lab, slot picker */
 .sbx-ct.sbx-cs {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 150px !important;
 }
@@ -742,7 +739,6 @@
   align-items: center;
 }
 
-/* numbered step badge in the fold titles */
 .sbx-step {
   display: inline-grid;
   place-items: center;
@@ -761,7 +757,6 @@
   color: #fff;
 }
 
-/* the builder as a form: one step page, then Back / Next */
 .sbx-anchor {
   scroll-margin-top: 12px;
 }
@@ -774,6 +769,7 @@
 .sbx-ph {
   align-items: flex-start;
   flex-wrap: wrap;
+  padding-top: 14px;
   padding-bottom: 10px;
   border-bottom: 2px dashed var(--ink);
 }
@@ -793,7 +789,7 @@
 }
 
 .sbx-of {
-  font: 400 11px/1 var(--px);
+  font: 400 11px/1.5 var(--px);
   text-transform: uppercase;
   color: var(--ink);
 }
@@ -1100,7 +1096,6 @@
   font-weight: 400;
 }
 
-/* .srchw grows to 300px for toolbars; in the modal's column that turned into 300px of empty height */
 .sbx-srch {
   display: flex;
   flex: none;
@@ -1137,7 +1132,6 @@
   .sbx-side {
     order: -1;
   }
-
 }
 
 @media (max-width: 600px) {
@@ -1277,6 +1271,129 @@
   }
 }
 
+/* Credit hours as a head fact, styled like Student ID / Major: "20 [bar] 26 · 6 left" on one line. */
+.sbx-hv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.sbx-hv .sbx-disk.sbx-hd {
+  width: 160px;
+  min-width: 100px;
+  height: 20px;
+  align-items: center;
+}
+
+.sbx-ok {
+  color: var(--green);
+}
+
+.sbx-no {
+  color: var(--tomato);
+}
+
+.sbx-hv .sbx-hd {
+  display: flex;
+  flex: none;
+}
+
+.sbx-hv .sbx-hd .sbx-dk {
+  flex: 1 0 auto;
+  height: 14px;
+  grid-template-rows: 1fr;
+}
+
+/* No side panel any more (preferences were removed from this tab). */
 .sbx-split.solo {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Step 4 checks: one frame; failing checks and notes open with their lines, passed ones on one line. */
+.sbx-check {
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+}
+
+.sbx-ck {
+  gap: 0;
+}
+
+.sbx-ckl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.35);
+}
+
+.sbx-ckl.red {
+  background: #fde3dc;
+}
+
+.sbx-ckl-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sbx-ckl-h b {
+  font: 400 11px/1.4 var(--px);
+  text-transform: uppercase;
+}
+
+.sbx-ckl .led {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  background: var(--amber);
+}
+
+.sbx-ckl.red .led {
+  background: var(--tomato);
+}
+
+.sbx-ckl-i {
+  padding-left: 24px;
+  font-size: 19px;
+}
+
+.sbx-ckp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 19px;
+}
+
+.sbx-ckp-l {
+  flex: 1;
+  color: var(--green);
+}
+
+.sbx-ckp-l .mut {
+  color: var(--muted);
+}
+
+.sbx-ckp-t {
+  all: unset;
+  cursor: pointer;
+  font-size: 19px;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+.sbx-ckp-t:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+/* Right side of the step head: the step's own button, then Steps / Timetable. */
+.sbx-phr {
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-left: auto;
 }

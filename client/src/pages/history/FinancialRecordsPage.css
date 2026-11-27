@@ -51,3 +51,8 @@
     min-width: 960px;
   }
 }
+
+.fin-table .th > :nth-child(3),
+.fin-table .tr > :nth-child(3) {
+  padding-left: 48px;
+}

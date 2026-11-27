@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import FilterBar from '../ui/FilterBar.jsx';
+import Pager, { usePaged } from '../ui/Pager.jsx';
 import { Empty } from '../paper/NextBox.jsx';
 import { slotChangeReviewApi } from '../../services/requestsApi.js';
 import { errorText } from '../../utils/cleanMessage.js';
@@ -25,8 +26,7 @@ const compact = (text) =>
   String(text || '')
     .replace(/[\s-]+/g, '')
     .toLowerCase();
-const matches = (r, search) =>
-  [r.student?.studentId, r.student?.fullName, r.course?.courseCode].some((value) => compact(value).includes(search));
+const matches = (r, search) => [r.student?.studentId, r.student?.fullName, r.course?.courseCode].some((value) => compact(value).includes(search));
 
 const cairoDay = (value) => {
   const date = new Date(value);
@@ -35,14 +35,10 @@ const cairoDay = (value) => {
 const advisorKey = (r) => (r.advisor?.id || r.advisor?._id ? String(r.advisor.id || r.advisor._id) : NO_ADVISOR);
 const dayLabel = (iso) => formatDate(`${iso}T12:00:00Z`).replace(/\s\d{4}$/, '');
 
-function nextStep(r) {
-  if (r.status === 'Pending') return { mine: true, text: 'pick a new group, or reject.' };
-  if (r.status === 'Approved') {
-    const to = r.response?.replacementSlot;
-    return { mine: false, text: to ? `Moved to ${slotName(to)}.` : 'Moved.' };
-  }
-  if (r.status === 'Rejected') return { mine: false, text: `Kept ${slotName(r.currentSlot)}.` };
-  return { mine: false, text: 'The student withdrew it.' };
+function outcome(r) {
+  if (r.status !== 'Approved') return '';
+  const to = r.response?.replacementSlot;
+  return to ? `Moved to ${slotName(to)}` : '';
 }
 
 export default function SlotChangeRequestsList({ showAdvisor = false, emptyText, onLoaded }) {
@@ -78,10 +74,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
     const list = [...seen.entries()].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
     return view.rows.some((r) => advisorKey(r) === NO_ADVISOR) ? [...list, { value: NO_ADVISOR, label: 'No advisor' }] : list;
   }, [view.rows]);
-  const courses = useMemo(
-    () => [...new Set(view.rows.map((r) => r.course?.courseCode).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-    [view.rows]
-  );
+  const courses = useMemo(() => [...new Set(view.rows.map((r) => r.course?.courseCode).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [view.rows]);
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const rawStatus = searchParams.get('status') || '';
@@ -108,6 +101,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
       return true;
     });
   }, [view.rows, search, status, advisor, course, from, to, reversed]);
+  const paged = usePaged(shown, undefined, [search, status, advisor, course, from, to].join('|'));
 
   const setParams = useCallback(
     (changes) =>
@@ -185,11 +179,32 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
         <>
           <FilterBar
             id="slot-changes"
-            search={{ label: 'Search by student ID, name or course code', placeholder: 'Search by student ID, name or course code', value: searchText, onChange: setSearchText }}
+            search={{
+              label: 'Search by student ID, name or course code',
+              placeholder: 'Student ID, name or course code',
+              value: searchText,
+              onChange: setSearchText
+            }}
             filters={[
-              { key: 'status', label: 'Status', inline: true, value: status, options: STATUSES.map((x) => ({ value: x, label: x })), onChange: (value) => setParams({ status: value }) },
-              ...(showAdvisor ? [{ key: 'advisor', label: 'Advisor', inline: true, value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }] : []),
-              { key: 'course', label: 'Course', inline: !showAdvisor, value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
+              {
+                key: 'status',
+                label: 'Status',
+                inline: true,
+                value: status,
+                options: STATUSES.map((x) => ({ value: x, label: x })),
+                onChange: (value) => setParams({ status: value })
+              },
+              ...(showAdvisor
+                ? [{ key: 'advisor', label: 'Advisor', inline: true, value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }]
+                : []),
+              {
+                key: 'course',
+                label: 'Course',
+                inline: !showAdvisor,
+                value: course,
+                options: courses.map((c) => ({ value: c, label: c })),
+                onChange: (value) => setParams({ course: value })
+              },
               { key: 'from', label: 'Submitted from', type: 'date', value: from, chip: () => dayLabel(from), onChange: (value) => setParams({ from: value }) },
               { key: 'to', label: 'Submitted to', type: 'date', value: to, chip: () => dayLabel(to), onChange: (value) => setParams({ to: value }) }
             ]}
@@ -203,11 +218,15 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
 
           <div className="rescap scr-cap" aria-live="polite">
             <b>
-              {view.status === 'refreshing' ? 'Loading…' : `${shown.length} of ${view.rows.length} ${view.rows.length === 1 ? 'request' : 'requests'}`}
+              {view.status === 'refreshing'
+                ? 'Loading…'
+                : paged.pages > 1
+                  ? `${paged.from}–${paged.to} of ${shown.length} requests`
+                  : `${shown.length} of ${view.rows.length} ${view.rows.length === 1 ? 'request' : 'requests'}`}
             </b>
             {pendingCount > 0 && <span className="scr-pend">{pendingCount} pending</span>}
             <span className="sp" />
-            <span className="mut">Newest first</span>
+            <Pager paged={paged} />
             <button type="button" className="btn sm" onClick={retry} disabled={view.status === 'refreshing'}>
               <i className="ic ic-clock" aria-hidden="true" />
               Refresh
@@ -218,16 +237,16 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
             {shown.length > 0 && (
               <div className="th scr-grid" aria-hidden="true">
                 <span>Student</span>
-                <span>Course · part · now</span>
-                <span>Student&apos;s note</span>
+                <span>Course · current slot</span>
+                {!showAdvisor && <span>Student&apos;s note</span>}
                 {showAdvisor && <span>Advisor</span>}
                 <span>Submitted</span>
-                <span>Status · next step</span>
+                <span>Status</span>
                 <span />
               </div>
             )}
-            {shown.map((r) => {
-              const next = nextStep(r);
+            {paged.rows.map((r) => {
+              const moved = outcome(r);
               const slot = r.currentSlot;
               const note = String(r.preferenceNote || '').trim();
               return (
@@ -243,15 +262,18 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
                   </span>
                   <span>
                     {[r.course?.courseCode, slot?.type].filter(Boolean).join(' · ') || 'Course not found'}
-                    <span className="sub">{slot ? `Now ${[slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ')}` : 'Slot no longer offered'}</span>
-                  </span>
-                  {note ? (
-                    <span className="scr-note" title={note}>
-                      {note}
+                    <span className="sub">
+                      {slot ? [slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ') : 'Slot no longer offered'}
                     </span>
-                  ) : (
-                    <span className="scr-note mut">No note</span>
-                  )}
+                  </span>
+                  {!showAdvisor &&
+                    (note ? (
+                      <span className="scr-note" title={note}>
+                        {note}
+                      </span>
+                    ) : (
+                      <span className="scr-note mut">No note</span>
+                    ))}
                   {showAdvisor && <span>{r.advisor?.fullName || 'No advisor'}</span>}
                   <span className="scr-upd">
                     {dayMonth(r.submittedAt)}
@@ -259,9 +281,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
                   </span>
                   <span className="scr-stc">
                     <span className={`chip ${TONE[r.status] || 'plain'}`}>{r.status}</span>
-                    <span className="scr-nx">
-                      {next.mine && <b>Your turn:</b>} {next.text}
-                    </span>
+                    {moved && <span className="scr-nx">{moved}</span>}
                   </span>
                   <span className="go" aria-hidden="true">
                     <i className="ic ic-up" />

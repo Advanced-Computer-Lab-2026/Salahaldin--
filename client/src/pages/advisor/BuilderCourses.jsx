@@ -111,13 +111,25 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
             {showSlots && (
             <span className="sbx-slots">
               {Array.isArray(offered) || Object.keys(course.parts || {}).length > 0 ? (
-                // Only the parts the course has: one its offering doesn't have is left out (not "not required").
-                partsShown(course, offered).map((type) => (
-                  <span key={type} className="sbx-sl">
-                    <b>{type}</b>
-                    {course.parts?.[type] ? <span>{slotText(course.parts[type])}</span> : <span className="miss">not chosen</span>}
-                  </span>
-                ))
+                // Only the parts this course has: none for a part it doesn't offer, one line per chosen session
+                // (two tutorials show twice), and "not chosen" for an offered part with no slot yet.
+                partsShown(course, offered).flatMap((type) => {
+                  const chosen = (course.sessions || []).filter((s) => s.type === type);
+                  const list = chosen.length ? chosen : course.parts?.[type] ? [course.parts[type]] : [];
+                  return list.length
+                    ? list.map((part, i) => (
+                        <span key={`${type}-${part.slotId || i}`} className="sbx-sl">
+                          <b>{type}</b>
+                          <span>{slotText(part)}</span>
+                        </span>
+                      ))
+                    : [
+                        <span key={type} className="sbx-sl">
+                          <b>{type}</b>
+                          <span className="miss">not chosen</span>
+                        </span>
+                      ];
+                })
               ) : (
                 <span className="mut">Loading slots…</span>
               )}

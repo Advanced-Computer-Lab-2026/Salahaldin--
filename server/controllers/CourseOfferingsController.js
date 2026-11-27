@@ -167,14 +167,21 @@ async function createOffering(req, res) {
   const roomClashes = await findRoomClashesInTerm(term._id, slots);
   if (roomClashes.length > 0) throw httpError(409, roomClashes.join(" "));
 
-  const offering = await CourseOffering.create({
-    course: course._id,
-    academicTerm: term._id,
-    instructors,
-    eligibleGroups,
-    publicationStatus,
-    slots: slots.map((slot) => ({ ...slot, assignedCount: 0, remainingCapacity: slot.maxCapacity })),
-  });
+  let offering;
+  try {
+    offering = await CourseOffering.create({
+      course: course._id,
+      academicTerm: term._id,
+      instructors,
+      eligibleGroups,
+      publicationStatus,
+      slots: slots.map((slot) => ({ ...slot, assignedCount: 0, remainingCapacity: slot.maxCapacity })),
+    });
+  } catch (error) {
+    // Two creates at the same moment: the one-offering-per-course-per-term index keeps only the first.
+    if (error?.code === 11000) throw httpError(409, `${code} is already offered in ${termLabel}. Update that offering instead (req 25).`);
+    throw error;
+  }
 
   const created = await CourseOffering.findById(offering._id)
     .populate("course", COURSE_FIELDS)

@@ -4,7 +4,7 @@
 
 .scq-ask {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -13,13 +13,17 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.scq-ask .tk1 {
+  max-width: 560px;
+}
+
 .scq-why {
   margin-bottom: 12px;
 }
 
 .th.scq-grid,
 .tr.scq-grid {
-  grid-template-columns: 24px 150px minmax(0, 1.2fr) 110px minmax(0, 1.3fr) 240px;
+  grid-template-columns: 24px minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(220px, 1fr);
   gap: 0 16px;
   padding-left: 14px;
   padding-right: 14px;
@@ -75,7 +79,7 @@
 }
 
 .scq-num {
-  text-align: right;
+  text-align: center;
 }
 
 .scq-full {
@@ -102,10 +106,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-}
-
-.scq-stu {
-  padding-top: 4px;
 }
 
 .scq-done {
@@ -190,7 +190,6 @@
   }
 }
 
-/* Pending: plain section heads ("What … asked", "New group" with Refresh on the right). */
 .scq-shd {
   display: flex;
   align-items: center;
@@ -199,7 +198,6 @@
   flex-wrap: wrap;
 }
 
-/* The shared slip opens a quote but never closes it; close it on this page only. */
 .scq-win .slip .sb::after,
 .scq-pane .slip .sb::after {
   content: '\201D';

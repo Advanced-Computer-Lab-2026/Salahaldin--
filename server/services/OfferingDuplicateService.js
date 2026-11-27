@@ -151,8 +151,29 @@ async function duplicateTermOfferings(sourceTerm, targetTerm) {
     existing.map((o) => ({ ...o, courseCode: o.course?.courseCode || "another offering" }))
   );
 
-  const inserted = copies.length > 0 ? await CourseOffering.insertMany(copies.map(({ courseCode, ...doc }) => doc)) : [];
-  return { created: inserted.map((o) => o._id), skipped, conflicts };
+  let inserted = [];
+  if (copies.length > 0) {
+    try {
+      inserted = await CourseOffering.insertMany(copies.map(({ courseCode, ...doc }) => doc), { ordered: false });
+    } catch (error) {
+      // Two duplications at the same moment (a double click): the one-offering-per-course-per-term index
+      // refuses the second copy of each course. Whatever this request did insert is kept; the rest is skipped.
+      const writeErrors = error?.writeErrors || [];
+      if (writeErrors.length === 0 || writeErrors.some((e) => (e.code ?? e.err?.code) !== 11000)) throw error;
+      inserted = error.insertedDocs || [];
+    }
+  }
+  const insertedCourses = new Set(inserted.map((o) => String(o.course)));
+  for (const copy of copies) {
+    if (!insertedCourses.has(String(copy.course))) {
+      skipped.push({ course: copy.course, courseCode: copy.courseCode, reason: `${copy.courseCode} is already offered in ${termText(targetTerm)}; the existing offering was kept.` });
+    }
+  }
+  return {
+    created: inserted.map((o) => o._id),
+    skipped,
+    conflicts: conflicts.filter((c) => copies.some((copy) => copy.courseCode === c.courseCode && insertedCourses.has(String(copy.course)))),
+  };
 }
 
 module.exports = { duplicateTermOfferings };

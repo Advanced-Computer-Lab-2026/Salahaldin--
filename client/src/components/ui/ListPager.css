@@ -1,0 +1,59 @@
+/* The shared list footer: Show 5/10/25/50 · range · Prev 1 2 … Next. */
+.lp {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Under a table that sits outside a Window: the same strip as a window footer. */
+.lp-foot {
+  padding: 10px 14px;
+  border-top: 3px solid var(--ink);
+  background: var(--paper-2);
+}
+
+.lp-show {
+  font-size: 10px;
+  margin: 0;
+}
+
+.lp-size {
+  box-shadow: none;
+}
+
+.lp-size button {
+  min-width: 44px;
+}
+
+.lp-range {
+  font-size: 19px;
+  color: var(--muted);
+}
+
+.lp-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp-num {
+  min-width: 44px;
+  padding: 0 8px;
+}
+
+.lp-num.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.lp-gap {
+  padding: 0 4px;
+}
+
+.lp-flip {
+  transform: scaleX(-1);
+}

@@ -171,7 +171,7 @@ export const MENUS = {
           icon: 'cal',
           subs: [
             { label: 'All templates', to: '/coordinator/templates' },
-            { label: 'Assign students', to: '/coordinator/templates', match: [/^\/coordinator\/templates\/[^/]+\/students/] }
+            { label: 'Assign students', to: '/coordinator/templates', onlyHere: true, match: [/^\/coordinator\/templates\/[^/]+\/students/] }
           ]
         },
         {

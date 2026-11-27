@@ -5,8 +5,9 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { usePaged } from '../../components/ui/Pager.jsx';
 import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
-import { dayCell, nextCell, studentCell, twoLineCell } from '../../components/requests/requestCells.jsx';
+import { dayCell, statusCell, studentCell, twoLineCell } from '../../components/requests/requestCells.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
 import {
   DECISIONS,
@@ -23,21 +24,9 @@ import './ExtraHoursInboxPage.css';
 
 const SEARCH_DELAY = 300;
 
-const SETTLED = {
-  Paid: 'Approved · paid.',
-  'Deferred to Next Installment': 'Approved · added to the next installment.',
-  'Awaiting Payment Choice': 'Approved · the student chooses how to pay.',
-  Failed: 'Approved · the payment failed.',
-  Cancelled: 'Approved · the charge was cancelled.',
-  Refunded: 'Approved · refunded to the wallet.'
-};
-
 function decisionCell(r) {
-  if (r.decision === 'Pending') return nextCell('Pending', 'approve or reject these hours and their cost.', true);
-  if (r.decision === 'Rejected') return nextCell('Rejected', 'Done. The hours are not added.');
-  if (r.decision === 'Withdrawn') return nextCell('Withdrawn', 'Withdrawn by the advisor.');
-  if (r.status) return nextCell(r.status, SETTLED[r.status] || 'Approved.');
-  return nextCell('Approved', SETTLED['Awaiting Payment Choice']);
+  if (r.decision === 'Pending' || r.decision === 'Rejected' || r.decision === 'Withdrawn') return statusCell(r.decision);
+  return statusCell(r.status || 'Awaiting Payment Choice');
 }
 
 const COLUMNS = [
@@ -56,7 +45,7 @@ const COLUMNS = [
   },
   { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span> },
   { key: 'submitted', header: 'Submitted', width: '110px', render: (r) => dayCell(r.submittedAt) },
-  { key: 'decision', header: 'Decision · settlement', width: 'minmax(0, 1.3fr)', render: decisionCell }
+  { key: 'decision', header: 'Status', width: 'minmax(0, 1fr)', render: decisionCell }
 ];
 
 export default function ExtraHoursInboxPage() {
@@ -118,6 +107,7 @@ export default function ExtraHoursInboxPage() {
     const time = (row) => new Date(row.submittedAt || 0).getTime();
     return filterExtraHours(view.rows, filters).sort((a, b) => (b.decision === 'Pending') - (a.decision === 'Pending') || time(b) - time(a));
   }, [view.rows, filters]);
+  const paged = usePaged(rows, undefined, rows.length);
   const ready = view.status === 'ready' || view.status === 'refreshing';
   return (
     <Shell
@@ -131,7 +121,7 @@ export default function ExtraHoursInboxPage() {
         <Window label="Extra hours" bodyClassName={null}>
           <FilterBar
             id="inbox-extra-hours"
-            search={{ label: 'Search by student ID', placeholder: 'Search by student ID', value: searchText, onChange: setSearchText }}
+            search={{ label: 'Search by student ID', placeholder: 'Student ID', value: searchText, onChange: setSearchText }}
             filters={[
               {
                 key: 'advisor',
@@ -171,7 +161,7 @@ export default function ExtraHoursInboxPage() {
             ]}
             onClearAll={clearFilters}
           />
-          {ready && <ResultCaption shown={rows.length} total={view.rows.length} noun={view.rows.length === 1 ? 'request' : 'requests'} always />}
+          {ready && <ResultCaption shown={rows.length} total={view.rows.length} noun={view.rows.length === 1 ? 'request' : 'requests'} paged={paged} always />}
           {view.status === 'loading' && (
             <div className="win-b col ehi-state" role="status">
               <p className="px u-m-0 u-fs-13">
@@ -203,7 +193,7 @@ export default function ExtraHoursInboxPage() {
                 label="Extra-hours requests"
                 className="ehi-table"
                 columns={COLUMNS}
-                rows={rows}
+                rows={paged.rows}
                 getRowKey={(row) => row.id}
                 onRowClick={(row) => navigate(`/coordinator/inbox/extra-hours/${row.id}`)}
                 getRowLabel={(row) => `Open the extra-hours request of ${row.student?.fullName || 'a student'}`}

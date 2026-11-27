@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import Dropdown, { optionText } from './Dropdown.jsx';
 import { formatDate } from '../../utils/formatDate.js';
+import Pager from './Pager.jsx';
 
 const HIDE_KEY = 'campusos-folds.filters';
 
@@ -35,6 +36,22 @@ function chipText(filter) {
 
 function FilterControl({ filter, inline, baseId }) {
   const fieldId = `${baseId}-${filter.key}`;
+  if (inline && (filter.type === 'date' || filter.type === 'text' || filter.type === 'number')) {
+    return (
+      <label className={`fdate ${isSet(filter.value) ? 'set' : ''}`.trim()} htmlFor={fieldId}>
+        <span>{filter.label}</span>
+        <input
+          id={fieldId}
+          type={filter.type}
+          value={filter.value ?? ''}
+          min={filter.min}
+          max={filter.max}
+          placeholder={filter.placeholder}
+          onChange={(event) => filter.onChange(event.target.value)}
+        />
+      </label>
+    );
+  }
   if (filter.type === 'date' || filter.type === 'text' || filter.type === 'number') {
     return (
       <div className={`field ${isSet(filter.value) ? 'set' : ''}`.trim()}>
@@ -113,21 +130,21 @@ export function QuickViews({ label, value, options, onChange, only }) {
   );
 }
 
-export function ResultCaption({ shown, total, noun, extra, loading, always }) {
+export function ResultCaption({ shown, total, noun, extra, loading, always, paged }) {
   let text;
   if (loading) text = 'Loading…';
+  else if (paged && paged.pages > 1) text = `${paged.from}–${paged.to} of ${paged.total} ${noun}`;
   else if (total != null && (always || total !== shown)) text = `${shown} of ${total} ${noun}`;
   else text = `${shown} ${noun}`;
   return (
     <div className="rescap" aria-live="polite">
       <b>{text}</b>
       {extra && <span className="mut">{extra}</span>}
+      {paged && <Pager paged={paged} />}
     </div>
   );
 }
 
-// compact: the search bar and filters are always shown (no Show/Hide filters button), and
-// More filters opens as one slim row of "Label: value" dropdowns instead of a labelled grid.
 export default function FilterBar({
   id,
   search,
@@ -136,7 +153,6 @@ export default function FilterBar({
   extraChips = [],
   views,
   onClearAll,
-  matchText,
   inlineCount = 2,
   hideable = true,
   compact = false,
@@ -150,7 +166,9 @@ export default function FilterBar({
   const panelId = `${baseId}-more`;
 
   const explicitInline = filters.some((f) => f.inline);
-  const inline = explicitInline ? filters.filter((f) => f.inline) : filters.slice(0, inlineCount);
+  const inlineAll = explicitInline ? filters.filter((f) => f.inline) : filters.slice(0, inlineCount);
+  // Compact lists all look the same: two filters on the bar, the rest behind More filters.
+  const inline = compact ? inlineAll.slice(0, 2) : inlineAll;
   const more = filters.filter((f) => !inline.includes(f));
   const active = filters.filter((f) => isSet(f.value));
   const moreSet = more.filter((f) => isSet(f.value)).length;
@@ -158,6 +176,7 @@ export default function FilterBar({
   const anything = active.length > 0 || searching || extraChips.length > 0;
   const canHide = hideable && !compact && filters.length > 1;
   const hidden = canHide && hiddenSaved;
+  const activeCount = active.length + extraChips.length;
 
   const toggleHidden = () => {
     const next = !hidden;
@@ -185,71 +204,58 @@ export default function FilterBar({
           )}
           {filters.length > 0 && (
             <button type="button" className="btn sm" aria-expanded={phoneOpen} onClick={() => setPhoneOpen((open) => !open)}>
-              Filters{active.length + extraChips.length ? ` (${active.length + extraChips.length})` : ''}
+              Filters{activeCount ? ` (${activeCount})` : ''}
             </button>
           )}
         </div>
       )}
-      {!hidden && (
-        <div className="fb" role="search" aria-label={search?.label || 'Filter the list'}>
-          {lead}
-          {search && (
-            <span className="srchw">
-              <i className="ic ic-search" aria-hidden="true" />
-              <input
-                className="srchin"
-                type="search"
-                aria-label={search.label || search.placeholder}
-                placeholder={search.placeholder}
-                value={search.value}
-                autoComplete="off"
-                onChange={(event) => search.onChange(event.target.value)}
-              />
+      <div className="fb" role="search" aria-label={search?.label || 'Filter the list'}>
+        {lead}
+        {search && (
+          <span className="srchw">
+            <i className="ic ic-search" aria-hidden="true" />
+            <input
+              className="srchin"
+              type="search"
+              aria-label={search.label || search.placeholder}
+              placeholder={search.placeholder}
+              value={search.value}
+              autoComplete="off"
+              onChange={(event) => search.onChange(event.target.value)}
+            />
+          </span>
+        )}
+        {!hidden && inline.map((filter) => <FilterControl key={filter.key} filter={filter} inline baseId={baseId} />)}
+        {!hidden &&
+          panel &&
+          more.map((filter) => (
+            <span key={filter.key} className="fb-more" id={filter === more[0] ? panelId : undefined}>
+              <FilterControl filter={filter} inline baseId={baseId} />
             </span>
-          )}
-          {inline.map((filter) => (
-            <FilterControl key={filter.key} filter={filter} inline baseId={baseId} />
           ))}
-          {more.length > 0 && (
-            <button type="button" className="btn sm" aria-expanded={panel} aria-controls={panelId} onClick={() => setPanel((p) => !p)}>
-              More filters{moreSet > 0 ? ` (${moreSet})` : ''}
-            </button>
-          )}
-          {children}
-        </div>
-      )}
-      {!hidden && panel && more.length > 0 && compact && (
-        <div className="fpanel-c" id={panelId} role="group" aria-label="More filters">
-          {more.map((filter) => (
-            <FilterControl key={filter.key} filter={filter} inline baseId={baseId} />
-          ))}
-          {matchText && <span className="mut">{matchText}</span>}
-          <button type="button" className="btn sm" onClick={() => setPanel(false)}>
-            Done
+        {!hidden && more.length > 0 && (
+          <button
+            type="button"
+            className="btn sm fb-tg"
+            aria-expanded={panel}
+            aria-controls={panel ? panelId : undefined}
+            aria-label={panel ? 'Close more filters' : undefined}
+            onClick={() => setPanel((p) => !p)}
+          >
+            {panel ? '× Close' : `More filters${moreSet > 0 ? ` (${moreSet})` : ''}`}
           </button>
-        </div>
-      )}
-      {!hidden && panel && more.length > 0 && !compact && (
-        <div className="fpanel" id={panelId} role="group" aria-label="More filters">
-          <div className="fh">
-            <b>More filters</b>
-            <button type="button" className="tg" onClick={() => setPanel(false)}>
-              × Close
-            </button>
-          </div>
-          {more.map((filter) => (
-            <FilterControl key={filter.key} filter={filter} baseId={baseId} />
-          ))}
-          <div className="ff">
-            <span className="sp" />
-            {matchText && <span className="mut">{matchText}</span>}
-            <button type="button" className="btn" onClick={() => setPanel(false)}>
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-      {(canHide || anything) && (
+        )}
+        {!hidden && children}
+        {canHide && (
+          <button type="button" className="disc fb-hide" aria-expanded={!hidden} onClick={toggleHidden}>
+            <span className="bx" aria-hidden="true">
+              {hidden ? '+' : '−'}
+            </span>
+            {hidden ? `Show filters${activeCount ? ` (${activeCount} active)` : ''}` : 'Hide filters'}
+          </button>
+        )}
+      </div>
+      {anything && (
         <div className="chips" aria-label="Active filters">
           {extraChips.map((chip) => (
             <span key={chip.key} className="chipx">
@@ -274,15 +280,6 @@ export default function FilterBar({
           {anything && onClearAll && (
             <button type="button" className="btn sm" onClick={onClearAll}>
               Clear all
-            </button>
-          )}
-          <span className="sp" />
-          {canHide && (
-            <button type="button" className="disc" aria-expanded={!hidden} onClick={toggleHidden}>
-              <span className="bx" aria-hidden="true">
-                {hidden ? '+' : '−'}
-              </span>
-              {hidden ? `Show filters${active.length + extraChips.length ? ` (${active.length + extraChips.length} active)` : ''}` : 'Hide filters'}
             </button>
           )}
         </div>
