@@ -27,6 +27,12 @@ const SEASONS = ["Winter", "Spring", "Summer"];
 // normal-student whole-schedule-swap deadline. Only these (plus year and season) are read from the body.
 const TERM_DATE_FIELDS = ["termStart", "termEnd", "teachingStart", "teachingEnd", "advisingDeadline", "normalSwapDeadline"];
 
+// A term date is a calendar day. Terms store it as midnight UTC of that day (the client and every deadline check read
+// it that way). A value sent with a time, e.g. "2026-12-01T01:00:00+02:00", is stored as the day it falls on in Cairo,
+// so the advising and swap deadline checks agree on which day it is.
+const cairoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" });
+const toTermDay = (date) => new Date(`${cairoDay.format(date)}T00:00:00.000Z`);
+
 const isMissing = (value) => value === undefined || value === null || value === "";
 
 // POST /api/academicTerms — req 16 — Create a term with its registration/advising/deadline dates.
@@ -47,7 +53,7 @@ async function createTerm(req, res) {
     if (typeof value !== "string") throw httpError(400, `${field} must be an ISO 8601 date string`);
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) throw httpError(400, `${field} is not a valid date`);
-    dates[field] = date;
+    dates[field] = toTermDay(date);
   }
 
   const { termStart, termEnd, teachingStart, teachingEnd, advisingDeadline, normalSwapDeadline } = dates;
@@ -110,7 +116,7 @@ async function updateTerm(req, res) {
     if (typeof value !== "string") throw httpError(400, `${field} must be an ISO 8601 date string`);
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) throw httpError(400, `${field} is not a valid date`);
-    updates[field] = date;
+    updates[field] = toTermDay(date);
   }
 
   const term = await AcademicTerm.findById(id);

@@ -43,4 +43,8 @@ const slotChangeRequestSchema = new Schema(
   { timestamps: true }
 );
 
+// One Pending request per assigned slot (req 40), enforced by the database so two submits at the same
+// moment cannot both create one.
+slotChangeRequestSchema.index({ student: 1, "currentSlot.slotId": 1 }, { unique: true, partialFilterExpression: { status: "Pending" } });
+
 module.exports = mongoose.model("SlotChangeRequest", slotChangeRequestSchema);

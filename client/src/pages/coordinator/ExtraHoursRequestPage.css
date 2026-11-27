@@ -89,8 +89,20 @@
   }
 }
 
+/* the advisor's copy: a compact card, its stamp at the top right */
 .ehr-copy {
-  max-width: none;
+  max-width: 680px;
+  padding-bottom: 10px;
+}
+
+.ehr-copy .cf-head {
+  padding: 10px 0 8px;
+}
+
+.ehr-copy .cf-row {
+  grid-template-columns: 140px minmax(0, 1fr);
+  padding: 5px 0 2px;
+  font-size: 19px;
 }
 
 .ehr-copy .cf-sign > span {
@@ -213,6 +225,7 @@
   }
 }
 
+<<<<<<< HEAD
 .dq-split.rv2 > .ehr-side {
   display: flex;
   flex-direction: column;
@@ -299,4 +312,53 @@
 
 .ehr-side .tl > div b {
   white-space: normal;
+=======
+/* advisor: the request card and its courses and cost on one row, stacked when narrow */
+.ehr-top {
+  display: grid;
+  grid-template-columns: minmax(360px, 0.75fr) minmax(0, 1.25fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.ehr-top .ehr-copy {
+  max-width: none;
+}
+
+.ehr-top > .ehr-sec {
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+@media (max-width: 1300px) {
+  .ehr-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* beside the card the cost table is narrower: tighter number columns leave room for the course name */
+.ehr-top .ehr-table .th,
+.ehr-top .ehr-table .tr {
+  grid-template-columns: minmax(0, 1fr) 52px 80px 92px 100px !important;
+}
+
+/* the stamp sits in the card's flow, below the last row, so it never covers a line whatever the status */
+.ehr-top .ehr-copy {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+}
+
+/* the stamp's own strip at the foot of the card: pushed down when the costs side is taller */
+.ehr-stampbox {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding: 14px 12px 4px 0;
+}
+
+.ehr-stampbox .stamp2 {
+  position: static;
+>>>>>>> origin/main
 }

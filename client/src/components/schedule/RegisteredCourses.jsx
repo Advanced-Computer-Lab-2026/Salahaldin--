@@ -6,7 +6,8 @@ import { slotSummary, termLabel } from '../../utils/offerings.js';
 import { hoursLabel } from '../../utils/courses.js';
 import './RegisteredCourses.css';
 
-export default function RegisteredCourses({ schedule, isAdvising, coursePath, bare = false }) {
+// studentView: the student's own My schedule. Mandatory shows as a chip by the name, the total sits in the section title.
+export default function RegisteredCourses({ schedule, isAdvising, coursePath, bare = false, studentView = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const lastOpened = searchParams.get('course') || '';
@@ -27,8 +28,20 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath, ba
 
   const columns = [
     { key: 'code', header: 'Code', width: '130px', render: (c) => c.course?.courseCode || '—' },
-    { key: 'name', header: 'Course', width: 'minmax(0,2fr)', render: (c) => c.course?.courseName || '—' },
-    ...(isAdvising
+    {
+      key: 'name',
+      header: 'Course',
+      width: 'minmax(0,2fr)',
+      render: (c) =>
+        studentView && c.isMandatory === true ? (
+          <span className="mc-name">
+            {c.course?.courseName || '—'} <span className="chip amber">Mandatory</span>
+          </span>
+        ) : (
+          c.course?.courseName || '—'
+        )
+    },
+    ...(isAdvising && !studentView
       ? [
           {
             key: 'kind',
@@ -40,7 +53,7 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath, ba
         ]
       : []),
     { key: 'sessions', header: 'Sessions', width: 'minmax(0,1fr)', render: (c) => slotSummary(c.slots) },
-    { key: 'hours', header: 'Credit hours', width: '150px', render: (c) => c.course?.creditHours ?? '—' }
+    { key: 'hours', header: studentView ? 'Hours' : 'Credit hours', width: '150px', render: (c) => c.course?.creditHours ?? '—' }
   ];
 
   const table = (
@@ -71,7 +84,7 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath, ba
       <>
         {table}
         {project}
-        <div className="mc-tot">Total: {hoursLabel(total)}</div>
+        {!studentView && <div className="mc-tot">Total: {hoursLabel(total)}</div>}
       </>
     );
 

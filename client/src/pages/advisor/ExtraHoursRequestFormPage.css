@@ -162,3 +162,10 @@
 .ehf-g8 {
   gap: 8px;
 }
+
+/* the Send button's reason, right-aligned under the buttons */
+.ehf-why {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px 0;
+}

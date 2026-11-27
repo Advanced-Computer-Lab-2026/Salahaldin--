@@ -80,6 +80,7 @@ export default function ExtraHoursPaymentPage() {
   const [downloading, setDownloading] = useState(false);
   const [checkedAt, setCheckedAt] = useState(null);
   const [toast, setToast] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
   const closeToast = useCallback(() => setToast(''), []);
 
   useEffect(() => {
@@ -230,6 +231,13 @@ export default function ExtraHoursPaymentPage() {
       : stage === 'refunded' || stage === 'cancelled'
         ? { text: 'Taken off your schedule', tone: '' }
         : { text: 'Not yet: added after you settle', tone: '' };
+  // After the choice (N6): the receipt or the explanation says it all.
+  const settled = stage === 'paid' || stage === 'deferred' || stage === 'refunded' || stage === 'cancelled';
+  const historyToggle = (
+    <button type="button" className="ehp-tg" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+      {showHistory ? 'Hide status history' : 'Show status history'}
+    </button>
+  );
   const statusText = request ? request.status || 'Awaiting Payment Choice' : '–';
 
   const notApproved = view.status === 'error' && view.error.status === 409;
@@ -246,7 +254,9 @@ export default function ExtraHoursPaymentPage() {
         title={request ? (stage === 'choose' ? 'Settle extra hours' : `Extra hours #${requestNumber(request.id)}`) : 'Extra hours'}
         chip={request ? <span className={statusChipClass(statusText)}>{statusText}</span> : null}
         subtitle={
-          request
+          request && settled
+            ? `Asked for by ${request.advisor?.fullName || 'your advisor'}, your advisor`
+            : request
             ? [
                 courses || 'No courses',
                 plural(request.hours, 'hour', 'hours'),
@@ -267,10 +277,6 @@ export default function ExtraHoursPaymentPage() {
               <NextBox turn>pay again, or add it to your next installment.</NextBox>
             ) : stage === 'waiting' ? (
               <NextBox turn={false}>Waiting for the payment gateway. Don’t pay again.</NextBox>
-            ) : stage === 'paid' ? (
-              <NextBox turn={false}>Paid. Your {plural(request.hours, 'extra hour is', 'extra hours are')} active.</NextBox>
-            ) : stage === 'deferred' ? (
-              <NextBox turn={false}>Added to your next installment. Your {plural(request.hours, 'extra hour is', 'extra hours are')} active.</NextBox>
             ) : null
           ) : null
         }
@@ -435,7 +441,7 @@ export default function ExtraHoursPaymentPage() {
       )}
 
       {view.status === 'ready' && stage !== 'choose' && (
-        <div className="ehp-split">
+        <div className={settled ? 'col ehp-done' : 'ehp-split'}>
           <section className="win ehp-win" aria-label="Settlement">
             {(stage === 'waiting' || stage === 'retry') && (
               <div className="stk">
@@ -582,14 +588,6 @@ export default function ExtraHoursPaymentPage() {
                   }}
                   stamp={{ status: stage === 'paid' ? 'Paid' : 'Deferred', text: stage === 'paid' ? 'Paid' : 'Deferred' }}
                 />
-                {stage === 'deferred' && (
-                  <div className="why info">
-                    <span>
-                      {formatMoney(total)} will be added to {settlementOf(settlements, 'Deferred')?.installmentLabel || 'your next installment'}. The hours are
-                      already active.
-                    </span>
-                  </div>
-                )}
                 {downloadError && (
                   <div className="alert" role="alert">
                     <i className="ic ic-warn lg" aria-hidden="true" />
@@ -599,9 +597,8 @@ export default function ExtraHoursPaymentPage() {
                   </div>
                 )}
                 <div className="ehp-foot">
-                  <span className="mut">
-                    {stage === 'paid' ? 'The PDF has the method and the transaction reference.' : 'Not a receipt: nothing has been paid yet.'}
-                  </span>
+                  {historyToggle}
+                  {stage === 'deferred' && <span className="mut">Not a receipt: nothing has been paid yet.</span>}
                   <span className="sp" />
                   <button type="button" className="btn" onClick={() => download(stage)} disabled={downloading}>
                     {downloading ? 'Downloading…' : stage === 'paid' ? 'Download receipt' : 'Download confirmation'}
@@ -620,20 +617,25 @@ export default function ExtraHoursPaymentPage() {
                       : `The coordinator cancelled this request. ${formatMoney(total)} was removed from your next installment and ${courses} was taken off your schedule. Your wallet wasn’t touched.`}
                   </span>
                 </div>
-                {stage === 'refunded' && (
-                  <div className="ehp-foot">
-                    <span className="sp" />
+                <div className="ehp-foot">
+                  {historyToggle}
+                  <span className="sp" />
+                  {stage === 'refunded' && (
                     <Link className="btn" to="/advising/wallet">
                       My wallet →
                     </Link>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </section>
-          <aside className="ehp-pane">
-            <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
-          </aside>
+          {settled ? (
+            showHistory && <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
+          ) : (
+            <aside className="ehp-pane">
+              <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
+            </aside>
+          )}
         </div>
       )}
 

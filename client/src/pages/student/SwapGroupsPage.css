@@ -1,34 +1,91 @@
-.sg-details {
-  gap: 16px;
+.sg-cap {
+  flex-wrap: wrap;
 }
 
-.sg-details-head {
-  justify-content: space-between;
-  align-items: center;
+.sg-which {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+  color: var(--ink);
+}
+
+.sg-which:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+.sg-codes {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 2px dashed var(--ink);
+  font-size: 19px;
+}
+
+/* Three short columns: no need for the wide-table scroll the theme adds at narrow widths. */
+.sg-list .th.sg-row,
+.sg-list .tr.sg-row {
+  grid-template-columns: 130px minmax(0, 1fr) 28px;
+  min-width: 0;
+}
+
+.sg-list .tr.sg-row {
+  cursor: pointer;
+}
+
+.sg-off {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sg-day {
+  padding: 4px 6px;
+}
+
+.sg-mark {
+  font: 400 14px/1 var(--px);
+  text-align: center;
+}
+
+.sg-week {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  padding: 14px;
+  border-bottom: 3px solid var(--ink);
+  background: var(--paper);
 }
 
-.sg-details-head .h2:focus,
-.sg-details-head .h2:focus-visible {
+.sg-week-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.sg-week-head .h2 {
+  margin: 0;
+}
+
+.sg-week-head .h2:focus,
+.sg-week-head .h2:focus-visible {
   outline: none;
   box-shadow: none;
 }
 
-@media (max-width: 1100px) {
-  .sg-table {
-    overflow-x: auto;
-  }
-
-  .sg-table .th,
-  .sg-table .tr {
-    min-width: 640px;
-  }
+.sg-sessions {
+  overflow-x: auto;
 }
 
-.sg-table .tr {
-  align-items: center;
-}
+@media (max-width: 600px) {
+  .sg-list .th.sg-row,
+  .sg-list .tr.sg-row {
+    grid-template-columns: 90px minmax(0, 1fr) 20px;
+    gap: 8px;
+  }
 
-.sg-table .tr .disc {
-  white-space: nowrap;
+  .sg-week {
+    padding: 10px;
+  }
 }

@@ -1,4 +1,5 @@
-const MARK = { y: '✓', n: '✕', d: '•' };
+// y done/good, n bad, d neutral, w wait (until someone answers): a clock.
+const MARK = { y: '✓', n: '✕', d: '•', w: <span className="ic ic-clock" /> };
 
 export default function WhatHappens({ title = 'What happens', items, footnote }) {
   return (

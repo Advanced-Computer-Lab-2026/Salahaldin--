@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -6,7 +6,6 @@ import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
-import WeekPlanner, { ChoicesSummary } from '../../components/paper/WeekPlanner.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
 import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests.jsx';
 import CalendarSync from '../../components/schedule/CalendarSync.jsx';
@@ -17,11 +16,8 @@ import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { getRoleKey } from '../../config/navigation.js';
 import { schedulesApi } from '../../services/schedulesApi.js';
 import { overviewApi } from '../../services/overviewApi.js';
-import { preferencesApi } from '../../services/preferencesApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { formatDateTime, formatDate } from '../../utils/formatDate.js';
-import { daysOffText, groupText, plannerOf, timesText, toForm } from '../../utils/preferences.js';
 import { DAYS, termLabel } from '../../utils/offerings.js';
 import { saveFile } from '../../utils/saveFile.js';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
@@ -52,9 +48,8 @@ function emptyMessage({ isSelf, isAdvising }) {
   return 'This student has no schedule for the current term yet.';
 }
 
-function useSelfExtras(enabled, studentId, termId) {
+function useSelfAdvisor(enabled) {
   const [advisor, setAdvisor] = useState({ status: 'loading', data: null });
-  const [prefs, setPrefs] = useState({ status: 'loading', data: null, error: '' });
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -68,79 +63,44 @@ function useSelfExtras(enabled, studentId, termId) {
     return () => controller.abort();
   }, [enabled]);
 
+  return advisor;
+}
+
+// One PDF button with Download and Print inside (req 49).
+function PdfMenu({ busy, onDownload, onPrint }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
   useEffect(() => {
-    if (!enabled || !termId || !studentId) return undefined;
-    const controller = new AbortController();
-    setPrefs({ status: 'loading', data: null, error: '' });
-    preferencesApi
-      .get(studentId, termId, { signal: controller.signal })
-      .then((data) => setPrefs({ status: data ? 'ready' : 'none', data, error: '' }))
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setPrefs({ status: err.status === 404 ? 'none' : 'error', data: null, error: cleanMessage(err.message) });
-      });
-    return () => controller.abort();
-  }, [enabled, studentId, termId]);
-
-  return { advisor, prefs };
-}
-
-function prefSummary(form) {
-  if (!form) return '';
-  const parts = [];
-  if (form.preferredDays.length) parts.push(`Prefer ${form.preferredDays.join(', ')}`);
-  if (form.avoidedDays.length) parts.push(`Avoid ${form.avoidedDays.join(', ')}`);
-  return parts.join(' · ') || 'No day preferences';
-}
-
-function PreferencesFold({ prefs, term }) {
-  const form = prefs.status === 'ready' ? toForm(prefs.data) : null;
-  const planner = form ? plannerOf(form) : null;
-  const when = prefs.data?.updatedAt ? `submitted ${formatDateTime(prefs.data.updatedAt)}` : '';
-  const summary =
-    prefs.status === 'ready'
-      ? [prefSummary(form), when].filter(Boolean).join(' · ')
-      : prefs.status === 'none'
-        ? 'Not submitted yet'
-        : prefs.status === 'error'
-          ? 'Could not load'
-          : 'Loading…';
+    if (!open) return undefined;
+    const close = (event) => {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !ref.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  const pick = (fn) => {
+    setOpen(false);
+    fn();
+  };
   return (
-    <div className="sect">
-      <Fold
-        id="ws.prefs"
-        level="h2"
-        title="My preferences"
-        summary={summary}
-        right={
-          <Link className="btn sm" to="/advising/preferences">
-            {prefs.status === 'ready' ? 'Edit preferences →' : 'Add preferences →'}
-          </Link>
-        }
-      >
-        {prefs.status === 'error' && <p className="mut ws-in">{prefs.error}</p>}
-        {prefs.status === 'none' && (
-          <p className="mut ws-in">You have not sent preferences for {term || 'this term'}. Your advisor builds your schedule either way.</p>
-        )}
-        {form && (
-          <div className="spref">
-            <WeekPlanner small term={term} days={planner.days} periods={planner.periods} label="Your week" />
-            <ChoicesSummary
-              small
-              label="Your choices"
-              rows={[
-                ['Prefer', form.preferredDays.join(', ') || 'No preference'],
-                ['Avoid', form.avoidedDays.join(', ') || 'No preference'],
-                ['Times', timesText(form)],
-                ['Groups', form.preferredGroups.length ? form.preferredGroups.map(groupText).join(', then ') : 'No preference'],
-                ['Days off', daysOffText(form.desiredDaysOff)],
-                ['Note', form.note.trim() || 'No note']
-              ]}
-              footer={prefs.data?.updatedAt ? `Submitted ${formatDateTime(prefs.data.updatedAt)}` : null}
-            />
-          </div>
-        )}
-      </Fold>
+    <div className="ws-pdf" ref={ref}>
+      <button type="button" className="btn" aria-haspopup="menu" aria-expanded={open} disabled={busy !== ''} onClick={() => setOpen((v) => !v)}>
+        {busy === 'download' ? 'Preparing PDF…' : busy === 'print' ? 'Opening…' : 'PDF ▾'}
+      </button>
+      {open && (
+        <div className="ws-pdf-m" role="menu">
+          <button type="button" role="menuitem" onClick={() => pick(onDownload)}>
+            Download
+          </button>
+          <button type="button" role="menuitem" onClick={() => pick(onPrint)}>
+            Print
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -158,8 +118,7 @@ export default function WeeklySchedulePage() {
 
   const data = schedule.data;
   const term = data ? termLabel(data.academicTerm) : currentTerm ? termLabel(currentTerm) : '';
-  const termId = data?.academicTerm?._id || currentTerm?._id || currentTerm?.id;
-  const { advisor, prefs } = useSelfExtras(selfAdvising, studentId, termId);
+  const advisor = useSelfAdvisor(selfAdvising);
   const name = isSelf ? 'My schedule' : student.data?.fullName || 'Schedule';
   const sessions = data ? toSessions(data.weekly) : [];
   const daysOff = data ? DAYS.filter((d) => !(data.weekly[d] || []).length) : [];
@@ -214,7 +173,9 @@ export default function WeeklySchedulePage() {
   if (withBuilder) return <ScheduleBuilderPage />;
 
   const shownStatus = isSelf
-    ? (data?.status && !HIDDEN_FROM_STUDENT.includes(data.status) ? data.status : '') ||
+    ? !isAdvising
+      ? ''
+      : (data?.status && !HIDDEN_FROM_STUDENT.includes(data.status) ? data.status : '') ||
       (advisor.data?.workflowStatus && !HIDDEN_FROM_STUDENT.includes(advisor.data.workflowStatus) ? advisor.data.workflowStatus : '')
     : data?.status || '';
   const adv = advisor.data?.assignedAdvisor;
@@ -223,7 +184,7 @@ export default function WeeklySchedulePage() {
   const subtitle = isSelf ? (
     isAdvising ? (
       <>
-        {[term, adv ? `Your advisor: ${adv.fullName}` : advisor.status === 'ready' ? 'No advisor yet' : null].filter(Boolean).join(' · ')}
+        {adv ? `Advisor: ${adv.fullName}` : advisor.status === 'ready' ? 'No advisor yet' : null}
         {adv?.gucEmail && (
           <>
             {' · '}
@@ -232,8 +193,7 @@ export default function WeeklySchedulePage() {
         )}
       </>
     ) : (
-      [term, data?.groupNumber != null ? `Group ${data.groupNumber}` : null].filter(Boolean).join(' · ') ||
-      'Your weekly classes and registered courses this term'
+      (data?.groupNumber != null ? `Group ${data.groupNumber}` : '')
     )
   ) : (
     term
@@ -241,7 +201,7 @@ export default function WeeklySchedulePage() {
 
   const box = selfAdvising ? (
     data && REVIEW.includes(data.status) ? (
-      <NextBox turn>check your schedule. Ask for a slot change{deadline ? ` before ${formatDate(deadline)}` : ''} if one doesn’t work.</NextBox>
+      <NextBox turn>check your schedule. Open a course to ask for a slot change if one doesn’t work.</NextBox>
     ) : data?.isFinal ? (
       <NextBox turn={false}>Your schedule is final. Download it or add it to your calendar.</NextBox>
     ) : schedule.status === 'none' ? (
@@ -249,16 +209,7 @@ export default function WeeklySchedulePage() {
     ) : null
   ) : null;
 
-  const actions = isSelf && schedule.status === 'ready' && (
-    <>
-      <button type="button" className="btn" onClick={printPdf} disabled={!canExport || pdf.busy !== ''} aria-describedby="ws-why">
-        {pdf.busy === 'print' ? 'Opening…' : 'Print'}
-      </button>
-      <button type="button" className="btn" onClick={downloadPdf} disabled={!canExport || pdf.busy !== ''} aria-describedby="ws-why">
-        {pdf.busy === 'download' ? 'Preparing PDF…' : 'Download PDF'}
-      </button>
-    </>
-  );
+  const actions = canExport ? <PdfMenu busy={pdf.busy} onDownload={downloadPdf} onPrint={printPdf} /> : null;
 
   return (
     <Shell
@@ -267,7 +218,7 @@ export default function WeeklySchedulePage() {
       backTo={isSelf ? undefined : staff?.listTo}
       help={
         isSelf
-          ? 'Blue blocks are lectures, amber are tutorials and green are labs. Open a course to see its slots or ask for a change.'
+          ? 'Blue blocks are lectures, amber are tutorials and green are labs. Open a course to see its slots or ask for a change. Once your schedule is final you can add it to Google Calendar: every class becomes a weekly event in Cairo time. You sign in on Google’s own page; CAMPUS/OS never sees or stores your Google password, and syncing again replaces the last sync.'
           : 'This is a read-only view of the student’s schedule. Open a course to see its details.'
       }
     >
@@ -276,15 +227,7 @@ export default function WeeklySchedulePage() {
         chip={shownStatus ? <span className={statusChipClass(shownStatus)}>{shownStatus}</span> : null}
         subtitle={subtitle}
         actions={actions || undefined}
-        box={
-          box ||
-          (isSelf && schedule.status === 'ready' && !canExport ? (
-            <span className="why" id="ws-why">
-              <i className="ic ic-warn" aria-hidden="true" />
-              Download and print open once your schedule is final
-            </span>
-          ) : null)
-        }
+        box={box}
       />
       <RecordTabs
         hidden={isSelf}
@@ -332,9 +275,8 @@ export default function WeeklySchedulePage() {
 
         {(schedule.status === 'ready' || schedule.status === 'none' || (selfAdvising && !loading && !failed)) && (
           <>
-            <FoldAll />
-            <section className="win ws-body" aria-label={name}>
-              {selfAdvising && <PreferencesFold prefs={prefs} term={term} />}
+            {!isSelf && <FoldAll />}
+            <section className={`win ws-body ${isSelf ? 'ws-self' : ''}`.trim()} aria-label={name}>
 
               {schedule.status === 'none' && (
                 <div className="empty ws-in">
@@ -358,12 +300,12 @@ export default function WeeklySchedulePage() {
                     <Fold
                       id="ws.week"
                       level="h2"
-                      title="Week"
-                      summary={['Saturday to Thursday', daysOff.length ? `${daysOff.join(', ')} off` : 'No day off'].join(' · ')}
-                      right={<span className="mut">Days off are shaded</span>}
+                      title={isSelf ? 'Weekly schedule' : 'Week'}
+                      summary={isSelf ? '' : ['Saturday to Thursday', daysOff.length ? `${daysOff.join(', ')} off` : 'No day off'].join(' · ')}
+                      right={isSelf ? null : <span className="mut">Days off are shaded</span>}
                     >
                       {sessions.length ? (
-                        <WeeklyCalendar label={`${name}, ${term}`} sessions={sessions} />
+                        <WeeklyCalendar compact={isSelf} label={`${name}, ${term}`} sessions={sessions} />
                       ) : (
                         <p className="mut ws-in">No lecture, tutorial or lab is on this schedule yet.</p>
                       )}
@@ -376,7 +318,13 @@ export default function WeeklySchedulePage() {
                       title="Registered courses"
                       summary={`${courseCount} ${courseCount === 1 ? 'course' : 'courses'} · ${data.totalCreditHours} credit hours`}
                     >
-                      <RegisteredCourses bare schedule={data} isAdvising={isAdvising} coursePath={(courseId) => `${location.pathname}/courses/${courseId}`} />
+                      <RegisteredCourses
+                        bare
+                        studentView={isSelf}
+                        schedule={data}
+                        isAdvising={isAdvising}
+                        coursePath={(courseId) => `${location.pathname}/courses/${courseId}`}
+                      />
                     </Fold>
                   </div>
                 </>
@@ -387,7 +335,7 @@ export default function WeeklySchedulePage() {
 
         {selfAdvising && <MySlotChangeRequests isFinal={Boolean(data?.isFinal)} deadline={deadline} onToast={setToast} />}
 
-        {isSelf && data && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}
+        {isSelf && data?.isFinal && <CalendarSync onSynced={setToast} />}
 
         <Toast message={toast} onClose={closeToast} />
       </RecordTabs>

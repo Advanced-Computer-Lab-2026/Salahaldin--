@@ -43,6 +43,9 @@ function record(user = USERS.advisor, extra = (m) => m) {
   return extra(m);
 }
 
+// The graduation plan (and its exit-exam step) is only for semester 9 or later: serve st1 as semester 9.
+const semester9 = (m) => m.on('GET', /^\/users\/st1$/, ok({ ...PEOPLE[0], currentSemester: 9 }));
+
 const phone = (page) => page.viewportSize().width < 600;
 const nav = (page) => page.getByRole('navigation', { name: 'This student' });
 const section = (page) => page.getByRole('combobox', { name: 'Section' });
@@ -139,7 +142,7 @@ async function run() {
     async (page) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
       expect((await current(page)) === 'Records', 'Records is open');
-      const link = page.getByRole('link', { name: 'View transcript →' });
+      const link = page.getByRole('link', { name: /^View transcript →/ });
       expect((await link.getAttribute('href')) === '/advisor/students/st1/transcript', 'transcript link');
       await link.click();
       await at(page, '/advisor/students/st1/transcript');
@@ -154,13 +157,15 @@ async function run() {
       ok({ student: PEOPLE.find((p) => path === `/users/${p.id}/advising-summary`), allowance: { allowedHours: 34 } })
     );
   await both(
-    'S13 advisor Graduation tab ends with the exit exam section',
-    () => record(USERS.advisor, withSummary),
-    '/advisor/students/st1/graduation',
+    'S13 advisor Graduation tab: the exit exam is the last step of the graduation plan',
+    () => record(USERS.advisor, (m) => semester9(withSummary(m))),
+    '/advisor/students/st1/graduation#exit-exam',
     async (page) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
       expect((await current(page)) === 'Graduation', 'Graduation is open');
-      await page.locator('#exit-exam .rec-shd h2', { hasText: 'Exit exam' }).waitFor();
+      await page.locator('.gp-of', { hasText: 'Step 3 of 3' }).waitFor();
+      await page.locator('.gp-st', { hasText: 'Exit exam' }).waitFor();
+      await page.locator('#exit-exam').waitFor();
     }
   );
 
@@ -170,22 +175,18 @@ async function run() {
     ['a reason', 'Two failed courses remain (req 39).', true]
   ]) {
     await one(
-      `S13 Graduation exit-exam section with ${label} ${shown ? 'shows' : 'has no'} warning box`,
+      `S13 Graduation exit-exam step with ${label} (not possible) and no course in the Exit exam folder: no exit exam needed`,
       () =>
         record(USERS.advisor, (m) =>
-          withSummary(m).on('GET', /^\/exitExamRequests\/eligibility\/st\d$/, ok({ eligible: false, reason, failedCourses: [], requests: [] }))
+          semester9(withSummary(m)).on('GET', /^\/exitExamRequests\/eligibility\/st\d$/, ok({ eligible: false, reason, failedCourses: [], requests: [] }))
         ),
-      '/advisor/students/st1/graduation',
+      '/advisor/students/st1/graduation#exit-exam',
       async (page) => {
+        // Step 3 is only about the course put in the plan's Exit exam folder; with none (none can go there), nothing is needed.
         const section = page.locator('#exit-exam');
-        await section.locator('.chip', { hasText: 'Not possible' }).waitFor();
-        await page.waitForTimeout(200);
-        const empty = await section.getByText('No remaining failed course').count();
-        expect(empty === (shown ? 0 : 1), `no-failed-course line shown ${empty} times`);
-        const boxes = section.locator('.why');
-        expect((await boxes.count()) === (shown ? 1 : 0), `warning boxes: ${await boxes.count()}`);
-        for (const text of await section.locator('.alert, .why').allTextContents()) expect(text.trim().length > 0, 'no empty alert');
-        if (shown) expect((await boxes.first().textContent()).trim() === 'Two failed courses remain.', 'reason shown without the requirement number');
+        await section.getByText('No exit exam is needed').waitFor();
+        expect((await section.getByText('To use one, move').count()) === 0, 'no hint to move a course: none can take an exit exam');
+        expect((await section.locator('.why').count()) === 0, `warning boxes: ${await section.locator('.why').count()} (reason "${reason}", shown before: ${shown})`);
       }
     );
   }

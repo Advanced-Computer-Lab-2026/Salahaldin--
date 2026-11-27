@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { schedulesApi } from '../../services/schedulesApi.js';
 import TicketStrip from '../../components/paper/TicketStrip.jsx';
 import SwapHead, { useAcceptCount, useSwapForm } from '../../components/swap/SwapHead.jsx';
 import { dayMonth } from '../../utils/swap.js';
@@ -12,14 +13,11 @@ import WithdrawSwapRequestModal from '../../components/swap/WithdrawSwapRequestM
 import { dateCell } from '../../components/requests/requestCells.jsx';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDateTime } from '../../utils/formatDate.js';
 import './MySwapRequestsPage.css';
 
-const STATUSES = ['Open', 'Completed', 'Withdrawn', 'Expired'];
 const CHIP_STATUS = { Open: 'Swap Request Open', Completed: 'Swap Completed', Withdrawn: 'Swap Withdrawn', Expired: 'Swap Expired' };
 const chipClass = (status) => statusChipClass(CHIP_STATUS[status] ?? status);
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const groupText = (n) => (n == null ? null : `Group ${n}`);
 const groupsText = (list = []) => (list.length ? `${list.length === 1 ? 'Group' : 'Groups'} ${list.join(', ')}` : null);
 const isCompleter = (r) => r.role === 'completer';
@@ -32,7 +30,6 @@ function sides(r) {
 }
 
 const dateOf = (r) => (isCompleter(r) ? (r.completedAt ?? r.updatedAt) : r.submittedAt);
-const dateLabel = (r) => (isCompleter(r) ? 'Completed on' : 'Submitted');
 
 const time = (r) => {
   const t = Date.parse(dateOf(r));
@@ -40,49 +37,14 @@ const time = (r) => {
 };
 const newestFirst = (rows) => [...rows].sort((a, b) => time(b) - time(a));
 
-const compact = (text) =>
-  String(text ?? '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-function matches(r, search) {
-  const wanted = compact(search);
-  if ((r.courseCodeSet || []).some((code) => compact(code).includes(wanted))) return true;
-  if (!/^\d+$/.test(wanted)) return false;
-  const { before, after } = sides(r);
-  return [before, after, ...(r.desiredGroupNumbers || [])].includes(Number(wanted));
-}
-
-const FILTER_FROM = 5;
 const notBuiltYet = (err) => err?.status === 501 || err?.status === 404;
 
-const COLUMNS = [
-  {
-    key: 'term',
-    header: 'Term',
-    width: '150px',
-    render: (r) => (
-      <>
-        <b className="nm">{r.academicTerm?.label || '—'}</b>
-        <span className="msr-part">{isCompleter(r) ? 'You completed it' : 'You submitted it'}</span>
-      </>
-    )
-  },
-  { key: 'before', header: 'Your group', width: '110px', render: (r) => groupText(sides(r).before) || '—' },
-  { key: 'asked', header: 'Groups you asked for', width: 'minmax(150px, 1fr)', render: (r) => groupsText(r.desiredGroupNumbers) || '—' },
-  { key: 'after', header: 'Moved into', width: '110px', render: (r) => groupText(sides(r).after) || '—' },
-  {
-    key: 'date',
-    header: 'Date',
-    width: '160px',
-    render: (r) => (
-      <>
-        <span className="msr-date-k">{dateLabel(r)}</span>
-        {dateCell(dateOf(r))}
-      </>
-    )
-  },
-  { key: 'status', header: 'Status', width: '130px', render: (r) => <span className={chipClass(r.status)}>{r.status}</span> }
-];
+function swapLine(r) {
+  const { before, after } = sides(r);
+  const from = groupText(before) || '—';
+  const to = r.status === 'Completed' ? groupText(after) : groupsText(r.desiredGroupNumbers);
+  return `${from} → ${to || '—'}`;
+}
 
 function ticketOf(request, completer, before, after, wanted) {
   if (request.status === 'Completed') {
@@ -115,101 +77,132 @@ function requestLine(request, deadline) {
   return `The swap happened${when ? ` on ${when}` : ''}. Your lectures, tutorials and labs changed with it.`;
 }
 
-function RequestDetails({ request, onClose, onWithdraw, justWithdrawn, headingRef, deadline }) {
-  const { before, after } = sides(request);
-  const completer = isCompleter(request);
-  const codes = request.courseCodeSet || [];
-  const wanted = request.desiredGroupNumbers || [];
-  const moved = request.status === 'Completed';
-  const ticket = ticketOf(request, completer, before, after, wanted);
+const weekSessions = (group) =>
+  (group?.courses || []).flatMap((c) =>
+    (c.slots || []).map((slot) => ({
+      key: String(slot.slotId ?? `${c.course?.courseCode}-${slot.type}-${slot.groupNumber}-${slot.day}-${slot.startTime}`),
+      type: slot.type,
+      groupNumber: slot.groupNumber,
+      code: c.course?.courseCode,
+      name: c.course?.courseName,
+      room: slot.room,
+      day: slot.day,
+      startTime: slot.startTime,
+      endTime: slot.endTime
+    }))
+  );
+
+// The week of the group(s) you asked for, loaded only when first opened.
+function WantedWeek({ wanted }) {
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState(wanted[0] ?? null);
+  const [groups, setGroups] = useState({ status: 'idle', list: [] });
+
+  const wantLoad = open && groups.status === 'idle';
+  useEffect(() => {
+    if (!wantLoad || !user?.id) return undefined;
+    let live = true;
+    schedulesApi
+      .swapGroups(user.id)
+      .then((data) => live && setGroups({ status: 'ready', list: Array.isArray(data?.groups) ? data.groups : [] }))
+      .catch(() => live && setGroups({ status: 'error', list: [] }));
+    return () => {
+      live = false;
+    };
+  }, [wantLoad, user?.id]);
+
+  if (wanted.length === 0) return null;
+  const shown = wanted.includes(pick) ? pick : wanted[0];
+  const group = groups.list.find((g) => g.groupNumber === shown);
+  const label = wanted.length === 1 ? `Group ${wanted[0]}’s week` : 'the weeks you asked for';
 
   return (
-    <Window title="Group details" icon="file" bodyClassName="win-b col msr-details">
-      <div className="row wrap msr-details-head">
-        <h2 className="h2" tabIndex={-1} ref={headingRef}>
-          {completer ? 'A swap you completed' : 'Your swap request'}
-          {request.academicTerm?.label ? ` · ${request.academicTerm.label}` : ''}
-        </h2>
-        <span className={chipClass(request.status)}>{request.status}</span>
-        <span className="sp" />
-        <button type="button" className="btn sm" onClick={onClose}>
-          <i className="ic ic-x" aria-hidden="true" />
-          Close
-        </button>
-      </div>
-
-      {justWithdrawn && request.status === 'Withdrawn' && (
-        <div className="alert ok" role="status">
-          <i className="ic ic-check lg" aria-hidden="true" />
-          <div className="col msr-alert-text">
-            <b className="px">Request withdrawn</b>
-            <span>Other students can no longer complete it.</span>
-          </div>
+    <div className="msr-want">
+      <button type="button" className="msr-tog" aria-expanded={open} aria-controls="msr-want-week" onClick={() => setOpen((v) => !v)}>
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span> {open ? 'Hide' : 'Show'} {label}
+      </button>
+      {open && (
+        <div id="msr-want-week" className="col msr-want-b">
+          {wanted.length > 1 && (
+            <div className="row wrap msr-picks" role="group" aria-label="Pick a group">
+              {wanted.map((n) => (
+                <button key={n} type="button" className={`btn sm ${n === shown ? 'on' : ''}`.trim()} aria-pressed={n === shown} onClick={() => setPick(n)}>
+                  Group {n}
+                </button>
+              ))}
+            </div>
+          )}
+          {groups.status === 'loading' || groups.status === 'idle' ? (
+            <p className="px msr-loading" role="status">
+              Loading
+              <span className="cur" />
+            </p>
+          ) : group ? (
+            <div className="msr-cal">
+              <WeeklyCalendar compact label={`Weekly schedule of Group ${shown}`} sessions={weekSessions(group)} />
+            </div>
+          ) : (
+            <p className="mut msr-line">Group {shown}’s week can’t be shown right now.</p>
+          )}
         </div>
       )}
+    </div>
+  );
+}
 
+function OpenRequest({ request, deadline, onWithdraw, lineRef, highlight }) {
+  const { before } = sides(request);
+  const wanted = [...(request.desiredGroupNumbers || [])].sort((a, b) => a - b);
+  const ticket = ticketOf(request, false, before, null, wanted);
+  return (
+    <Window title="Your open request" icon="file" className={highlight ? 'msr-open on' : 'msr-open'} bodyClassName="win-b col msr-open-b">
       <TicketStrip
         left={{ label: ticket.leftLabel, value: groupText(before) || '—' }}
         right={{ label: ticket.rightLabel, value: ticket.rightValue, tone: ticket.tone }}
       />
-      <p className="msr-line">{requestLine(request, deadline)}</p>
-
-      <dl className="dl">
-        <dt>Your part</dt>
-        <dd>{completer ? 'You completed another student’s request' : 'You submitted this request'}</dd>
-        {moved && (
-          <>
-            <dt>Groups asked for</dt>
-            <dd>{groupsText(wanted) || '—'}</dd>
-          </>
-        )}
-        <dt>Courses</dt>
-        <dd>
-          {codes.length ? (
-            <span className="row wrap msr-codes">
-              {codes.map((code) => (
-                <span key={code} className="chip">
-                  {code}
-                </span>
-              ))}
-            </span>
-          ) : (
-            '—'
-          )}
-        </dd>
-        <dt>{dateLabel(request)}</dt>
-        <dd>{dateOf(request) ? formatDateTime(dateOf(request)) : '—'}</dd>
-        {!completer && (
-          <>
-            <dt>Last change</dt>
-            <dd>{request.updatedAt ? formatDateTime(request.updatedAt) : '—'}</dd>
-          </>
-        )}
-      </dl>
-
-      {!completer && request.status === 'Open' && (
-        <div className="row wrap msr-actions">
-          <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={onWithdraw}>
-            Withdraw request…
-          </button>
-        </div>
-      )}
+      <p className="msr-line" tabIndex={-1} ref={lineRef}>
+        {requestLine(request, deadline)}
+      </p>
+      <WantedWeek wanted={wanted} />
+      <div className="row msr-actions">
+        <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={onWithdraw}>
+          Withdraw request…
+        </button>
+      </div>
     </Window>
+  );
+}
+
+function PastDetails({ request, justWithdrawn, lineRef }) {
+  const wanted = request.desiredGroupNumbers || [];
+  const askedMany = request.status === 'Completed' && !isCompleter(request) && wanted.length > 1;
+  return (
+    <div className="msr-more" id={`msr-more-${request.id}`}>
+      {justWithdrawn && request.status === 'Withdrawn' && (
+        <p className="msr-done" role="status">
+          <i className="ic ic-check" aria-hidden="true" /> Request withdrawn. Other students can no longer complete it.
+        </p>
+      )}
+      <p className="msr-line" tabIndex={-1} ref={lineRef}>
+        {requestLine(request, null)}
+        {askedMany ? ` You had asked for ${groupsText(wanted)}.` : ''}
+      </p>
+    </div>
   );
 }
 
 export default function MySwapRequestsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = STATUSES.includes(searchParams.get('status')) ? searchParams.get('status') : '';
-  const search = (searchParams.get('search') || '').trim();
   const openId = searchParams.get('request') || '';
-  const [searchText, setSearchText] = useState(search);
   const [view, setView] = useState({ status: 'loading', rows: [], error: '' });
   const [loadKey, setLoadKey] = useState(0);
   const [withdrawing, setWithdrawing] = useState(null);
   const [withdrawnId, setWithdrawnId] = useState('');
-  const headingRef = useRef(null);
+  const lineRef = useRef(null);
   const location = useLocation();
+  // Opened by link or refresh: Back has no history, so it goes to the parent page.
+  const [openedDirectly] = useState(location.key === 'default');
   const navigate = useNavigate();
   const [toast, setToast] = useState(location.state?.toast || '');
   const closeToast = useCallback(() => setToast(''), []);
@@ -238,10 +231,6 @@ export default function MySwapRequestsPage() {
     return () => controller.abort();
   }, [loadKey]);
 
-  useEffect(() => {
-    setSearchText((typed) => (typed.trim() === search ? typed : search));
-  }, [search]);
-
   const setParams = (changes, push = false) =>
     setSearchParams(
       (current) => {
@@ -252,33 +241,13 @@ export default function MySwapRequestsPage() {
       { replace: !push }
     );
 
-  const onSearchChange = (event) => {
-    setSearchText(event.target.value);
-    setParams({ search: event.target.value.trim() });
-  };
-  const onSearchKey = (event) => {
-    if (event.key === 'Enter') event.preventDefault();
-    if (event.key === 'Escape' && (searchText || search)) {
-      event.preventDefault();
-      setSearchText('');
-      setParams({ search: '' });
-    }
-  };
-  const clearAll = () => {
-    setSearchText('');
-    setParams({ search: '', status: '' });
-  };
-
-  const shown = useMemo(() => view.rows.filter((r) => (!status || r.status === status) && (!search || matches(r, search))), [view.rows, status, search]);
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map((s) => [s, view.rows.filter((r) => r.status === s).length])), [view.rows]);
-
   const ready = view.status === 'ready' || view.status === 'refreshing';
-  const busy = view.status === 'loading' || view.status === 'refreshing';
-  const filtered = Boolean(status || search);
+  const openRequest = ready ? view.rows.find((r) => r.status === 'Open' && !isCompleter(r)) || null : null;
+  const past = ready ? view.rows.filter((r) => r !== openRequest) : [];
   const opened = ready ? view.rows.find((r) => String(r.id) === openId) || null : null;
 
   useEffect(() => {
-    if (opened) headingRef.current?.focus();
+    if (opened) lineRef.current?.focus();
   }, [openId, Boolean(opened)]);
 
   const retry = () => setLoadKey((k) => k + 1);
@@ -292,10 +261,10 @@ export default function MySwapRequestsPage() {
     const kept = withdrawing.groupNumberAtSubmission;
     setWithdrawing(null);
     setWithdrawnId(id);
+    setParams({ request: id });
     setToast(`Swap request withdrawn.${kept != null ? ` You stay in Group ${kept}.` : ''}`);
     setFormKey((key) => key + 1);
     retry();
-    headingRef.current?.focus();
   };
 
   useEffect(() => {
@@ -303,12 +272,10 @@ export default function MySwapRequestsPage() {
   }, [openId, withdrawnId]);
 
   const toggleRequest = (r) => setParams({ request: String(r.id) === openId ? '' : String(r.id) }, true);
-  const statusLine = STATUSES.filter((s) => counts[s] > 0)
-    .map((s) => `${s} ${counts[s]}`)
-    .join(' · ');
+  const openHere = openRequest && String(openRequest.id) === openId;
 
   return (
-    <Shell path={['NORMAL_STUDENT', 'GROUP_SWAP', 'MY_SWAP_REQUESTS']}>
+    <Shell path={['NORMAL_STUDENT', 'GROUP_SWAP', 'MY_SWAP_REQUESTS']} backTo={openedDirectly ? '/student/swap' : undefined}>
       <SwapHead current="requests" form={form} acceptCount={acceptCount} />
 
       {view.status === 'loading' && (
@@ -356,133 +323,80 @@ export default function MySwapRequestsPage() {
         </div>
       )}
 
-      {ready && (
-        <>
-          <Window label="Your swap requests" bodyClassName={null}>
-            {(view.rows.length > FILTER_FROM || filtered) && (
-              <div className="tbar">
-                <form className="fb" role="search" aria-label="Search your swap requests" onSubmit={(e) => e.preventDefault()}>
-                  <Field
-                    id="msr-search"
-                    label="Search"
-                    type="search"
-                    value={searchText}
-                    onChange={onSearchChange}
-                    onKeyDown={onSearchKey}
-                    placeholder="Group number (3) or course code (CSEN 401)"
-                    autoComplete="off"
-                    className="msr-search"
-                  />
-                  <Field
-                    id="msr-status"
-                    label="Status"
-                    as="select"
-                    value={status}
-                    onChange={(e) => setParams({ status: e.target.value })}
-                    className={`msr-status ${status ? 'set' : ''}`.trim()}
-                  >
-                    <option value="">All statuses</option>
-                    {STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {counts[s] > 0 ? `${s} (${counts[s]})` : s}
-                      </option>
-                    ))}
-                  </Field>
-                </form>
-                {filtered && (
-                  <div className="row wrap msr-chips" aria-label="Active filters">
-                    {status && (
-                      <span className="chipx">
-                        Status: {status}
-                        <button type="button" aria-label={`Remove the filter Status: ${status}`} onClick={() => setParams({ status: '' })}>
-                          ×
-                        </button>
-                      </span>
-                    )}
-                    {search && (
-                      <span className="chipx">
-                        Search: {search}
-                        <button
-                          type="button"
-                          aria-label={`Remove the search ${search}`}
-                          onClick={() => {
-                            setSearchText('');
-                            setParams({ search: '' });
-                          }}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    )}
-                    <button type="button" className="btn sm" onClick={clearAll}>
-                      Clear all
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+      {ready && view.rows.length === 0 && (
+        <section className="win">
+          <div className="empty">
+            <b className="px">No swap requests</b>
+            <br />
+            You have not submitted or completed a whole-schedule swap request yet.
+            <span className="msr-empty-action">
+              <Link className="btn sm" to="/student/swap">
+                Swap groups →
+              </Link>
+            </span>
+          </div>
+        </section>
+      )}
 
-            {view.rows.length > 0 && (
-              <div className="rescap" aria-live="polite">
-                <b>
-                  {busy
-                    ? 'Loading…'
-                    : filtered
-                      ? `${shown.length} of ${plural(view.rows.length, 'request', 'requests')} shown`
-                      : plural(view.rows.length, 'request', 'requests')}
-                </b>
-                {statusLine && <span className="mut">{statusLine}</span>}
-                <span className="sp" />
-                <span className="mut">Newest first</span>
-              </div>
-            )}
-
-            <DataTable
-              label="Your swap requests"
-              className="msr-table"
-              columns={COLUMNS}
-              rows={shown}
-              getRowKey={(r) => String(r.id)}
-              onRowClick={toggleRequest}
-              getRowLabel={(r) => `Group details of the ${r.academicTerm?.label || ''} request, ${r.status}`.replace(/\s+/g, ' ')}
-              selectedKey={opened ? openId : undefined}
-              loading={view.status === 'refreshing'}
-              emptyTitle={view.rows.length === 0 ? 'No swap requests' : 'No matches'}
-              emptyMessage={
-                view.rows.length === 0 ? (
-                  <>
-                    You have not submitted or completed a whole-schedule swap request yet.
-                    <span className="msr-empty-action">
-                      <Link className="btn sm" to="/student/swap">
-                        Swap groups →
-                      </Link>
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    No request matches these filters.
-                    <span className="msr-empty-action">
-                      <button type="button" className="btn sm" onClick={clearAll}>
-                        Clear all
-                      </button>
-                    </span>
-                  </>
-                )
-              }
-            />
-          </Window>
-
-          {opened && (
-            <RequestDetails
-              request={opened}
-              headingRef={headingRef}
-              justWithdrawn={withdrawnId === openId}
+      {(openRequest || past.length > 0) && (
+        <div className={`msr-grid ${openRequest && past.length > 0 ? 'two' : ''}`.trim()}>
+          {openRequest && (
+            <OpenRequest
+              request={openRequest}
               deadline={deadline}
-              onWithdraw={() => setWithdrawing(opened)}
-              onClose={() => setParams({ request: '' }, true)}
+              highlight={openHere}
+              lineRef={openHere ? lineRef : undefined}
+              onWithdraw={() => setWithdrawing(openRequest)}
             />
           )}
-        </>
+
+          {past.length > 0 && (
+            <section className="win" aria-labelledby="msr-past-h">
+              <div className="rescap">
+                <b id="msr-past-h">Past requests</b>
+              </div>
+              <div className="tbl msr-list" role="group" aria-labelledby="msr-past-h" aria-busy={view.status === 'refreshing'}>
+                <div className="th msr-row">
+                  <span>Swap</span>
+                  <span>Date</span>
+                  <span>Status</span>
+                  <span aria-hidden="true" />
+                </div>
+                {past.map((r) => {
+                  const key = String(r.id);
+                  const open = key === openId;
+                  return (
+                    <Fragment key={key}>
+                      <button
+                        type="button"
+                        className={`tr msr-row ${open ? 'sel' : ''}`.trim()}
+                        aria-expanded={open}
+                        aria-controls={open ? `msr-more-${key}` : undefined}
+                        onClick={() => toggleRequest(r)}
+                      >
+                        <span>
+                          <b className="nm">{swapLine(r)}</b>
+                          <span className="sub">
+                            {r.academicTerm?.label || ''}
+                            {isCompleter(r) ? ' · you accepted it' : ''}
+                          </span>
+                        </span>
+                        <span>{dateCell(dateOf(r))}</span>
+                        <span>
+                          <span className={chipClass(r.status)}>{r.status}</span>
+                        </span>
+                        <span className="msr-mark" aria-hidden="true">
+                          {open ? '▾' : '▸'}
+                        </span>
+                      </button>
+                      {open && <PastDetails request={r} justWithdrawn={withdrawnId === key} lineRef={lineRef} />}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
       {withdrawing && (

@@ -11,7 +11,7 @@ import { formatDate } from '../../utils/formatDate.js';
 import Floppy from './Floppy.jsx';
 import { useRecordSection } from '../../state/recordSection.js';
 
-const RAIL_KEY = 'campusos-rail';
+const OPEN_KEY = 'campusos-menu-open';
 const PHONE = '(max-width: 860px)';
 
 const DEADLINES = {
@@ -28,11 +28,12 @@ export function useShellBack() {
   return useContext(ShellContext).back;
 }
 
+// Collapsed (icons only) unless the menu was opened with the button at the top left.
 function readRail() {
   try {
-    return localStorage.getItem(RAIL_KEY) === '1';
+    return localStorage.getItem(OPEN_KEY) !== '1';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -228,7 +229,7 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
     const next = !railPref;
     setRailPref(next);
     try {
-      localStorage.setItem(RAIL_KEY, next ? '1' : '0');
+      localStorage.setItem(OPEN_KEY, next ? '0' : '1');
     } catch {
       return;
     }
@@ -249,8 +250,18 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
     <ShellContext.Provider value={{ back }}>
       <div className={`app ${railed ? 'rail' : ''} ${drawer ? 'drawer' : ''}`.replace(/\s+/g, ' ').trim()}>
         <header className="menubar">
-          <button type="button" className="icon-btn mnu" aria-label="Open the menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-            <i className="ic ic-list" aria-hidden="true" />
+          <button
+            type="button"
+            className="icon-btn mnu"
+            aria-label={(phone ? drawer : !railed) ? 'Close the menu' : 'Open the menu'}
+            aria-expanded={phone ? drawer : !railed}
+            onClick={phone ? () => setDrawer((open) => !open) : toggleRail}
+          >
+            <span className="burger" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
           </button>
           <div className="logo">
             <span className="lg" />
@@ -276,19 +287,9 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
           <nav className="win" aria-label="Main menu">
             <div className="win-t side-t">
               <span className="t">Menu</span>
-              {phone ? (
+              {phone && (
                 <button type="button" className="tg" aria-label="Close the menu" onClick={() => setDrawer(false)}>
                   × Close
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="tg"
-                  aria-expanded={!railed}
-                  aria-label={railed ? 'Show the full menu' : 'Hide the menu labels'}
-                  onClick={toggleRail}
-                >
-                  {railed ? '»' : '« Hide'}
                 </button>
               )}
             </div>

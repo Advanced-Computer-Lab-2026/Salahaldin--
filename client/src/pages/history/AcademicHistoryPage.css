@@ -13,6 +13,8 @@
 
 .history-tabs {
   flex-wrap: wrap;
+  /* The shared tab class grows to fill the page; on a short tab that left a big empty gap above it. */
+  flex: none;
 }
 
 .history-tabs .tab b {
@@ -32,6 +34,7 @@
 }
 
 .history-filters {
+  padding: 14px 14px 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;
   gap: 12px 16px;
@@ -45,6 +48,7 @@
 .history-legend {
   gap: 8px 14px;
   align-items: center;
+  padding: 0 14px;
 }
 
 .history-course {
@@ -131,4 +135,54 @@
 
 .history-miss {
   color: var(--tomato);
+}
+
+/* Student view: search, season and count on one padded row. */
+.history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px 14px 0;
+}
+
+.history-bar .history-q {
+  flex: 1 1 260px;
+  width: auto;
+}
+
+.history-bar .history-season {
+  flex: 0 1 190px;
+  width: auto;
+}
+
+.history-count {
+  margin-left: auto;
+  font-size: 19px;
+  white-space: nowrap;
+}
+
+.history-clear {
+  all: unset;
+  cursor: pointer;
+  color: var(--ink);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+.history-clear:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+/* Passed / taking-now prerequisites as plain text; only "not passed" is a chip. */
+.history-pre {
+  white-space: nowrap;
+  font-size: 19px;
+}
+
+/* Student tables are short enough to fit: no forced wide-table scroll. */
+.history-panel .history-table .th,
+.history-panel .history-table .tr {
+  min-width: 0;
 }

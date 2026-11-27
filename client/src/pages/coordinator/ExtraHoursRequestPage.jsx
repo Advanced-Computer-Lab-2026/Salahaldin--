@@ -226,12 +226,12 @@ export default function ExtraHoursRequestPage() {
 
       {view.status === 'ready' && (
         <>
+          {/* Advisor: the request card and its courses and cost side by side (the student's payment page has the full history). */}
           {!isCoordinator && (
+            <div className="ehr-top">
             <div className="cform ehr-copy">
-              {STAMP_TONES[request.decision] && <Stamp drop status={request.decision} />}
               <div className="cf-head">
                 <b>Extra-hours request</b>
-                <span>Advisor&apos;s copy</span>
               </div>
               <div className="cf-row">
                 <span className="cf-k">Student</span>
@@ -244,40 +244,73 @@ export default function ExtraHoursRequestPage() {
                 </span>
               </div>
               <div className="cf-row">
-                <span className="cf-k">Settlement</span>
+                <span className="cf-k">Sent by</span>
                 <span>
-                  {request.status
-                    ? [request.status, request.option].filter(Boolean).join(' · ')
-                    : request.decision === 'Pending'
-                      ? 'None yet (after approval)'
-                      : '—'}
+                  {request.advisor?.fullName || 'an advisor'}
+                  {request.advisor?.id && request.advisor.id === myId ? ' (you)' : ''}
+                  {request.submittedAt ? ` · ${formatDateTime(request.submittedAt)}` : ''}
                 </span>
               </div>
-              {request.note && (
+              <div className="cf-row">
+                <span className="cf-k">Decision</span>
+                <span>
+                  {request.decision === 'Pending'
+                    ? 'Not decided yet'
+                    : request.decision === 'Withdrawn'
+                      ? 'Withdrawn'
+                      : `${request.decision}${request.respondedBy?.fullName ? ` by ${request.respondedBy.fullName}` : ''}${request.respondedAt ? ` · ${formatDate(request.respondedAt)}` : ''}`}
+                </span>
+              </div>
+              {request.status && (
+                <div className="cf-row">
+                  <span className="cf-k">Settlement</span>
+                  <span>{request.option && !request.status.includes(request.option) ? `${request.status} · ${request.option}` : request.status}</span>
+                </div>
+              )}
+              {request.note && request.note !== `${request.decision}.` && (
                 <div className="cf-row">
                   <span className="cf-k">Coordinator&apos;s note</span>
                   <span className="ehr-text">{request.note}</span>
                 </div>
               )}
-              <div className="cf-sign">
-                <span>
-                  <span className="mut">Requested by</span>
-                  {request.advisor?.fullName || 'an advisor'}
-                  {request.advisor?.id && request.advisor.id === myId ? ' (you)' : ''}
-                </span>
-                <span>
-                  <span className="mut">Date</span>
-                  {request.submittedAt ? formatDateTime(request.submittedAt) : '—'}
-                </span>
-                <span>
-                  <span className="mut">Decision</span>
-                  {request.decision === 'Pending'
-                    ? 'Not decided yet'
-                    : request.decision === 'Withdrawn'
-                      ? 'None: withdrawn'
-                      : `${request.decision}${request.respondedBy?.fullName ? ` by ${request.respondedBy.fullName}` : ''}${request.respondedAt ? ` · ${formatDate(request.respondedAt)}` : ''}`}
+              {(STAMP_TONES[request.decision] || request.decision === 'Pending') && (
+                <div className="ehr-stampbox">
+                  <Stamp drop status={request.decision} tone={request.decision === 'Pending' ? 'b' : undefined} />
+                </div>
+              )}
+            </div>
+            <div className="ehr-sec">
+              <div className="shd">
+                <h2>Courses and cost</h2>
+                <span className="mut ehr-cap">
+                  {plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}
                 </span>
               </div>
+              <div className="col ehr-cost">
+                <div className="col ehr-cost-box">
+                  <DataTable
+                    label="Requested courses and their cost"
+                    className="ehr-table"
+                    columns={COST_COLUMNS}
+                    rows={request.courses}
+                    getRowKey={(c) => c.key}
+                    emptyTitle="No courses"
+                    emptyMessage="This request has no courses."
+                  />
+                  <div className="ehr-total">
+                    <span className="lbl">{request.estimated ? 'Estimated total' : 'Total'}</span>
+                    <b>{formatMoney(request.total)}</b>
+                  </div>
+                </div>
+                <span className="help">
+                  {request.estimated
+                    ? request.decision === 'Pending'
+                      ? 'Estimated from the rules: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each. Approving confirms the itemized cost.'
+                      : 'Estimated from the rules; no cost was confirmed because the request was not approved.'
+                    : 'Repeated courses are charged at a different rate from new ones.'}
+                </span>
+              </div>
+            </div>
             </div>
           )}
 
@@ -408,70 +441,7 @@ export default function ExtraHoursRequestPage() {
                 </div>
               </Split>
             </>
-          ) : (
-            <section className="ehr-split" aria-label="Request details">
-              <div className="col ehr-left">
-                <div className="ehr-sec">
-                  <div className="shd">
-                    <h2>Courses and cost</h2>
-                    <span className="mut ehr-cap">
-                      {plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}
-                    </span>
-                  </div>
-                  <div className="col ehr-cost">
-                    <div className="col ehr-cost-box">
-                      <DataTable
-                        label="Requested courses and their cost"
-                        className="ehr-table"
-                        columns={COST_COLUMNS}
-                        rows={request.courses}
-                        getRowKey={(c) => c.key}
-                        emptyTitle="No courses"
-                        emptyMessage="This request has no courses."
-                      />
-                      <div className="ehr-total">
-                        <span className="lbl">{request.estimated ? 'Estimated total' : 'Total'}</span>
-                        <b>{formatMoney(request.total)}</b>
-                      </div>
-                    </div>
-                    <span className="help">
-                      {request.estimated
-                        ? request.decision === 'Pending'
-                          ? 'Estimated from the rules: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each. Approving confirms the itemized cost.'
-                          : 'Estimated from the rules; no cost was confirmed because the request was not approved.'
-                        : 'Repeated courses are charged at a different rate from new ones.'}
-                    </span>
-                  </div>
-                </div>
-                <div className="ehr-sec">
-                  <div className="shd">
-                    <h2>Eligibility, checked when sent</h2>
-                    {request.checks.length > 0 && <span className="mut ehr-cap">{failed > 0 ? `${failed} failed` : 'All passed'}</span>}
-                  </div>
-                  {request.checks.length === 0 ? (
-                    <p className="help ehr-m0">No checks were saved with this request.</p>
-                  ) : (
-                    <ul className="ehr-cks">
-                      {request.checks.map((check) => (
-                        <li key={check.key} className={check.passed ? '' : 'no'}>
-                          <i aria-hidden="true">{check.passed ? '✓' : '✕'}</i>
-                          <span className="col ehr-rule">
-                            <span>
-                              <span className="ehr-sr">{check.passed ? 'Passed: ' : 'Failed: '}</span>
-                              {check.rule}
-                            </span>
-                            {check.detail && <span className="mut">{check.detail}</span>}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {request.checks.length > 0 && <p className="mut ehr-saved">Saved when the advisor sent the request.</p>}
-                </div>
-              </div>
-              <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} compact />
-            </section>
-          )}
+          ) : null}
 
           {notice && (
             <div className="alert info" role="status">

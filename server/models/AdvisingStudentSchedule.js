@@ -50,4 +50,8 @@ const advisingStudentScheduleSchema = new Schema(
   { timestamps: true }
 );
 
+// One schedule per student per term. The database enforces it, so two "open draft" clicks at the same moment
+// cannot both insert one (the student would then be stuck on "Multiple schedules exist").
+advisingStudentScheduleSchema.index({ student: 1, academicTerm: 1 }, { unique: true });
+
 module.exports = mongoose.model("AdvisingStudentSchedule", advisingStudentScheduleSchema);

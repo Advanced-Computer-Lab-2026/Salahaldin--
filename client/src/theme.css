@@ -3011,6 +3011,12 @@ button[disabled] {
   bottom: 26px;
   right: 18px;
 }
+.rcp.rcp-stamp {
+  padding-bottom: 76px;
+}
+.rcp.rcp-stamp .stamp2 {
+  bottom: 14px;
+}
 .rcp .sig {
   padding-right: 190px;
   min-height: 64px;
@@ -3126,6 +3132,10 @@ button[disabled] {
 }
 .ckl .ck2 i.d {
   background: var(--paper);
+  color: var(--ink);
+}
+.ckl .ck2 i.w {
+  background: var(--amber);
   color: var(--ink);
 }
 .ckl .ck2.ft {
@@ -3249,6 +3259,11 @@ button[disabled] {
   align-self: start;
   max-height: 100vh;
   overflow-y: auto;
+  /* Still scrolls when the menu is taller than the window, but without a visible bar. */
+  scrollbar-width: none;
+}
+.app > .side::-webkit-scrollbar {
+  display: none;
 }
 .app.rail {
   grid-template-columns: 76px minmax(0, 1fr);
@@ -3498,8 +3513,8 @@ button[disabled] {
 }
 .rail .nav a .n {
   position: absolute;
-  top: -9px;
-  right: -11px;
+  top: -7px;
+  right: -2px;
   z-index: 2;
   margin: 0;
   padding: 2px 4px;
@@ -3707,7 +3722,24 @@ button.tr:hover .nm {
   margin-right: 4px;
 }
 
+/* the menu button, at the top left on every screen: opens and collapses the menu (a drawer on phones) */
 .mnu {
+  display: inline-flex;
+  flex: none;
+}
+.burger {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 22px;
+}
+.burger i {
+  display: block;
+  height: 3px;
+  background: currentColor;
+}
+.rail .side-t {
   display: none;
 }
 .bc .more {
@@ -4736,5 +4768,45 @@ button.tr:hover .nm {
   .tp-a {
     justify-content: flex-start;
     min-width: 0;
+  }
+}
+
+/* Collapsed menu: one full-height strip flush with the left edge, from the top bar to the bottom of the page.
+   The strip is painted on the page itself so it is always as tall as the page; the icons stay at the top while scrolling. */
+.app.rail {
+  grid-template-columns: 66px minmax(0, 1fr);
+  background:
+    linear-gradient(90deg, var(--paper) 0 63px, var(--ink) 63px 66px, transparent 66px) 0 0 / 100% 100% no-repeat,
+    repeating-conic-gradient(#3a8783 0 25%, #3f8f8b 0 50%) 0 0 / 8px 8px;
+}
+.app.rail > .side {
+  padding: 10px 3px 16px 0;
+}
+.app.rail > .side > .win {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app.rail > .main {
+  padding-left: 14px;
+}
+.app.rail > .side > .flopw {
+  margin: 0 6px;
+}
+
+/* Open menu (desktop): flush with the left edge of the screen, like the collapsed strip. */
+@media (min-width: 861px) {
+  .app:not(.rail) > .side {
+    padding-left: 0;
+    padding-top: 0;
+  }
+  /* the top bar's bottom border already closes the menu at the top */
+  .app:not(.rail) > .side > .win {
+    border-top: 0;
+  }
+  .app:not(.rail) > .side > .win,
+  .app:not(.rail) > .side > .termc,
+  .app:not(.rail) > .side .flop {
+    border-left: 0;
   }
 }

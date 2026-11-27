@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import GpaPlate from '../../components/paper/GpaPlate.jsx';
-import NextBox from '../../components/paper/NextBox.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
@@ -55,7 +53,7 @@ const SORTERS = {
   plan: (course) => `${String(course.semester ?? 99).padStart(2, '0')} ${course.code}`
 };
 
-const EMPTY_TEXT = {
+export const EMPTY_TEXT = {
   completed: ['No completed courses yet', 'Courses appear here after their grades are recorded.'],
   current: ['No current courses', 'Courses appear here once a schedule is processed for this term.'],
   remaining: ['No remaining courses', 'Every course in the study plan is completed or in progress.']
@@ -125,9 +123,18 @@ const COLUMNS = {
           <span className="row history-tags">
             {course.prerequisites.map((item) => {
               const state = PREREQUISITE_STATES[item.status];
+              if (item.status === 'missing') {
+                return (
+                  <span key={item.id || item.code} className="chip red" title={state.label}>
+                    {item.code}
+                    <span className="history-sr">, {state.label}</span>
+                  </span>
+                );
+              }
               return (
-                <span key={item.id || item.code} className={`chip ${state.tone}`} title={state.label}>
+                <span key={item.id || item.code} className="history-pre" title={state.label}>
                   {item.code}
+                  {item.status === 'passed' ? ' ✓' : ' · now'}
                   <span className="history-sr">, {state.label}</span>
                 </span>
               );
@@ -155,7 +162,7 @@ const COLUMNS = {
   ]
 };
 
-const STAFF_COLUMNS = {
+export const STAFF_COLUMNS = {
   current: [{ ...COLUMNS.current[0], render: (course) => <CourseCell course={course} tag={course.note} /> }, hoursColumn],
   completed: COLUMNS.completed,
   remaining: [
@@ -291,11 +298,7 @@ export default function AcademicHistoryPage() {
   const transcriptTo = isStudent ? null : `${recordTo(roleKey, studentId)}/transcript`;
   const crumbs = isStudent ? viewer.path : [...viewer.path.slice(0, -1), student?.fullName || 'RECORDS'];
   const subtitle = isStudent
-    ? [
-        student?.major,
-        student?.currentSemester != null ? `Semester ${student.currentSemester}` : null,
-        student?.advisor?.fullName ? `Advisor: ${student.advisor.fullName}` : null
-      ]
+    ? [student?.major, student?.advisor?.fullName ? `Advisor: ${student.advisor.fullName}` : null]
         .filter(Boolean)
         .join(' · ') || 'Your completed, current and remaining courses'
     : undefined;
@@ -306,16 +309,6 @@ export default function AcademicHistoryPage() {
         title={title}
         chip={isStudent ? undefined : recordHead.chip}
         subtitle={subtitle}
-        box={isStudent ? <NextBox turn={false}>F means failed; FA means not attended. Both come back as mandatory courses.</NextBox> : undefined}
-        actions={
-          isStudent
-            ? studentId && (
-                <Link className="btn" to={viewer.transcriptTo(studentId)}>
-                  Transcript →
-                </Link>
-              )
-            : null
-        }
       />
       <RecordTabs hidden={isStudent} studentId={studentId} current="records" isAdvising student={student} failedStatus={history.code}>
         {history.status === 'error' && (
@@ -334,7 +327,14 @@ export default function AcademicHistoryPage() {
           </div>
         )}
 
-        {!isStudent && isReady && <RecordsFolds data={data} columns={STAFF_COLUMNS} emptyText={EMPTY_TEXT} transcriptTo={transcriptTo} />}
+        {!isStudent && isReady && (
+          <RecordsFolds
+            data={data}
+            transcriptTo={transcriptTo}
+            scheduleTo={`${recordTo(roleKey, studentId)}/schedule`}
+            remainingTo={`${recordTo(roleKey, studentId, 'records')}/remaining`}
+          />
+        )}
         {!isStudent && isLoading && (
           <section className="win history-load" aria-label="Academic history">
             <p className="px" role="status">
@@ -348,16 +348,7 @@ export default function AcademicHistoryPage() {
             {isReady && (
               <GpaPlate
                 gpa={student?.gpa}
-                standing="GUC scale, lower is better"
-                info={[
-                  'Semesters',
-                  [
-                    student?.completedHours != null ? `${student.completedHours} h completed` : null,
-                    `${groups.remaining.length} ${groups.remaining.length === 1 ? 'course' : 'courses'} left`
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                ]}
+                info={['Semesters', student?.completedHours != null ? `${student.completedHours} h completed` : '']}
                 semesters={semestersOf(student, groups.completed)}
               />
             )}
@@ -382,41 +373,49 @@ export default function AcademicHistoryPage() {
 
             <section className="win" aria-label={tabInfo.title}>
               <div className="col history-panel" role="tabpanel" id="history-panel" aria-labelledby={`history-tab-${tab}`}>
-                <div className={`history-filters ${tab === 'remaining' ? '' : 'one'}`.trim()} role="search" aria-label={`Search ${groupName} courses`}>
-                  <Field
-                    id="history-search"
-                    label="Search"
+                <div className="history-bar" role="search" aria-label={`Search ${groupName} courses`}>
+                  <input
                     type="search"
+                    className="history-q"
+                    aria-label={`Search ${groupName} courses`}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Course code (CSEN 501) or name"
+                    placeholder="Search by code or name"
                     autoComplete="off"
                   />
                   {tab === 'remaining' && (
-                    <Field id="history-season" label="Offering season" as="select" value={season} onChange={(event) => setSeason(event.target.value)}>
+                    <select className="history-season" aria-label="Offering season" value={season} onChange={(event) => setSeason(event.target.value)}>
                       <option value="">All seasons</option>
                       <option value="Winter">Winter</option>
                       <option value="Spring">Spring</option>
                       <option value="Summer">Summer</option>
-                    </Field>
+                    </select>
                   )}
+                  <span className="mut history-count" aria-live="polite">
+                    {isLoading ? (
+                      'Loading…'
+                    ) : filtered ? (
+                      <>
+                        {shown.length} of {total} shown ·{' '}
+                        <button
+                          type="button"
+                          className="history-clear"
+                          onClick={() => {
+                            setSearch('');
+                            setSeason('');
+                          }}
+                        >
+                          Clear
+                        </button>
+                      </>
+                    ) : tab === 'remaining' && total > 0 ? (
+                      `${sumHours(groups.remaining)} h left`
+                    ) : tab === 'current' && total > 0 ? (
+                      `${sumHours(groups.current)} h this term`
+                    ) : null}
+                  </span>
                 </div>
 
-                {tab === 'remaining' && (
-                  <div className="row wrap history-legend" aria-label="Prerequisite legend">
-                    <span className="lbl">Prerequisites:</span>
-                    {Object.values(PREREQUISITE_STATES).map((state) => (
-                      <span key={state.label} className={`chip ${state.tone}`}>
-                        {state.label}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="rescap" aria-live="polite">
-                  <b>{isLoading ? 'Loading…' : `${shown.length} of ${total} ${groupName} courses`}</b>
-                  {isReady && total > 0 && <span className="mut">{sumHours(groups[tab])} credit hours</span>}
-                </div>
                 {history.status === 'error' ? (
                   <p className="mut" role="status">
                     The course list is not available right now.

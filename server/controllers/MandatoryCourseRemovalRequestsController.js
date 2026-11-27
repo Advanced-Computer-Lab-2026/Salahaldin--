@@ -108,13 +108,20 @@ async function createRequest(req, res) {
     fail(400, `Deferral for completed hours needs more than ${DEFERRAL_HOURS} completed credit hours; this student has ${student.completedHours ?? 0}`);
   }
 
-  const created = await MandatoryCourseRemovalRequest.create({
-    student: student._id,
-    course: course._id,
-    requestedBy: req.user._id,
-    reason,
-    status: "Pending",
-  });
+  let created;
+  try {
+    created = await MandatoryCourseRemovalRequest.create({
+      student: student._id,
+      course: course._id,
+      requestedBy: req.user._id,
+      reason,
+      status: "Pending",
+    });
+  } catch (error) {
+    // Two submits at the same moment (a double click): the one-pending-request index keeps only the first.
+    if (error?.code === 11000) fail(409, `A removal request for ${course.courseCode} is already waiting for a coordinator`);
+    throw error;
+  }
   await NotificationService.notifyMandatoryRemovalActionRequired(student.fullName, course.courseCode); // req 120
 
   res.status(201).json({

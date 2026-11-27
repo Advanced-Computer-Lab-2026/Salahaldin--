@@ -56,7 +56,13 @@ export function normalizeTranscript(data) {
   return {
     year,
     years: years.includes(year) || !Number.isInteger(year) ? years : [...years, year].sort((a, b) => a - b),
-    student: { fullName: student.fullName || '', studentId: student.studentId || '', major: student.major || '' },
+    student: {
+      fullName: student.fullName || '',
+      studentId: student.studentId || '',
+      major: student.major || '',
+      // Cumulative GPA (GUC scale, lower is better); the transcript shows it next to the year.
+      gpa: Number.isFinite(student.gpa) ? student.gpa : null
+    },
     sections,
     totals: {
       results: rows.length,

@@ -2,6 +2,15 @@
   align-items: start;
 }
 
+/* A long status ("Deferred to next installment", "Awaiting payment choice") is wider than its column. Chips never
+   wrap by default (theme.css), so here one wraps onto a second line inside its cell instead of running into the next
+   column. */
+.ehh-table .chip {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .ehh-ref {
   white-space: nowrap;
 }
