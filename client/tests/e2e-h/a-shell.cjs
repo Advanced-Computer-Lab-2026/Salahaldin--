@@ -149,19 +149,29 @@ async function run() {
     await second.locator('.ph h1', { hasText: 'Nada Khaled' }).waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll('nav[aria-label="Main menu"] a.rec')].map((a) => a.textContent.trim()).join() === 'Nada Khaled,Farah Hesham');
     await second.close();
-    await page.getByRole('button', { name: 'Hide the menu labels' }).click();
+    await page.getByRole('button', { name: 'Close the menu' }).click();
     await page.locator('.app.rail').waitFor();
     expect((await nav(page).locator('a.rec').count()) === 0, 'no recents in the rail');
     mock.user = { ...USERS.coordinator, _id: 'u-other', id: 'u-other' };
     mock.on('GET', '/pendingWork', ok({ groups: { byRequestType: [] } }));
     await page.goto(`${BASE}/coordinator/people`);
-    await page.getByRole('button', { name: 'Show the full menu' }).click();
+    await page.getByRole('button', { name: 'Open the menu' }).click();
     await nav(page).locator('.grp', { hasText: 'Manage' }).waitFor();
     expect((await nav(page).locator('.grp', { hasText: 'Recent students' }).count()) === 0, 'other user sees none');
   });
 
-  await one('A5 rail is remembered and shows tooltips', () => advisor(), '/advisor/students', async (page) => {
-    await page.getByRole('button', { name: 'Hide the menu labels' }).click();
+  await one('A5 menu starts collapsed, the top-left button opens it, the choice is remembered', () => advisor(), '/advisor/students', async (page) => {
+    // the harness opens the menu for the other tests; with nothing saved the app starts collapsed
+    await page.evaluate(() => localStorage.removeItem('campusos-menu-open'));
+    await page.reload();
+    await page.locator('.app.rail').waitFor();
+    const burger = page.locator('.menubar .mnu');
+    expect((await burger.boundingBox()).x < 40, 'menu button at the top left');
+    await page.getByRole('button', { name: 'Open the menu' }).click();
+    await page.reload();
+    await nav(page).locator('a.subi').first().waitFor();
+    expect((await page.locator('.app.rail').count()) === 0, 'stays open after a reload');
+    await page.getByRole('button', { name: 'Close the menu' }).click();
     await page.reload();
     await page.locator('.app.rail').waitFor();
     const link = nav(page).locator('a[title="Advising students"]');
@@ -171,7 +181,7 @@ async function run() {
     expect(await flop.isVisible(), 'Floppy stays as an icon under the rail');
     expect((await flop.boundingBox()).width <= 60, 'Floppy is rail-wide');
     await link.locator('.n.am').waitFor();
-    await page.getByRole('button', { name: 'Show the full menu' }).click();
+    await page.getByRole('button', { name: 'Open the menu' }).click();
     await nav(page).locator('a.subi').first().waitFor();
   });
 
