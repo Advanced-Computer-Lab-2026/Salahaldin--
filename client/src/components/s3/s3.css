@@ -498,3 +498,7 @@ div.s3:not(.app){display:contents}
 .s3 .tt.cpt .cp-r{cursor:default}
 .s3 .tt.cpt .cp-r.off{opacity:.7}
 @media (max-width:600px){.s3 .tt.cpt .tr{grid-template-columns:minmax(0,1fr);grid-template-areas:none}}
+/* profile (boards 28 / 24): display choices stack as one list */
+.s3 .prof-modes{display:flex;flex-direction:column;gap:10px}
+.s3 .prof-modes .radio{width:100%;text-align:left}
+.s3 .prof-acts{align-items:center;gap:10px}
