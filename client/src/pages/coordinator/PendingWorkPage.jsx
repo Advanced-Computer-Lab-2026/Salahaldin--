@@ -36,7 +36,6 @@ const requestName = (type) => REQUESTS.find((r) => r.type === type)?.group || ty
 const NO_ADVISOR = 'none';
 const NOTHING_BLOCKS = 'None';
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const yours = (s) => s.blockingStep.startsWith('Coordinator');
 
 const swapLine = (swaps = []) => {
@@ -299,8 +298,6 @@ export default function PendingWorkPage() {
           <div className="rescap pw-cap" aria-live="polite">
             <span className="pw-lab">Group by</span>
             <QuickViews label="Group by" value={grouping} options={GROUPINGS} onChange={(v) => setParams({ group: v === 'type' ? '' : v, show: '' })} />
-            <span className="sp" />
-            <b>{plural(students.length, 'student', 'students')}</b>
           </div>
 
           {picked && (
