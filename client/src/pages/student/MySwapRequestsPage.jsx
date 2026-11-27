@@ -17,6 +17,7 @@ import WithdrawSwapRequestModal from '../../components/swap/WithdrawSwapRequestM
 import { dateCell } from '../../components/requests/requestCells.jsx';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './MySwapRequestsPage.css';
 
 const CHIP_STATUS = { Open: 'Swap Request Open', Completed: 'Swap Completed', Withdrawn: 'Swap Withdrawn', Expired: 'Swap Expired' };
@@ -96,7 +97,6 @@ const weekSessions = (group) =>
     }))
   );
 
-// The week of the group(s) you asked for, loaded only when first opened.
 function WantedWeek({ wanted }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -205,7 +205,6 @@ export default function MySwapRequestsPage() {
   const [withdrawnId, setWithdrawnId] = useState('');
   const lineRef = useRef(null);
   const location = useLocation();
-  // Opened by link or refresh: Back has no history, so it goes to the parent page.
   const [openedDirectly] = useState(location.key === 'default');
   const navigate = useNavigate();
   const [toast, setToast] = useState(location.state?.toast || '');
@@ -339,16 +338,16 @@ export default function MySwapRequestsPage() {
 
       {ready && view.rows.length === 0 && (
         <section className="win">
-          <div className="empty">
-            <b className="px">No swap requests</b>
-            <br />
-            You have not submitted or completed a whole-schedule swap request yet.
-            <span className="msr-empty-action">
-              <Link className="btn sm" to="/student/swap">
+          <EmptyState
+            title="No swap requests"
+            action={
+              <Link className="btn" to="/student/swap">
                 Swap groups →
               </Link>
-            </span>
-          </div>
+            }
+          >
+            You have not submitted or completed a whole-schedule swap request yet.
+          </EmptyState>
         </section>
       )}
 

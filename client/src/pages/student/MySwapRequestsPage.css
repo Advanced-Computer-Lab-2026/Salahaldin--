@@ -1,4 +1,3 @@
-/* My swap requests (req 38, 39): the open request as a card, past ones as a short list. */
 .msr-state {
   min-height: 220px;
   justify-content: center;
@@ -15,12 +14,6 @@
   gap: 8px;
 }
 
-.msr-empty-action {
-  display: block;
-  margin-top: 12px;
-}
-
-/* Open request on the left, past requests on the right; stacked on narrower screens. */
 .msr-grid {
   display: grid;
   gap: 20px;
@@ -41,7 +34,6 @@
   }
 }
 
-/* Open request card */
 .msr-tog {
   all: unset;
   cursor: pointer;
@@ -96,7 +88,6 @@
   outline: none;
 }
 
-/* Past requests: three short columns, no sideways scroll. */
 .msr-list {
   border-width: 0;
 }
@@ -142,7 +133,6 @@
     gap: 8px;
   }
 
-  /* Phone: drop the Date column; the term line under the swap carries enough. */
   .msr-list .msr-row > :nth-child(2) {
     display: none;
   }

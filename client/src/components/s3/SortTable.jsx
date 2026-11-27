@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import EmptyState from '../ui/EmptyState.jsx';
 import './s3.css';
 import './SortTable.css';
 import './lists.css';
@@ -24,6 +25,8 @@ export default function SortTable({
   loading = false,
   emptyTitle = 'No matches',
   emptyMessage = 'Try clearing a filter.',
+  emptyFloppy = false,
+  emptyAction = null,
   className = ''
 }) {
   const opens = Boolean(getRowHref || onRowClick || onRowPick);
@@ -120,7 +123,12 @@ export default function SortTable({
           );
         })}
       </div>
-      {!loading && rows.length === 0 && (
+      {!loading && rows.length === 0 && emptyFloppy && (
+        <EmptyState title={emptyTitle} action={emptyAction}>
+          {emptyMessage}
+        </EmptyState>
+      )}
+      {!loading && rows.length === 0 && !emptyFloppy && (
         <div className="st-empty">
           <b>{emptyTitle}</b>
           <span>{emptyMessage}</span>

@@ -178,6 +178,7 @@ export default function ExtraHoursListPage() {
               rows={pageRows}
               getRowKey={(r) => r.id}
               getRowHref={(r) => `/advising/extra-hours/${r.id}`}
+              emptyFloppy
               emptyTitle={view.rows.length ? 'No matches' : 'No approved extra hours'}
               emptyMessage={
                 view.rows.length
@@ -190,10 +191,10 @@ export default function ExtraHoursListPage() {
                 <ListPager pager={pager} />
               </div>
             )}
+            <p className="help ehp-note">Requests still waiting for the coordinator, and rejected ones, don’t show here; your advisor follows those.</p>
           </>
         )}
       </section>
-      <p className="help u-m-0">Requests still waiting for the coordinator, and rejected ones, don’t show here; your advisor follows those.</p>
     </Shell>
   );
 }

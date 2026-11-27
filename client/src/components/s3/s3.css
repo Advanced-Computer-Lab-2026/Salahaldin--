@@ -114,10 +114,10 @@
 .s3 .field.err select{background-color:#FFF1EC;border-color:var(--tomato)}
 .s3 .tt.cc{--cols:minmax(0,1.5fr) 64px 96px minmax(0,.8fr) 112px minmax(0,1fr) minmax(0,1fr) 36px}
 .s3 .tt .th button{white-space:nowrap}
-.s3 .tt .th button[data-sort]{white-space:nowrap}
-.s3 .tt .th button[data-sort]{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-.s3 .tt .th button[data-sort]:focus-visible{outline:3px dashed var(--amber);outline-offset:2px}
-.s3 .tt .th button[data-sort] .ic{width:14px;height:14px}
+.s3 .tbl .th button[data-sort]{white-space:nowrap}
+.s3 .tbl .th button[data-sort]{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.s3 .tbl .th button[data-sort]:focus-visible{outline:3px dashed var(--amber);outline-offset:2px}
+.s3 .tbl .th button[data-sort] .ic{width:14px;height:14px}
 .s3 .dp{display:flex;align-items:stretch;border:3px solid var(--ink);background:#fff;box-shadow:inset 3px 3px 0 rgba(27,26,46,.14)}
 .s3 .dp .dp-in{flex:1;min-width:0;border:0;box-shadow:none;background:transparent;outline-offset:-4px}
 .s3 .field.err .dp{border-color:var(--tomato);background:#FFF1EC}
@@ -499,3 +499,11 @@ div.s3:not(.app){display:contents}
   .s3 .oe-tabs{padding:10px 12px 0}
   .s3 .oe-tab{flex:1 1 100%;margin-right:0;justify-content:space-between}
 }
+
+/*
+ * Petting gif over Floppy. Lined up on the blue body: in the gif it spans x 35–99 and ends at y 98 (of 112);
+ * Floppy's blue body is 1/16–15/16 of 180 px. Scale 157.5 / 65 = 2.4231 → gif 271.4 px, left −73.6, top −71.1.
+ */
+.s3 .floppy-btn{position:relative}
+.s3 .floppy-btn .auth-petgif{position:absolute;left:-73.6px;top:-71.1px;width:271.4px;height:271.4px;max-width:none;image-rendering:pixelated;pointer-events:none}
+.s3 .floppy-btn.patted svg{visibility:hidden}

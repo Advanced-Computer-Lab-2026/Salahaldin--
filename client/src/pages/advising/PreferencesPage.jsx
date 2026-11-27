@@ -30,15 +30,9 @@ import {
 } from "../../utils/preferences.js";
 import "./PreferencesPage.css";
 import StepHead from '../../components/ui/StepHead.jsx';
+import EmptyState from "../../components/ui/EmptyState.jsx";
 
-/*
- * My preferences (req 57). One preference per student per term (the server keeps one record).
- * The page shows that preference as a card; Create / Edit opens a 4-step builder:
- * 1 Days off or a preferred group · 2 Start and end of the day · 3 Note · 4 Confirm.
- * It saves into the existing record, so the advisor's builder reads it unchanged.
- */
 
-// Same step page as the advisor's schedule builder: "Step N of 4", a numbered title, a one-line summary.
 const STEPS = [
   "Days off or a preferred group",
   "When your day starts and ends",
@@ -97,7 +91,6 @@ function bodyOf(draft) {
   };
 }
 
-// Anything the old form could save that this builder does not ask for.
 function olderChoices(saved) {
   if (!saved) return [];
   const lines = [];
@@ -126,7 +119,6 @@ function olderChoices(saved) {
   return lines;
 }
 
-// Step 1 problems (null when fine).
 function daysProblem(draft) {
   if (draft.mode === "off" && (!draft.off1 || !draft.off2))
     return "Pick both days off, or choose a preferred group instead.";
@@ -143,7 +135,6 @@ function periodProblem(draft) {
   return null;
 }
 
-// The lectures of one group, for its mini week.
 function groupSessions(offerings, group, major, semester) {
   return listOf(offerings)
     .filter(
@@ -174,11 +165,6 @@ function groupSessions(offerings, group, major, semester) {
     );
 }
 
-// A copy of the preferences panel in the advisor's schedule builder (ScheduleBuilderPage),
-// built from exactly what will be saved, so the student sees what the advisor will see.
-// Pass the saved record as `saved` to show it exactly as stored; with neither it shows
-// the advisor's "None submitted" state.
-// `wide` puts the week and the choices side by side; `action` sits at the right of the header.
 function AdvisorPreview({
   caption,
   draft,
@@ -289,7 +275,6 @@ function Builder({
   const [saveError, setSaveError] = useState("");
   const unsaved = useUnsavedChanges(draft, "your preference");
 
-  // Back in the page head leaves the builder (asking first if something changed).
   exitRef.current = () => unsaved.guard(onClose);
   useEffect(
     () => () => {
@@ -305,7 +290,6 @@ function Builder({
 
   const problems = [daysProblem(draft), periodProblem(draft), null, null];
   const goTo = (target) => {
-    // Moving forward checks the steps you pass; going back is always allowed.
     const blocking = problems.slice(0, target).findIndex(Boolean);
     if (target > step && blocking !== -1) {
       setTried(true);
@@ -330,7 +314,6 @@ function Builder({
 
   const shownProblem = tried ? problems[step] : null;
 
-  // The grey line under the step title: what is chosen on this step so far.
   const stepSummary = [
     draft.mode === "off"
       ? [draft.off1, draft.off2].filter(Boolean).length
@@ -456,12 +439,13 @@ function Builder({
                           </button>
                           <button
                             type="button"
-                            className="prefs-see"
+                            className="tgl"
                             aria-expanded={open}
                             aria-controls={`prefs-week-${group}`}
                             onClick={() => setShownGroup(open ? null : group)}
                           >
                             {open ? "Hide schedule" : "See schedule"}
+                            <span aria-hidden="true">{open ? "▴" : "▾"}</span>
                           </button>
                         </div>
                         {open && (
@@ -679,7 +663,6 @@ export default function PreferencesPage() {
   const older = olderChoices(saved);
   const savedDraft = useMemo(() => draftOf(saved), [saved]);
 
-  // The builder saves through here; a thrown error stays in the builder.
   const save = async (draft) => {
     try {
       const body = bodyOf(draft);
@@ -758,8 +741,6 @@ export default function PreferencesPage() {
         </div>
       )}
 
-      {/* ---------- The preference card ---------- */}
-      {/* ---------- Saved: the advisor's panel, wide, with Edit in its header ---------- */}
       {isReady && !building && saved && (
         <div className="col prefs-home-adv prefs-saved">
           <AdvisorPreview
@@ -784,23 +765,13 @@ export default function PreferencesPage() {
         </div>
       )}
 
-      {/* ---------- Nothing saved: the start card beside the advisor's empty panel ---------- */}
       {isReady && !building && !saved && (
         <div className="prefs-home">
           <section className="win prefs-card" aria-label="Your preference">
-            <div className="win-b col prefs-card-b">
-              <p className="mut prefs-empty">
-                {locked
-                  ? `You did not send a preference for ${termName(term)}. Your advisor builds your schedule either way.`
-                  : "No preference for this term yet. It’s optional: your advisor can build your schedule without one."}
-              </p>
-              {locked && deadline === "missing" && (
-                <p className="mut prefs-empty">
-                  Preferences open once the advising deadline is set.
-                </p>
-              )}
-              {!locked && (
-                <div className="row prefs-card-f">
+            <EmptyState
+              title={locked ? "No preference sent" : "No preference yet"}
+              action={
+                !locked && (
                   <button
                     type="button"
                     className="btn pri"
@@ -808,9 +779,15 @@ export default function PreferencesPage() {
                   >
                     + Create preference
                   </button>
-                </div>
-              )}
-            </div>
+                )
+              }
+            >
+              {locked
+                ? `You did not send a preference for ${termName(term)}. Your advisor builds your schedule either way.`
+                : "It’s optional: your advisor can build your schedule without one."}
+              {locked && deadline === "missing" &&
+                " Preferences open once the advising deadline is set."}
+            </EmptyState>
           </section>
           <div className="col prefs-home-adv">
             <AdvisorPreview

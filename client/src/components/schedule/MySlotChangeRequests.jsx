@@ -6,6 +6,7 @@ import { errorText } from '../../utils/cleanMessage.js';
 import { formatTime } from '../../utils/formatDate.js';
 import { dayMonth } from '../../utils/swap.js';
 import { slotName, slotWhen } from '../../utils/slotChange.js';
+import EmptyState from '../ui/EmptyState.jsx';
 import './MySlotChangeRequests.css';
 
 const TONE = { Pending: 'amber', Approved: 'green', Rejected: 'red', Withdrawn: 'plain' };
@@ -125,7 +126,16 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast, onPen
         )}
 
         {state.status === 'ready' && all.length === 0 && (
-          <p className="mut msc-none">To ask for a change, open a course in Registered courses.</p>
+          <EmptyState
+            title="No slot changes"
+            action={
+              <a className="btn" href="#registered-courses">
+                Registered courses
+              </a>
+            }
+          >
+            To ask for a change, open a course in Registered courses.
+          </EmptyState>
         )}
 
         {state.status === 'ready' &&

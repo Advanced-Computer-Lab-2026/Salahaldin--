@@ -206,7 +206,7 @@ async function run() {
     await one(`H1 requests to accept: ${label}`, () => base({ open }), '/student/swap/accept', async (page) => {
       await seen(page, text);
       await notSeen(page, '(req 36)');
-      expect((await page.locator('.empty, .emp3').count()) >= 1, 'empty box');
+      expect((await page.locator('.es').count()) >= 1, 'empty box');
       expect((await page.locator('.n[aria-label$=" to accept"]').count()) === 0, 'no count on the tab');
       expect((await page.getByRole('table').count()) === 0, 'no table');
     });

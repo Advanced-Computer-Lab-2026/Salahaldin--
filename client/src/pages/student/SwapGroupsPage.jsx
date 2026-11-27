@@ -8,7 +8,7 @@ import { SortHead, useSort } from '../../components/s3/sortHead.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import SwapHead, { SwapBlockStrip, swapBlock, useAcceptCount, useSwapForm } from '../../components/swap/SwapHead.jsx';
-import { Empty } from '../../components/paper/NextBox.jsx';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { termName } from '../../utils/academicTerms.js';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -78,6 +78,7 @@ function GroupWeek({ group, onClose, headingRef }) {
           columns={SESSION_COLUMNS}
           rows={sessions}
           getRowKey={sessionKey}
+          emptyFloppy
           emptyTitle="No sessions"
           emptyMessage="This group has no lecture, tutorial or lab yet."
         />
@@ -104,7 +105,6 @@ function GroupWeek({ group, onClose, headingRef }) {
 
 export default function SwapGroupsPage() {
   const { key: locationKey } = useLocation();
-  // Opened by link or refresh: Back has no history, so it goes to the parent page.
   const [openedDirectly] = useState(locationKey === 'default');
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -157,7 +157,11 @@ export default function SwapGroupsPage() {
   }, [selectedKey, Boolean(selected)]);
 
   return (
-    <Shell path={['NORMAL_STUDENT', 'GROUP_SWAP']} backTo={openedDirectly ? '/student/schedule' : undefined} help="You can swap your whole schedule only with a group that takes exactly your courses. Pick a group to see its week.">
+    <Shell
+      path={['NORMAL_STUDENT', 'GROUP_SWAP']}
+      backTo={openedDirectly ? '/student/schedule' : undefined}
+      help="You can swap your whole schedule only with a group that takes exactly your courses. Pick a group to see its week."
+    >
       <SwapHead current="groups" form={form} acceptCount={acceptCount} />
 
       {view.status === 'loading' && (
@@ -187,10 +191,7 @@ export default function SwapGroupsPage() {
 
       {view.status === 'none' && (
         <section className="win">
-          <div className="rescap">
-            <b>No groups to swap with</b>
-          </div>
-          <Empty>You have no schedule in {noScheduleTerm} yet. Your schedule appears here once it is assigned.</Empty>
+          <EmptyState title="No schedule yet">You have no schedule in {noScheduleTerm} yet. Your schedule appears here once it is assigned.</EmptyState>
         </section>
       )}
 
@@ -210,17 +211,26 @@ export default function SwapGroupsPage() {
               />
             )}
             <div className="rescap sg-cap">
-              <b>{groups.length > 0 ? `${shownGroups.length} of ${plural(groups.length, 'group')} you can swap with` : 'No groups to swap with'}</b>
+              <b>{groups.length > 0 ? `${shownGroups.length} of ${plural(groups.length, 'group')} you can swap with` : 'Groups you can swap with'}</b>
               {myCodes.length > 0 && (
                 <span className="mut">
                   Same {coursesText} as you{' '}
-                  <button type="button" className="sg-which" aria-expanded={showCodes} onClick={() => setShowCodes((v) => !v)}>
+                  <button type="button" className="tgl" aria-expanded={showCodes} onClick={() => setShowCodes((v) => !v)}>
                     {showCodes ? 'hide' : 'which?'}
+                    <span aria-hidden="true">{showCodes ? '▴' : '▾'}</span>
                   </button>
                 </span>
               )}
             </div>
-            {showCodes && myCodes.length > 0 && <p className="sg-codes mut">{myCodes.join(' · ')}</p>}
+            {showCodes && myCodes.length > 0 && (
+              <ul className="sg-codes" aria-label="Your courses">
+                {myCodes.map((code) => (
+                  <li key={code} className="chip">
+                    {code}
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {groups.length > 0 ? (
               <>
@@ -276,7 +286,7 @@ export default function SwapGroupsPage() {
               )}
               </>
             ) : (
-              <Empty>No other group takes exactly your {coursesText} this term.</Empty>
+              <EmptyState title="No groups to swap with">No other group takes exactly your {coursesText} this term.</EmptyState>
             )}
           </section>
         </>

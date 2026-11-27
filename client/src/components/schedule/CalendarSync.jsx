@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { calendarIntegrationApi, isGoogleConsentUrl } from '../../services/calendarIntegrationApi.js';
 import { formatDateTime } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 
 const RETURNS = {
   connected: { kind: 'ok', title: 'Google Calendar connected', text: 'You can now sync your schedule into it.' },
@@ -11,8 +12,7 @@ const RETURNS = {
 
 const NOT_BUILT = [404, 501];
 
-// Shown on a student's own My schedule once the schedule is final (req 116). How it works is in the page's Floppy help.
-export default function CalendarSync({ onSynced }) {
+export function useCalendarSync(enabled, onSynced) {
   const [params, setParams] = useSearchParams();
   const [state, setState] = useState({ status: 'loading', connected: false, connectedAt: null, lastSyncedAt: null });
   const [busy, setBusy] = useState('');
@@ -21,7 +21,7 @@ export default function CalendarSync({ onSynced }) {
   const handledReturn = useRef(false);
 
   useEffect(() => {
-    if (handledReturn.current) return;
+    if (!enabled || handledReturn.current) return;
     const result = params.get('calendar');
     if (!result) return;
     handledReturn.current = true;
@@ -31,9 +31,10 @@ export default function CalendarSync({ onSynced }) {
     next.delete('calendar');
     next.delete('reason');
     setParams(next, { replace: true });
-  }, [params, setParams]);
+  }, [enabled, params, setParams]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const controller = new AbortController();
     calendarIntegrationApi
       .status({ signal: controller.signal })
@@ -47,7 +48,7 @@ export default function CalendarSync({ onSynced }) {
         setState((s) => ({ ...s, status: 'unknown' }));
       });
     return () => controller.abort();
-  }, []);
+  }, [enabled]);
 
   const connect = async () => {
     setBusy('connect');
@@ -85,65 +86,79 @@ export default function CalendarSync({ onSynced }) {
     }
   };
 
-  const { status, connected } = state;
-  const line =
+  return { ...state, busy, problem, returned, connect, sync };
+}
+
+export function CalendarButton({ cal }) {
+  const { status, connected, lastSyncedAt, busy, problem, connect, sync } = cal;
+
+  if (status === 'off') {
+    return (
+      <div className="ws-cal">
+        <button type="button" className="btn" disabled aria-describedby="ws-cal-why">
+          Google Calendar
+        </button>
+        <span className="why" id="ws-cal-why">
+          Not available yet
+        </span>
+      </div>
+    );
+  }
+
+  const label =
     status === 'loading'
-      ? 'Checking…'
-      : connected
-        ? `Connected${state.lastSyncedAt ? ` · last synced ${formatDateTime(state.lastSyncedAt)}` : ' · not synced yet'}`
-        : 'Add your classes as weekly events';
+      ? 'Checking Google…'
+      : busy === 'connect' && !connected
+        ? 'Opening Google…'
+        : busy === 'sync'
+          ? 'Syncing…'
+          : connected
+            ? lastSyncedAt
+              ? 'Sync again'
+              : 'Sync to Google Calendar'
+            : 'Add to Google Calendar →';
+  const note = status === 'loading' ? '' : connected ? (lastSyncedAt ? `Last synced ${formatDateTime(lastSyncedAt)}` : 'Connected · not synced yet') : '';
 
   return (
-    <section className="win" aria-labelledby="cs-h">
-      <div className="win-b col u-gap-12">
-        {returned && (
-          <div className={`alert ${returned.kind === 'err' ? '' : returned.kind}`.trim()} role={returned.kind === 'err' ? 'alert' : 'status'}>
-            <i className={`ic ic-${returned.kind === 'ok' ? 'check' : returned.kind === 'err' ? 'warn' : 'clock'} lg`} aria-hidden="true" />
-            <div className="col u-gap-4">
-              <b className="px">{returned.title}</b>
-              <span>{returned.text}</span>
-            </div>
-          </div>
+    <div className="ws-cal">
+      <div className="ws-cal-b">
+        {connected && problem && (
+          <button type="button" className="btn" onClick={connect} disabled={busy !== ''}>
+            {busy === 'connect' ? 'Opening Google…' : 'Reconnect →'}
+          </button>
         )}
-
-        {problem && (
-          <div className="alert" role="alert">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-4">
-              <b className="px">{problem.title}</b>
-              <span>{problem.message}</span>
-            </div>
-          </div>
-        )}
-
-        <div className="row wrap u-gap-12 u-ai-center">
+        <button type="button" className="btn" onClick={connected ? sync : connect} disabled={busy !== '' || status === 'loading'}>
           <i className="ic ic-cal" aria-hidden="true" />
-          <b className="px" id="cs-h">
-            Google Calendar
-          </b>
-          <span className="mut u-f-1">{status === 'off' ? 'Not available yet' : line}</span>
-          {status !== 'off' && status !== 'loading' && (
-            <>
-              {connected && problem && (
-                <button type="button" className="btn sm" onClick={connect} disabled={busy !== ''}>
-                  {busy === 'connect' ? 'Opening Google…' : 'Reconnect'}
-                </button>
-              )}
-              <button type="button" className="btn sm pri" onClick={connected ? sync : connect} disabled={busy !== ''}>
-                {busy === 'connect' && !connected
-                  ? 'Opening Google…'
-                  : busy === 'sync'
-                    ? 'Syncing…'
-                    : connected
-                      ? state.lastSyncedAt
-                        ? 'Sync again'
-                        : 'Sync'
-                      : 'Connect'}
-              </button>
-            </>
-          )}
-        </div>
+          {label}
+        </button>
       </div>
-    </section>
+      {note && <span className="ws-cal-n">{note}</span>}
+    </div>
+  );
+}
+
+export function CalendarAlerts({ cal }) {
+  const { returned, problem } = cal;
+  return (
+    <>
+      {returned && (
+        <div className={`alert ${returned.kind === 'err' ? '' : returned.kind}`.trim()} role={returned.kind === 'err' ? 'alert' : 'status'}>
+          <i className={`ic ic-${returned.kind === 'ok' ? 'check' : returned.kind === 'err' ? 'warn' : 'clock'} lg`} aria-hidden="true" />
+          <div className="col u-gap-4">
+            <b className="px">{returned.title}</b>
+            <span>{returned.text}</span>
+          </div>
+        </div>
+      )}
+      {problem && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col u-gap-4">
+            <b className="px">{problem.title}</b>
+            <span>{cleanMessage(problem.message)}</span>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

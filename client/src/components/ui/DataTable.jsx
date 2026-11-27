@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import SortButton from './SortButton.jsx';
+import EmptyState from './EmptyState.jsx';
 
 const GO_WIDTH = '40px';
 
@@ -30,6 +31,8 @@ export default function DataTable({
   loading = false,
   emptyTitle = 'No matches',
   emptyMessage = 'Try clearing a filter.',
+  emptyFloppy = false,
+  emptyAction = null,
   className = ''
 }) {
   const opens = Boolean(onRowClick || getRowHref || (onRowPick && pickOpens));
@@ -135,7 +138,13 @@ export default function DataTable({
         </div>
       )}
 
-      {!loading && rows.length === 0 && (
+      {!loading && rows.length === 0 && emptyFloppy && (
+        <EmptyState title={emptyTitle} action={emptyAction}>
+          {emptyMessage}
+        </EmptyState>
+      )}
+
+      {!loading && rows.length === 0 && !emptyFloppy && (
         <div className="empty">
           <b className="px">{emptyTitle}</b>
           <br />

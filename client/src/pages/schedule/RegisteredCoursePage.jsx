@@ -16,6 +16,7 @@ import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { slotChangeRequestsApi } from '../../services/slotChangeRequestsApi.js';
 import SlotChangeModal from './SlotChangeModal.jsx';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import '../../components/schedule/RegisteredCourses.css';
 import './RegisteredCoursePage.css';
 
@@ -195,7 +196,6 @@ export default function RegisteredCoursePage() {
           <div className="rescap">
             <b>Sessions · {sessions.length}</b>
           </div>
-          {/* Sits by the Change column it explains, not in the page head (it made the head tall). */}
           {isSelf && isAdvising && sessions.length > 0 && (
             <div className="rc-note">
               <SlotChangeNotice
@@ -209,7 +209,7 @@ export default function RegisteredCoursePage() {
             </div>
           )}
           {sessions.length === 0 ? (
-            <p className="mut rc-in">No lecture, tutorial or lab is assigned for this course yet.</p>
+            <EmptyState title="No classes yet">No lecture, tutorial or lab is assigned for this course yet.</EmptyState>
           ) : (
             <DataTable
               label={`Sessions of ${course?.courseCode || 'this course'}`}

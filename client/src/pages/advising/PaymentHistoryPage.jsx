@@ -203,9 +203,11 @@ export default function PaymentHistoryPage() {
               }}
             />
           )}
+          {!(ready && records.length === 0) && (
           <div className="rescap" aria-live="polite">
             <b>{list.status === 'loading' ? 'Loading…' : ready ? `${shown.length} of ${records.length} ${records.length === 1 ? 'record' : 'records'}` : 'Not available yet'}</b>
           </div>
+          )}
           <SortTable
             label="My extra-hours payments and deferred charges"
             className="ph-table"
@@ -215,19 +217,20 @@ export default function PaymentHistoryPage() {
             rows={pageRows}
             getRowKey={(r) => r.id}
             loading={list.status === 'loading'}
+            emptyFloppy
             emptyTitle={records.length ? 'No matches' : 'No payments yet'}
             emptyMessage={records.length ? 'No payment matches these filters. Clear a filter to see more.' : 'When you pay for approved extra hours or add them to an installment, it shows here.'}
+            emptyAction={
+              records.length ? null : (
+              <Link className="btn" to="/advising/extra-hours">
+                See my extra hours →
+              </Link>
+              )
+            }
           />
           {pager.total > 0 && (
             <div className="lp-foot">
               <ListPager pager={pager} />
-            </div>
-          )}
-          {ready && records.length === 0 && (
-            <div className="ph-in">
-              <Link className="btn sm" to="/advising/extra-hours">
-                See my extra hours →
-              </Link>
             </div>
           )}
         </section>
