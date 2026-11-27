@@ -308,7 +308,11 @@ const ADVISING = [
   // req 108: eligible for an exit exam. Karim Fawzy's student, close to graduating, with exactly ONE remaining
   // failed course: CSEN 603 (Spring only, no prerequisites, so failing it blocks nothing else). No exit-exam request
   // and no schedule yet, so Karim can request one from the student's Exit exam tab.
-  { key: "S11", studentId: "50-11111", fullName: "Tamer Hossam", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Transfer", advisor: "A2", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
+  // He transferred in, and his transfer credits did not cover two semester-6 Spring courses, so he never took them
+  // (notTaken): CSEN 602 Operating Systems (4 h) and MNGT 601 Introduction to Management (2 h). Both are Spring-only and
+  // nothing depends on them. With the semester-10 courses (18 h) they fill Spring 2027's 24 h, so CSEN 603 (Spring
+  // only) fits in no upcoming term and his graduation plan needs an exit exam for it (req 107-108).
+  { key: "S11", studentId: "50-11111", fullName: "Tamer Hossam", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Transfer", advisor: "A2", active: true, fails: { "CSEN 603": "F>F" }, notTaken: ["CSEN 602", "MNGT 601"], status: "Not Started" },
   // req 60: the bachelor project. Both are eligible (req 59: every course of semesters 1-6 and every English course
   // passed) and have an editable Winter 2026 Draft of two core courses, so the project fits the limits (at most four
   // courses with it: two core, two humanities). Tarek Adel's students (Nour Hassan must keep no extra-hours requests, req 84).
@@ -793,7 +797,8 @@ nSched("N11").status = "Swap Withdrawn";
 const GRADES = [["A+", 0.7], ["A", 1.0], ["A-", 1.3], ["B+", 1.7], ["B", 2.0], ["B-", 2.3], ["C+", 2.7], ["C", 3.0], ["C-", 3.3], ["D+", 3.7], ["D", 4.0]];
 const transcriptEntries = [];
 
-function addTranscript(student, sem, major, gpa, fails) {
+// notTaken: courses the student never took (not in the transcript at all), e.g. ones a transfer did not cover.
+function addTranscript(student, sem, major, gpa, fails, notTaken = []) {
   const passed = new Set();
   const pool = GRADES.filter(([, v]) => Math.abs(v - gpa) <= 0.7);
   let i = 0;
@@ -805,6 +810,7 @@ function addTranscript(student, sem, major, gpa, fails) {
     for (const c of coursesFor(major, k)) {
       // A course whose prerequisites aren't passed yet can't have been taken: it stays "remaining".
       if (!c.prerequisites.every((p) => [...passed].some((code) => course(code)._id.equals(p)))) continue;
+      if (notTaken.includes(c.courseCode)) continue;
       const outcome = fails[c.courseCode];
       const entry = (s, grade, ok) => transcriptEntries.push({ _id: oid(), student: student._id, course: c._id, academicYear, season: s, grade, passed: ok });
       if (!outcome) {
@@ -834,7 +840,7 @@ function addTranscript(student, sem, major, gpa, fails) {
   return passed;
 }
 
-for (const s of ADVISING) addTranscript(advising[s.key], s.sem, s.major, s.gpa, s.fails);
+for (const s of ADVISING) addTranscript(advising[s.key], s.sem, s.major, s.gpa, s.fails, s.notTaken);
 for (const n of Object.values(normal)) addTranscript(n, n.currentSemester, n.major, n.gpa, {});
 
 // =============================================================================

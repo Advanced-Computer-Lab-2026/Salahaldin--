@@ -31,7 +31,8 @@ function placementNote(code, placement) {
 
 // courseId (inside the graduation plan): only that course's exit exam; null means no course was put in the plan's
 // Exit exam folder, so none is needed. Left out, the page covers the student's eligible course as before.
-export default function ExitExamPage({ courseId } = {}) {
+// onSent: told after a request is sent, so the graduation plan around it can update its submit rule.
+export default function ExitExamPage({ courseId, onSent } = {}) {
   const scoped = courseId !== undefined;
   const { studentId } = useParams();
   const location = useLocation();
@@ -77,6 +78,7 @@ export default function ExitExamPage({ courseId } = {}) {
       setConfirming(false);
       setToast(`Exit-exam request for ${course.courseCode} sent. The coordinators were told.`);
       setReloadKey((key) => key + 1);
+      onSent?.();
     } catch (err) {
       setServerError(cleanMessage(err.message));
       if (err.status === 409 || err.status === 400) setReloadKey((key) => key + 1);
@@ -158,9 +160,6 @@ export default function ExitExamPage({ courseId } = {}) {
                   )}
                 </div>
               </div>
-              {latest.status === 'Approved' && (
-                <p className="ee-note">{first}&apos;s graduation plan can use an exit exam for {latest.course?.courseCode || 'the course'}, so it needs no term.</p>
-              )}
               {latest.status === 'Rejected' && (
                 <p className="ee-note">{latest.course?.courseCode || 'The course'} must be placed in a term before you submit the graduation plan.</p>
               )}
@@ -213,7 +212,8 @@ export default function ExitExamPage({ courseId } = {}) {
             </>
           )}
 
-          {!data.eligible && !(latest && latest.status === 'Pending') && (
+          {/* Once a request is waiting or approved, its receipt says it all: no "why not eligible" reason or course list. */}
+          {!data.eligible && !(latest && (latest.status === 'Pending' || latest.status === 'Approved')) && (
             <>
               {String(data.reason || '').trim() && <ReasonBox>{cleanMessage(data.reason)}</ReasonBox>}
               {data.failedCourses.length === 0 && !String(data.reason || '').trim() && (

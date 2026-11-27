@@ -14,9 +14,10 @@ import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDate } from '../../utils/formatDate.js';
 import './AdvisorPlansPage.css';
 
-const STATES = ['Submitted', 'Returned', 'Accepted'];
+const STATES = ['Draft', 'Submitted', 'Returned', 'Accepted'];
 
-const stateOf = (plan) => (plan.status === 'Draft' ? 'Returned' : plan.status);
+// A draft the coordinator sent back is "Returned"; any other draft is the advisor's own private "Draft".
+const stateOf = (plan) => (plan.status === 'Draft' ? (plan.returnedByCoordinator ? 'Returned' : 'Draft') : plan.status);
 const compact = (text) =>
   String(text || '')
     .replace(/[\s-]+/g, '')
@@ -44,9 +45,7 @@ export default function AdvisorPlansPage() {
     graduationPlansApi
       .list({}, { signal: controller.signal })
       .then((data) => {
-        const rows = (Array.isArray(data?.plans) ? data.plans : [])
-          .filter((plan) => plan.status !== 'Draft' || plan.returnedByCoordinator)
-          .sort((a, b) => when(b) - when(a));
+        const rows = (Array.isArray(data?.plans) ? data.plans : []).sort((a, b) => when(b) - when(a));
         setView({ status: 'ready', rows, error: '' });
       })
       .catch((err) => {
@@ -139,7 +138,7 @@ export default function AdvisorPlansPage() {
     >
       <PageHead
         title="Plans & requests"
-        subtitle="Graduation plans you submitted, and the ones sent back to you"
+        subtitle="Your graduation plans: private drafts, submitted ones, and the ones sent back to you"
         tabs={<PlansTabs current="plans" counts={counts} />}
       />
 
@@ -171,7 +170,7 @@ export default function AdvisorPlansPage() {
         )}
         {ready && view.rows.length === 0 && (
           <div className="win-b">
-            <Empty>You haven't submitted a graduation plan yet. Make one from a student's Graduation tab.</Empty>
+            <Empty>You haven't made a graduation plan yet. Make one from a student's Graduation tab.</Empty>
           </div>
         )}
         {ready && view.rows.length > 0 && (
@@ -196,7 +195,7 @@ export default function AdvisorPlansPage() {
               total={view.rows.length}
               noun={view.rows.length === 1 ? 'plan' : 'plans'}
               loading={view.status === 'refreshing'}
-              extra="Private drafts you haven't submitted are on each student's Graduation tab"
+              extra="Drafts are private: only you see them until you submit"
             />
             <SortTable
               label="Your graduation plans"
