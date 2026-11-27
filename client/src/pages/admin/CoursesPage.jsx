@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { coursesApi } from '../../services/coursesApi.js';
 import { COURSE_TYPES, MAJORS, SEASONS, SEMESTERS, TYPE_STYLE, readCatalogueView, saveCatalogueView } from '../../utils/courses.js';
@@ -131,6 +132,8 @@ export default function CoursesPage() {
       .filter((c) => !query || `${c.courseCode}${c.courseName}`.toLowerCase().replace(/\s+/g, '').includes(query))
       .sort((a, b) => (a.recommendedSemester ?? 0) - (b.recommendedSemester ?? 0) || String(a.courseCode).localeCompare(String(b.courseCode)));
   }, [courses, searchParams]);
+  // The shared list footer: Show 5/10/25/50 and the pages.
+  const { pageRows, pager } = usePagedRows(shown, { id: 'courses', resetKey: JSON.stringify(filters) });
 
   const hasFilters = FILTER_KEYS.some((key) => String(filters[key] || '').trim() !== '');
   const isLoading = list.status === 'loading';
@@ -157,6 +160,7 @@ export default function CoursesPage() {
 
       <section className="win" aria-label="Course catalogue">
         <FilterBar
+          compact
           id="courses"
           search={{
             label: 'Search by course code or name',
@@ -206,20 +210,27 @@ export default function CoursesPage() {
             The course catalogue is not available right now.
           </p>
         ) : (
-          <DataTable
-            label="Course catalogue"
-            className="courses-table"
-            columns={COLUMNS}
-            rows={shown}
-            getRowKey={(c) => c._id}
-            onRowClick={openCourse}
-            getRowLabel={(c) => `Open ${c.courseCode} details`}
-            loading={isLoading}
-            emptyTitle={hasFilters ? 'No matches' : 'No courses'}
-            emptyMessage={
-              hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'The catalogue is empty. Add the first course with New course.'
-            }
-          />
+          <>
+            <DataTable
+              label="Course catalogue"
+              className="courses-table"
+              columns={COLUMNS}
+              rows={pageRows}
+              getRowKey={(c) => c._id}
+              onRowClick={openCourse}
+              getRowLabel={(c) => `Open ${c.courseCode} details`}
+              loading={isLoading}
+              emptyTitle={hasFilters ? 'No matches' : 'No courses'}
+              emptyMessage={
+                hasFilters ? 'Try clearing a filter or checking the spelling of your search.' : 'The catalogue is empty. Add the first course with New course.'
+              }
+            />
+            {pager.total > 0 && (
+              <div className="lp-foot">
+                <ListPager pager={pager} />
+              </div>
+            )}
+          </>
         )}
       </section>
 

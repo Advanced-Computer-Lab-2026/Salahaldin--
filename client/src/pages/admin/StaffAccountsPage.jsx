@@ -3,6 +3,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
@@ -63,6 +64,8 @@ export default function StaffAccountsPage() {
       .filter((m) => !query || `${m.fullName} ${m.gucEmail}`.toLowerCase().includes(query))
       .sort((a, b) => Number(isMe(b)) - Number(isMe(a)) || (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3) || a.fullName.localeCompare(b.fullName));
   }, [staff, filters, myId]);
+  // The shared list footer: Show 5/10/25/50 and the pages.
+  const { pageRows, pager } = usePagedRows(shown, { id: 'staffAccounts', resetKey: JSON.stringify(filters) });
 
   const columns = [
     {
@@ -158,6 +161,7 @@ export default function StaffAccountsPage() {
 
       <section className="win" aria-label="Staff accounts">
         <FilterBar
+          compact
           id="staff"
           search={{
             label: 'Search by name or GUC email',
@@ -186,13 +190,18 @@ export default function StaffAccountsPage() {
           label="Staff accounts"
           className="staff-table"
           columns={columns}
-          rows={shown}
+          rows={pageRows}
           getRowKey={(m) => String(m.id)}
           isRowOff={(m) => !m.isActive}
           loading={isLoading}
           emptyTitle={hasFilters ? 'No matches' : 'No staff'}
           emptyMessage={hasFilters ? 'Try clearing a filter.' : 'There are no staff accounts yet.'}
         />
+        {pager.total > 0 && (
+          <div className="lp-foot">
+            <ListPager pager={pager} />
+          </div>
+        )}
       </section>
 
       {confirming && (

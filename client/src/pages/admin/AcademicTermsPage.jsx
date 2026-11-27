@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { formatDate } from '../../utils/formatDate.js';
@@ -117,6 +118,8 @@ export default function AcademicTermsPage() {
       .filter((t) => !query || termName(t).toLowerCase().includes(query))
       .sort((a, b) => new Date(b.termStart) - new Date(a.termStart));
   }, [terms, filters]);
+  // The shared list footer: Show 5/10/25/50 and the pages.
+  const { pageRows, pager } = usePagedRows(shown, { id: 'terms', resetKey: JSON.stringify(filters) });
 
   const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
   const clearFilters = () => setFilters({ search: '', season: '', status: '' });
@@ -151,6 +154,7 @@ export default function AcademicTermsPage() {
 
       <section className="win" aria-label="Academic terms">
         <FilterBar
+          compact
           id="terms"
           search={{
             label: 'Search by year or season',
@@ -184,19 +188,26 @@ export default function AcademicTermsPage() {
             The academic terms are not available right now.
           </p>
         ) : (
-          <DataTable
-            label="Academic terms"
-            className="terms-table"
-            columns={COLUMNS}
-            rows={shown}
-            getRowKey={(t) => t._id}
-            onRowClick={(t) => navigate(`/admin/terms/${t._id}/edit`)}
-            getRowLabel={(t) => `Edit ${termName(t)}`}
-            selectedKey={createdId}
-            loading={isLoading}
-            emptyTitle={hasFilters ? 'No matches' : 'No terms'}
-            emptyMessage={hasFilters ? 'Try clearing a filter.' : 'Create the first term with New term.'}
-          />
+          <>
+            <DataTable
+              label="Academic terms"
+              className="terms-table"
+              columns={COLUMNS}
+              rows={pageRows}
+              getRowKey={(t) => t._id}
+              onRowClick={(t) => navigate(`/admin/terms/${t._id}/edit`)}
+              getRowLabel={(t) => `Edit ${termName(t)}`}
+              selectedKey={createdId}
+              loading={isLoading}
+              emptyTitle={hasFilters ? 'No matches' : 'No terms'}
+              emptyMessage={hasFilters ? 'Try clearing a filter.' : 'Create the first term with New term.'}
+            />
+            {pager.total > 0 && (
+              <div className="lp-foot">
+                <ListPager pager={pager} />
+              </div>
+            )}
+          </>
         )}
       </section>
 

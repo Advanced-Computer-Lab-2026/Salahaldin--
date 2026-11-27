@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar from '../../components/ui/FilterBar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import Dropdown from '../../components/ui/Dropdown.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import Checkbox from '../../components/ui/Checkbox.jsx';
@@ -184,6 +185,8 @@ export default function OfferingsPage() {
       })
       .sort((a, b) => (sort.sortDir === 'asc' ? 1 : -1) * SORTERS[sort.sortBy](a, b));
   }, [offerings, filters, sort]);
+  // The shared list footer: Show 5/10/25/50 and the pages.
+  const { pageRows, pager } = usePagedRows(shown, { id: 'offerings', resetKey: JSON.stringify([filters, sort]) });
 
   const activeFilters = [
     filters.search.trim() && `Search: ${filters.search.trim()}`,
@@ -297,6 +300,7 @@ export default function OfferingsPage() {
 
       <section className="win" aria-label={`Offerings · ${termLabel(currentTerm)}`}>
         <FilterBar
+          compact
           id="offerings"
           hideable={false}
           lead={
@@ -374,25 +378,32 @@ export default function OfferingsPage() {
             The offerings list is not available right now.
           </p>
         ) : (
-          <DataTable
-            label="Course offerings"
-            className="offerings-table"
-            columns={columns}
-            rows={shown}
-            getRowKey={(o) => o._id}
-            onRowClick={openOffering}
-            isRowSelected={(o) => picked.has(o._id)}
-            getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
-            loading={isLoading}
-            emptyTitle={hasFilters ? 'No matches' : 'No offerings'}
-            emptyMessage={
-              hasFilters
-                ? 'Try clearing a filter or checking the spelling of your search.'
-                : termId
-                  ? 'No courses are offered in this term yet.'
-                  : 'Pick a term to see its offerings.'
-            }
-          />
+          <>
+            <DataTable
+              label="Course offerings"
+              className="offerings-table"
+              columns={columns}
+              rows={pageRows}
+              getRowKey={(o) => o._id}
+              onRowClick={openOffering}
+              isRowSelected={(o) => picked.has(o._id)}
+              getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
+              loading={isLoading}
+              emptyTitle={hasFilters ? 'No matches' : 'No offerings'}
+              emptyMessage={
+                hasFilters
+                  ? 'Try clearing a filter or checking the spelling of your search.'
+                  : termId
+                    ? 'No courses are offered in this term yet.'
+                    : 'Pick a term to see its offerings.'
+              }
+            />
+            {pager.total > 0 && (
+              <div className="lp-foot">
+                <ListPager pager={pager} />
+              </div>
+            )}
+          </>
         )}
         {picked.size > 0 && (
           <div className="of-foot">
