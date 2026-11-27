@@ -65,7 +65,7 @@ There is no formatter configuration in the repository, so the team follows these
 
 **Sign in.** Every user signs in with the GUC email and password the university gave them. There is no sign-up; the form also leads to the password reset by e-mail code.
 
-![The CAMPUS/OS sign-in page: the LOGIN.EXE window with the GUC email and password fields, next to the boot log](docs/screenshots/squad-a-login.png)
+![The CAMPUS/OS sign-in page: Floppy and "Plan your term. Swap smart. Graduate on time." with three feature cards on the left, and the Sign in form with GUC email and password on the right](docs/screenshots/login.png)
 
 **Advising student — my schedule.** The weekly timetable (lectures, tutorials, labs), the registered courses and what the student has to do next.
 
