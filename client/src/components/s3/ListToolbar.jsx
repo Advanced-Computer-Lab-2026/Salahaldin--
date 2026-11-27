@@ -19,7 +19,8 @@ export default function ListToolbar({
   chips = [],
   onClearChip,
   onClearAll,
-  lead
+  lead,
+  right
 }) {
   const uid = useId();
   const [searchOpen, setSearchOpen] = useState(Boolean(query));
@@ -78,6 +79,7 @@ export default function ListToolbar({
             </button>
           )}
         </div>
+        {right}
         {views && (
           <div className="qwrap">
             <div className="qseg" role="group" aria-label={viewsLabel}>
