@@ -1,37 +1,37 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
-import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import PeopleTabs from '../../components/PeopleTabs.jsx';
+import ListToolbar from '../../components/s3/ListToolbar.jsx';
+import Confirm from '../../components/s3/Confirm.jsx';
+import { S3State } from '../../components/s3/FloppyFace.jsx';
+import useFitRows from '../../components/s3/useFitRows.js';
+import '../../components/s3/s3.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { accountsApi } from '../../services/accountsApi.js';
-import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
-import { useAdvisorLoads, studentsText } from '../../utils/useAdvisorLoads.js';
-import { cleanMessage } from '../../utils/cleanMessage.js';
-import './StaffAccountsPage.css';
+import { ROLE_CHIPS, ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
+import { fuzzyMatch } from '../../utils/s3search.js';
 
-const ROLES = [
-  { value: 'Advisor', label: 'Advisor' },
-  { value: 'Coordinator', label: 'Coordinator' },
-  { value: 'Administrator', label: 'Administrator' }
-];
-const ROLE_ORDER = { Administrator: 0, Coordinator: 1, Advisor: 2 };
-const EMPTY_FILTERS = { search: '', role: '', account: '' };
-const roleLabel = (member) => ROLE_LABELS[getRoleKey(member)] || member.role;
-const first = (name) => String(name || '').split(/\s+/)[0] || 'them';
+const ROLES = ['Advisor', 'Coordinator', 'Administrator'];
+const SYSTEM = { in: 'In the system', out: 'Not added' };
+const roleLabel = (m) => ROLE_LABELS[getRoleKey(m)] || m.role;
 
 export default function StaffAccountsPage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const bodyRef = useRef(null);
+  const [openedDirectly] = useState(location.key === 'default');
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [q, setQ] = useState('');
+  const [role, setRole] = useState('');
+  const [sys, setSys] = useState('');
+  const [acct, setAcct] = useState('');
+  const [why, setWhy] = useState({});
   const [confirming, setConfirming] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -43,197 +43,267 @@ export default function StaffAccountsPage() {
       .then((data) => setList({ status: 'ready', data: Array.isArray(data?.staff) ? data.staff : [], error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
-        setList({ status: 'error', data: [], error: cleanMessage(err.message) });
+        setList({ status: 'error', data: [], error: err.message });
       });
     return () => controller.abort();
   }, [reloadKey]);
 
   const staff = list.data;
   const myId = String(user?.id ?? '');
-  const isMe = (member) => String(member.id) === myId;
-  const [loads] = useAdvisorLoads(
-    staff.filter((m) => m.role === 'Advisor' && m.inAdvisingSystem).map((m) => String(m.id)),
-    reloadKey
-  );
+  const isMe = (m) => String(m.id) === myId;
 
-  const shown = useMemo(() => {
-    const query = filters.search.trim().toLowerCase();
-    return staff
-      .filter((m) => !filters.role || m.role === filters.role)
-      .filter((m) => !filters.account || (filters.account === 'active') === m.isActive)
-      .filter((m) => !query || `${m.fullName} ${m.gucEmail}`.toLowerCase().includes(query))
-      .sort((a, b) => Number(isMe(b)) - Number(isMe(a)) || (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3) || a.fullName.localeCompare(b.fullName));
-  }, [staff, filters, myId]);
-  // The shared list footer: Show 5/10/25/50 and the pages.
-  const { pageRows, pager } = usePagedRows(shown, { id: 'staffAccounts', resetKey: JSON.stringify(filters) });
+  const passes = (m, skipAcct) =>
+    (!q.trim() || fuzzyMatch(q, `${m.fullName} ${String(m.gucEmail || '').split('@')[0].replace(/[._]/g, ' ')}`)) &&
+    (!role || m.role === role) &&
+    (!sys || (m.role === 'Advisor' && (sys === 'in') === Boolean(m.inAdvisingSystem))) &&
+    (skipAcct || !acct || (acct === 'on') === Boolean(m.isActive));
 
-  const columns = [
-    {
-      key: 'name',
-      header: 'Name · GUC email',
-      width: 'minmax(0,1.6fr)',
-      render: (m) => (
-        <>
-          <span className="nm">
-            {m.fullName}
-            {isMe(m) ? ' (you)' : ''}
-          </span>
-          <span className="sub">{m.gucEmail}</span>
-        </>
-      )
-    },
-    { key: 'role', header: 'Role', width: '150px', render: roleLabel },
-    {
-      key: 'system',
-      header: 'Advising system',
-      width: 'minmax(0,1fr)',
-      render: (m) =>
-        m.role !== 'Advisor' ? '—' : m.inAdvisingSystem ? ['In the system', studentsText(loads[String(m.id)])].filter(Boolean).join(' · ') : 'Not in the system'
-    },
-    { key: 'account', header: 'Account', width: '120px', render: (m) => (m.isActive ? 'Active' : 'Deactivated') },
-    {
-      key: 'act',
-      header: '',
-      width: '190px',
-      render: (m) =>
-        isMe(m) ? (
-          <span className="mut">Can’t deactivate yourself</span>
-        ) : (
-          <button
-            type="button"
-            className={m.isActive ? 'btn sm out-dan' : 'btn sm'}
-            aria-haspopup="dialog"
-            onClick={() => {
-              setError('');
-              setConfirming(m);
-            }}
-          >
-            {m.isActive ? 'Deactivate…' : 'Activate…'}
-          </button>
-        )
-    }
+  const rows = useMemo(() => staff.filter((m) => passes(m)).sort((a, b) => a.fullName.localeCompare(b.fullName)), [staff, q, role, sys, acct]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = staff.filter((m) => passes(m, true));
+  const views = [
+    { value: '', label: 'All', count: base.length },
+    { value: 'on', label: 'Active', count: base.filter((m) => m.isActive).length },
+    { value: 'off', label: 'Deactivated', count: base.filter((m) => !m.isActive).length }
   ];
 
-  const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
-  const hasFilters = Boolean(filters.search.trim() || filters.role || filters.account);
-  const isLoading = list.status === 'loading';
+  useFitRows(bodyRef, [rows, list.status]);
 
-  const close = () => {
-    if (busy) return;
-    setConfirming(null);
-    setError('');
+  const chips = [];
+  if (q.trim()) chips.push({ key: 'q', label: `Search: ${q.trim()}` });
+  if (role) chips.push({ key: 'role', label: `Role: ${role}` });
+  if (sys) chips.push({ key: 'sys', label: `Advising system: ${SYSTEM[sys]}` });
+  const clearChip = (k) => {
+    if (k === 'q') setQ('');
+    if (k === 'role') setRole('');
+    if (k === 'sys') setSys('');
+  };
+  const clearAll = () => {
+    setQ('');
+    setRole('');
+    setSys('');
+    setAcct('');
   };
 
-  const confirm = async () => {
+  /* Activate / Deactivate are never greyed out; your own account explains why it can't change. */
+  const ask = (m) => {
+    if (isMe(m)) {
+      setWhy({ [m.id]: 'You can’t change your own account. Another administrator can.' });
+      return;
+    }
+    setWhy({});
+    setActionError('');
+    setConfirming(m);
+  };
+  const focusRow = (id) => setTimeout(() => document.querySelector(`[data-acct="${id}"]`)?.focus(), 0);
+
+  const run = async () => {
+    if (!confirming || busy) return;
     const m = confirming;
     setBusy(true);
-    setError('');
+    setActionError('');
     try {
-      await accountsApi.setActive(m.id, !m.isActive);
-      setList((prev) => ({ ...prev, data: prev.data.map((x) => (String(x.id) === String(m.id) ? { ...x, isActive: !m.isActive } : x)) }));
+      const data = await accountsApi.setActive(m.id, !m.isActive);
+      const isActive = data?.user?.isActive ?? !m.isActive;
+      setList((prev) => ({ ...prev, data: prev.data.map((x) => (String(x.id) === String(m.id) ? { ...x, isActive } : x)) }));
       setConfirming(null);
-      setToast(`${m.fullName}’s account was ${m.isActive ? 'deactivated' : 'activated'}.`);
+      setToast(`${m.fullName}'s account was ${isActive ? 'activated' : 'deactivated'}.`);
+      focusRow(m.id);
     } catch (err) {
-      setError(cleanMessage(err.message));
+      setActionError(`${err.message} Nothing was changed.`);
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <Shell path={['ADMINISTRATOR', 'PEOPLE', 'STAFF']} help="Activate or deactivate a staff account. Nothing is ever deleted.">
-      <PageHead title="People" tabs={<PeopleTabs />} />
-
-      {list.status === 'error' && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Could not load the staff</b>
-            <span>{list.error}</span>
-            <div>
-              <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                Try again
-              </button>
-            </div>
-          </div>
+  let body;
+  if (list.status === 'error') {
+    body = (
+      <S3State
+        mood="worried"
+        action={
+          <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+            Try again
+          </button>
+        }
+      >
+        The staff accounts could not load. {list.error}
+      </S3State>
+    );
+  } else if (list.status === 'loading') {
+    body = (
+      <p className="cap" role="status">
+        <span>Loading staff…</span>
+      </p>
+    );
+  } else if (rows.length === 0) {
+    body = staff.length ? (
+      <S3State
+        mood="asleep"
+        action={
+          <button type="button" className="btn" onClick={clearAll}>
+            Clear all
+          </button>
+        }
+      >
+        No staff account matches these filters.
+      </S3State>
+    ) : (
+      <S3State mood="asleep">There are no staff accounts yet.</S3State>
+    );
+  } else {
+    body = (
+      <div className="tbl tt sf">
+        <div className="th" role="row">
+          <span>Name · GUC email</span>
+          <span>Role</span>
+          <span>Advising system</span>
+          <span>Account</span>
+          <span />
         </div>
-      )}
-
-      <section className="win" aria-label="Staff accounts">
-        <FilterBar
-          compact
-          id="staff"
-          search={{
-            label: 'Search by name or GUC email',
-            placeholder: 'Name or GUC email',
-            value: filters.search,
-            onChange: (value) => setFilter('search', value)
-          }}
-          filters={[
-            { key: 'role', label: 'Role', inline: true, value: filters.role, options: ROLES, onChange: (value) => setFilter('role', value) },
-            {
-              key: 'account',
-              label: 'Account',
-              inline: true,
-              value: filters.account,
-              options: [
-                { value: 'active', label: 'Active' },
-                { value: 'inactive', label: 'Deactivated' }
-              ],
-              onChange: (value) => setFilter('account', value)
-            }
-          ]}
-          onClearAll={() => setFilters(EMPTY_FILTERS)}
-        />
-        <ResultCaption loading={isLoading} shown={shown.length} total={staff.length} always noun="staff" />
-        <DataTable
-          label="Staff accounts"
-          className="staff-table"
-          columns={columns}
-          rows={pageRows}
-          getRowKey={(m) => String(m.id)}
-          isRowOff={(m) => !m.isActive}
-          loading={isLoading}
-          emptyTitle={hasFilters ? 'No matches' : 'No staff'}
-          emptyMessage={hasFilters ? 'Try clearing a filter.' : 'There are no staff accounts yet.'}
-        />
-        {pager.total > 0 && (
-          <div className="lp-foot">
-            <ListPager pager={pager} />
-          </div>
-        )}
-      </section>
-
-      {confirming && (
-        <Modal
-          title={confirming.isActive ? `Deactivate ${confirming.fullName}’s account?` : `Activate ${confirming.fullName}’s account?`}
-          icon="lock"
-          onClose={close}
-          busy={busy}
-        >
-          <span>
-            {confirming.isActive
-              ? `${first(confirming.fullName)} can’t sign in or reset their password, and is signed out on their next action. Nothing is deleted: their history stays, and you can activate the account again.`
-              : `${first(confirming.fullName)} can sign in again with their current password.`}
-          </span>
-          {error && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <span>{error} Nothing was changed.</span>
+        <div className="tt-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Staff, scrolls">
+          {rows.map((m) => (
+            <div className={`tr${m.isActive ? '' : ' st-off'}`} key={m.id}>
+              <div className="tt-nm">
+                <b>
+                  {m.fullName}
+                  {isMe(m) && <span className="chip chip-me"> You</span>}
+                </b>
+                <span>{m.gucEmail}</span>
+              </div>
+              <div className="c-ro">
+                <span className={`chip ${ROLE_CHIPS[getRoleKey(m)] || ''}`.trim()}>{roleLabel(m)}</span>
+              </div>
+              <div className="c-sy">
+                {m.role === 'Advisor' ? (
+                  <span className={`chip ${m.inAdvisingSystem ? 'blue' : 'amber'}`}>{m.inAdvisingSystem ? SYSTEM.in : SYSTEM.out}</span>
+                ) : (
+                  <span className="mut">Not an advisor</span>
+                )}
+              </div>
+              <div className="c-ac">
+                <span className={`chip ${m.isActive ? 'green' : 'red'}`}>{m.isActive ? 'Active' : 'Deactivated'}</span>
+              </div>
+              <div className="c-do">
+                <button type="button" data-acct={m.id} className={`btn sm${m.isActive ? ' out-dan' : ''}`} onClick={() => ask(m)} aria-label={`${m.isActive ? 'Deactivate' : 'Activate'} ${m.fullName}`}>
+                  <i className={`ic ic-${m.isActive ? 'lock' : 'check'}`} aria-hidden="true" />
+                  {m.isActive ? 'Deactivate…' : 'Activate…'}
+                </button>
+              </div>
+              {why[m.id] && (
+                <div className="slot-why">
+                  <span className="why bad" role="alert">
+                    <i className="ic ic-warn" aria-hidden="true" />
+                    {why[m.id]}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-          <div className="row staff-mgo">
-            <button type="button" className="btn" onClick={close} disabled={busy} data-autofocus>
-              Go back
-            </button>
-            <button type="button" className={confirming.isActive ? 'btn dan' : 'btn pri'} onClick={confirm} disabled={busy}>
-              {busy ? 'Saving…' : confirming.isActive ? 'Deactivate' : 'Activate'}
-            </button>
-          </div>
-        </Modal>
-      )}
+          ))}
+        </div>
+      </div>
+    );
+  }
 
-      <Toast message={toast} onClose={closeToast} />
+  const off = confirming?.isActive;
+
+  return (
+    <Shell path={['ADMINISTRATOR', 'PEOPLE', 'STAFF']} backTo={openedDirectly ? '/admin/people' : undefined} help="Activate or deactivate a staff account from its row. Nothing is ever deleted.">
+      <div className="s3">
+        <PageHead title="Staff accounts" subtitle="Advisor, coordinator and administrator accounts. A deactivated account can’t sign in, but all of its history is kept." />
+        <nav className="ppl-tabs" aria-label="People">
+          <Link className="oe-tab" to="/admin/people">
+            Students
+          </Link>
+          <Link className="oe-tab on" to="/admin/people/staff" aria-current="page">
+            Staff accounts
+          </Link>
+        </nav>
+
+        <section className="win" aria-labelledby="st-title">
+          <div className="win-t wt">
+            <span className="t" id="st-title">
+              Staff
+            </span>
+          </div>
+          {list.status !== 'error' && (
+            <>
+              <ListToolbar
+                searchLabel="Search staff by name or email"
+                placeholder="Name or email, e.g. Karim or mona.saleh"
+                query={q}
+                onQuery={(v) => {
+                  setQ(v);
+                  setWhy({});
+                }}
+                filterCount={(role ? 1 : 0) + (sys ? 1 : 0)}
+                panel={
+                  <>
+                    <div className="field">
+                      <label htmlFor="srole">Role</label>
+                      <select id="srole" value={role} onChange={(e) => setRole(e.target.value)}>
+                        <option value="">Any role</option>
+                        {ROLES.map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ssys">Advising system</label>
+                      <select id="ssys" value={sys} onChange={(e) => setSys(e.target.value)}>
+                        <option value="">Any</option>
+                        <option value="in">{SYSTEM.in}</option>
+                        <option value="out">{SYSTEM.out}</option>
+                      </select>
+                    </div>
+                  </>
+                }
+                views={views}
+                view={acct}
+                onView={setAcct}
+                viewsLabel="Show accounts"
+                chips={chips}
+                onClearChip={clearChip}
+                onClearAll={clearAll}
+              />
+              {list.status === 'ready' && (
+                <div className="cap" aria-live="polite">
+                  <span>
+                    {rows.length} of {staff.length} staff
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+          {body}
+        </section>
+
+        {confirming && (
+          <Confirm
+            title={`${off ? 'Deactivate' : 'Activate'} ${confirming.fullName}?`}
+            keepLabel={`Keep ${off ? 'active' : 'deactivated'}`}
+            doLabel={off ? 'Deactivate' : 'Activate'}
+            danger={off}
+            busy={busy}
+            error={actionError}
+            onKeep={() => {
+              setConfirming(null);
+              focusRow(confirming.id);
+            }}
+            onDo={run}
+          >
+            {off ? (
+              <>
+                <p>This account can’t sign in or reset its password until it’s activated again. If it’s signed in now, it’s signed out on its next action.</p>
+                <p className="mut">Nothing is deleted: its academic, scheduling and audit history stays.</p>
+              </>
+            ) : (
+              <p>This account can sign in again with its existing password.</p>
+            )}
+          </Confirm>
+        )}
+
+        <Toast message={toast} onClose={closeToast} />
+      </div>
     </Shell>
   );
 }

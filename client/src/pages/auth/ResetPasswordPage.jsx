@@ -1,13 +1,11 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../services/api.js';
 import { passwordResetApi } from '../../services/passwordResetApi.js';
 import { formatTime } from '../../utils/formatDate.js';
-import Floppy from '../../components/ui/Floppy.jsx';
+import AuthFrame from '../../components/s3/AuthFrame.jsx';
 import Field from '../../components/ui/Field.jsx';
-import { cleanMessage } from '../../utils/cleanMessage.js';
-import './LoginPage.css';
-import './ResetPasswordPage.css';
+import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
 const CODE_MINUTES = 10;
@@ -19,6 +17,12 @@ const TIPS = [
   "Forgot your password? Enter your GUC email and I'll send you a one-time code.",
   'Check your GUC inbox for a 6-digit code, then choose a new password.',
   'All set! Sign in with your new password.'
+];
+
+const LOGS = [
+  ['> Password reset opened', '> Waiting for your GUC email...'],
+  ['> Password reset opened', '> Code sent to your GUC email', '> Waiting for the code...'],
+  ['> Password reset opened', '> Code sent to your GUC email', '> Password changed. Old codes no longer work.']
 ];
 
 function validateEmail(email) {
@@ -39,6 +43,7 @@ function validateReset({ code, password, confirm }) {
 }
 
 export default function ResetPasswordPage() {
+  const navigate = useNavigate();
   const summaryRef = useRef(null);
 
   const [step, setStep] = useState(0);
@@ -75,11 +80,12 @@ export default function ResetPasswordPage() {
 
   const handleEmailSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     const error = validateEmail(email);
     setErrors(error ? { 'rp-email': error } : {});
     setFormError('');
     if (error) {
-      showSummary();
+      focusFirst({ 'rp-email': error });
       return;
     }
     await sendCode();
@@ -87,12 +93,13 @@ export default function ResetPasswordPage() {
 
   const handleResetSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     const found = validateReset(form);
     setErrors(found);
     setFormError('');
     setNotice('');
     if (Object.keys(found).length > 0) {
-      showSummary();
+      focusFirst(found);
       return;
     }
 
@@ -104,6 +111,8 @@ export default function ResetPasswordPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
         setErrors({ 'rp-code': 'That code is wrong or has expired. Check the newest email, or send a new code.' });
+        focusFirst({ 'rp-code': true });
+        return;
       } else {
         setFormError(`Your password was not changed. ${err.message}`);
       }
@@ -122,161 +131,145 @@ export default function ResetPasswordPage() {
   };
 
   const order = step === 0 ? ['rp-email'] : ['rp-code', 'rp-password', 'rp-confirm'];
-  const summaryItems = order.filter((id) => errors[id]).map((id) => ({ id, text: errors[id] }));
+
+  const stepper = (
+    <div className="steps" role="list" aria-label="Reset steps">
+      {STEPS.map((label, i) => (
+        <div
+          key={label}
+          className={`st ${i < step || step === 2 ? 'done' : i === step ? 'cur' : ''}`.trim()}
+          role="listitem"
+          aria-current={i === step ? 'step' : undefined}
+        >
+          <span className="dot">{i < step || step === 2 ? <i className="ic ic-check" aria-hidden="true" /> : i + 1}</span>
+          {label}
+        </div>
+      ))}
+    </div>
+  );
 
   return (
-    <main className="lgn">
-      <div className="lgn-w">
-        <div className="lgn-l">
-          <h1>CAMPUS/OS</h1>
-          <p>Reset your password</p>
-          <div className="lgn-say">
-            <Floppy size={64} />
-            <span>{TIPS[step]}</span>
+    <AuthFrame phrases={[TIPS[step]]} log={LOGS[step]} mood={formError ? 'worried' : 'happy'}>
+      {step === 0 && (
+        <form className="auth-form" onSubmit={handleEmailSubmit} noValidate aria-label="Send a reset code">
+          <h2 className="h1">Reset password</h2>
+          {stepper}
+          <p className="lead">We will email a 6-digit code to your GUC email. It works for students and staff.</p>
+          <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[formError]} />
+          <Field
+            id="rp-email"
+            label="GUC email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
+            error={errors['rp-email']}
+          />
+          <div className="auth-actions">
+            <button type="button" className="btn" onClick={() => navigate('/login')}>
+              <i className="ic ic-left" aria-hidden="true" />
+              Back to sign in
+            </button>
+            <span className="sp" />
+            <button type="submit" className="btn pri">
+              {busy ? 'Sending' : 'Send code'}
+            </button>
           </div>
-          <span className="lgn-foot">
-            Step {step + 1} of {STEPS.length} · codes expire after {CODE_MINUTES} minutes · no email? Ask the university administrator.
-          </span>
+        </form>
+      )}
+
+      {step === 1 && (
+        <form className="auth-form" onSubmit={handleResetSubmit} noValidate aria-label="Choose a new password">
+          <h2 className="h1">Reset password</h2>
+          {stepper}
+          <p className="lead" role="status">
+            If an active account uses <b>{email.trim()}</b>, a code is on its way.
+            {expiresAt ? ` It works until ${formatTime(expiresAt)}.` : ` It expires after ${CODE_MINUTES} minutes.`}
+            {notice && <span className="reset-notice"> {notice}</span>}
+          </p>
+          <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[formError]} />
+
+          <Field
+            id="rp-code"
+            label="6-digit code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={form.code}
+            onChange={update('code')}
+            help="Not in your inbox? Check the spam folder, or send a new code."
+            error={errors['rp-code']}
+          />
+
+          <Field
+            id="rp-password"
+            label="New password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={form.password}
+            onChange={update('password')}
+            help={`At least ${MIN_PASSWORD} characters`}
+            error={errors['rp-password']}
+            addon={
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-controls="rp-password rp-confirm"
+                aria-pressed={showPassword}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            }
+          />
+
+          <Field
+            id="rp-confirm"
+            label="Confirm new password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={form.confirm}
+            onChange={update('confirm')}
+            error={errors['rp-confirm']}
+          />
+
+          <div className="auth-actions">
+            <button type="button" className="btn sm" onClick={changeEmail} disabled={busy}>
+              Change email
+            </button>
+            <button type="button" className="btn sm" onClick={() => sendCode({ resend: true })} disabled={busy}>
+              Send a new code
+            </button>
+            <span className="sp" />
+            <button type="submit" className="btn pri">
+              {busy ? 'Saving' : 'Change password'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {step === 2 && (
+        <div className="auth-form done" role="status">
+          <h2 className="h1">Password changed</h2>
+          {stepper}
+          <div className="auth-done">
+            <span className="ok-badge">
+              <i className="ic ic-check" aria-hidden="true" />
+              Done
+            </span>
+            <p className="lead">Your password was changed. The code you used no longer works.</p>
+            <button type="button" className="btn pri" onClick={() => navigate('/login', { state: { email: email.trim() } })}>
+              Go to sign in
+            </button>
+          </div>
         </div>
-
-        <section className="lgn-r" aria-labelledby="reset-title">
-          <div className="col reset-body">
-            <h2 id="reset-title">{step === 2 ? 'Password changed' : 'Reset password'}</h2>
-
-            <div className="steps" role="list" aria-label="Reset steps">
-              {STEPS.map((label, i) => (
-                <div
-                  key={label}
-                  className={`st ${i < step || step === 2 ? 'done' : i === step ? 'cur' : ''}`.trim()}
-                  role="listitem"
-                  aria-current={i === step ? 'step' : undefined}
-                >
-                  <span className="dot">{i < step || step === 2 ? <i className="ic ic-check" aria-hidden="true" /> : i + 1}</span>
-                  {label}
-                </div>
-              ))}
-            </div>
-
-            {(formError || summaryItems.length > 0) && (
-              <div className="alert" role="alert" ref={summaryRef} tabIndex={-1}>
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <span>{formError ? cleanMessage(formError) : summaryItems[0]?.text || 'Check the highlighted fields.'}</span>
-              </div>
-            )}
-
-            {step === 0 && (
-              <form className="col reset-form" onSubmit={handleEmailSubmit} noValidate aria-label="Send a reset code">
-                <p className="mut u-m-0">We will email a 6-digit code to your GUC email. It works for students and staff.</p>
-                <Field
-                  id="rp-email"
-                  label="GUC email"
-                  type="email"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
-                  error={errors['rp-email']}
-                />
-                <div className="row u-mt-4">
-                  <Link to="/login">Back to sign in</Link>
-                  <span className="sp" />
-                  <button type="submit" className="btn pri" disabled={busy}>
-                    {busy ? 'Sending' : 'Send code'}
-                    <i className="ic ic-left reset-next" aria-hidden="true" />
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {step === 1 && (
-              <form className="col reset-form" onSubmit={handleResetSubmit} noValidate aria-label="Choose a new password">
-                <div className="alert info" role="status">
-                  <i className="ic ic-inbox lg" aria-hidden="true" />
-                  <div>
-                    If an active account uses <b>{email.trim()}</b>, a code is on its way.
-                    {expiresAt && ` It works until ${formatTime(expiresAt)}.`}
-                    {notice && <span className="reset-notice">{notice}</span>}
-                  </div>
-                </div>
-
-                <Field
-                  id="rp-code"
-                  label="6-digit code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={form.code}
-                  onChange={update('code')}
-                  help="Not in your inbox? Check the spam folder, or send a new code."
-                  error={errors['rp-code']}
-                />
-
-                <Field
-                  id="rp-password"
-                  label="New password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={form.password}
-                  onChange={update('password')}
-                  help={`At least ${MIN_PASSWORD} characters.`}
-                  error={errors['rp-password']}
-                  addon={
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-controls="rp-password rp-confirm"
-                      aria-pressed={showPassword}
-                    >
-                      {showPassword ? 'Hide' : 'Show'}
-                    </button>
-                  }
-                />
-
-                <Field
-                  id="rp-confirm"
-                  label="Confirm new password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={form.confirm}
-                  onChange={update('confirm')}
-                  error={errors['rp-confirm']}
-                />
-
-                <div className="row wrap u-mt-4">
-                  <button type="button" className="btn sm" onClick={changeEmail} disabled={busy}>
-                    <i className="ic ic-left" aria-hidden="true" />
-                    Change email
-                  </button>
-                  <button type="button" className="btn sm" onClick={() => sendCode({ resend: true })} disabled={busy}>
-                    <i className="ic ic-clock" aria-hidden="true" />
-                    Send a new code
-                  </button>
-                  <span className="sp" />
-                  <button type="submit" className="btn pri" disabled={busy}>
-                    <i className="ic ic-check" aria-hidden="true" />
-                    {busy ? 'Saving' : 'Reset password'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {step === 2 && (
-              <div className="col reset-done" role="status">
-                <span className="stamp green">Password changed</span>
-                <p className="u-m-0">Your password was changed. The code you used no longer works.</p>
-                <div className="row">
-                  <span className="sp" />
-                  <Link className="btn pri" to="/login" state={{ email: email.trim() }}>
-                    Go to sign in
-                    <i className="ic ic-left reset-next" aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
-    </main>
+      )}
+    </AuthFrame>
   );
+
+  function focusFirst(found) {
+    const first = order.find((id) => found[id]);
+    if (first) setTimeout(() => document.getElementById(first)?.focus(), 0);
+  }
 }

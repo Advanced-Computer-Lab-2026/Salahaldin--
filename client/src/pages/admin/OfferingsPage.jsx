@@ -2,95 +2,21 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar from '../../components/ui/FilterBar.jsx';
-import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
-import Dropdown from '../../components/ui/Dropdown.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import Checkbox from '../../components/ui/Checkbox.jsx';
-import Modal from '../../components/ui/Modal.jsx';
+import ListToolbar, { SubjectButtons } from '../../components/s3/ListToolbar.jsx';
+import Pager from '../../components/s3/Pager.jsx';
+import Confirm from '../../components/s3/Confirm.jsx';
+import { S3State } from '../../components/s3/FloppyFace.jsx';
+import '../../components/s3/s3.css';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
-import { PUBLICATION_EFFECT, defaultTerm, seatsLeftByType, slotLeft, slotSummary, sortTerms, statusChip, termLabel } from '../../utils/offerings.js';
+import { MAJORS, defaultTerm, seatsLeftByType, slotSummary, sortTerms, termLabel } from '../../utils/offerings.js';
 import { readListView, saveListView } from '../../utils/listView.js';
-import './OfferingsPage.css';
+import { SUBJECTS, fuzzyMatch, subjectName, subjectOf } from '../../utils/s3search.js';
 
-const EMPTY_FILTERS = { search: '', status: '', major: '' };
 const OFFERINGS_VIEW_KEY = 'usms:offerings-view';
-
-const DEFAULT_SORT = { sortBy: 'code', sortDir: 'asc' };
-
-const SLOT_TYPE_NAMES = ['Lecture', 'Tutorial', 'Lab'];
-
-function fewestSeats(slots = []) {
-  const perType = SLOT_TYPE_NAMES.filter((type) => slots.some((slot) => slot.type === type)).map((type) =>
-    slots.filter((slot) => slot.type === type).reduce((sum, slot) => sum + slotLeft(slot), 0)
-  );
-  return perType.length ? Math.min(...perType) : Infinity;
-}
-
-const byCode = (a, b) => String(a.course?.courseCode).localeCompare(String(b.course?.courseCode));
-
-const SORTERS = {
-  code: byCode,
-  seats: (a, b) => fewestSeats(a.slots) - fewestSeats(b.slots) || byCode(a, b),
-  status: (a, b) => (a.publicationStatus || 'Unpublished').localeCompare(b.publicationStatus || 'Unpublished') || byCode(a, b)
-};
-const TABLE_COLUMNS = [
-  {
-    key: 'course',
-    header: 'Course',
-    width: 'minmax(0,1.3fr)',
-    render: (o) => (
-      <>
-        <span className="nm">{o.course?.courseCode || '—'}</span>
-        <span className="sub">{o.course?.courseName}</span>
-      </>
-    )
-  },
-  { key: 'hours', header: 'Hours', width: '72px', align: 'right', render: (o) => o.course?.creditHours ?? '—' },
-  {
-    key: 'instructors',
-    header: 'Instructors',
-    width: 'minmax(0,1.4fr)',
-    render: (o) => (o.instructors?.length ? o.instructors.join(', ') : <span className="mut">Not set</span>)
-  },
-  { key: 'slots', header: 'Slots', width: 'minmax(0,1fr)', render: (o) => slotSummary(o.slots) },
-  {
-    key: 'seats',
-    header: 'Seats left',
-    width: '110px',
-    render: (o) => {
-      const left = fewestSeats(o.slots);
-      if (!Number.isFinite(left)) return '—';
-      return (
-        <span className={left <= 10 ? 'of-low' : undefined} title={seatsLeftByType(o.slots)}>
-          {left}
-        </span>
-      );
-    }
-  },
-  { key: 'status', header: 'Status', width: '130px', render: (o) => o.publicationStatus || 'Unpublished' }
-];
-
-function ErrorAlert({ title, message, onRetry }) {
-  return (
-    <div className="alert" role="alert">
-      <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
-        <b className="px">{title}</b>
-        <span>{message}</span>
-        {onRetry && (
-          <div>
-            <button type="button" className="btn sm" onClick={onRetry}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              Try again
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+const EMPTY = { q: '', status: '', major: '', subjects: [] };
+const statusOf = (o) => o.publicationStatus || 'Unpublished';
+const byCode = (a, b) => String(a.course?.courseCode).localeCompare(String(b.course?.courseCode), 'en', { numeric: true });
 
 export default function OfferingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -107,13 +33,14 @@ export default function OfferingsPage() {
 
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [list, setList] = useState({ status: 'idle', data: [], error: '' });
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, ...saved.filters }));
-  const [sort, setSort] = useState(() => (saved.sort && SORTERS[saved.sort.sortBy] ? saved.sort : DEFAULT_SORT));
+  const [f, setF] = useState(() => ({ ...EMPTY, ...saved.filters }));
+  const [page, setPage] = useState(1);
+  const [per, setPer] = useState(10);
   const [reloadKey, setReloadKey] = useState(0);
-  const selecting = true;
-  const [picked, setPicked] = useState(() => new Set());
+  const [ticked, setTicked] = useState(() => new Set());
   const [bulkTo, setBulkTo] = useState(null);
-  const [bulk, setBulk] = useState({ running: false, done: 0, result: null });
+  const [bulk, setBulk] = useState({ running: false, done: 0 });
+  const [note, setNote] = useState('');
   const [bulkToast, setBulkToast] = useState('');
 
   useEffect(() => {
@@ -132,6 +59,7 @@ export default function OfferingsPage() {
         setTerms({ status: 'error', data: [], error: err.message });
       });
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
   useEffect(() => {
@@ -155,316 +83,372 @@ export default function OfferingsPage() {
     if (list.status !== 'ready' || !saved.lastOpened) return;
     saveListView(OFFERINGS_VIEW_KEY, {});
     const offering = list.data.find((o) => o._id === saved.lastOpened);
-    if (offering) document.querySelector(`[aria-label="Open ${offering.course?.courseCode || 'offering'} details"]`)?.focus();
+    if (offering) document.querySelector(`[aria-label^="Open ${offering.course?.courseCode || 'offering'} "]`)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.status]);
 
-  const setFilter = (name, value) => setFilters((prev) => ({ ...prev, [name]: value }));
-  const clearFilters = () => setFilters(EMPTY_FILTERS);
+  const update = (changes) => {
+    setF((prev) => ({ ...prev, ...changes }));
+    setPage(1);
+    setNote('');
+  };
   const chooseTerm = (id) => {
-    setFilters(EMPTY_FILTERS);
-    stopSelecting();
+    setF(EMPTY);
+    setTicked(new Set());
+    setNote('');
+    setPage(1);
     setSearchParams(id ? { term: id } : {});
   };
   const openOffering = (offering) => {
-    saveListView(OFFERINGS_VIEW_KEY, { filters, sort, lastOpened: offering._id });
+    saveListView(OFFERINGS_VIEW_KEY, { filters: f, lastOpened: offering._id });
     navigate(`/admin/offerings/${offering._id}`);
   };
 
   const offerings = list.data;
-  const majors = useMemo(() => [...new Set(offerings.flatMap((o) => (o.eligibleGroups || []).map((g) => g.major).filter(Boolean)))].sort(), [offerings]);
+  const passes = (o, skipStatus, skipSubj) =>
+    (!f.q.trim() || fuzzyMatch(f.q, [o.course?.courseCode, o.course?.courseName, ...(o.instructors || [])].join(' '))) &&
+    (!f.major || (o.eligibleGroups || []).some((g) => g.major === f.major)) &&
+    (skipSubj || !f.subjects.length || f.subjects.includes(subjectOf(o.course?.courseCode))) &&
+    (skipStatus || !f.status || statusOf(o) === f.status);
 
-  const shown = useMemo(() => {
-    const query = filters.search.trim().toLowerCase();
-    return offerings
-      .filter((o) => !filters.status || (o.publicationStatus || 'Unpublished') === filters.status)
-      .filter((o) => !filters.major || (o.eligibleGroups || []).some((g) => g.major === filters.major))
-      .filter((o) => {
-        if (!query) return true;
-        const text = [o.course?.courseCode, o.course?.courseName, ...(o.instructors || [])].join(' ').toLowerCase();
-        return text.includes(query);
-      })
-      .sort((a, b) => (sort.sortDir === 'asc' ? 1 : -1) * SORTERS[sort.sortBy](a, b));
-  }, [offerings, filters, sort]);
-  // The shared list footer: Show 5/10/25/50 and the pages.
-  const { pageRows, pager } = usePagedRows(shown, { id: 'offerings', resetKey: JSON.stringify([filters, sort]) });
+  const rows = useMemo(() => offerings.filter((o) => passes(o)).sort(byCode), [offerings, f]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pages = Math.max(1, Math.ceil(rows.length / per));
+  const cur = Math.min(page, pages);
+  const shown = rows.slice((cur - 1) * per, cur * per);
 
-  const activeFilters = [
-    filters.search.trim() && `Search: ${filters.search.trim()}`,
-    filters.status && `Status: ${filters.status}`,
-    filters.major && `Major: ${filters.major}`
-  ].filter(Boolean);
-  const hasFilters = activeFilters.length > 0;
-  const currentTerm = terms.data.find((t) => t._id === termId);
-  const isLoading = list.status === 'loading';
-  const loadFailed = list.status === 'error' || (terms.status === 'error' && !termId);
+  const statusBase = offerings.filter((o) => passes(o, true));
+  const views = [
+    { value: '', label: 'All', count: statusBase.length },
+    { value: 'Published', label: 'Published', count: statusBase.filter((o) => statusOf(o) === 'Published').length },
+    { value: 'Unpublished', label: 'Unpublished', count: statusBase.filter((o) => statusOf(o) === 'Unpublished').length }
+  ];
+  const subjCounts = {};
+  offerings
+    .filter((o) => passes(o, false, true))
+    .forEach((o) => {
+      const k = subjectOf(o.course?.courseCode);
+      subjCounts[k] = (subjCounts[k] || 0) + 1;
+    });
 
-  const statusOf = (o) => o.publicationStatus || 'Unpublished';
-  const pickedOfferings = offerings.filter((o) => picked.has(o._id));
-  const toChange = (status) => pickedOfferings.filter((o) => statusOf(o) !== status);
-  const allShownPicked = shown.length > 0 && shown.every((o) => picked.has(o._id));
+  const chips = [];
+  if (f.q.trim()) chips.push({ key: 'q', label: `Search: ${f.q.trim()}` });
+  f.subjects.forEach((k) => chips.push({ key: `subj:${k}`, label: `Subject: ${subjectName(k)}` }));
+  if (f.major) chips.push({ key: 'major', label: `Eligible major: ${f.major}` });
+  const clearChip = (key) => {
+    if (key === 'q') update({ q: '' });
+    else if (key === 'major') update({ major: '' });
+    else update({ subjects: f.subjects.filter((s) => s !== key.slice(5)) });
+  };
 
-  function stopSelecting() {
-    setPicked(new Set());
-    setBulk({ running: false, done: 0, result: null });
-  }
-  const togglePick = (id) =>
-    setPicked((prev) => {
+  /* ticks */
+  const visibleTicked = offerings.filter((o) => ticked.has(o._id));
+  const allOn = shown.length > 0 && shown.every((o) => ticked.has(o._id));
+  const toggleTick = (id) => {
+    setNote('');
+    setTicked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  const toggleShown = () =>
-    setPicked((prev) => {
+  };
+  const toggleAll = () => {
+    setNote('');
+    setTicked((prev) => {
       const next = new Set(prev);
-      shown.forEach((o) => (allShownPicked ? next.delete(o._id) : next.add(o._id)));
+      shown.forEach((o) => (allOn ? next.delete(o._id) : next.add(o._id)));
       return next;
     });
+  };
 
   const runBulk = async () => {
-    const targets = toChange(bulkTo);
-    if (!bulkTo || bulk.running || targets.length === 0) return;
-    setBulk({ running: true, done: 0, result: null });
-    setBulkToast('');
-    const failed = [];
+    const targets = visibleTicked.filter((o) => statusOf(o) !== bulkTo);
+    if (!bulkTo || bulk.running) return;
+    setBulk({ running: true, done: 0 });
+    const refused = [];
     let changed = 0;
     for (const offering of targets) {
       try {
         await offeringsApi.setPublication(offering._id, bulkTo);
         changed += 1;
       } catch (err) {
-        failed.push({ id: offering._id, code: offering.course?.courseCode || 'Offering', message: err.message });
+        refused.push({ id: offering._id, code: offering.course?.courseCode || 'Offering', message: err.message });
       }
       setBulk((prev) => ({ ...prev, done: prev.done + 1 }));
     }
-    const verb = bulkTo === 'Published' ? 'published' : 'unpublished';
-    setBulk({ running: false, done: 0, result: failed.length ? { verb, changed, failed } : null });
+    const same = visibleTicked.length - targets.length;
+    const verb = bulkTo === 'Published' ? 'Published' : 'Unpublished';
+    const text =
+      `${verb} ${changed}.` +
+      (same ? ` ${same} ${same === 1 ? 'was' : 'were'} already ${bulkTo.toLowerCase()}.` : '') +
+      (refused.length ? ` Refused ${refused.length} (${refused.map((r) => r.code).join(', ')}): ${refused[0].message}` : '');
+    setBulk({ running: false, done: 0 });
     setBulkTo(null);
+    setTicked(new Set(refused.map((r) => r.id)));
+    setNote(text);
+    if (!refused.length) setBulkToast(text);
     setReloadKey((k) => k + 1);
-    if (failed.length === 0) {
-      setPicked(new Set());
-      setBulkToast(`${changed} ${changed === 1 ? 'offering was' : 'offerings were'} ${verb}.`);
-    } else {
-      setPicked(new Set(failed.map((f) => f.id)));
-      if (changed > 0) {
-        setBulkToast(
-          `${changed} ${changed === 1 ? 'offering was' : 'offerings were'} ${verb}. ${failed.length} ${failed.length === 1 ? 'was' : 'were'} refused: see the list.`
-        );
-      }
-    }
   };
 
-  const columns = selecting
-    ? [
-        {
-          key: 'pick',
-          header: '',
-          width: '40px',
-          render: (o) => (
-            <span className="of-ck" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-              <Checkbox checked={picked.has(o._id)} onChange={() => togglePick(o._id)} aria-label={`Tick ${o.course?.courseCode || 'offering'}`} />
-            </span>
-          )
-        },
-        ...TABLE_COLUMNS
-      ]
-    : TABLE_COLUMNS;
+  const loading = list.status === 'loading' || terms.status === 'loading';
+  const currentTerm = terms.data.find((t) => t._id === termId);
+  const filterCount = f.subjects.length + (f.major ? 1 : 0);
+  const n = visibleTicked.length;
+
+  const termPicker = (
+    <div className="field of-term">
+      <label className="vh" htmlFor="oterm">
+        Term
+      </label>
+      <select id="oterm" value={termId} onChange={(e) => chooseTerm(e.target.value)}>
+        {terms.data.length === 0 && <option value="">No terms</option>}
+        {terms.data.map((t) => (
+          <option key={t._id} value={t._id}>
+            {termLabel(t)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  let body;
+  if (terms.status === 'error' || list.status === 'error') {
+    body = (
+      <S3State
+        mood="worried"
+        action={
+          <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+            Try again
+          </button>
+        }
+      >
+        The offerings could not load. {terms.error || list.error}
+      </S3State>
+    );
+  } else if (terms.status === 'ready' && terms.data.length === 0) {
+    body = <S3State mood="asleep">No terms exist yet. Create one under Academic terms first.</S3State>;
+  } else if (loading) {
+    body = (
+      <p className="cap" role="status">
+        <span>Loading offerings…</span>
+      </p>
+    );
+  } else if (offerings.length === 0) {
+    body = (
+      <S3State
+        mood="asleep"
+        action={
+          <button type="button" className="btn" onClick={() => navigate(`/admin/offerings/copy?term=${termId}`)}>
+            Copy from a past term
+          </button>
+        }
+      >
+        {termLabel(currentTerm)} has no offerings yet. Copy them from a past term, or add them one by one.
+      </S3State>
+    );
+  } else if (rows.length === 0) {
+    body = (
+      <S3State
+        mood="asleep"
+        action={
+          <button type="button" className="btn" onClick={() => update(EMPTY)}>
+            Clear all
+          </button>
+        }
+      >
+        No offering matches these filters.
+      </S3State>
+    );
+  } else {
+    body = (
+      <div className="tbl tt of">
+        <div className="th" role="row">
+          <span>
+            <input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Tick all offerings on this page" />
+          </span>
+          <span>Course</span>
+          <span>Hours</span>
+          <span>Instructors</span>
+          <span>Slots</span>
+          <span>Seats left</span>
+          <span>Status</span>
+          <span />
+        </div>
+        <div className="tt-body">
+          {shown.map((o) => {
+            const on = ticked.has(o._id);
+            const code = o.course?.courseCode || 'Offering';
+            return (
+              <div
+                key={o._id}
+                className={`tr of-row${on ? ' ticked' : ''}`}
+                onClick={(e) => {
+                  if (e.target.closest('input, a, .c-tk')) return;
+                  openOffering(o);
+                }}
+              >
+                <span className="c-tk">
+                  <input type="checkbox" checked={on} onChange={() => toggleTick(o._id)} aria-label={`Tick ${code}`} />
+                </span>
+                <Link
+                  className="tt-nm"
+                  to={`/admin/offerings/${o._id}`}
+                  aria-label={`Open ${code} ${o.course?.courseName || ''}`.trim()}
+                  onClick={() => saveListView(OFFERINGS_VIEW_KEY, { filters: f, lastOpened: o._id })}
+                >
+                  <b>{code}</b>
+                  <span>{o.course?.courseName}</span>
+                </Link>
+                <div className="tt-dl c-hr">
+                  <span className="tt-k">Hours</span>
+                  {o.course?.creditHours ?? '—'}
+                </div>
+                <div className="tt-dl c-in">
+                  <span className="tt-k">Instructors</span>
+                  {o.instructors?.length ? o.instructors.join(', ') : 'Not set'}
+                </div>
+                <div className="tt-dl c-sl">
+                  <span className="tt-k">Slots</span>
+                  {slotSummary(o.slots)}
+                </div>
+                <div className="tt-dl c-se">
+                  <span className="tt-k">Seats left</span>
+                  {seatsLeftByType(o.slots)}
+                </div>
+                <div className="c-st">
+                  <span className={`chip ${statusOf(o) === 'Published' ? 'green' : 'amber'}`}>{statusOf(o)}</span>
+                </div>
+                <span className="gobox" aria-hidden="true">
+                  ›
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <Shell
-      path={['ADMINISTRATOR', 'OFFERINGS']}
-      help={
-        selecting
-          ? 'Tick the offerings, then publish or unpublish them. Only published offerings can be scheduled.'
-          : 'Pick a term, then open an offering to see all its lecture, tutorial and lab slots.'
-      }
-    >
-      <PageHead
-        title="Course offerings"
-        subtitle="The courses taught in a term, with their slots and seats"
-        actions={
-          <>
-            <Link className="btn" to={termId ? `/admin/offerings/copy?term=${termId}` : '/admin/offerings/copy'}>
-              Copy from a past term →
-            </Link>
-            <Link className="btn pri" to={termId ? `/admin/offerings/new?term=${termId}` : '/admin/offerings/new'}>
-              New offering →
-            </Link>
-          </>
-        }
-      />
-
-      {terms.status === 'error' && <ErrorAlert title="Could not load terms" message={terms.error} onRetry={() => setReloadKey((k) => k + 1)} />}
-
-      {list.status === 'error' && <ErrorAlert title="Could not load offerings" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
-
-      <section className="win" aria-label={`Offerings · ${termLabel(currentTerm)}`}>
-        <FilterBar
-          compact
-          id="offerings"
-          hideable={false}
-          lead={
-            <Dropdown
-              id="offering-term"
-              label="Term"
-              value={termId}
-              prefix
-              anyLabel={null}
-              options={terms.data.map((term) => ({ value: term._id, label: termLabel(term) }))}
-              onChange={chooseTerm}
-              disabled={terms.status !== 'ready' || terms.data.length === 0}
-            />
+    <Shell path={['ADMINISTRATOR', 'OFFERINGS']} help="Pick a term, then open an offering to see all its lecture, tutorial and lab slots. Tick offerings to publish or unpublish them.">
+      <div className="s3">
+        <PageHead
+          title="Course offerings"
+          subtitle="The courses taught in a term, with their slots and seats. Only published offerings can be scheduled."
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => navigate(termId ? `/admin/offerings/copy?term=${termId}` : '/admin/offerings/copy')}>
+                <i className="ic ic-file" aria-hidden="true" />
+                Copy from a past term
+              </button>
+              <button type="button" className="btn pri" onClick={() => navigate(termId ? `/admin/offerings/new?term=${termId}` : '/admin/offerings/new')}>
+                <i className="ic ic-plus" aria-hidden="true" />
+                New offering
+              </button>
+            </>
           }
-          search={{
-            label: 'Search by course code, name or instructor',
-            placeholder: 'Course code (CSEN 501), name or instructor',
-            value: filters.search,
-            onChange: (value) => setFilter('search', value)
-          }}
-          filters={[
-            {
-              key: 'status',
-              label: 'Status',
-              inline: true,
-              value: filters.status,
-              options: [
-                { value: 'Published', label: 'Published' },
-                { value: 'Unpublished', label: 'Unpublished' }
-              ],
-              onChange: (value) => setFilter('status', value)
-            },
-            {
-              key: 'major',
-              label: 'Eligible major',
-              inline: true,
-              value: filters.major,
-              options: majors.map((m) => ({ value: m, label: m })),
-              onChange: (value) => setFilter('major', value)
-            }
-          ]}
-          onClearAll={clearFilters}
         />
-        {terms.status === 'ready' && terms.data.length === 0 && (
-          <p className="help offerings-note">No terms exist yet. Create one under Academic terms first.</p>
-        )}
-        {bulk.result && (
-          <div className="win-b">
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">
-                  {bulk.result.changed} {bulk.result.verb}, {bulk.result.failed.length} refused
-                </b>
-                {bulk.result.failed.map((f) => (
-                  <span key={f.id}>
-                    <b>{f.code}</b>: {f.message}
-                  </span>
-                ))}
-                <span>The refused offerings were not changed and are still ticked.</span>
-              </div>
-            </div>
-          </div>
-        )}
-        {!loadFailed && (
-          <div className="rescap" aria-live="polite">
-            <button type="button" className="btn sm" onClick={toggleShown} disabled={shown.length === 0}>
-              {allShownPicked ? 'Untick all shown' : 'Tick all shown'}
-            </button>
-            <b>{isLoading ? 'Loading…' : `${shown.length} of ${offerings.length} offerings · ${picked.size} ticked`}</b>
-          </div>
-        )}
-        {loadFailed ? (
-          <p className="mut win-b" role="status">
-            The offerings list is not available right now.
-          </p>
-        ) : (
-          <>
-            <DataTable
-              label="Course offerings"
-              className="offerings-table"
-              columns={columns}
-              rows={pageRows}
-              getRowKey={(o) => o._id}
-              onRowClick={openOffering}
-              isRowSelected={(o) => picked.has(o._id)}
-              getRowLabel={(o) => `Open ${o.course?.courseCode || 'offering'} details`}
-              loading={isLoading}
-              emptyTitle={hasFilters ? 'No matches' : 'No offerings'}
-              emptyMessage={
-                hasFilters
-                  ? 'Try clearing a filter or checking the spelling of your search.'
-                  : termId
-                    ? 'No courses are offered in this term yet.'
-                    : 'Pick a term to see its offerings.'
-              }
-            />
-            {pager.total > 0 && (
-              <div className="lp-foot">
-                <ListPager pager={pager} />
-              </div>
-            )}
-          </>
-        )}
-        {picked.size > 0 && (
-          <div className="of-foot">
-            <span className="mut">{`${picked.size} ticked`}</span>
-            <span className="sp" />
-            <button type="button" className="btn" onClick={stopSelecting}>
-              Untick all
-            </button>
-            <button type="button" className="btn" onClick={() => setBulkTo('Unpublished')} disabled={toChange('Unpublished').length === 0}>
-              Unpublish {toChange('Unpublished').length}…
-            </button>
-            <button type="button" className="btn pri" onClick={() => setBulkTo('Published')} disabled={toChange('Published').length === 0}>
-              Publish {toChange('Published').length}…
-            </button>
-          </div>
-        )}
-      </section>
 
-      {bulkTo && (
-        <Modal title={bulkTo === 'Published' ? 'Publish offerings?' : 'Unpublish offerings?'} icon="warn" onClose={() => setBulkTo(null)} busy={bulk.running}>
-          <dl className="dl">
-            <dt>Term</dt>
-            <dd>{termLabel(currentTerm)}</dd>
-            <dt>{bulkTo === 'Published' ? 'To publish' : 'To unpublish'}</dt>
-            <dd>
-              {toChange(bulkTo)
-                .map((o) => o.course?.courseCode || 'Offering')
-                .join(', ')}
-            </dd>
-          </dl>
-          {pickedOfferings.length > toChange(bulkTo).length && (
-            <p className="mut">
-              {pickedOfferings.length - toChange(bulkTo).length} ticked{' '}
-              {pickedOfferings.length - toChange(bulkTo).length === 1 ? 'offering is' : 'offerings are'} already {bulkTo.toLowerCase()} and{' '}
-              {pickedOfferings.length - toChange(bulkTo).length === 1 ? 'stays' : 'stay'} as{' '}
-              {pickedOfferings.length - toChange(bulkTo).length === 1 ? 'it is' : 'they are'}.
-            </p>
+        <section className="win" aria-labelledby="of-title">
+          <div className="win-t wt">
+            <span className="t" id="of-title">
+              Offerings
+            </span>
+          </div>
+          <ListToolbar
+            lead={termPicker}
+            searchLabel="Search offerings by course or instructor"
+            placeholder="Course or instructor, e.g. CSEN 501 or Heba"
+            query={f.q}
+            onQuery={(v) => update({ q: v })}
+            filterCount={filterCount}
+            panel={
+              <>
+                <SubjectButtons
+                  subjects={SUBJECTS}
+                  selected={f.subjects}
+                  counts={subjCounts}
+                  onToggle={(k) => update({ subjects: f.subjects.includes(k) ? f.subjects.filter((s) => s !== k) : [...f.subjects, k] })}
+                />
+                <div className="field">
+                  <label htmlFor="omaj">Eligible major</label>
+                  <select id="omaj" value={f.major} onChange={(e) => update({ major: e.target.value })}>
+                    <option value="">Any major</option>
+                    {MAJORS.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            }
+            views={views}
+            view={f.status}
+            onView={(v) => update({ status: v })}
+            viewsLabel="Show offerings"
+            chips={chips}
+            onClearChip={clearChip}
+            onClearAll={() => update(EMPTY)}
+          />
+
+          {(n > 0 || note) && (
+            <div className="bulk" role="region" aria-label="Ticked offerings">
+              <b>{n} ticked</b>
+              {note && <span className="bulk-note">{note}</span>}
+              <span className="sp" />
+              {n > 0 && (
+                <>
+                  <button type="button" className="btn sm" onClick={() => setTicked(new Set())}>
+                    Untick all
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => setBulkTo('Unpublished')}>
+                    Unpublish {n}…
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => setBulkTo('Published')}>
+                    Publish {n}…
+                  </button>
+                </>
+              )}
+            </div>
           )}
-          <div className={`alert ${bulkTo === 'Published' ? 'info' : 'warn'}`}>
-            <i className={`ic ic-${bulkTo === 'Published' ? 'check' : 'warn'} lg`} aria-hidden="true" />
-            <div className="col u-gap-6">
-              <b className="px">What happens</b>
-              <span>{PUBLICATION_EFFECT[bulkTo].replace(/^It /, 'Each one ')}</span>
-            </div>
-          </div>
-          <div className="row wrap offerings-bulk u-w-100">
-            <button type="button" className="btn" onClick={() => setBulkTo(null)} disabled={bulk.running} data-autofocus>
-              Cancel
-            </button>
-            <span className="sp" />
-            <button type="button" className="btn pri" onClick={runBulk} disabled={bulk.running}>
-              <i className={`ic ic-${bulkTo === 'Published' ? 'check' : 'lock'}`} aria-hidden="true" />
-              {bulk.running
-                ? `Saving ${Math.min(bulk.done + 1, toChange(bulkTo).length)} of ${toChange(bulkTo).length}…`
-                : `${bulkTo === 'Published' ? 'Publish' : 'Unpublish'} ${toChange(bulkTo).length} ${toChange(bulkTo).length === 1 ? 'offering' : 'offerings'}`}
-            </button>
-          </div>
-        </Modal>
-      )}
 
-      <Toast message={toast || bulkToast} onClose={toast ? closeToast : () => setBulkToast('')} />
+          {body}
+
+          {!loading && rows.length > 0 && (
+            <Pager
+              total={rows.length}
+              page={cur}
+              per={per}
+              onPage={setPage}
+              onPer={(v) => {
+                setPer(v);
+                setPage(1);
+              }}
+            />
+          )}
+        </section>
+
+        {bulkTo && (
+          <Confirm
+            title={`${bulkTo === 'Published' ? 'Publish' : 'Unpublish'} ${n} ${n === 1 ? 'offering' : 'offerings'}?`}
+            keepLabel="Keep as they are"
+            doLabel={bulk.running ? `Saving ${bulk.done + 1}…` : `${bulkTo === 'Published' ? 'Publish' : 'Unpublish'} ${n}`}
+            busy={bulk.running}
+            onKeep={() => setBulkTo(null)}
+            onDo={runBulk}
+          >
+            {bulkTo === 'Published' ? (
+              <p>Published offerings can be scheduled by advisors and seen by students.</p>
+            ) : (
+              <>
+                <p>They can’t be scheduled any more.</p>
+                <p className="mut">Unpublishing is refused for an offering an active or processed schedule uses. Those stay ticked so you can check them.</p>
+              </>
+            )}
+          </Confirm>
+        )}
+
+        <Toast message={toast || bulkToast} onClose={toast ? closeToast : () => setBulkToast('')} />
+      </div>
     </Shell>
   );
 }

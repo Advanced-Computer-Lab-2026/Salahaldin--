@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { cleanMessage } from '../../utils/cleanMessage.js';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Field from '../../components/ui/Field.jsx';
+import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import Stepper from '../../components/s3/Stepper.jsx';
+import { S3State } from '../../components/s3/FloppyFace.jsx';
+import '../../components/s3/s3.css';
+import { fuzzyMatch } from '../../utils/s3search.js';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { coursesApi } from '../../services/coursesApi.js';
 import {
@@ -20,7 +24,6 @@ import {
   prerequisiteLoop,
   readCatalogueView
 } from '../../utils/courses.js';
-import './CourseFormPage.css';
 
 const EMPTY_FORM = {
   courseCode: '',
@@ -96,33 +99,66 @@ function changedFields(form, saved, codeOf) {
   return changes;
 }
 
-function InlineError({ text }) {
-  if (!text) return null;
-  return (
-    <span className="msg-err">
-      <i className="ic ic-warn" aria-hidden="true" />
-      {text}
-    </span>
-  );
+const SECTIONS = [
+  { title: 'Course', help: 'The code and name students see everywhere.', ids: ['cf-code', 'cf-name'] },
+  { title: 'Credits and type', help: 'How much the course counts and where it sits in the plan.', ids: ['cf-hours', 'cf-type', 'cf-sem'] },
+  { title: 'Majors and seasons', help: 'Who takes it and when it can run.', ids: ['cf-major-CS', 'cf-season-Winter'] },
+  { title: 'Prerequisites', help: 'Optional. Courses students must pass first.', ids: ['cf-prereq'] }
+];
+
+const LABEL = {
+  'cf-code': 'Course code',
+  'cf-name': 'Course name',
+  'cf-hours': 'Credit hours',
+  'cf-type': 'Course type',
+  'cf-sem': 'Semester',
+  'cf-major-CS': 'Faculty / major',
+  'cf-season-Winter': 'Offered in',
+  'cf-prereq': 'Prerequisites'
+};
+
+const FIELD_OF = {
+  'cf-code': 'courseCode',
+  'cf-name': 'courseName',
+  'cf-hours': 'creditHours',
+  'cf-type': 'courseType',
+  'cf-sem': 'recommendedSemester',
+  'cf-major-CS': 'facultyMajor',
+  'cf-season-Winter': 'offeringSeason'
+};
+
+function reasonFor(ids) {
+  if (!ids.length) return '';
+  return ids.length === 1 ? `Fix the ${LABEL[ids[0]].toLowerCase()} first.` : `Fix the ${ids.length} problems first.`;
 }
 
-function ErrorAlert({ title, message, onRetry }) {
+function focusId(id) {
+  setTimeout(() => document.getElementById(id)?.focus(), 0);
+}
+
+function Checks({ legend, help, name, idPrefix, options, value, onToggle, error }) {
   return (
-    <div className="alert" role="alert">
-      <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
-        <b className="px">{title}</b>
-        <span>{message}</span>
-        {onRetry && (
-          <div>
-            <button type="button" className="btn sm" onClick={onRetry}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              Try again
-            </button>
-          </div>
-        )}
+    <fieldset className={`cf-checks${error ? ' err' : ''}`}>
+      <legend>{legend}</legend>
+      <span className="help">{help}</span>
+      <div className="cf-ck">
+        {options.map((o) => {
+          const on = value.includes(o);
+          return (
+            <label key={o} className={`chk ck-box${on ? ' on' : ''}`}>
+              <input type="checkbox" id={`${idPrefix}-${o}`} name={name} value={o} checked={on} onChange={() => onToggle(o)} />
+              {o}
+            </label>
+          );
+        })}
       </div>
-    </div>
+      {error && (
+        <span className="msg-err">
+          <i className="ic ic-warn" aria-hidden="true" />
+          {error}
+        </span>
+      )}
+    </fieldset>
   );
 }
 
@@ -130,15 +166,19 @@ export default function CourseFormPage() {
   const { courseId } = useParams();
   const isEdit = Boolean(courseId);
   const navigate = useNavigate();
+  const summaryRef = useRef(null);
 
   const [courses, setCourses] = useState({ status: 'loading', data: [], error: '' });
   const [saved, setSaved] = useState({ status: isEdit ? 'loading' : 'idle', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
 
   const [form, setForm] = useState(EMPTY_FORM);
-  const [pick, setPick] = useState('');
-  const [errors, setErrors] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  const [query, setQuery] = useState('');
+  const [tried, setTried] = useState(false);
+  const [step, setStep] = useState(0);
+  const [triedStep, setTriedStep] = useState({});
+  const [conflict, setConflict] = useState('');
+  const [blockedWhy, setBlockedWhy] = useState('');
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -176,10 +216,11 @@ export default function CourseFormPage() {
   }, [isEdit, courseId, reloadKey]);
 
   const context = useMemo(() => ({ courses: courses.data, courseId }), [courses.data, courseId]);
-
-  useEffect(() => {
-    if (submitted) setErrors(validate(form, context));
-  }, [form, context, submitted]);
+  const errors = useMemo(() => {
+    const found = validate(form, context);
+    if (conflict && !found['cf-code']) found['cf-code'] = conflict;
+    return found;
+  }, [form, context, conflict]);
 
   const byId = useMemo(() => {
     const map = new Map(courses.data.map((c) => [c._id, c]));
@@ -188,40 +229,46 @@ export default function CourseFormPage() {
   }, [courses.data, saved.data]);
 
   const code = normalizeCode(form.courseCode);
-  const shownCode = code || (isEdit ? saved.data?.courseCode || '–' : 'New course');
   const changes = isEdit && saved.data ? changedFields(form, saved.data, (id) => byId.get(id)?.courseCode) : null;
-  const unchanged = isEdit && changes && Object.keys(changes).length === 0;
+  const changeCount = changes ? Object.keys(changes).length : 0;
   const listPath = `/admin/courses${readCatalogueView().search || ''}`;
   const backTo = isEdit ? `/admin/courses/${courseId}` : listPath;
+  const unsaved = useUnsavedChanges(form, 'this course');
 
-  const setField = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
+  const suggestions = useMemo(() => {
+    if (!query.trim()) return [];
+    return courses.data
+      .filter((c) => c._id !== courseId && !form.prerequisites.includes(c._id) && fuzzyMatch(query, `${c.courseCode} ${c.courseName}`))
+      .slice(0, 6);
+  }, [query, courses.data, courseId, form.prerequisites]);
+
+  const setField = (name, value) => {
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (name === 'courseCode') setConflict('');
+  };
   const toggle = (name, value) =>
     setForm((prev) => ({
       ...prev,
       [name]: prev[name].includes(value) ? prev[name].filter((item) => item !== value) : [...prev[name], value]
     }));
-
+  const addPrerequisite = (id) => {
+    setForm((prev) => ({ ...prev, prerequisites: [...prev.prerequisites, id] }));
+    setQuery('');
+    focusId('cf-prereq');
+  };
   const removePrerequisite = (id) => {
     setForm((prev) => ({ ...prev, prerequisites: prev.prerequisites.filter((p) => p !== id) }));
-    requestAnimationFrame(() => document.getElementById('cf-prereq')?.focus());
+    focusId('cf-prereq');
   };
 
-  const showSummary = () => requestAnimationFrame(() => document.querySelector('.cf-win [aria-invalid="true"]')?.focus());
+  const blocked = courses.status !== 'ready' || (isEdit && saved.status !== 'ready');
+  const blockedReason =
+    courses.status === 'error' ? 'The course catalogue could not be loaded, so the course cannot be saved yet.' : 'Loading the course catalogue… Try again in a moment.';
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (blocked || submitting || unchanged) return;
-    const found = validate(form, context);
-    setSubmitted(true);
-    setErrors(found);
-    setServerError('');
-    if (Object.keys(found).length > 0) {
-      showSummary();
-      return;
-    }
-
+  const save = async () => {
     const codeOf = (id) => byId.get(id)?.courseCode;
     setSubmitting(true);
+    setServerError('');
     try {
       if (isEdit) {
         const updated = await coursesApi.update(courseId, changes);
@@ -243,238 +290,389 @@ export default function CourseFormPage() {
         });
       }
     } catch (err) {
-      if (err.status === 409) setErrors((prev) => ({ ...prev, 'cf-code': err.message }));
-      else setServerError(`${isEdit ? 'The changes were not saved.' : 'The course was not created.'} ${err.message}`);
       setSubmitting(false);
-      showSummary();
+      if (err.status === 409) {
+        setConflict(err.message);
+        if (!isEdit) setStep(0);
+        focusId('cf-code');
+      } else {
+        setServerError(`${isEdit ? 'The changes were not saved.' : 'The course was not created.'} ${err.message}`);
+        setTimeout(() => summaryRef.current?.focus(), 0);
+      }
     }
   };
 
-  const blocked = courses.status !== 'ready' || (isEdit && saved.status !== 'ready');
-  const blockedReason =
-    courses.status === 'error'
-      ? 'The course catalogue could not be loaded, so the course cannot be saved yet.'
-      : isEdit && saved.status === 'error'
-        ? 'This course could not be loaded.'
-        : 'Loading the course catalogue…';
-  const codeHelp = code && code !== form.courseCode.trim() ? `Will be saved as ${code}.` : '2 to 8 letters, then a 3 or 4 digit number, e.g. CSEN 501.';
-  const semester = Number(form.recommendedSemester);
-  const unsaved = useUnsavedChanges(form, 'this course');
-  const firstError = ERROR_ORDER.map((id) => errors[id]).find(Boolean);
-  const why = blocked ? blockedReason : unchanged ? 'No changes to save yet' : submitted && firstError ? firstError.replace(/\.$/, '') : '';
-  const pickQuery = pick.trim().toLowerCase().replace(/\s+/g, '');
-  const pickMatches = pickQuery
-    ? courses.data
-        .filter((c) => c._id !== courseId && !form.prerequisites.includes(c._id))
-        .filter((c) => `${c.courseCode}${c.courseName}`.toLowerCase().replace(/\s+/g, '').includes(pickQuery))
-        .slice(0, 6)
-    : [];
-  const addCourse = (id) => {
-    setForm((prev) => ({ ...prev, prerequisites: [...prev.prerequisites, id] }));
-    setPick('');
-    requestAnimationFrame(() => document.getElementById('cf-prereq')?.focus());
+  const handleEditSubmit = (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setTried(true);
+    if (blocked) {
+      setBlockedWhy(blockedReason);
+      return;
+    }
+    setBlockedWhy('');
+    if (changeCount === 0) return;
+    const bad = SECTIONS.flatMap((s) => s.ids).filter((id) => errors[id]);
+    if (bad.length) {
+      focusId(bad[0]);
+      return;
+    }
+    save();
   };
 
-  const triField = (name, label, values, errorKey) => (
-    <div className="field">
-      <span className="cf-lbl" id={`cf-${name}-l`}>
-        {label}
-      </span>
-      <span className="cf-tri" role="group" aria-labelledby={`cf-${name}-l`}>
-        {values.map((value) => {
-          const on = form[name].includes(value);
-          return (
-            <button
-              key={value}
-              id={`cf-${name === 'facultyMajor' ? 'major' : 'season'}-${value}`}
-              type="button"
-              className={on ? 'on' : undefined}
-              aria-pressed={on}
-              onClick={() => toggle(name, value)}
-            >
-              {on ? '✓ ' : ''}
-              {value}
-            </button>
-          );
-        })}
-      </span>
-      <InlineError text={errors[errorKey]} />
+  const handleStepSubmit = (event) => {
+    event.preventDefault();
+    if (submitting) return;
+    setTriedStep((prev) => ({ ...prev, [step]: true }));
+    const bad = SECTIONS[step].ids.filter((id) => errors[id]);
+    if (bad.length) {
+      focusId(bad[0]);
+      return;
+    }
+    if (step < SECTIONS.length - 1) {
+      setStep(step + 1);
+      focusId(SECTIONS[step + 1].ids[0]);
+      return;
+    }
+    if (blocked) {
+      setBlockedWhy(blockedReason);
+      return;
+    }
+    setBlockedWhy('');
+    save();
+  };
+
+  const codeHelp = code && code !== form.courseCode.trim() ? `Will be saved as ${code}.` : '2 to 8 letters, then a 3 or 4 digit number, e.g. CSEN 501.';
+
+  const sectionBody = (n, show) => {
+    const err = (id) => (show ? errors[id] : undefined);
+    if (n === 0) {
+      return (
+        <div className="g2">
+          <Field
+            id="cf-code"
+            label="Course code"
+            value={form.courseCode}
+            onChange={(e) => setField('courseCode', e.target.value)}
+            maxLength={13}
+            autoComplete="off"
+            spellCheck="false"
+            placeholder="e.g. CSEN 705"
+            help={codeHelp}
+            error={err('cf-code')}
+          />
+          <Field
+            id="cf-name"
+            label="Course name"
+            value={form.courseName}
+            onChange={(e) => setField('courseName', e.target.value)}
+            maxLength={MAX_NAME_LENGTH + 20}
+            placeholder="e.g. Cloud Systems Lab"
+            help={`At most ${MAX_NAME_LENGTH} characters.`}
+            error={err('cf-name')}
+          />
+        </div>
+      );
+    }
+    if (n === 1) {
+      return (
+        <div className="g3">
+          <Field
+            id="cf-hours"
+            label="Credit hours"
+            inputMode="numeric"
+            maxLength={2}
+            placeholder="4"
+            value={form.creditHours}
+            onChange={(e) => setField('creditHours', e.target.value.replace(/\D/g, '').slice(0, 2))}
+            help={`A whole number from ${MIN_CREDIT_HOURS} to ${MAX_CREDIT_HOURS}.`}
+            error={err('cf-hours')}
+          />
+          <Field id="cf-type" label="Course type" as="select" value={form.courseType} onChange={(e) => setField('courseType', e.target.value)} help="Core, Elective or Huma (humanities)." error={err('cf-type')}>
+            <option value="">Choose a type</option>
+            {COURSE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {TYPE_STYLE[t]?.label || t}
+              </option>
+            ))}
+          </Field>
+          <Field
+            id="cf-sem"
+            label="Semester"
+            as="select"
+            value={form.recommendedSemester}
+            onChange={(e) => setField('recommendedSemester', e.target.value)}
+            help="When students usually take it, 1 to 10."
+            error={err('cf-sem')}
+          >
+            <option value="">Choose a semester</option>
+            {SEMESTERS.map((x) => (
+              <option key={x} value={String(x)}>
+                Semester {x}
+              </option>
+            ))}
+          </Field>
+        </div>
+      );
+    }
+    if (n === 2) {
+      return (
+        <div className="g2">
+          <Checks
+            legend="Faculty / major"
+            help="Which majors take this course. Choose one or both."
+            name="facultyMajor"
+            idPrefix="cf-major"
+            options={MAJORS}
+            value={form.facultyMajor}
+            onToggle={(v) => toggle('facultyMajor', v)}
+            error={err('cf-major-CS')}
+          />
+          <Checks
+            legend="Offered in"
+            help="The terms in which this course can be offered."
+            name="offeringSeason"
+            idPrefix="cf-season"
+            options={SEASONS}
+            value={form.offeringSeason}
+            onToggle={(v) => toggle('offeringSeason', v)}
+            error={err('cf-season-Winter')}
+          />
+        </div>
+      );
+    }
+    const prereqError = err('cf-prereq');
+    return (
+      <div>
+        <div className={`field cf-pre${prereqError ? ' err' : ''}`}>
+          <label htmlFor="cf-prereq">Add a prerequisite</label>
+          <div className="cf-combo">
+            <input
+              id="cf-prereq"
+              type="text"
+              role="combobox"
+              aria-expanded={suggestions.length > 0}
+              aria-controls="cf-prelist"
+              aria-autocomplete="list"
+              autoComplete="off"
+              spellCheck="false"
+              placeholder="Type a code or name, e.g. CSEN 301 or algorithms"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (suggestions[0]) addPrerequisite(suggestions[0]._id);
+                }
+                if (e.key === 'Escape') setQuery('');
+              }}
+            />
+            {suggestions.length > 0 ? (
+              <ul className="cf-sugg" id="cf-prelist" role="listbox">
+                {suggestions.map((c) => (
+                  <li role="option" aria-selected="false" key={c._id}>
+                    <button type="button" onClick={() => addPrerequisite(c._id)}>
+                      <b>{c.courseCode}</b> {c.courseName}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              query.trim() && (
+                <p className="cf-nosugg" id="cf-prelist">
+                  No course matches “{query.trim()}”. A prerequisite must already be in the catalogue.
+                </p>
+              )
+            )}
+          </div>
+          <span className="help">Students must pass these before taking this course. A prerequisite must already be in the catalogue.</span>
+          {prereqError && (
+            <span className="msg-err">
+              <i className="ic ic-warn" aria-hidden="true" />
+              {prereqError}
+            </span>
+          )}
+        </div>
+        <div className="cf-prelist" aria-live="polite">
+          {form.prerequisites.length ? (
+            form.prerequisites.map((id) => {
+              const c = byId.get(id) || { courseCode: id, courseName: '' };
+              return (
+                <div className="cf-prei" key={id}>
+                  <b>{c.courseCode}</b>
+                  <span>{c.courseName}</span>
+                  <button type="button" className="btn sm" aria-label={`Remove ${c.courseCode}`} onClick={() => removePrerequisite(id)}>
+                    <i className="ic ic-x" aria-hidden="true" />
+                    Remove
+                  </button>
+                </div>
+              );
+            })
+          ) : (
+            <p className="cd-none">No prerequisites. Any student can take it.</p>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const section = (n, show, wizard) => (
+    <div className="tf-sec" key={SECTIONS[n].title}>
+      <div>
+        {wizard && (
+          <span className="wz-n">
+            Step {n + 1} of {SECTIONS.length}
+          </span>
+        )}
+        <h2>{SECTIONS[n].title}</h2>
+        <p>{SECTIONS[n].help}</p>
+      </div>
+      {sectionBody(n, show)}
     </div>
   );
+
+  const why = (text) =>
+    text && (
+      <span className="why" id="cf-why">
+        <i className="ic ic-warn" aria-hidden="true" />
+        {text}
+      </span>
+    );
+
+  let body;
+  if (isEdit && saved.status === 'error') {
+    body = (
+      <S3State
+        mood="worried"
+        action={
+          <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+            Try again
+          </button>
+        }
+      >
+        This course could not open. {saved.error}
+      </S3State>
+    );
+  } else if (isEdit && saved.status === 'loading') {
+    body = (
+      <p className="px" role="status">
+        Loading…
+      </p>
+    );
+  } else if (isEdit) {
+    const bad = tried ? SECTIONS.flatMap((s) => s.ids).filter((id) => errors[id]) : [];
+    const reason = blockedWhy || (!tried ? '' : changeCount === 0 ? 'No changes to save yet.' : reasonFor(bad));
+    body = (
+      <>
+        <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError]} />
+        <form className="win" id="cform" onSubmit={handleEditSubmit} {...unsaved.formProps} noValidate aria-label={`Edit ${saved.data.courseCode}`}>
+          <div className="win-t wt">
+            <span className="t">Course details</span>
+          </div>
+          {SECTIONS.map((_, n) => section(n, tried, false))}
+        </form>
+        <div className="formbar">
+          {changeCount > 0 && (
+            <span className="dirty">
+              <b>{changeCount}</b>
+              {changeCount === 1 ? 'change' : 'changes'} not saved
+            </span>
+          )}
+          <span className="sp" />
+          <button type="button" className="btn" onClick={() => unsaved.guard(() => navigate(backTo))}>
+            Cancel
+          </button>
+          {why(reason)}
+          <button type="submit" form="cform" className="btn pri" aria-describedby={reason ? 'cf-why' : undefined}>
+            <i className="ic ic-check" aria-hidden="true" />
+            {submitting ? 'Saving…' : 'Save course'}
+          </button>
+        </div>
+      </>
+    );
+  } else {
+    const shown = Boolean(triedStep[step]);
+    const bad = shown ? SECTIONS[step].ids.filter((id) => errors[id]) : [];
+    const missing = bad.filter((id) => {
+      if (id === 'cf-prereq') return false;
+      const v = form[FIELD_OF[id]];
+      return Array.isArray(v) ? !v.length : !String(v).trim();
+    });
+    const reason =
+      blockedWhy || (missing.length && missing.length === bad.length ? `Fill in ${missing.map((id) => LABEL[id].toLowerCase()).join(' and ')} first.` : reasonFor(bad));
+    const last = step === SECTIONS.length - 1;
+    body = (
+      <>
+        <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError]} />
+        <div className="win wz">
+          <div className="win-t wt">
+            <span className="t">
+              Step {step + 1} · {SECTIONS[step].title}
+            </span>
+          </div>
+          <Stepper steps={SECTIONS.map((s) => s.title)} current={step} onJump={(n) => setStep(n)} />
+          <form id="cform" onSubmit={handleStepSubmit} {...unsaved.formProps} noValidate aria-label="New course">
+            <div className="wz-body">{section(step, shown, true)}</div>
+          </form>
+        </div>
+        <div className="formbar">
+          {step === 0 ? (
+            <button type="button" className="btn" onClick={() => unsaved.guard(() => navigate(listPath))}>
+              <i className="ic ic-left" aria-hidden="true" />
+              Back to catalogue
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => setStep(step - 1)}>
+              <i className="ic ic-left" aria-hidden="true" />
+              Back
+            </button>
+          )}
+          <span className="sp" />
+          {why(reason)}
+          <button type="submit" form="cform" className="btn pri" aria-describedby={reason ? 'cf-why' : undefined}>
+            {last ? (
+              <>
+                <i className="ic ic-check" aria-hidden="true" />
+                {submitting ? 'Creating…' : 'Create course'}
+              </>
+            ) : (
+              <>
+                Next
+                <i className="ic ic-fwd" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+      </>
+    );
+  }
 
   return (
     <Shell
       onBack={unsaved.guard}
       path={['ADMINISTRATOR', 'COURSE_CATALOGUE', isEdit ? 'EDIT_COURSE' : 'NEW_COURSE']}
       backTo={backTo}
-      help={
-        isEdit ? 'Change what you need and save. Only the fields you change are sent.' : 'Fill in the course, then add its prerequisites from the catalogue.'
-      }
+      help={isEdit ? 'Change what you need and save. Only the fields you change are sent.' : 'Fill in the course, then add its prerequisites from the catalogue.'}
     >
-      <PageHead
-        title={isEdit ? 'Edit course' : 'New course'}
-        subtitle={`${isEdit ? `${saved.data?.courseCode || 'This course'} · ` : ''}a prerequisite must already be in the catalogue`}
-      />
-
-      {courses.status === 'error' && (
-        <ErrorAlert title="Could not load the course catalogue" message={courses.error} onRetry={() => setReloadKey((k) => k + 1)} />
-      )}
-
-      {isEdit && saved.status === 'error' ? (
-        <div className="col u-gap-16">
-          <ErrorAlert title="Could not open this course" message={saved.error} onRetry={() => setReloadKey((k) => k + 1)} />
-          <div>
-            <Link className="btn" to={listPath}>
-              Back to the catalogue
-            </Link>
-          </div>
-        </div>
-      ) : isEdit && saved.status !== 'ready' ? (
-        <p className="px" role="status">
-          Loading
-          <span className="cur" />
-        </p>
-      ) : (
-        <form className="win cf-win" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit course' : 'New course'}>
-          <div className="cf-sect">
-            <div className="cf-grid3">
-              <Field
-                id="cf-code"
-                label="Course code"
-                value={form.courseCode}
-                onChange={(event) => setField('courseCode', event.target.value)}
-                placeholder="CSEN 501"
-                autoComplete="off"
-                help={codeHelp}
-                error={errors['cf-code']}
-              />
-              <Field
-                id="cf-name"
-                label="Course name"
-                value={form.courseName}
-                onChange={(event) => setField('courseName', event.target.value)}
-                placeholder="Databases I"
-                autoComplete="off"
-                maxLength={MAX_NAME_LENGTH + 20}
-                error={errors['cf-name']}
-              />
-              <Field
-                id="cf-hours"
-                label="Credit hours"
-                inputMode="numeric"
-                value={form.creditHours}
-                onChange={(event) => setField('creditHours', event.target.value)}
-                placeholder="4"
-                autoComplete="off"
-                help={`A whole number from ${MIN_CREDIT_HOURS} to ${MAX_CREDIT_HOURS}.`}
-                error={errors['cf-hours']}
-              />
-            </div>
-            <div className="cf-row2">
-              <Field
-                id="cf-type"
-                label="Course type"
-                as="select"
-                value={form.courseType}
-                onChange={(event) => setField('courseType', event.target.value)}
-                error={errors['cf-type']}
-              >
-                <option value="">Choose…</option>
-                {COURSE_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {TYPE_STYLE[type].label}
-                  </option>
-                ))}
-              </Field>
-              <Field
-                id="cf-sem"
-                label="Recommended semester"
-                as="select"
-                value={form.recommendedSemester}
-                onChange={(event) => setField('recommendedSemester', event.target.value)}
-                error={errors['cf-sem']}
-              >
-                <option value="">Choose…</option>
-                {SEMESTERS.map((n) => (
-                  <option key={n} value={String(n)}>
-                    {n}
-                  </option>
-                ))}
-              </Field>
-              {triField('facultyMajor', 'Faculty / major', MAJORS, 'cf-major-CS')}
-              {triField('offeringSeason', 'Offered in', SEASONS, 'cf-season-Winter')}
-            </div>
-            <div className="shd cf-shd">
-              <h2>Prerequisites · {form.prerequisites.length}</h2>
-            </div>
-            <div className="cf-cdn">
-              {form.prerequisites.map((id) => {
-                const prereq = byId.get(id);
-                const late = semester && prereq?.recommendedSemester && prereq.recommendedSemester >= semester;
-                return (
-                  <span key={id} className="chipx" title={prereq?.courseName}>
-                    {prereq?.courseCode || 'Unknown course'}
-                    {late ? ` (semester ${prereq.recommendedSemester}: check)` : ''}
-                    <button type="button" aria-label={`Remove prerequisite ${prereq?.courseCode || ''}`.trim()} onClick={() => removePrerequisite(id)}>
-                      ×
-                    </button>
-                  </span>
-                );
-              })}
-              <span className="cf-pick">
-                <span className="srchw">
-                  <i className="ic ic-search" aria-hidden="true" />
-                  <input
-                    id="cf-prereq"
-                    className="srchin"
-                    type="search"
-                    aria-label="Add a prerequisite: code or name"
-                    placeholder="Add a prerequisite: code or name"
-                    autoComplete="off"
-                    value={pick}
-                    disabled={courses.status !== 'ready'}
-                    onChange={(event) => setPick(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        if (pickMatches[0]) addCourse(pickMatches[0]._id);
-                      }
-                    }}
-                  />
-                </span>
-                {pickMatches.length > 0 && (
-                  <ul className="ddm cf-opts" role="listbox" aria-label="Matching courses">
-                    {pickMatches.map((c) => (
-                      <li key={c._id}>
-                        <button type="button" role="option" aria-selected="false" onClick={() => addCourse(c._id)}>
-                          {c.courseCode} · {c.courseName}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </span>
-            </div>
-            <InlineError text={errors['cf-prereq']} />
-          </div>
-          {serverError && (
-            <div className="alert cf-err" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <span>{cleanMessage(serverError)}</span>
-            </div>
-          )}
-          <div className="cf-foot">
-            {why && <span className="mut">{why}</span>}
-            <span className="sp" />
-            <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
-              Cancel
-            </Link>
-            <button type="submit" className="btn pri" disabled={blocked || submitting || unchanged}>
-              {isEdit ? (submitting ? 'Saving…' : 'Save course') : submitting ? 'Creating…' : 'Create course'}
-            </button>
-          </div>
-        </form>
-      )}
+      <div className="s3">
+        <PageHead
+          title={isEdit ? `Edit ${saved.data?.courseCode || 'course'}` : 'New course'}
+          subtitle={isEdit ? 'Changes reach students only after you save.' : 'Add a course to the catalogue. Four short steps.'}
+        />
+        {courses.status === 'error' && (
+          <S3State
+            mood="worried"
+            action={
+              <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+                Try again
+              </button>
+            }
+          >
+            The course catalogue could not load, so prerequisites can’t be checked. {courses.error}
+          </S3State>
+        )}
+        {body}
+      </div>
       {unsaved.dialog}
     </Shell>
   );

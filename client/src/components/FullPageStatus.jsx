@@ -1,61 +1,35 @@
-import { useEffect, useState } from 'react';
-import { formatTime } from '../utils/formatDate.js';
-import './FullPageStatus.css';
+import FloppyFace from './s3/FloppyFace.jsx';
+import './s3/s3.css';
 
-const RETRY_MS = 10000;
-
-export default function FullPageStatus({ loading = false, title, message, onRetry }) {
-  const [lastTry, setLastTry] = useState(() => new Date());
-
-  useEffect(() => {
-    if (loading || !onRetry) return undefined;
-    const timer = setInterval(() => {
-      setLastTry(new Date());
-      onRetry();
-    }, RETRY_MS);
-    return () => clearInterval(timer);
-  }, [loading, onRetry]);
-
+/* Board N8: system pages (loading, can't reach the server, not found, wrong role) in the section 3 style.
+   mood: Floppy's face. Defaults: loading → asleep, otherwise worried. */
+export default function FullPageStatus({ title, message, loading = false, action, mood, label = 'System' }) {
+  const face = mood || (loading ? 'asleep' : 'worried');
   return (
-    <main className="boot">
-      <div className="boot-c" role={loading ? 'status' : 'alert'}>
-        <div className="boot-logo">
-          <span className="boot-sq" aria-hidden="true" />
+    <div className="app solo s3">
+      <header className="menubar">
+        <div className="logo">
+          <span className="lg" />
           CAMPUS/OS
         </div>
-        {loading ? (
-          <>
-            <div className="boot-l">{title || 'Checking your session'}</div>
-            <div className="boot-bar" aria-hidden="true">
-              <i />
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="why boot-why">
-              <span>
-                <b>{title || 'Can’t reach the server'}</b>
-                {message || 'Your data is safe. Check your connection; this screen tries again by itself every 10 seconds.'}
-              </span>
-            </div>
-            {onRetry && (
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn pri"
-                  onClick={() => {
-                    setLastTry(new Date());
-                    onRetry();
-                  }}
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-            <span className="mut">Last try {formatTime(lastTry)}</span>
-          </>
-        )}
-      </div>
-    </main>
+        <div className="term">GUC · WINTER 2026</div>
+      </header>
+      <main className="sys-main">
+        <section className="win sys-win" role={loading ? 'status' : undefined} aria-labelledby="sys-title">
+          <div className="win-t wt">
+            <span className="t">{label}</span>
+          </div>
+          <div className="sys-b">
+            <FloppyFace mood={face} size={96} />
+            <h1 className="sys-h" id="sys-title">
+              {title}
+              {loading && '…'}
+            </h1>
+            {message && <p className="sys-p">{message}</p>}
+            {action && <div className="sys-acts">{action}</div>}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

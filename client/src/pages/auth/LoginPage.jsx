@@ -1,14 +1,35 @@
 import { useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { api, ApiError } from '../../services/api.js';
 import { getHomePath, getRoleKey } from '../../config/navigation.js';
-import Floppy from '../../components/ui/Floppy.jsx';
+import AuthFrame from '../../components/s3/AuthFrame.jsx';
 import Field from '../../components/ui/Field.jsx';
-import { cleanMessage } from '../../utils/cleanMessage.js';
-import './LoginPage.css';
+import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
+
+const BOOT_LINES = [
+  '> CAMPUS/OS v1.0 starting...',
+  '> Loading term WINTER 2026 ... OK',
+  '> Connecting to schedule server ... OK',
+  '> Ready. Please sign in.'
+];
+
+const PHRASES = [
+  "Hi, I'm Floppy! Sign in with your GUC email to see your schedule.",
+  'Your lectures, tutorials and labs all sit in one weekly schedule.',
+  'Want a different slot? You can ask for a slot change after you sign in.',
+  'Stuck in the wrong tutorial group? Ask for a group swap.',
+  'The bell at the top shows your alerts, like replies to your requests.',
+  'Your transcript and academic history are waiting inside.',
+  'Need extra credit hours? Ask for them from Wallet & extra hours.',
+  'Forgot your password? I can send a 6-digit code to your GUC email.',
+  'Deadlines sneak up. Check yours early!',
+  "I'm a floppy disk, but I hold more than 1.44 MB of plans.",
+  'Click me again, I have more to say!',
+  'Good luck this term!'
+];
 
 function validate({ email, password }) {
   const errors = {};
@@ -58,13 +79,19 @@ export default function LoginPage() {
 
   const showSummary = () => requestAnimationFrame(() => summaryRef.current?.focus());
 
+  const focusField = (found) => {
+    const first = ['email', 'password'].find((k) => found[k]);
+    if (first) setTimeout(() => document.getElementById(first)?.focus(), 0);
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
     const found = validate(form);
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length > 0) {
-      showSummary();
+      focusField(found);
       return;
     }
 
@@ -86,69 +113,59 @@ export default function LoginPage() {
     }
   };
 
-  const summaryItems = [errors.email && { id: 'email', text: errors.email }, errors.password && { id: 'password', text: errors.password }].filter(Boolean);
-
   return (
-    <main className="lgn">
-      <div className="lgn-w">
-        <div className="lgn-l">
-          <h1>CAMPUS/OS</h1>
-          <p>Plan your term. Swap smart. Graduate on time.</p>
-          <div className="lgn-say">
-            <Floppy size={64} />
-            <span>Hi, I’m Floppy! Sign in with your GUC email to see your schedule.</span>
-          </div>
-          <span className="lgn-foot">GUC · locked out? Ask the university administrator.</span>
-        </div>
+    <AuthFrame phrases={PHRASES} log={BOOT_LINES} mood={formError ? 'worried' : 'happy'}>
+      <form className="auth-form" onSubmit={handleSubmit} noValidate aria-labelledby="login-title">
+        <h2 className="h1" id="login-title">
+          Sign in
+        </h2>
+        <p className="lead">Use the GUC email and password the university gave you.</p>
 
-        <form className="lgn-r" onSubmit={handleSubmit} noValidate aria-labelledby="login-title">
-          <h2 id="login-title">Sign in</h2>
+        <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[formError]} />
 
-          {(formError || summaryItems.length > 0) && (
-            <div className="alert" role="alert" ref={summaryRef} tabIndex={-1}>
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <span>{formError ? cleanMessage(formError) : summaryItems[0]?.text || 'Check the highlighted fields.'}</span>
-            </div>
-          )}
+        <Field
+          id="email"
+          label="GUC email"
+          type="email"
+          autoComplete="username"
+          value={form.email}
+          onChange={update('email')}
+          help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
+          error={errors.email}
+        />
 
-          <Field
-            id="email"
-            label="GUC email"
-            type="email"
-            autoComplete="username"
-            value={form.email}
-            onChange={update('email')}
-            help="Students: @student.guc.edu.eg · Staff: @guc.edu.eg"
-            error={errors.email}
-          />
-
-          <Field
-            id="password"
-            label="Password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
-            value={form.password}
-            onChange={update('password')}
-            error={errors.password}
-            addon={
-              <button type="button" className="btn" onClick={() => setShowPassword((v) => !v)} aria-controls="password" aria-pressed={showPassword}>
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
-            }
-          />
-
-          <div className="lgn-row">
-            <Link className="btn sm" to="/reset-password">
-              Forgot password?
-            </Link>
-            <span className="sp" />
-            <button type="submit" className="btn pri" disabled={submitting}>
-              {submitting ? 'Signing in…' : 'Sign in'}
+        <Field
+          id="password"
+          label="Password"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          value={form.password}
+          onChange={update('password')}
+          error={errors.password}
+          addon={
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-controls="password"
+              aria-pressed={showPassword}
+            >
+              {showPassword ? 'Hide' : 'Show'}
             </button>
-          </div>
-          <p className="help u-m-0">Only active accounts can sign in.</p>
-        </form>
-      </div>
-    </main>
+          }
+        />
+
+        <div className="auth-actions">
+          <button type="button" className="btn" onClick={() => navigate('/reset-password')}>
+            Forgot password?
+          </button>
+          <span className="sp" />
+          <button type="submit" className="btn pri">
+            {submitting ? 'Signing in' : 'Sign in'}
+          </button>
+        </div>
+        <p className="auth-foot">Only active accounts can sign in.</p>
+      </form>
+    </AuthFrame>
   );
 }
