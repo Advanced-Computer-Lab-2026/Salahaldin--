@@ -2,7 +2,7 @@
 
 **CAMPUS/OS** is a web platform that runs advising at the German University in Cairo (GUC) from start to finish. Students, advisors, coordinators and administrators each sign in to their own workspace, and every step that used to happen on paper — building an advising student's schedule, asking for extra credit hours and paying for them, changing a lab slot, planning the remaining courses until graduation, swapping study groups — now happens in one place, with its status and history visible to everyone involved.
 
-Built by team **Salahaldin** for the Advanced Computer Lab course (CSEN 704 / DMET 706, Winter 2026) on the MERN stack.
+Built by team **Salahaldin** for the Advanced Computer Lab course (CSEN 704, Winter 2026) on the MERN stack.
 
 ## Table of Contents
 
