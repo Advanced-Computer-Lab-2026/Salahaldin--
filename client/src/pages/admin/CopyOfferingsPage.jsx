@@ -5,7 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Stepper from '../../components/s3/Stepper.jsx';
 import FloppyFace, { S3State } from '../../components/s3/FloppyFace.jsx';
-import useFitRows from '../../components/s3/useFitRows.js';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import '../../components/s3/s3.css';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
 import { coursesApi } from '../../services/coursesApi.js';
@@ -26,7 +26,6 @@ export default function CopyOfferingsPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const summaryRef = useRef(null);
-  const rowsRef = useRef(null);
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [from, setFrom] = useState('');
   const [into, setInto] = useState(searchParams.get('term') || '');
@@ -98,7 +97,7 @@ export default function CopyOfferingsPage() {
   }, [preview, target]);
   const toCopy = rows.filter((r) => r.outcome === 'copy').length;
 
-  useFitRows(rowsRef, [rows.length, step]);
+  const { pageRows, pager } = usePagedRows(rows, { id: 'copyOfferings', resetKey: `${source?._id}-${target?._id}`, defaultSize: 5 });
 
   /* step 1 problems, shown only after Next */
   const problems = [];
@@ -240,30 +239,25 @@ export default function CopyOfferingsPage() {
                 season, is skipped.
               </p>
               <div className="tbl tt cpt">
-                <div className="tt-body" ref={rowsRef} tabIndex={0} role="region" aria-label="Offerings to copy, scrolls">
-                  {rows.map((r) => (
+                <div className="tt-body">
+                  {pageRows.map((r) => (
                     <div className={`tr cp-r${r.outcome === 'copy' ? '' : ' off'}`} key={r.offering._id}>
                       <span className="tt-nm">
                         <b>{r.offering.course?.courseCode || '—'}</b>
                         <span>{r.offering.course?.courseName}</span>
+                        {r.outcome === 'already' && <span>Skipped: already in {termLabel(target)}</span>}
+                        {r.outcome === 'season' && <span>Skipped: {r.seasons.join(' / ')} course</span>}
                       </span>
                       <span className="tt-dl">
                         <span className="tt-k">Slots</span>
                         {slotSummary(r.offering.slots)}
                       </span>
-                      <span className="tt-dl">
-                        <span className="tt-k">Will be</span>
-                        {r.outcome === 'copy' ? (
-                          <span className="chip blue">Copied as a draft</span>
-                        ) : r.outcome === 'already' ? (
-                          <span className="chip amber">Skipped: already there</span>
-                        ) : (
-                          <span className="chip amber">Skipped: {r.seasons.join(' / ')} course</span>
-                        )}
-                      </span>
                     </div>
                   ))}
                 </div>
+              </div>
+              <div className="lp-foot">
+                <ListPager pager={pager} label="Offering pages" />
               </div>
             </>
           )}

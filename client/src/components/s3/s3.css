@@ -479,7 +479,7 @@ div.s3:not(.app){display:contents}
   .s3 .oe-sr.s3x,.s3 .oe-sr.s3x.nw{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .s3 .oe-acts{grid-column:1/-1;justify-content:flex-start}
 }
-.s3 .tt.cpt{--cols:minmax(0,1.4fr) minmax(0,1fr) 240px}
+.s3 .tt.cpt{--cols:minmax(0,1.4fr) minmax(0,1fr)}
 .s3 .tt.cpt .cp-r{cursor:default}
 .s3 .tt.cpt .cp-r.off{opacity:.7}
 @media (max-width:600px){.s3 .tt.cpt .tr{grid-template-columns:minmax(0,1fr);grid-template-areas:none}}
