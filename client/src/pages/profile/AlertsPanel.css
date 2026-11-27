@@ -1,0 +1,50 @@
+/* Alerts: message · received · ›. The whole row opens the alert (and marks it read). */
+.s3 .tt.al {
+  --cols: minmax(0, 1fr) 160px 40px;
+}
+
+.s3 .tt.al .al-row {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  gap: 0 16px;
+  width: 100%;
+  padding: 10px 14px;
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.35);
+}
+
+.s3 .tt.al .al-row:hover {
+  background: var(--paper-2);
+}
+
+.s3 .tt.al .al-row:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: -3px;
+}
+
+/* Unread: a small amber dot and bold text; read: plain and greyed. */
+.s3 .tt.al .al-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border: 2px solid var(--ink);
+  background: var(--amber);
+  vertical-align: middle;
+}
+
+.s3 .tt.al .al-row:not(.al-read) .tt-nm b {
+  font-weight: 700;
+}
+
+.s3 .tt.al .al-read .tt-nm b {
+  color: var(--muted);
+}
+
+.s3 .ltb .al-all {
+  margin-left: auto;
+  margin-right: 10px;
+}
