@@ -19,7 +19,6 @@ const daysAgo = (days) => {
 };
 const SEARCH_DELAY = 300;
 
-// What each common column sorts by; a column can bring its own `sortValue(row)` instead.
 const SORT_VALUES = {
   student: (r) => (r.student?.fullName || '~').toLowerCase(),
   course: (r) => r.course?.courseCode || '~',
@@ -174,10 +173,11 @@ export default function ReviewList({
     ]
   };
   const filterDefs = filterOrder.filter((key) => key !== 'advisor' || showAdvisorFilter).flatMap((key) => defs[key]);
-  // Until a column is picked: waiting ones first, newest first. Then that column, either way.
   const [sort, setSort] = useState({ sortBy: '', sortDir: 'asc' });
   const changeSort = (key) =>
-    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }));
+    setSort((cur) =>
+      cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }
+    );
   const sortable = columns.map((c) => (c.sortValue || SORT_VALUES[c.key] ? { ...c, sortKey: c.key } : c));
   const rows = useMemo(() => {
     const time = (row) => new Date(row.submittedAt || 0).getTime();
@@ -205,14 +205,7 @@ export default function ReviewList({
         {showAdvisorFilter && advisors.status === 'error' && (
           <p className="help review-note">The advisor list could not be loaded. Reload the page to try again.</p>
         )}
-        {ready && !dateError && (
-          <ResultCaption
-            shown={rows.length}
-            total={view.total}
-            noun={view.total === 1 ? noun[0] : noun[1]}
-            always
-          />
-        )}
+        {ready && !dateError && <ResultCaption shown={rows.length} total={view.total} noun={view.total === 1 ? noun[0] : noun[1]} always />}
         {view.status === 'loading' && !dateError && (
           <div className="win-b col review-state" role="status">
             <p className="px u-m-0 u-fs-13">
@@ -268,18 +261,12 @@ export default function ReviewList({
               getRowLabel={getRowLabel}
               loading={view.status === 'refreshing'}
               emptyTitle={nothingAtAll ? emptyAll.title : noMatch || 'No matches'}
-              emptyMessage={
-                nothingAtAll ? (
-                  emptyAll.text
-                ) : (
-                  <>
-                    Nothing matches this search and these filters.
-                    <span className="review-empty-action">
-                      <button type="button" className="btn sm" onClick={clearFilters}>
-                        Clear all
-                      </button>
-                    </span>
-                  </>
+              emptyMessage={nothingAtAll ? emptyAll.text : 'Nothing matches this search and these filters.'}
+              emptyAction={
+                !nothingAtAll && (
+                  <button type="button" className="btn" onClick={clearFilters}>
+                    Clear all
+                  </button>
                 )
               }
             />

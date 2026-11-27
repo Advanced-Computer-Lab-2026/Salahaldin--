@@ -75,7 +75,6 @@ function GroupWeek({ group, onClose, headingRef }) {
           columns={SESSION_COLUMNS}
           rows={sessions}
           getRowKey={sessionKey}
-          emptyFloppy
           emptyTitle="No sessions"
           emptyMessage="This group has no lecture, tutorial or lab yet."
         />

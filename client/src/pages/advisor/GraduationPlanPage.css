@@ -15,7 +15,6 @@
 
 .gp-none {
   margin: 0;
-  flex-wrap: wrap;
 }
 
 .gp-end {
@@ -63,7 +62,6 @@
   clip: rect(0 0 0 0);
 }
 
-/* the plan as a form: one step per page, Back / Next at the bottom */
 .gp-wiz {
   gap: 12px;
 }
@@ -117,8 +115,6 @@
   border-top: 3px solid var(--ink);
 }
 
-/* step 3 already says "Exit exam": hide the exit-exam section's own header row (title, toggle and status chip);
-   it is always open here, and its status shows in the step itself */
 .gp-wiz .rec-sect > .fhr.rec-shd {
   display: none;
 }

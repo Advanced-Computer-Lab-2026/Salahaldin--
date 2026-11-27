@@ -1,6 +1,7 @@
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
 import { courseCell } from './requestCells.jsx';
+import EmptyState from '../ui/EmptyState.jsx';
 import './ReviewList.css';
 
 const COLUMNS = [
@@ -27,28 +28,27 @@ const COLUMNS = [
 
 export default function PlanTerms({ plan }) {
   return (
-    <Window title="Plan by term" icon="cal" bodyClassName="win-b col" footer={
-      <>
-        <span>
-          {plan.courseCount} {plan.courseCount === 1 ? 'course' : 'courses'} · {plan.totalHours} credit hours
-        </span>
-        <span className="sp" />
-        <span className="mut">{plan.byTerm.length} {plan.byTerm.length === 1 ? 'term' : 'terms'}</span>
-      </>
-    }>
-      {plan.byTerm.length === 0 && !plan.exitExamCourse && (
-        <div className="empty">
-          <b className="px">No courses</b>
-          <br />
-          This plan has no courses yet.
-        </div>
-      )}
+    <Window
+      title="Plan by term"
+      icon="cal"
+      bodyClassName="win-b col"
+      footer={
+        <>
+          <span>
+            {plan.courseCount} {plan.courseCount === 1 ? 'course' : 'courses'} · {plan.totalHours} credit hours
+          </span>
+          <span className="sp" />
+          <span className="mut">
+            {plan.byTerm.length} {plan.byTerm.length === 1 ? 'term' : 'terms'}
+          </span>
+        </>
+      }
+    >
+      {plan.byTerm.length === 0 && !plan.exitExamCourse && <EmptyState title="No courses">This plan has no courses yet.</EmptyState>}
       {plan.byTerm.map((group) => (
         <section key={group.academicTerm.id} className="col u-gap-8" aria-label={group.academicTerm.label}>
           <div className="row wrap u-gap-10">
-            <b className="px u-fs-12">
-              {group.academicTerm.label.toUpperCase()}
-            </b>
+            <b className="px u-fs-12">{group.academicTerm.label.toUpperCase()}</b>
             <span className="chip plain">{group.totalHours} hrs</span>
           </div>
           <DataTable

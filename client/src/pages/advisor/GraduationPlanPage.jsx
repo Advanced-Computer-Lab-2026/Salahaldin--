@@ -28,10 +28,10 @@ import ReasonBox from '../../components/ui/ReasonBox.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { cleanMessage } from '../../utils/cleanMessage.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './GraduationPlanPage.css';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-// A graduation plan is only for students in this semester or later (same rule as the server).
 const MIN_PLAN_SEMESTER = 9;
 
 function ErrorAlert({ title, message, onRetry }) {
@@ -78,9 +78,7 @@ export default function GraduationPlanPage() {
   const [draft, setDraft] = useState(null);
   const [savedAssignments, setSavedAssignments] = useState({});
   const [started, setStarted] = useState(false);
-  // The plan as a form, one step per page: 1 place the courses, 2 check the plan, 3 exit exam (then submit).
   const [gpStep, setGpStep] = useState(1);
-  // The course moved to the Exit exam folder in step 1 (at most one); step 3 asks for its exit exam.
   const [exitPick, setExitPick] = useState('');
   const stepTop = useRef(null);
   const location = useLocation();
@@ -128,7 +126,6 @@ export default function GraduationPlanPage() {
           terms: planTerms,
           exitExams: Array.isArray(exitExam?.requests) ? exitExam.requests : [],
           exitEligible: Boolean(exitExam?.eligible),
-          // The one course an exit exam could cover (the student's single remaining failed course), or null.
           exitCourseId: exitExam?.eligible ? exitExam.failedCourses?.[0]?.id || null : null,
           dropped,
           error: ''
@@ -162,13 +159,11 @@ export default function GraduationPlanPage() {
   );
   const exitExamCourseId = approvedExitExam?.course?.id || null;
   const exitCourseId = load.exitCourseId || null;
-  // A request already waiting for the coordinator keeps its course in the Exit exam folder.
   const pendingExitCourseId = load.exitExams.find((r) => r.status === 'Pending')?.course?.id || null;
   useEffect(() => {
     if (pendingExitCourseId && remaining.some((c) => c.id === pendingExitCourseId)) setExitPick(pendingExitCourseId);
   }, [pendingExitCourseId, remaining]);
   const pickedExit = !exitExamCourseId && exitPick && remaining.some((c) => c.id === exitPick) ? exitPick : '';
-  // Step 3 is about this course only: the approved one, or the one picked in step 1. None: no exit exam needed.
   const exitStepCourseId = exitExamCourseId || pickedExit || null;
   const exitStepCode = remaining.find((c) => c.id === exitStepCourseId)?.code || '';
   const limit = load.summary?.allowance?.allowedHours ?? null;
@@ -195,7 +190,6 @@ export default function GraduationPlanPage() {
     .filter(([id]) => !errors[id] && !(id.startsWith('gp-course-') && !assignments[id.slice('gp-course-'.length)]))
     .map(([, text]) => text);
 
-  // Team rule (the server enforces it too): graduation plans are for students in semester 9 or later.
   const semesterNow = load.profile?.currentSemester ?? student.currentSemester;
   const tooEarly = Number.isInteger(semesterNow) && semesterNow < MIN_PLAN_SEMESTER;
   const blockedReason = tooEarly
@@ -213,18 +207,18 @@ export default function GraduationPlanPage() {
   const submitBlockedReason = tooEarly
     ? blockedReason
     : !draft
-    ? 'Save the plan as a draft first.'
-    : !isClean
-      ? 'Save your changes first: only the saved plan is submitted.'
-      : Object.keys(errors).length > 0
-        ? 'Fix the problems above first.'
-        : !complete
-          ? unplaced.length > 0
-            ? `Place ${unplacedCodes} in a term before you submit.`
-            : pickedExit
-              ? `${exitStepCode} needs an approved exit exam before you submit.`
-            : toFinish[0] || 'The plan is not complete yet. Only a complete plan can be submitted.'
-          : '';
+      ? 'Save the plan as a draft first.'
+      : !isClean
+        ? 'Save your changes first: only the saved plan is submitted.'
+        : Object.keys(errors).length > 0
+          ? 'Fix the problems above first.'
+          : !complete
+            ? unplaced.length > 0
+              ? `Place ${unplacedCodes} in a term before you submit.`
+              : pickedExit
+                ? `${exitStepCode} needs an approved exit exam before you submit.`
+                : toFinish[0] || 'The plan is not complete yet. Only a complete plan can be submitted.'
+            : '';
 
   const first = (student.fullName || '').split(' ')[0] || 'the student';
   const myId = user?.id ?? user?._id;
@@ -305,7 +299,6 @@ export default function GraduationPlanPage() {
   ];
   const pendingExit = load.exitExams.some((r) => r.status === 'Pending');
   const oneLeft = unplaced.length === 1 ? unplaced[0] : '';
-  // An old exit-exam link (/exit-exam, or #exit-exam) opens the plan on its exit-exam step.
   const wantsExitExam = location.hash === '#exit-exam';
   useEffect(() => {
     if (!wantsExitExam || load.status !== 'ready' || tooEarly) return;
@@ -334,11 +327,11 @@ export default function GraduationPlanPage() {
                 }
               : pickedExit
                 ? { text: pendingExit ? `wait for the coordinator to decide on ${exitStepCode}'s exit exam.` : `request ${exitStepCode}'s exit exam (step 3).` }
-              : !complete || Object.keys(errors).length > 0
-                ? { text: 'fix the checks that failed, then submit the plan.' }
-                : !draft || !isClean
-                  ? { text: 'save the plan, then submit it to a coordinator.' }
-                  : { text: 'submit the plan to a coordinator.' };
+                : !complete || Object.keys(errors).length > 0
+                  ? { text: 'fix the checks that failed, then submit the plan.' }
+                  : !draft || !isClean
+                    ? { text: 'save the plan, then submit it to a coordinator.' }
+                    : { text: 'submit the plan to a coordinator.' };
 
   const submitPlan = async () => {
     setSubmitting(true);
@@ -399,7 +392,6 @@ export default function GraduationPlanPage() {
     setTriedSave(true);
     setServerError('');
     if (Object.keys(errors).length > 0) {
-      // The problems are shown beside each course on step 1, so take the advisor there.
       goStep(1);
       return;
     }
@@ -441,7 +433,6 @@ export default function GraduationPlanPage() {
   const GP_STEPS = ['Place the courses', 'Check the plan', 'Exit exam'];
   const goStep = (n) => {
     setGpStep(n);
-    // Bring the step's title back into view, just under the sticky page head, when it scrolled away.
     const top = stepTop.current;
     if (!top) return;
     const head = document.querySelector('.ph');
@@ -475,7 +466,6 @@ export default function GraduationPlanPage() {
         title={student.fullName || 'Graduation'}
         chip={recordHead.chip}
         box={
-          // When the plan can't be made yet, the tab body already says why: no second alert in the head.
           load.status === 'ready' && !(tooEarly && !showTree && !notMine && !readOnly) ? (
             <NextBox warn={Boolean(nextStep.warn)} turn={nextStep.turn !== false}>
               {nextStep.warn || nextStep.turn === false ? nextStep.text : ` ${nextStep.text}`}
@@ -488,11 +478,7 @@ export default function GraduationPlanPage() {
 
         {load.status === 'not-advising' && (
           <Window title="Graduation plan" icon="grad">
-            <div className="empty">
-              <b className="px">Not an advising student</b>
-              <br />
-              {load.error}
-            </div>
+            <EmptyState title="Not an advising student">{cleanMessage(load.error)}</EmptyState>
           </Window>
         )}
 
@@ -507,7 +493,6 @@ export default function GraduationPlanPage() {
 
         {load.status === 'ready' && (
           <div className="col gp-plan" {...unsaved.formProps}>
-            {/* Course problems show beside the course (step 1) and in the checks (step 2); only save errors from the server are listed here. */}
             <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError].flat()} />
 
             {load.dropped > 0 && (
@@ -563,34 +548,33 @@ export default function GraduationPlanPage() {
                 )}
 
                 {!showTree && tooEarly && (
-                  <div className="emp3 gp-none">
-                    <span>
-                      Not available yet. {blockedReason}
-                    </span>
-                  </div>
+                  <EmptyState className="gp-none" title="Not available yet">
+                    {blockedReason}
+                  </EmptyState>
                 )}
                 {!showTree && !tooEarly && (
-                  <div className="emp3 gp-none">
-                    <span>
-                      {first} has no graduation plan yet.
-                      {remaining.length > 0 && terms.length > 0
-                        ? ` Place each of ${first}'s ${plural(toPlaceCount, 'remaining course', 'remaining courses')} in ${terms.map(termName).join(', ')}.`
-                        : ` ${blockedReason}`}
-                    </span>
-                    <span className="sp" />
-                    <button
-                      type="button"
-                      className="btn pri"
-                      onClick={() => {
-                        setStarted(true);
-                        setGpStep(1);
-                      }}
-                      disabled={Boolean(startWhy)}
-                      aria-describedby={startWhy ? 'gp-start-why' : undefined}
-                    >
-                      Create graduation plan
-                    </button>
-                  </div>
+                  <EmptyState
+                    className="gp-none"
+                    title={`${first} has no graduation plan yet`}
+                    action={
+                      <button
+                        type="button"
+                        className="btn pri"
+                        onClick={() => {
+                          setStarted(true);
+                          setGpStep(1);
+                        }}
+                        disabled={Boolean(startWhy)}
+                        aria-describedby={startWhy ? 'gp-start-why' : undefined}
+                      >
+                        Create graduation plan
+                      </button>
+                    }
+                  >
+                    {remaining.length > 0 && terms.length > 0
+                      ? `Place each of ${first}'s ${plural(toPlaceCount, 'remaining course', 'remaining courses')} in ${terms.map(termName).join(', ')}.`
+                      : blockedReason}
+                  </EmptyState>
                 )}
                 {!showTree && !tooEarly && startWhy && <ReasonBox id="gp-start-why">{startWhy}</ReasonBox>}
 
@@ -659,7 +643,6 @@ export default function GraduationPlanPage() {
                       </div>
                     )}
 
-                    {/* The exit exam lives in the plan: its approval lets one failed course skip a term (req 108-109). */}
                     {gpStep === 3 && (
                       <div id="exit-exam" className="gp-exit">
                         <RecordSection title="Exit exam" id="gp-exit-exam">
@@ -717,7 +700,6 @@ export default function GraduationPlanPage() {
                       ) : (
                         !readOnly &&
                         !notMine &&
-                        // While a course waits for its exit exam the plan can't be submitted yet: one thing to press.
                         !pickedExit && (
                           <button
                             type="button"
@@ -735,7 +717,6 @@ export default function GraduationPlanPage() {
                         )
                       )}
                     </div>
-                    {/* The submit button's reason sits right under it, not among the exit-exam fields above. */}
                     {gpStep === GP_STEPS.length && !readOnly && !notMine && pickedExit && (
                       <p className="mut gp-later">Submit the plan once {exitStepCode}&apos;s exit exam is approved.</p>
                     )}
@@ -814,7 +795,6 @@ export default function GraduationPlanPage() {
             </div>
           </Modal>
         )}
-
 
         <Toast message={toast} onClose={closeToast} />
       </RecordTabs>

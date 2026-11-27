@@ -54,7 +54,13 @@ export default function StaffAccountsPage() {
   const isMe = (m) => String(m.id) === myId;
 
   const passes = (m, skipAcct) =>
-    (!q.trim() || fuzzyMatch(q, `${m.fullName} ${String(m.gucEmail || '').split('@')[0].replace(/[._]/g, ' ')}`)) &&
+    (!q.trim() ||
+      fuzzyMatch(
+        q,
+        `${m.fullName} ${String(m.gucEmail || '')
+          .split('@')[0]
+          .replace(/[._]/g, ' ')}`
+      )) &&
     (!role || m.role === role) &&
     (!sys || (m.role === 'Advisor' && (sys === 'in') === Boolean(m.inAdvisingSystem))) &&
     (skipAcct || !acct || (acct === 'on') === Boolean(m.isActive));
@@ -62,12 +68,15 @@ export default function StaffAccountsPage() {
   const { sort, onSort, sortRows } = useSort('name');
   const rows = useMemo(
     () =>
-      sortRows(staff.filter((m) => passes(m)).sort((a, b) => a.fullName.localeCompare(b.fullName)), {
-        name: (m) => m.fullName.toLowerCase(),
-        role: (m) => roleLabel(m),
-        system: (m) => (m.role === 'Advisor' ? (m.inAdvisingSystem ? 0 : 1) : 2),
-        account: (m) => (m.isActive ? 0 : 1)
-      }),
+      sortRows(
+        staff.filter((m) => passes(m)).sort((a, b) => a.fullName.localeCompare(b.fullName)),
+        {
+          name: (m) => m.fullName.toLowerCase(),
+          role: (m) => roleLabel(m),
+          system: (m) => (m.role === 'Advisor' ? (m.inAdvisingSystem ? 0 : 1) : 2),
+          account: (m) => (m.isActive ? 0 : 1)
+        }
+      ),
     [staff, q, role, sys, acct, sort] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const base = staff.filter((m) => passes(m, true));
@@ -77,7 +86,6 @@ export default function StaffAccountsPage() {
     { value: 'off', label: 'Deactivated', count: base.filter((m) => !m.isActive).length }
   ];
 
-  // Pages instead of a scroll box: the shared list footer (Show 5/10/25/50 and the pages).
   const { pageRows, pager } = usePagedRows(rows, { id: 'staffAccounts', resetKey: JSON.stringify([q, role, sys, acct, sort]) });
 
   const chips = [];
@@ -96,7 +104,6 @@ export default function StaffAccountsPage() {
     setAcct('');
   };
 
-  /* Activate / Deactivate are never greyed out; your own account explains why it can't change. */
   const ask = (m) => {
     if (isMe(m)) {
       setWhy({ [m.id]: 'You can’t change your own account. Another administrator can.' });
@@ -150,7 +157,7 @@ export default function StaffAccountsPage() {
   } else if (rows.length === 0) {
     body = staff.length ? (
       <S3State
-        mood="asleep"
+        title="No matches"
         action={
           <button type="button" className="btn" onClick={clearAll}>
             Clear all
@@ -160,7 +167,7 @@ export default function StaffAccountsPage() {
         No staff account matches these filters.
       </S3State>
     ) : (
-      <S3State mood="asleep">There are no staff accounts yet.</S3State>
+      <S3State title="No staff accounts yet">There are no staff accounts yet.</S3State>
     );
   } else {
     body = (
@@ -204,7 +211,13 @@ export default function StaffAccountsPage() {
                 <span className={`chip ${m.isActive ? 'green' : 'red'}`}>{m.isActive ? 'Active' : 'Deactivated'}</span>
               </div>
               <div className="c-do">
-                <button type="button" data-acct={m.id} className={`btn sm${m.isActive ? ' out-dan' : ''}`} onClick={() => ask(m)} aria-label={`${m.isActive ? 'Deactivate' : 'Activate'} ${m.fullName}`}>
+                <button
+                  type="button"
+                  data-acct={m.id}
+                  className={`btn sm${m.isActive ? ' out-dan' : ''}`}
+                  onClick={() => ask(m)}
+                  aria-label={`${m.isActive ? 'Deactivate' : 'Activate'} ${m.fullName}`}
+                >
                   <i className={`ic ic-${m.isActive ? 'lock' : 'check'}`} aria-hidden="true" />
                   {m.isActive ? 'Deactivate…' : 'Activate…'}
                 </button>
@@ -227,9 +240,16 @@ export default function StaffAccountsPage() {
   const off = confirming?.isActive;
 
   return (
-    <Shell path={['ADMINISTRATOR', 'PEOPLE', 'STAFF']} backTo={openedDirectly ? '/admin/people' : undefined} help="Activate or deactivate a staff account from its row. Nothing is ever deleted.">
+    <Shell
+      path={['ADMINISTRATOR', 'PEOPLE', 'STAFF']}
+      backTo={openedDirectly ? '/admin/people' : undefined}
+      help="Activate or deactivate a staff account from its row. Nothing is ever deleted."
+    >
       <div className="s3">
-        <PageHead title="Staff accounts" subtitle="Advisor, coordinator and administrator accounts. A deactivated account can’t sign in, but all of its history is kept." />
+        <PageHead
+          title="Staff accounts"
+          subtitle="Advisor, coordinator and administrator accounts. A deactivated account can’t sign in, but all of its history is kept."
+        />
         <nav className="ppl-tabs" aria-label="People">
           <Link className="oe-tab" to="/admin/people">
             Students

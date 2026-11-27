@@ -46,7 +46,13 @@ const COLUMNS = [
           .join(' · ')
       )
   },
-  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', sortKey: 'advisor', render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span> },
+  {
+    key: 'advisor',
+    header: 'Requested by',
+    width: 'minmax(0, 0.9fr)',
+    sortKey: 'advisor',
+    render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span>
+  },
   { key: 'submitted', header: 'Submitted', width: '110px', sortKey: 'submitted', render: (r) => dayCell(r.submittedAt) },
   { key: 'decision', header: 'Status', width: 'minmax(0, 1fr)', sortKey: 'decision', render: decisionCell }
 ];
@@ -106,7 +112,6 @@ export default function ExtraHoursInboxPage() {
   };
 
   const advisors = useMemo(() => advisorsOf(view.rows), [view.rows]);
-  // The decision is a view (with counts); the rest are filters. Waiting ones first until a column is sorted.
   const { sort, onSort, sortRows } = useSort('', 'asc', ['submitted']);
   const undecided = useMemo(() => filterExtraHours(view.rows, { ...filters, decision: '' }), [view.rows, filters]);
   const rows = useMemo(() => {
@@ -168,7 +173,10 @@ export default function ExtraHoursInboxPage() {
             views={{
               label: 'Coordinator decision',
               value: filters.decision,
-              options: [{ value: '', label: 'All', count: undecided.length }, ...DECISIONS.map((d) => ({ value: d, label: d, count: undecided.filter((r) => r.decision === d).length }))],
+              options: [
+                { value: '', label: 'All', count: undecided.length },
+                ...DECISIONS.map((d) => ({ value: d, label: d, count: undecided.filter((r) => r.decision === d).length }))
+              ],
               onChange: (value) => setParams({ decision: value })
             }}
             onClearAll={clearFilters}
@@ -214,18 +222,15 @@ export default function ExtraHoursInboxPage() {
                 loading={view.status === 'refreshing'}
                 emptyTitle={view.rows.length === 0 ? 'No extra-hours requests' : 'No matches'}
                 emptyMessage={
-                  view.rows.length === 0 ? (
-                    'No advisor has asked for extra hours yet.'
-                  ) : (
-                    <>
-                      Nothing matches this student ID and these filters. Try clearing a filter or checking the ID.
-                      <span className="ehi-empty-action">
-                        <button type="button" className="btn sm" onClick={clearFilters}>
-                          <i className="ic ic-x" aria-hidden="true" />
-                          Clear filters
-                        </button>
-                      </span>
-                    </>
+                  view.rows.length === 0
+                    ? 'No advisor has asked for extra hours yet.'
+                    : 'Nothing matches this student ID and these filters. Try clearing a filter or checking the ID.'
+                }
+                emptyAction={
+                  view.rows.length > 0 && (
+                    <button type="button" className="btn" onClick={clearFilters}>
+                      Clear filters
+                    </button>
                   )
                 }
               />

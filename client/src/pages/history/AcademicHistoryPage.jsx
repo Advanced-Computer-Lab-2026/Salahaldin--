@@ -422,7 +422,6 @@ export default function AcademicHistoryPage() {
                     rows={shown}
                     getRowKey={(course) => course.key}
                     loading={isLoading}
-                    emptyFloppy
                     emptyTitle={filtered ? 'No matches' : EMPTY_TEXT[tab][0]}
                     emptyMessage={filtered ? 'Try another course code or name, or clear the filter.' : EMPTY_TEXT[tab][1]}
                   />

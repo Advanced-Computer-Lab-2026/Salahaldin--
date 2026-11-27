@@ -6,6 +6,7 @@ import { offeringsApi } from '../../services/offeringsApi.js';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { normalizeMandatoryCourses } from '../../utils/mandatoryCourses.js';
 import { keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 
 const sameSet = (a, b) => a.size === b.size && [...a].every((id) => b.has(id));
 const EMPTY = { status: 'loading', candidates: [], offered: new Set(), pending: {}, failedCount: 0, error: '' };
@@ -69,7 +70,9 @@ export default function MandatoryWindow({ studentId, draft, mandatory, allowed, 
       const codes = mandatory.candidates.filter((course) => ticks.has(course.id)).map((course) => course.code);
       onChanged(
         keepTerm(draft, next),
-        codes.length ? `Mandatory courses saved: ${codes.join(', ')} ${codes.length === 1 ? 'is' : 'are'} in the draft.` : 'Mandatory courses saved: none are in the draft.'
+        codes.length
+          ? `Mandatory courses saved: ${codes.join(', ')} ${codes.length === 1 ? 'is' : 'are'} in the draft.`
+          : 'Mandatory courses saved: none are in the draft.'
       );
     } catch (err) {
       setError(err.message);
@@ -86,7 +89,9 @@ export default function MandatoryWindow({ studentId, draft, mandatory, allowed, 
         Failed and unattended courses {name} can take this term. Ticked courses go into the draft first and use {name}'s hours before anything else.
       </p>
       {mandatory.candidates.length === 0 ? (
-        <div className="emp3">{name} has no failed or unattended course to take, so other eligible courses can be added straight away.</div>
+        <EmptyState title="Nothing mandatory">
+          {name} has no failed or unattended course to take, so other eligible courses can be added straight away.
+        </EmptyState>
       ) : (
         <div className="sbx-mcl" role="group" aria-label="Mandatory courses">
           {mandatory.candidates.map((course) => {

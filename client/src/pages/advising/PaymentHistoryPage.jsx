@@ -165,7 +165,6 @@ export default function PaymentHistoryPage() {
             rows={records}
             getRowKey={(r) => r.id}
             loading={list.status === 'loading'}
-            emptyFloppy
             emptyTitle="No payments yet"
             emptyMessage="When you pay for approved extra hours or add them to an installment, it shows here."
             emptyAction={

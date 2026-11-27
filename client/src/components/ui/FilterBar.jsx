@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import Dropdown, { optionText } from './Dropdown.jsx';
 import { formatDate } from '../../utils/formatDate.js';
 import Pager from './Pager.jsx';
+import EmptyState from './EmptyState.jsx';
 
 const HIDE_KEY = 'campusos-folds.filters';
 
@@ -131,6 +132,7 @@ export function QuickViews({ label, value, options, onChange, only }) {
 }
 
 export function ResultCaption({ shown, total, noun, extra, loading, always, paged }) {
+  if (!loading && (total ?? shown) === 0) return null;
   let text;
   if (loading) text = 'Loading…';
   else if (paged && paged.pages > 1) text = `${paged.from}–${paged.to} of ${paged.total} ${noun}`;
@@ -167,7 +169,6 @@ export default function FilterBar({
 
   const explicitInline = filters.some((f) => f.inline);
   const inlineAll = explicitInline ? filters.filter((f) => f.inline) : filters.slice(0, inlineCount);
-  // Compact lists all look the same: two filters on the bar, the rest behind More filters.
   const inline = compact ? inlineAll.slice(0, 2) : inlineAll;
   const more = filters.filter((f) => !inline.includes(f));
   const active = filters.filter((f) => isSet(f.value));
@@ -290,13 +291,17 @@ export default function FilterBar({
 
 export function NoMatch({ onClearAll, text = 'Nothing matches these filters.' }) {
   return (
-    <div className="emp3">
-      <span>{text}</span>
-      {onClearAll && (
-        <button type="button" className="btn sm" onClick={onClearAll}>
-          Clear all
-        </button>
-      )}
-    </div>
+    <EmptyState
+      title="No matches"
+      action={
+        onClearAll && (
+          <button type="button" className="btn" onClick={onClearAll}>
+            Clear all
+          </button>
+        )
+      }
+    >
+      {text}
+    </EmptyState>
   );
 }

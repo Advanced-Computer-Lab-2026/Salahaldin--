@@ -249,10 +249,10 @@ export default function CoursesPage() {
                 </p>
               ) : rows.length === 0 ? (
                 courses.length === 0 ? (
-                  <S3State mood="asleep">The catalogue is empty. Add the first course with New course.</S3State>
+                  <S3State title="No courses yet">The catalogue is empty. Add the first course with New course.</S3State>
                 ) : (
                   <S3State
-                    mood="asleep"
+                    title="No matches"
                     action={
                       <button type="button" className="btn" onClick={clearAll}>
                         Clear all
@@ -276,7 +276,13 @@ export default function CoursesPage() {
                   </div>
                   <div className="tt-body">
                     {shown.map((c) => (
-                      <Link key={c._id} className="tr" to={`/admin/courses/${c._id}`} aria-label={`Open ${c.courseCode} ${c.courseName}`} onClick={() => openCourse(c)}>
+                      <Link
+                        key={c._id}
+                        className="tr"
+                        to={`/admin/courses/${c._id}`}
+                        aria-label={`Open ${c.courseCode} ${c.courseName}`}
+                        onClick={() => openCourse(c)}
+                      >
                         <div className="tt-nm">
                           <b>{c.courseCode}</b>
                           <span>{c.courseName}</span>
@@ -314,7 +320,13 @@ export default function CoursesPage() {
               )}
 
               {!loading && rows.length > 0 && (
-                <Pager total={rows.length} page={cur} per={per} onPage={(n) => updateParams({ page: n > 1 ? String(n) : '' }, true)} onPer={(n) => updateParams({ per: n === 10 ? '' : String(n) })} />
+                <Pager
+                  total={rows.length}
+                  page={cur}
+                  per={per}
+                  onPage={(n) => updateParams({ page: n > 1 ? String(n) : '' }, true)}
+                  onPer={(n) => updateParams({ per: n === 10 ? '' : String(n) })}
+                />
               )}
             </>
           )}

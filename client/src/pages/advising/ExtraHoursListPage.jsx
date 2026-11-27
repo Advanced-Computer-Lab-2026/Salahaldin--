@@ -145,7 +145,6 @@ export default function ExtraHoursListPage() {
               getRowKey={(r) => r.id}
               getRowHref={(r) => `/advising/extra-hours/${r.id}`}
               isRowSelected={waiting}
-              emptyFloppy
               emptyTitle="No approved extra hours"
               emptyMessage="When your advisor asks for extra hours and the coordinator approves them, they appear here for you to pay or add to your next installment."
             />

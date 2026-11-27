@@ -23,17 +23,10 @@ function DeadlineCell({ date, label, className }) {
     <div className={`tt-dl ${className}`}>
       <span className="tt-k">{label}</span>
       {formatDate(date)}
-      {n == null || n < 0 ? (
-        <span>Closed</span>
-      ) : (
-        <span className="op">
-          Open{n <= 30 ? ` · ${n === 0 ? 'closes today' : `${n} days left`}` : ''}
-        </span>
-      )}
+      {n == null || n < 0 ? <span>Closed</span> : <span className="op">Open{n <= 30 ? ` · ${n === 0 ? 'closes today' : `${n} days left`}` : ''}</span>}
     </div>
   );
 }
-
 
 export default function AcademicTermsPage() {
   const location = useLocation();
@@ -91,7 +84,6 @@ export default function AcademicTermsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, status, sort]);
 
-  // Pages instead of a scroll box: the shared list footer (Show 5/10/25/50 and the pages).
   const { pageRows, pager } = usePagedRows(shown, { id: 'terms', resetKey: JSON.stringify([query, season, status, sort]) });
 
   const views = [{ value: '', label: 'All', count: base.length }].concat(
@@ -196,10 +188,10 @@ export default function AcademicTermsPage() {
 
               {!loading && shown.length === 0 ? (
                 terms.length === 0 ? (
-                  <S3State mood="asleep">No terms yet. Create the first one with New term.</S3State>
+                  <S3State title="No terms yet">Create the first one with New term.</S3State>
                 ) : (
                   <S3State
-                    mood="asleep"
+                    title="No matches"
                     action={
                       <button type="button" className="btn" onClick={clearAll}>
                         Clear all

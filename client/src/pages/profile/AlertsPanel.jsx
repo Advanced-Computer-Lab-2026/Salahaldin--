@@ -14,7 +14,6 @@ import { CATEGORIES, describeNotification } from '../../utils/notificationTypes.
 import { formatDateTime, formatRelative } from '../../utils/formatDate.js';
 import { fuzzyMatch } from '../../utils/s3search.js';
 
-/* Board 24b: alerts in the section 3 list style. Rendered inside a `.s3` page. */
 export default function AlertsPanel() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -66,7 +65,6 @@ export default function AlertsPanel() {
     }
   };
 
-  /* Shown in the toolbar only while something is unread. */
   const markAllRead = async () => {
     if (busyId || unreadCount === 0) return;
     setBusyId('all');
@@ -84,7 +82,6 @@ export default function AlertsPanel() {
     }
   };
 
-  // The whole row is the action: it opens the alert's page (and marks it read), or just marks it read.
   const open = (n) => {
     if (!n.to) {
       if (!n.isRead) markRead(n);
@@ -119,14 +116,14 @@ export default function AlertsPanel() {
       </p>
     );
   } else if (notifications.length === 0) {
-    body = <S3State mood="asleep">No notifications yet. Updates about your schedule, requests and deadlines will appear here.</S3State>;
+    body = <S3State title="No notifications yet">Updates about your schedule, requests and deadlines will appear here.</S3State>;
   } else if (shown.length === 0) {
     body =
       show === 'unread' && !q.trim() && !category ? (
-        <S3State mood="happy">All caught up: you have read every notification.</S3State>
+        <S3State title="All caught up">You have read every notification.</S3State>
       ) : (
         <S3State
-          mood="asleep"
+          title="No matches"
           action={
             <button
               type="button"

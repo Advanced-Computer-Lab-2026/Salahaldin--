@@ -85,7 +85,6 @@ export default function OfferingDetailsPage() {
     setActionError('');
   }, []);
 
-  /* Buttons are never greyed out: a press that can't go ahead says why next to it. */
   const askDeleteSlot = (slot) => {
     if ((slot.assignedCount ?? 0) > 0) {
       setWhy({
@@ -138,7 +137,11 @@ export default function OfferingDetailsPage() {
       const updated = await offeringsApi.setPublication(offering._id, to);
       setDetail((prev) => ({ ...prev, data: { ...prev.data, ...updated } }));
       setConfirming(null);
-      setToast(to === 'Published' ? `${code} is published. It can now be scheduled.` : `${code} is unpublished. It can no longer be scheduled until it is published again.`);
+      setToast(
+        to === 'Published'
+          ? `${code} is published. It can now be scheduled.`
+          : `${code} is unpublished. It can no longer be scheduled until it is published again.`
+      );
     } catch (err) {
       setActionError(`${err.message} Nothing was changed.`);
     } finally {
@@ -191,7 +194,11 @@ export default function OfferingDetailsPage() {
   }
 
   return (
-    <Shell path={['ADMINISTRATOR', 'OFFERINGS', 'OFFERING_DETAILS']} backTo={listPath} help="Each row is one lecture, tutorial or lab group, with its time, room and seats.">
+    <Shell
+      path={['ADMINISTRATOR', 'OFFERINGS', 'OFFERING_DETAILS']}
+      backTo={listPath}
+      help="Each row is one lecture, tutorial or lab group, with its time, room and seats."
+    >
       <div className="s3">
         <PageHead
           title={offering?.course?.courseCode || 'Offering details'}
@@ -296,7 +303,7 @@ export default function OfferingDetailsPage() {
                 </span>
               </div>
               {slots.length === 0 ? (
-                <S3State mood="asleep">This offering has no lecture, tutorial or lab slots yet.</S3State>
+                <S3State title="No slots yet">This offering has no lecture, tutorial or lab slots yet.</S3State>
               ) : (
                 <div className="tbl tt sl">
                   <div className="th" role="row">
@@ -348,7 +355,12 @@ export default function OfferingDetailsPage() {
                           {slotLeft(s)}
                         </div>
                         <div className="c-dl">
-                          <button type="button" className="btn sm out-dan" onClick={() => askDeleteSlot(s)} aria-label={`Delete ${slotName(s)}, ${slotWhen(s)}`}>
+                          <button
+                            type="button"
+                            className="btn sm out-dan"
+                            onClick={() => askDeleteSlot(s)}
+                            aria-label={`Delete ${slotName(s)}, ${slotWhen(s)}`}
+                          >
                             <i className="ic ic-x" aria-hidden="true" />
                             Delete…
                           </button>
@@ -373,8 +385,8 @@ export default function OfferingDetailsPage() {
                 When a slot can’t be deleted
               </button>
               <p className="sl-fold-b" id="sl-fold-body" hidden={!foldOpen}>
-                A slot can’t be deleted while students are assigned to it or schedules use it, and the last slot goes with the whole offering. A group’s last lecture stays
-                while its tutorials, labs or eligible groups need it.
+                A slot can’t be deleted while students are assigned to it or schedules use it, and the last slot goes with the whole offering. A group’s last
+                lecture stays while its tutorials, labs or eligible groups need it.
               </p>
             </section>
 

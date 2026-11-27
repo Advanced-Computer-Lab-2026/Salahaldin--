@@ -3265,7 +3265,6 @@ button[disabled] {
   align-self: start;
   max-height: 100vh;
   overflow-y: auto;
-  /* Still scrolls when the menu is taller than the window, but without a visible bar. */
   scrollbar-width: none;
 }
 .app > .side::-webkit-scrollbar {
@@ -3427,31 +3426,6 @@ button[disabled] {
   width: 16px;
   height: 16px;
 }
-.termc {
-  border: 3px solid var(--ink);
-  background: var(--paper-3);
-  box-shadow: 4px 4px 0 var(--ink);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 20px;
-}
-.termc .k {
-  font: 400 19px/1 var(--tx);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.termc b {
-  font: 400 14px/1.2 var(--px);
-}
-.termc .left {
-  display: inline-flex;
-  align-self: flex-start;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  padding: 2px 6px;
-}
 .rail .side {
   padding: 20px 8px 16px 12px;
 }
@@ -3462,10 +3436,7 @@ button[disabled] {
 .rail .nav .grp,
 .rail .nav a.subi,
 .rail .nav .rec,
-.rail .termc {
-  display: none;
-}
-.rail .flop {
+.rail .rail .flop {
   justify-content: center;
   padding: 6px;
 }
@@ -3728,7 +3699,6 @@ button.tr:hover .nm {
   margin-right: 4px;
 }
 
-/* the menu button, at the top left on every screen: opens and collapses the menu (a drawer on phones) */
 .mnu {
   display: inline-flex;
   flex: none;
@@ -4805,8 +4775,6 @@ button.tr:hover .nm {
   }
 }
 
-/* Collapsed menu: one full-height strip flush with the left edge, from the top bar to the bottom of the page.
-   The strip is painted on the page itself so it is always as tall as the page; the icons stay at the top while scrolling. */
 .app.rail {
   grid-template-columns: 66px minmax(0, 1fr);
   background:
@@ -4828,18 +4796,15 @@ button.tr:hover .nm {
   margin: 0 6px;
 }
 
-/* Open menu (desktop): flush with the left edge of the screen, like the collapsed strip. */
 @media (min-width: 861px) {
   .app:not(.rail) > .side {
     padding-left: 0;
     padding-top: 0;
   }
-  /* the top bar's bottom border already closes the menu at the top */
   .app:not(.rail) > .side > .win {
     border-top: 0;
   }
   .app:not(.rail) > .side > .win,
-  .app:not(.rail) > .side > .termc,
   .app:not(.rail) > .side .flop {
     border-left: 0;
   }

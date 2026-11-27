@@ -75,7 +75,6 @@ const errKey = (k) => `tf-${k}`;
 const shortDate = (v) => formatDate(toApiDate(v)).split(' ').slice(0, 2).join(' ');
 const dayMs = (v) => new Date(`${v}T00:00:00Z`).getTime();
 
-/* How the dates line up: the term as a track, teaching as a bar, deadlines and today as pins. */
 function Timeline({ form }) {
   const { termStart, termEnd, teachingStart, teachingEnd, advisingDeadline, normalSwapDeadline } = form;
   if (!(termStart && termEnd && termEnd > termStart)) {
@@ -229,7 +228,6 @@ export default function TermFormPage() {
     }
   };
 
-  /* ----- edit: one form ----- */
   const handleEditSubmit = (event) => {
     event.preventDefault();
     if (submitting) return;
@@ -243,7 +241,6 @@ export default function TermFormPage() {
     save();
   };
 
-  /* ----- new: four steps ----- */
   const handleStepSubmit = (event) => {
     event.preventDefault();
     if (submitting) return;
@@ -340,7 +337,7 @@ export default function TermFormPage() {
   } else if (notFound) {
     body = (
       <S3State
-        mood="asleep"
+        title="Term not found"
         action={
           <button type="button" className="btn" onClick={() => navigate('/admin/terms')}>
             Back to terms

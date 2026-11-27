@@ -8,7 +8,6 @@ import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
 import { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import StatusCell from '../../components/status/StatusCell.jsx';
-import Floppy from '../../components/ui/Floppy.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { fetchAdvisingStudents } from '../../services/advisingStudentsApi.js';
@@ -17,6 +16,7 @@ import { statusOrder } from '../../config/advisingWorkflow.js';
 import { ADVISING_FILTER_FIELDS, ADVISOR_ME, ADVISOR_NONE, readAdvisingFilters } from '../../config/advisingFilters.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDay, formatTime } from '../../utils/formatDate.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './AdvisingStudentsPage.css';
 
 const SORTERS = {
@@ -172,7 +172,6 @@ export default function AdvisingStudentsPage() {
     });
   }, [visibleStudents, sort]);
 
-  // A new search, filter or sort starts again from the first page (shared list footer).
   const { pageRows: pageStudents, pager } = usePagedRows(sortedStudents, {
     id: 'advisingStudents',
     resetKey: JSON.stringify([filters, sort]),
@@ -236,7 +235,6 @@ export default function AdvisingStudentsPage() {
         header: 'Status',
         width: 'minmax(0, 1.2fr)',
         sortKey: 'workflowStatus',
-        // Only the status chip: the blocking-step and pending-request lines made the list too crowded.
         render: (student) => <StatusCell student={student} viewer={viewer} chipOnly />
       },
       {
@@ -285,9 +283,7 @@ export default function AdvisingStudentsPage() {
         label="Advising students"
         bodyClassName={null}
         className="as-win s3"
-        footer={
-          showTable && sortedStudents.length > 0 ? <ListPager pager={pager} /> : null
-        }
+        footer={showTable && sortedStudents.length > 0 ? <ListPager pager={pager} /> : null}
       >
         {hasStudents && (
           <>
@@ -303,14 +299,7 @@ export default function AdvisingStudentsPage() {
               onClearAll={clearFilters}
             />
             {advisors.status === 'error' && <p className="help as-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}
-            {showTable && (
-              <ResultCaption
-                loading={matchesLoading}
-                shown={sortedStudents.length}
-                total={total}
-                noun="advising students"
-              />
-            )}
+            {showTable && <ResultCaption loading={matchesLoading} shown={sortedStudents.length} total={total} noun="advising students" />}
           </>
         )}
 
@@ -340,11 +329,9 @@ export default function AdvisingStudentsPage() {
         )}
 
         {isReady && students.length === 0 && (
-          <div className="win-b as-state as-none">
-            <Floppy size={96} />
-            <b className="px">No advising students yet</b>
-            <span>No students are marked as advising students this term. Once the coordinator assigns them, they appear here.</span>
-          </div>
+          <EmptyState title="No advising students yet">
+            No students are marked as advising students this term. Once the coordinator assigns them, they appear here.
+          </EmptyState>
         )}
 
         {hasStudents && matchesFailed && (
@@ -381,15 +368,11 @@ export default function AdvisingStudentsPage() {
             onSort={changeSort}
             loading={matchesLoading}
             emptyTitle="No matches"
-            emptyMessage={
-              <>
-                No advising student matches these filters.
-                <span className="as-empty">
-                  <button type="button" className="btn sm" onClick={clearFilters}>
-                    Clear all
-                  </button>
-                </span>
-              </>
+            emptyMessage="No advising student matches these filters."
+            emptyAction={
+              <button type="button" className="btn" onClick={clearFilters}>
+                Clear all
+              </button>
             }
           />
         )}

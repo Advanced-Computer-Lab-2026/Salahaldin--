@@ -1,4 +1,3 @@
-/* SortTable: DataTable-style cell contents in the section 3 table. */
 .s3 .tt.stbl .nm {
   display: block;
   font: 400 11px/1.5 var(--px);
@@ -48,19 +47,6 @@
 
 .s3 .tt.stbl .st-off {
   color: var(--muted);
-}
-
-.s3 .tt.stbl .st-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 14px;
-  font-size: 19px;
-}
-
-.s3 .tt.stbl .st-empty b {
-  font: 400 11px/1.5 var(--px);
-  text-transform: uppercase;
 }
 
 .s3 .tt.stbl .st-pick {

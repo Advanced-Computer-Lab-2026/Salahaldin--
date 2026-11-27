@@ -20,6 +20,7 @@ import { nextStep } from '../../utils/statusSentence.js';
 import { termName } from '../../utils/academicTerms.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDay, formatTime } from '../../utils/formatDate.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './ScheduleBuilderListPage.css';
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -112,20 +113,19 @@ export default function ScheduleBuilderListPage() {
   const [sort, setSort] = useState({ sortBy: 'lastUpdate', sortDir: 'desc' });
   const setView = (view) => setSearchParams(view ? { view } : {}, { replace: true });
   const changeSort = (key) =>
-    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'lastUpdate' ? 'desc' : 'asc' }));
+    setSort((cur) =>
+      cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'lastUpdate' ? 'desc' : 'asc' }
+    );
 
-  // Search, then sort by any column, then page (the same list parts as the admin lists).
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const base = (yourTurn ? turn : list.students).filter(
-      (s) => !needle || `${s.fullName} ${s.studentId} ${s.major}`.toLowerCase().includes(needle)
-    );
+    const base = (yourTurn ? turn : list.students).filter((s) => !needle || `${s.fullName} ${s.studentId} ${s.major}`.toLowerCase().includes(needle));
     const pick = {
       fullName: (s) => (s.fullName || '').toLowerCase(),
       major: (s) => `${s.major || '~'} ${String(s.currentSemester ?? 99).padStart(2, '0')}`,
       status: (s) => statusOrder(s.workflowStatus),
       hours: (s) => facts[s.id]?.hours?.selectedCreditHours ?? -1,
-      problems: (s) => (s.workflowStatus === 'Not Started' ? -1 : facts[s.id]?.check?.blocking ?? -1),
+      problems: (s) => (s.workflowStatus === 'Not Started' ? -1 : (facts[s.id]?.check?.blocking ?? -1)),
       lastUpdate: (s) => (s.lastUpdate ? new Date(s.lastUpdate).getTime() : 0)
     }[sort.sortBy];
     const factor = sort.sortDir === 'asc' ? 1 : -1;
@@ -167,7 +167,13 @@ export default function ScheduleBuilderListPage() {
         render: (student) => <StatusCell student={student} viewer={viewer} />
       },
       { key: 'hours', header: 'Credit hours', width: '150px', sortKey: 'hours', render: (student) => <HoursCell fact={facts[student.id]} /> },
-      { key: 'problems', header: 'Problems', width: '130px', sortKey: 'problems', render: (student) => <ProblemsCell student={student} fact={facts[student.id]} /> },
+      {
+        key: 'problems',
+        header: 'Problems',
+        width: '130px',
+        sortKey: 'problems',
+        render: (student) => <ProblemsCell student={student} fact={facts[student.id]} />
+      },
       {
         key: 'lastUpdate',
         header: 'Last update',
@@ -214,12 +220,7 @@ export default function ScheduleBuilderListPage() {
       )}
 
       {list.status !== 'error' && (
-        <Window
-          label="My students"
-          bodyClassName={null}
-          className="s3"
-          footer={ready && rows.length > 0 ? <ListPager pager={pager} /> : null}
-        >
+        <Window label="My students" bodyClassName={null} className="s3" footer={ready && rows.length > 0 ? <ListPager pager={pager} /> : null}>
           {ready && list.students.length > 0 && (
             <DefsToolbar
               search={{ label: 'Search by name, student ID or major', placeholder: 'Name, student ID or major', value: q, onChange: setQ }}
@@ -234,13 +235,16 @@ export default function ScheduleBuilderListPage() {
           )}
           {ready && list.students.length > 0 && <ResultCaption shown={rows.length} total={list.students.length} noun="students" />}
           {ready && yourTurn && list.students.length > 0 && rows.length === 0 ? (
-            <div className="emp3 sbl-none">
-              <i className="ic ic-check lg" aria-hidden="true" />
-              <span>Nothing is waiting on you. Every draft is with a student or finished.</span>
-              <button type="button" className="btn sm" onClick={() => setView('')}>
-                Show all my students
-              </button>
-            </div>
+            <EmptyState
+              title="Nothing waiting on you"
+              action={
+                <button type="button" className="btn" onClick={() => setView('')}>
+                  Show all my students
+                </button>
+              }
+            >
+              Every draft is with a student or finished.
+            </EmptyState>
           ) : (
             <SortTable
               label="My assigned advising students"

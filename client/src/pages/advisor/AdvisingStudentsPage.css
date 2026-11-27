@@ -28,15 +28,6 @@
   justify-content: center;
 }
 
-.as-none {
-  align-items: center;
-  text-align: center;
-}
-
-.as-none span {
-  max-width: 520px;
-}
-
 .as-fail {
   align-items: flex-start;
 }
@@ -55,13 +46,7 @@
   margin: 8px 14px 0;
 }
 
-/* pagination footer */
 .as-win .win-f {
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.as-empty {
-  display: block;
-  margin-top: 12px;
 }
