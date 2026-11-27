@@ -5,7 +5,8 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
-import FilterBar, { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
 import ListPager, { readPageSize, savePageSize, serverPager } from '../../components/ui/ListPager.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { dayCell, nextCell } from '../../components/requests/requestCells.jsx';
@@ -253,9 +254,7 @@ export default function StudentsDirectoryPage() {
         bodyClassName={null}
         footer={list.status === 'ready' && total > 0 ? <ListPager pager={pager} /> : null}
       >
-        <FilterBar
-          compact
-          id="students"
+        <DefsToolbar
           search={{
             label: 'Search by student ID, full name or GUC email',
             placeholder: 'Student ID, name or GUC email',

@@ -6,7 +6,7 @@ import Toast from '../../components/ui/Toast.jsx';
 import ListToolbar from '../../components/s3/ListToolbar.jsx';
 import Confirm from '../../components/s3/Confirm.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
-import useFitRows from '../../components/s3/useFitRows.js';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import '../../components/s3/s3.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { accountsApi } from '../../services/accountsApi.js';
@@ -66,7 +66,8 @@ export default function StaffAccountsPage() {
     { value: 'off', label: 'Deactivated', count: base.filter((m) => !m.isActive).length }
   ];
 
-  useFitRows(bodyRef, [rows, list.status]);
+  // Pages instead of a scroll box: the shared list footer (Show 5/10/25/50 and the pages).
+  const { pageRows, pager } = usePagedRows(rows, { id: 'staffAccounts', resetKey: JSON.stringify([q, role, sys, acct]) });
 
   const chips = [];
   if (q.trim()) chips.push({ key: 'q', label: `Search: ${q.trim()}` });
@@ -161,7 +162,7 @@ export default function StaffAccountsPage() {
           <span />
         </div>
         <div className="tt-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Staff, scrolls">
-          {rows.map((m) => (
+          {pageRows.map((m) => (
             <div className={`tr${m.isActive ? '' : ' st-off'}`} key={m.id}>
               <div className="tt-nm">
                 <b>
@@ -275,6 +276,11 @@ export default function StaffAccountsPage() {
             </>
           )}
           {body}
+          {list.status === 'ready' && pager.total > 0 && (
+            <div className="lp-foot">
+              <ListPager pager={pager} />
+            </div>
+          )}
         </section>
 
         {confirming && (
