@@ -6,7 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
 import FilterBar, { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
-import Pager, { evenSize } from '../../components/ui/Pager.jsx';
+import ListPager, { readPageSize, savePageSize, serverPager } from '../../components/ui/ListPager.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { dayCell, nextCell } from '../../components/requests/requestCells.jsx';
 import { workflowNext } from '../../utils/workflowNext.js';
@@ -15,7 +15,6 @@ import { readListView, saveListView } from '../../utils/listView.js';
 import '../../components/requests/ReviewList.css';
 import './StudentsDirectoryPage.css';
 
-const PAGE_SIZE = 10;
 const TURN = 'Your turn: ';
 const START = { studentType: 'AdvisingStudent' };
 const STUDENTS_VIEW_KEY = 'usms:students-directory-view';
@@ -86,7 +85,7 @@ export default function StudentsDirectoryPage() {
   const [debouncedSearch, setDebouncedSearch] = useState(() => (saved.filters?.search || '').trim());
   const sort = { sortBy: 'fullName', sortDir: 'asc' };
   const [page, setPage] = useState(() => saved.page || 1);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [pageSize, setPageSize] = useState(() => readPageSize('students'));
 
   const [options, setOptions] = useState(null);
   const [list, setList] = useState({ status: 'loading', data: null, error: '' });
@@ -117,7 +116,10 @@ export default function StudentsDirectoryPage() {
     const controller = new AbortController();
     setList((prev) => ({ ...prev, status: 'loading', error: '' }));
     studentsApi
-      .list({ ...filters, search: debouncedSearch, ...sort, page, limit }, { signal: controller.signal })
+      .list(
+        { ...filters, search: debouncedSearch, ...sort, page, limit: pageSize },
+        { signal: controller.signal }
+      )
       .then((data) => setList({ status: 'ready', data, error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
@@ -135,15 +137,9 @@ export default function StudentsDirectoryPage() {
     filters.blockingStep,
     filters.accountStatus,
     page,
-    limit,
+    pageSize,
     reloadKey
   ]);
-
-  useEffect(() => {
-    if (list.status !== 'ready') return;
-    const want = evenSize(PAGE_SIZE, list.data?.total ?? 0);
-    if (want !== limit) setLimit(want);
-  }, [list, limit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -217,7 +213,19 @@ export default function StudentsDirectoryPage() {
   const students = list.data?.students || [];
   const total = list.data?.total ?? 0;
   const totalPages = list.data?.totalPages ?? 1;
-  const paged = { page, pages: totalPages, total, from: total ? (page - 1) * limit + 1 : 0, to: Math.min(page * limit, total), setPage };
+  // The shared list footer; the server does the paging here.
+  const pager = serverPager({
+    page,
+    pageSize,
+    total,
+    shown: students.length,
+    setPage,
+    setPageSize: (size) => {
+      setPageSize(size);
+      savePageSize('students', size);
+      setPage(1);
+    }
+  });
   const isLoading = list.status === 'loading';
 
   return (
@@ -243,16 +251,10 @@ export default function StudentsDirectoryPage() {
       <Window
         label="Students"
         bodyClassName={null}
-        footer={
-          totalPages > 1 ? (
-            <>
-              <span className="sp" />
-              <Pager paged={paged} disabled={isLoading} label="Student pages" />
-            </>
-          ) : null
-        }
+        footer={list.status === 'ready' && total > 0 ? <ListPager pager={pager} /> : null}
       >
         <FilterBar
+          compact
           id="students"
           search={{
             label: 'Search by student ID, full name or GUC email',
@@ -271,7 +273,6 @@ export default function StudentsDirectoryPage() {
           always
           noun={(totalPages > 1 ? total : (all ?? total)) === 1 ? 'student' : 'students'}
           extra={list.status === 'ready' && all != null && all !== total ? `${all} in all` : null}
-          paged={list.status === 'ready' ? paged : null}
         />
         {list.status === 'ready' && students.length === 0 && hasFilters ? (
           <NoMatch onClearAll={clearFilters} text="No student matches these filters." />

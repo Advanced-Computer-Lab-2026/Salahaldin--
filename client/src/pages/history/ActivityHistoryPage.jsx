@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import { usePaged } from '../../components/ui/Pager.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
@@ -180,7 +180,11 @@ export function ExportHistoryButton({ h }) {
 }
 
 export function ScheduleHistoryWindow({ h }) {
-  const paged = usePaged(h.entries, undefined, h.entries.length);
+  // The shared list footer: Show 5/10/25/50 and the pages. Export still takes every matching entry.
+  const { pageRows, pager } = usePagedRows(h.entries, {
+    id: 'scheduleHistory',
+    resetKey: JSON.stringify([h.searchText, h.action, h.range, h.from, h.to])
+  });
   return (
     <>
       {h.exportError && (
@@ -219,6 +223,7 @@ export function ScheduleHistoryWindow({ h }) {
       {h.history.status !== 'error' && h.history.status !== 'unavailable' && (
         <section className="win" aria-label={h.isStudentView ? 'Schedule history' : 'All schedule history'}>
           <FilterBar
+            compact
             id={h.isStudentView ? 'history-student' : 'history-all'}
             search={{
               label: h.isStudentView ? 'Search by staff name or GUC email' : 'Search by student ID, or staff name or GUC email',
@@ -263,11 +268,10 @@ export function ScheduleHistoryWindow({ h }) {
               total={h.total ?? undefined}
               always={h.total != null}
               noun={h.entries.length === 1 && h.total == null ? 'entry' : 'entries'}
-              paged={paged}
             />
           )}
           <ActivityHistoryTable
-            entries={paged.rows}
+            entries={pageRows}
             showStudent={!h.isStudentView}
             loading={h.history.status === 'loading' && !h.dateError}
             emptyTitle={h.dateError ? 'Check the dates' : h.filtered ? 'No matches' : 'No history yet'}
@@ -281,6 +285,11 @@ export function ScheduleHistoryWindow({ h }) {
                     : 'No advising schedule has been processed or reopened yet.'
             }
           />
+          {pager.total > 0 && (
+            <div className="lp-foot">
+              <ListPager pager={pager} />
+            </div>
+          )}
         </section>
       )}
     </>

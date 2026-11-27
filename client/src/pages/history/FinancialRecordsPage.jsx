@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import { usePaged } from '../../components/ui/Pager.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import Toast from '../../components/ui/Toast.jsx';
@@ -152,7 +152,8 @@ export default function FinancialRecordsPage() {
   }, [reloadKey]);
 
   const records = dateError ? [] : list.data;
-  const paged = usePaged(records, undefined, records.length);
+  // The shared list footer: Show 5/10/25/50 and the pages.
+  const { pageRows, pager } = usePagedRows(records, { id: 'financialRecords', resetKey: queryKey });
   const ready = list.status === 'ready' && !dateError;
 
   const [exporting, setExporting] = useState(false);
@@ -243,6 +244,7 @@ export default function FinancialRecordsPage() {
       {list.status !== 'error' && list.status !== 'unavailable' && (
         <section className="win" aria-label="Extra-hours financial records">
           <FilterBar
+            compact
             id="finance"
             search={{
               label: 'Search by student ID, request ID or reference',
@@ -289,12 +291,12 @@ export default function FinancialRecordsPage() {
               </div>
             </div>
           )}
-          {ready && <ResultCaption shown={records.length} total={total ?? undefined} always={total != null} noun="records" paged={paged} />}
+          {ready && <ResultCaption shown={records.length} total={total ?? undefined} always={total != null} noun="records" />}
           <DataTable
             label="Extra-hours financial records"
             className="fin-table"
             columns={COLUMNS}
-            rows={paged.rows}
+            rows={pageRows}
             getRowKey={(r) => r.id}
             getRowHref={openTo}
             getRowLabel={(r) => `Open the ${formatMoney(r.amount)} record of ${r.student?.fullName || 'a student'} from ${formatDate(r.createdAt)}`}
@@ -310,6 +312,11 @@ export default function FinancialRecordsPage() {
                     : 'A record appears here when an advising student pays for extra hours or adds them to an installment.'
             }
           />
+          {pager.total > 0 && (
+            <div className="lp-foot">
+              <ListPager pager={pager} />
+            </div>
+          )}
         </section>
       )}
 

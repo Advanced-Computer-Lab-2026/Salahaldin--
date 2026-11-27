@@ -166,7 +166,9 @@ export default function FilterBar({
   const panelId = `${baseId}-more`;
 
   const explicitInline = filters.some((f) => f.inline);
-  const inline = explicitInline ? filters.filter((f) => f.inline) : filters.slice(0, inlineCount);
+  const inlineAll = explicitInline ? filters.filter((f) => f.inline) : filters.slice(0, inlineCount);
+  // Compact lists all look the same: two filters on the bar, the rest behind More filters.
+  const inline = compact ? inlineAll.slice(0, 2) : inlineAll;
   const more = filters.filter((f) => !inline.includes(f));
   const active = filters.filter((f) => isSet(f.value));
   const moreSet = more.filter((f) => isSet(f.value)).length;
