@@ -112,7 +112,7 @@ const PAYMENT_COLUMNS = [
 
 const TONES = { Approved: 'good', Paid: 'good', Succeeded: 'good', Rejected: 'bad', Failed: 'bad', Cancelled: 'bad' };
 
-function timelineEvents(data) {
+function timelineEvents(data, stepsOnly = false) {
   const steps = data.events.map((e) => {
     const status = e.action === 'Submitted' ? 'Sent' : eventStatus(e) || e.action || 'Step';
     const by = e.actor?.fullName ? `By ${e.actor.fullName}.` : '';
@@ -125,7 +125,8 @@ function timelineEvents(data) {
       tone: TONES[status]
     };
   });
-  const payments = data.settlements.map((s) => {
+  // stepsOnly: the recorded steps already include every payment, so the payment records would repeat them.
+  const payments = (stepsOnly && data.events.length ? [] : data.settlements).map((s) => {
     const reference = s.transactionReference || s.deferredChargeReference;
     return {
       key: s.key,
@@ -152,7 +153,7 @@ function timelineEvents(data) {
 const oldestFirst = (rows, dateKey, prefix) =>
   rows.map((row, i) => ({ ...row, key: `${prefix}-${i}` })).sort((a, b) => (Date.parse(a[dateKey]) || 0) - (Date.parse(b[dateKey]) || 0));
 
-export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, compact = false, bare = false, hideNow = false }) {
+export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, compact = false, bare = false, hideNow = false, stepsOnly = false }) {
   const [history, setHistory] = useState({ status: 'loading', data: null, error: '' });
   const [retryKey, setRetryKey] = useState(0);
 
@@ -239,7 +240,7 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, com
 
           {short &&
             (data.events.length + data.settlements.length > 0 ? (
-              <Timeline label="Status history" events={timelineEvents(data)} />
+              <Timeline label="Status history" events={timelineEvents(data, stepsOnly)} />
             ) : (
               <p className="mut u-m-0">The request, the Coordinator’s decision and the payment choice appear here as they happen.</p>
             ))}

@@ -1141,6 +1141,54 @@ const notifications = [
   notify(normal.N03, "SwapRequestAvailable", "A whole-schedule swap request matching your group is open.", false, "2026-11-20T10:00:00Z"),
 ];
 
+// Status history (req 95) for every seeded extra-hours request that doesn't list its own: the steps the app
+// records, worked out from the request and its payment records, with the same action names the app writes.
+const minutesAfter = (date, minutes) => new Date(new Date(date).getTime() + minutes * 60000);
+for (const r of extraRequests) {
+  if (r.events) continue;
+  const events = [];
+  const step = (action, actor, when, after, note) =>
+    events.push({ action, actor, at: when, coordinatorDecision: after.decision, ...(after.status ? { settlementStatus: after.status } : {}), ...(after.option ? { settlementOption: after.option } : {}), ...(note ? { note } : {}) });
+  step("Submitted", r.requestedBy, r.createdAt, { decision: "Pending" });
+  if (r.coordinatorDecision === "Withdrawn") {
+    step("Withdrawn", r.respondedBy || r.requestedBy, r.respondedAt || minutesAfter(r.createdAt, 60), { decision: "Withdrawn" });
+  } else if (r.coordinatorDecision === "Rejected") {
+    step("Rejected", r.respondedBy, r.respondedAt, { decision: "Rejected" }, r.responseNote);
+  } else if (r.coordinatorDecision === "Approved") {
+    step("Approved", r.respondedBy, r.respondedAt, { decision: "Approved", status: "Awaiting Payment Choice" }, r.responseNote);
+    const option = r.settlementOption;
+    const paid = settlements.filter((s) => s.request.equals(r._id)).sort((a, b) => a.createdAt - b.createdAt);
+    const first = paid[0];
+    // the student picks how to pay a little before paying (or a day after the approval when nothing is recorded)
+    const paidAt = first?.createdAt || minutesAfter(r.respondedAt, 24 * 60);
+    if (option) step("Payment choice confirmed", r.student, minutesAfter(paidAt, -5), { decision: "Approved", status: "Awaiting Payment Choice", option });
+    const after = (status) => ({ decision: "Approved", status, option });
+    // One step (or two for a card) per recorded payment attempt, in order, then its reversal if it was undone.
+    let current = "Awaiting Payment Choice";
+    for (const s of paid) {
+      if (s.method === "Deferred") {
+        step("Charge deferred", r.student, s.createdAt, after((current = "Deferred to Next Installment")));
+      } else if (s.method === "Wallet") {
+        step("Wallet payment succeeded", r.student, s.createdAt, after((current = "Paid")));
+      } else {
+        step("Card payment started", r.student, minutesAfter(s.createdAt, -2), after(current));
+        if (s.status === "Failed") step("Card payment failed", r.student, s.createdAt, after((current = "Failed")), s.failureReason || "The card was declined.");
+        else step("Card payment succeeded", r.student, s.createdAt, after((current = "Paid")));
+      }
+      if (s.reversedAt) {
+        const action = s.method === "Deferred" ? "Deferred charge cancelled" : "Payment refunded";
+        step(action, s.reversedBy || r.respondedBy, s.reversedAt, after((current = s.method === "Deferred" ? "Cancelled" : "Refunded")));
+      }
+    }
+    // No payment record, but a settled status: one step that matches it.
+    if (!paid.length && r.settlementStatus && r.settlementStatus !== "Awaiting Payment Choice") {
+      const action = { Paid: "Card payment succeeded", "Deferred to Next Installment": "Charge deferred", Failed: "Card payment failed" }[r.settlementStatus];
+      if (action) step(action, r.student, paidAt, after(r.settlementStatus));
+    }
+  }
+  r.events = events;
+}
+
 // =============================================================================
 // 10. Wipe and insert
 // =============================================================================
