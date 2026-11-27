@@ -141,7 +141,8 @@ async function run() {
     '/coordinator/people',
     async (page) => {
       const menu = nav(page);
-      await menu.locator('a', { hasText: 'Pending work' }).locator('.n.am', { hasText: '7' }).waitFor();
+      // Pending work has no count of its own; the Requests inbox carries it
+      expect((await menu.locator('a', { hasText: 'Pending work' }).locator('.n').count()) === 0, 'no count on Pending work');
       await menu.locator('a', { hasText: 'Requests inbox' }).locator('.n.am', { hasText: '7' }).waitFor();
       await menu.locator('a.subi', { hasText: 'Course removals' }).locator('.n.am', { hasText: '2' }).waitFor();
       await menu.locator('a.subi', { hasText: 'Slot changes' }).locator('.n.am', { hasText: '4' }).waitFor();

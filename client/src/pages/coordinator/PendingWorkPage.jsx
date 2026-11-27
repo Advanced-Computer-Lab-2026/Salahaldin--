@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { QuickViews } from '../../components/ui/FilterBar.jsx';
+import { QuickViews } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
+import Dropdown from '../../components/ui/Dropdown.jsx';
 import Pager, { FOLD_PAGE_SIZE, rangeText, usePaged } from '../../components/ui/Pager.jsx';
-import NextBox from '../../components/paper/NextBox.jsx';
 import { pendingWorkApi } from '../../services/pendingWorkApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDateTime, formatDay, formatRelative, formatTime } from '../../utils/formatDate.js';
 import './PendingWorkPage.css';
+
+const PICK_LABEL = { type: 'Student type', request: 'Request type', advisor: 'Advisor' };
 
 const GROUPINGS = [
   { value: 'type', label: 'Student type' },
@@ -22,24 +23,20 @@ const GROUPINGS = [
 ];
 
 const REQUESTS = [
-  { type: 'Extra Hours', group: 'Extra hours', card: 'Extra hours', to: '/coordinator/inbox/extra-hours' },
-  { type: 'Slot Change', group: 'Slot change', card: 'Slot changes', to: '/coordinator/inbox/slot-changes' },
-  { type: 'Mandatory Course Removal', group: 'Course removal', card: 'Course removals', to: '/coordinator/inbox' },
-  { type: 'Exit Exam', group: 'Exit exam', card: 'Exit exams', to: '/coordinator/inbox/exit-exams' },
-  { type: 'Graduation Plan', group: 'Graduation plan', card: 'Graduation plans', to: '/coordinator/inbox/plans' },
+  { type: 'Mandatory Course Removal', group: 'Course removal' },
+  { type: 'Extra Hours', group: 'Extra hours' },
+  { type: 'Slot Change', group: 'Slot change' },
+  { type: 'Exit Exam', group: 'Exit exam' },
+  { type: 'Graduation Plan', group: 'Graduation plan' },
   { type: 'Swap Request', group: 'Swap request' },
   { type: 'Extra Hours Payment', group: 'Extra hours payment' }
 ];
-const CARD_ORDER = ['Mandatory Course Removal', 'Extra Hours', 'Slot Change', 'Exit Exam', 'Graduation Plan'];
 const requestName = (type) => REQUESTS.find((r) => r.type === type)?.group || type;
 
-const FILTER_KEYS = ['search', 'status', 'blocking', 'from', 'to'];
 const NO_ADVISOR = 'none';
 const NOTHING_BLOCKS = 'None';
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const yours = (s) => s.blockingStep.startsWith('Coordinator');
-const day = (value) => (value ? String(value).slice(0, 10) : '');
 
 const swapLine = (swaps = []) => {
   const count = (status) => swaps.find((s) => s.status === status)?.count || 0;
@@ -98,32 +95,40 @@ const COLUMNS = [
   }
 ];
 
-function Group({ group, navigate, grouping }) {
+function Group({ group, groups, grouping, onPick, navigate }) {
   const paged = usePaged(group.rows, FOLD_PAGE_SIZE, group.rows.length);
-  const rows = paged.rows;
   return (
     <div className="sect pw-group">
-      <Fold
-        id={`pending.${grouping}.${group.key}`}
-        title={group.heading}
-        summary={group.summary}
-        right={group.chip ? <span className="chip amber">{group.chip}</span> : undefined}
-      >
-        <DataTable
-          label={group.heading}
-          className="pw-table"
-          columns={COLUMNS}
-          rows={rows}
-          getRowKey={(s) => s.id}
-          onRowClick={(s) => navigate(`/coordinator/people/${s.id}`)}
-          getRowLabel={(s) => `Open ${s.fullName}`}
+      <div className="row wrap pw-pick">
+        <span className="pw-pl" id="pw-show-l">
+          {PICK_LABEL[grouping]}
+        </span>
+        <Dropdown
+          id="pw-show"
+          className="pw-dd"
+          label={PICK_LABEL[grouping]}
+          labelledBy="pw-show-l"
+          anyLabel={null}
+          value={group.key}
+          options={groups.map((g) => ({ value: g.key, label: `${g.heading} (${g.rows.length})` }))}
+          onChange={onPick}
         />
-        {paged.pages > 1 && (
-          <div className="pager-foot">
-            <Pager paged={paged} label={`${group.heading} pages`} range={rangeText(paged, 'students')} />
-          </div>
-        )}
-      </Fold>
+        <span className="mut">{group.summary}</span>
+      </div>
+      <DataTable
+        label={group.heading}
+        className="pw-table"
+        columns={COLUMNS}
+        rows={paged.rows}
+        getRowKey={(s) => s.id}
+        onRowClick={(s) => navigate(`/coordinator/people/${s.id}`)}
+        getRowLabel={(s) => `Open ${s.fullName}`}
+      />
+      {paged.pages > 1 && (
+        <div className="pager-foot">
+          <Pager paged={paged} label={`${group.heading} pages`} range={rangeText(paged, 'students')} />
+        </div>
+      )}
     </div>
   );
 }
@@ -132,12 +137,10 @@ export default function PendingWorkPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const grouping = GROUPINGS.some((g) => g.value === searchParams.get('group')) ? searchParams.get('group') : 'type';
-  const filters = useMemo(() => Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) || ''])), [searchParams]);
 
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState('');
-  const [searchText, setSearchText] = useState(filters.search);
 
   const load = useCallback(async ({ signal, keep = false, message = '' } = {}) => {
     if (keep) setRefreshing(true);
@@ -177,21 +180,8 @@ export default function PendingWorkPage() {
   );
   const setParam = useCallback((name, value) => setParams({ [name]: value }), [setParams]);
 
-  useEffect(() => {
-    const typed = searchText.trim();
-    if (typed === filters.search) return undefined;
-    const timer = setTimeout(() => setParam('search', typed), 250);
-    return () => clearTimeout(timer);
-  }, [searchText, filters.search, setParam]);
-
-  const clearFilters = () => {
-    setSearchText('');
-    setSearchParams(grouping === 'type' ? {} : { group: grouping }, { replace: true });
-  };
-
   const data = view.data;
   const students = useMemo(() => data?.students || [], [data]);
-  const dateError = Boolean(filters.from && filters.to && filters.from > filters.to);
 
   const advisors = useMemo(() => {
     const map = new Map();
@@ -199,73 +189,39 @@ export default function PendingWorkPage() {
     return [...map.values()].sort((a, b) => a.fullName.localeCompare(b.fullName));
   }, [students]);
 
-  const statusOptions = useMemo(() => (data ? [...new Set([...data.statuses.Advising, ...data.statuses.Normal])] : []), [data]);
-
-  const blockingOptions = useMemo(() => {
-    const steps = [...new Set(students.map((s) => s.blockingStep).filter((b) => b && b !== NOTHING_BLOCKS))].sort();
-    return [...steps.map((b) => ({ value: b, label: b })), { value: NOTHING_BLOCKS, label: 'Nothing blocks it' }];
-  }, [students]);
-
-  const visible = useMemo(() => {
-    const text = filters.search.toLowerCase();
-    const compact = text.replace(/-/g, '');
-    return students.filter((s) => {
-      if (
-        text &&
-        ![s.fullName, s.gucEmail, s.studentId].some((v) => (v || '').toLowerCase().includes(text)) &&
-        !(s.studentId || '').replace(/-/g, '').includes(compact)
-      )
-        return false;
-      if (filters.status && s.workflowStatus !== filters.status) return false;
-      if (filters.blocking && s.blockingStep !== filters.blocking) return false;
-      if (!dateError && filters.from && day(s.lastUpdate) < filters.from) return false;
-      if (!dateError && filters.to && day(s.lastUpdate) > filters.to) return false;
-      return true;
-    });
-  }, [students, filters, dateError]);
-
-  const counts = useMemo(() => Object.fromEntries((data?.groups?.byRequestType || []).map((g) => [g.type, g])), [data]);
-  const cards = CARD_ORDER.map((type) => ({ ...REQUESTS.find((r) => r.type === type), n: Number(counts[type]?.count) || 0 })).filter((c) => c.n > 0);
-  const waitingOnYou = CARD_ORDER.reduce((sum, type) => sum + (Number(counts[type]?.count) || 0), 0);
-
   const groups = useMemo(() => {
     if (!data) return [];
     const summary = (rows, extra = '') => {
       const blocked = rows.filter((s) => s.isBlocked).length;
-      return `${plural(rows.length, 'student', 'students')} · ${blocked ? `${blocked} blocked` : 'nothing blocked'}${extra}`;
-    };
-    const turnChip = (rows) => {
-      const n = rows.filter(yours).length;
-      return n ? `${n} your turn` : '';
+      // the picker already shows how many students; this only says what is blocked
+      return `${blocked ? `${blocked} blocked` : 'Nothing blocked'}${extra}`;
     };
     let list;
     if (grouping === 'request') {
       list = [
-        ...REQUESTS.map((r) => {
-          const rows = visible.filter((s) => s.pendingRequests.some((p) => p.type === r.type));
-          const onYou = CARD_ORDER.includes(r.type);
-          return { key: r.type, heading: r.group, rows, summary: summary(rows), chip: onYou && rows.length ? `${rows.length} waiting on you` : '' };
-        }),
-        { key: 'none', heading: 'No request waiting', rows: visible.filter((s) => s.pendingRequests.length === 0) }
-      ].map((g) => ({ ...g, summary: g.summary || summary(g.rows) }));
+        ...REQUESTS.map((r) => ({ key: r.type, heading: r.group, rows: students.filter((s) => s.pendingRequests.some((p) => p.type === r.type)) })),
+        { key: 'none', heading: 'No request waiting', rows: students.filter((s) => s.pendingRequests.length === 0) }
+      ].map((g) => ({ ...g, summary: summary(g.rows) }));
     } else if (grouping === 'advisor') {
       list = [
         ...advisors.map((a) => ({
           key: String(a.id),
           heading: a.fullName,
-          rows: visible.filter((s) => s.studentType === 'Advising' && String(s.assignedAdvisor?.id) === String(a.id))
+          rows: students.filter((s) => s.studentType === 'Advising' && String(s.assignedAdvisor?.id) === String(a.id))
         })),
-        { key: NO_ADVISOR, heading: 'No advisor', rows: visible.filter((s) => s.studentType === 'Advising' && !s.assignedAdvisor) },
-        { key: 'normal', heading: 'Normal students (no advisor)', rows: visible.filter((s) => s.studentType === 'Normal'), extra: swapLine(data.groups?.swaps) }
-      ].map((g) => ({ ...g, summary: summary(g.rows, g.extra), chip: turnChip(g.rows) }));
+        { key: NO_ADVISOR, heading: 'No advisor', rows: students.filter((s) => s.studentType === 'Advising' && !s.assignedAdvisor) },
+        { key: 'normal', heading: 'Normal students', rows: students.filter((s) => s.studentType === 'Normal'), extra: swapLine(data.groups?.swaps) }
+      ].map((g) => ({ ...g, summary: summary(g.rows, g.extra) }));
     } else {
       list = [
-        { key: 'Advising', heading: 'Advising students', rows: visible.filter((s) => s.studentType === 'Advising') },
-        { key: 'Normal', heading: 'Normal students', rows: visible.filter((s) => s.studentType === 'Normal'), extra: swapLine(data.groups?.swaps) }
-      ].map((g) => ({ ...g, summary: summary(g.rows, g.extra), chip: turnChip(g.rows) }));
+        { key: 'Advising', heading: 'Advising students', rows: students.filter((s) => s.studentType === 'Advising') },
+        { key: 'Normal', heading: 'Normal students', rows: students.filter((s) => s.studentType === 'Normal'), extra: swapLine(data.groups?.swaps) }
+      ].map((g) => ({ ...g, summary: summary(g.rows, g.extra) }));
     }
     return list.filter((g) => g.rows.length > 0);
-  }, [data, grouping, visible, advisors, counts]);
+  }, [data, grouping, students, advisors]);
+
+  const picked = groups.find((g) => g.key === searchParams.get('show')) || groups[0];
 
   const ready = view.status === 'ready';
   const closeToast = useCallback(() => setToast(''), []);
@@ -278,7 +234,6 @@ export default function PendingWorkPage() {
   return (
     <Shell
       path={['COORDINATOR', 'PENDING_WORK']}
-      showBack={false}
       help="Statuses come from what was actually done, so no one can change them by hand. Open a row to see the student."
     >
       <PageHead
@@ -292,14 +247,6 @@ export default function PendingWorkPage() {
               {refreshing ? 'Refreshing…' : 'Refresh'}
             </button>
           </>
-        }
-        box={
-          ready ? (
-            <NextBox>
-              {' '}
-              {waitingOnYou ? `${plural(waitingOnYou, 'request waits', 'requests wait')} for a coordinator.` : 'nothing waits for a coordinator.'}
-            </NextBox>
-          ) : undefined
         }
       />
 
@@ -348,87 +295,25 @@ export default function PendingWorkPage() {
 
       {ready && (
         <Window label="Pending work" bodyClassName={null}>
-          <div className="sect">
-            {cards.length > 0 ? (
-              <div className="pw-wqs" role="group" aria-label="Requests waiting on you">
-                {cards.map((c) => (
-                  <Link key={c.type} className="pw-wqc" to={c.to} aria-label={`${c.card}: ${c.n} waiting. Open`}>
-                    <small>{c.card}</small>
-                    <b>{c.n}</b>
-                    <span className="pw-go">Open →</span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="why info">
-                <i className="ic ic-check" aria-hidden="true" />
-                <span>No request waits for a coordinator right now.</span>
-              </div>
-            )}
-          </div>
-
-          <FilterBar
-            id="pending-work"
-            search={{ label: 'Student ID or name', placeholder: 'Student ID or name', value: searchText, onChange: setSearchText }}
-            filters={[
-              {
-                key: 'status',
-                label: 'Workflow status',
-                inline: true,
-                value: filters.status,
-                options: statusOptions.map((x) => ({ value: x, label: x })),
-                onChange: (v) => setParam('status', v)
-              },
-              {
-                key: 'blocking',
-                label: 'Blocking step',
-                inline: true,
-                value: filters.blocking,
-                options: blockingOptions,
-                onChange: (v) => setParam('blocking', v)
-              },
-              {
-                key: 'from',
-                label: 'Last update from',
-                type: 'date',
-                value: filters.from,
-                chip: (v) => `from ${formatDay(v)}`,
-                onChange: (v) => setParam('from', v)
-              },
-              { key: 'to', label: 'Last update to', type: 'date', value: filters.to, chip: (v) => `to ${formatDay(v)}`, onChange: (v) => setParam('to', v) }
-            ]}
-            onClearAll={clearFilters}
-          />
-          {dateError && (
-            <p className="err pw-err" role="alert">
-              The from date must be on or before the to date.
-            </p>
-          )}
-
           <div className="rescap pw-cap" aria-live="polite">
             <span className="pw-lab">Group by</span>
-            <QuickViews label="Group by" value={grouping} options={GROUPINGS} onChange={(v) => setParam('group', v === 'type' ? '' : v)} />
-            <span className="sp" />
-            <b>
-              {visible.length === students.length
-                ? plural(students.length, 'student', 'students')
-                : `${visible.length} of ${plural(students.length, 'student', 'students')}`}
-            </b>
-            <FoldAll bar={false} min={2} />
+            <QuickViews label="Group by" value={grouping} options={GROUPINGS} onChange={(v) => setParams({ group: v === 'type' ? '' : v, show: '' })} />
           </div>
 
-          {groups.map((group) => (
-            <Group key={`${grouping}-${group.key}`} group={group} navigate={navigate} grouping={grouping} />
-          ))}
+          {picked && (
+            <Group
+              key={`${grouping}-${picked.key}`}
+              group={picked}
+              groups={groups}
+              grouping={grouping}
+              onPick={(v) => setParam('show', v === groups[0]?.key ? '' : v)}
+              navigate={navigate}
+            />
+          )}
 
           {groups.length === 0 && (
             <div className="emp3">
-              <span>{students.length ? 'No student matches.' : 'No students yet.'}</span>
-              {students.length > 0 && (
-                <button type="button" className="btn sm" onClick={clearFilters}>
-                  Clear all
-                </button>
-              )}
+              <span>No students yet.</span>
             </div>
           )}
         </Window>

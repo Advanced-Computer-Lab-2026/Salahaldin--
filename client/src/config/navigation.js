@@ -134,7 +134,6 @@ export const MENUS = {
     PROFILE
   ],
   coordinator: [
-    { group: 'Today', items: [{ label: 'Pending work', to: '/coordinator/pending', icon: 'grid', count: 'pending' }] },
     {
       group: 'Requests',
       items: [
@@ -150,7 +149,9 @@ export const MENUS = {
             { label: 'Exit exams', to: '/coordinator/inbox/exit-exams', count: 'exitExams' },
             { label: 'Graduation plans', to: '/coordinator/inbox/plans', count: 'plans' }
           ]
-        }
+        },
+        // req 122: students' workflow status, blocking step and waiting requests, grouped by student type, request type or advisor
+        { label: 'Pending work', to: '/coordinator/pending', icon: 'grid' }
       ]
     },
     {

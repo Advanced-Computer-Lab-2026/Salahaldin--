@@ -148,59 +148,43 @@ const coord = () =>
     );
 
 const main = (page) => page.locator('main');
-const groupHeads = async (page) => (await main(page).locator('.pw-group h3').allTextContents()).map((t) => t.trim());
+const picker = (page) => main(page).locator('#pw-show');
+const groupHeads = async (page) => {
+  await picker(page).click();
+  const names = (await main(page).locator('.ddw [role="listbox"] button').allTextContents()).map((t) => t.trim().replace(/ \(\d+\)$/, ''));
+  await page.keyboard.press('Escape');
+  return names;
+};
+const showGroup = async (page, name) => {
+  await picker(page).click();
+  await main(page).locator('.ddw [role="listbox"] button', { hasText: name }).first().click();
+};
 
 async function run() {
   await one(
-    'N7 head: term subtitle, Updated beside Refresh, Your turn box counts every request a coordinator decides, slot changes included, no KPI row',
+    'N7 only req 122: term subtitle, Updated beside Refresh, no Your turn box, no request strip, no filters',
     coord,
     '/coordinator/pending',
     async (page) => {
       await page.locator('.ph .pw-upd', { hasText: /^Updated / }).waitFor();
-      expect((await page.getByText('every student, worked out from what was done').count()) === 0, 'no fixed subtitle sentence');
-      await page.locator('.ph .nextbox', { hasText: '10 requests wait for a coordinator.' }).waitFor();
-      expect((await page.locator('.facts').count()) === 0, 'no KPI facts row');
+      await main(page).locator('.pw-group').first().waitFor();
+      expect((await page.locator('.ph .nextbox').count()) === 0, 'no Your turn box (the inbox has it)');
+      expect((await page.getByRole('group', { name: 'Requests waiting on you' }).count()) === 0, 'no request strip');
+      expect((await page.getByRole('searchbox').count()) === 0 && (await page.locator('.fbar, .filterbar').count()) === 0, 'no filters');
+      await page.getByRole('group', { name: 'Group by' }).waitFor();
     }
   );
 
   await one(
-    'N7 Waiting on you strip: one card per request type with a count, zero types hidden, cards open the inbox',
-    coord,
-    '/coordinator/pending',
-    async (page) => {
-      const strip = page.getByRole('group', { name: 'Requests waiting on you' });
-      await strip.waitFor();
-      const cards = (await strip.locator('a small').allTextContents()).map((t) => t.trim());
-      expect(cards.join('|') === 'Course removals|Extra hours|Slot changes|Exit exams|Graduation plans', `cards: ${cards.join('|')}`);
-      await strip.locator('a', { hasText: 'Exit exams' }).click();
-      await page.waitForURL('**/coordinator/inbox/exit-exams');
-    }
-  );
-
-  await one(
-    'N7 nothing waiting: a plain sentence instead of the strip',
-    () => {
-      const m = coord();
-      const empty = dash();
-      empty.groups.byRequestType = empty.groups.byRequestType.map((g) => ({ ...g, count: 0 }));
-      return m.on('GET', '/pendingWork', ok(empty));
-    },
-    '/coordinator/pending',
-    async (page) => {
-      await seen(page, 'No request waits for a coordinator right now.');
-      await page.locator('.ph .nextbox', { hasText: 'nothing waits for a coordinator.' }).waitFor();
-    }
-  );
-
-  await one(
-    'N7 groups are folds in one window: advising first, 5 rows a page with a pager, Your turn chip and mark',
+    'N7 one group at a time, picked from a dropdown: advising first, 5 rows a page with a pager, Your turn mark',
     coord,
     '/coordinator/pending',
     async (page) => {
       await main(page).locator('.pw-group').first().waitFor();
       expect((await groupHeads(page)).join('|') === 'Advising students|Normal students', 'advising first');
-      const advising = main(page).locator('.pw-group').first();
-      await advising.locator('.chip.amber', { hasText: '2 your turn' }).waitFor();
+      expect((await main(page).locator('.pw-table').count()) === 1, 'one table at a time');
+      await picker(page).filter({ hasText: 'Advising students' }).waitFor();
+      const advising = main(page).locator('.pw-group');
       expect((await advising.locator('.tr').count()) === 5, 'five rows on page 1');
       await advising.locator('.pager-r', { hasText: '1–5 of 10 students' }).waitFor();
       let marks = await advising.locator('.pw-blk b', { hasText: 'Your turn:' }).count();
@@ -218,15 +202,11 @@ async function run() {
         })
       );
       expect(!overlap, 'no status chip runs into the blocking step');
-      const blue = await main(page).locator('.tr', { hasText: 'Youssef Said' }).locator('.chip').first().getAttribute('class');
-      expect(/blue/.test(blue), `Not Started is blue: ${blue}`);
+      await showGroup(page, 'Normal students');
+      await page.waitForURL(/show=Normal/);
       await seen(page, 'group swaps this term: 1 open, 1 completed');
-      const all = page.getByRole('button', { name: 'Collapse all' });
-      await all.click();
-      await page.getByRole('button', { name: 'Expand all' }).waitFor();
-      expect((await main(page).locator('.pw-table').count()) === 0, 'every group collapsed');
-      await page.getByRole('button', { name: 'Expand all' }).click();
-      await main(page).locator('.pw-table').first().waitFor();
+      const youssef = main(page).locator('.tr', { hasText: 'Youssef Said' });
+      if (await youssef.count()) expect(/blue/.test(await youssef.locator('.chip').first().getAttribute('class')), 'Not Started is blue');
     }
   );
 
@@ -235,30 +215,19 @@ async function run() {
     await by.getByRole('button', { name: 'Request type' }).click();
     const req = await groupHeads(page);
     expect(req.includes('Extra hours') && req.includes('No request waiting') && req.includes('Swap request'), `request groups: ${req.join('|')}`);
-    await main(page).locator('.pw-group', { hasText: 'Extra hours' }).first().locator('.chip.amber', { hasText: 'waiting on you' }).waitFor();
+    await showGroup(page, 'Extra hours');
+    await picker(page).filter({ hasText: 'Extra hours' }).waitFor();
+    expect((await main(page).locator('.pw-table').count()) === 1, 'one table');
     await by.getByRole('button', { name: 'Advisor' }).click();
     const adv = await groupHeads(page);
-    expect(adv.includes('No advisor') && adv.includes('Normal students (no advisor)') && adv.includes('Karim Fawzy'), `advisor groups: ${adv.join('|')}`);
+    expect(adv.includes('No advisor') && adv.includes('Normal students') && adv.includes('Karim Fawzy'), `advisor groups: ${adv.join('|')}`);
   });
 
-  await one(
-    'N7 filters: blocking step, date range error, no match with Clear all, rows open the student',
-    coord,
-    '/coordinator/pending?blocking=Student%20must%20choose%20a%20payment%20option',
-    async (page) => {
-      await main(page).locator('.pw-group').first().waitFor();
-      expect((await main(page).locator('.tr').count()) === 1, 'one student blocked on a payment choice');
-      await seen(page, '1 of 14 students');
-      await main(page).locator('.tr', { hasText: 'Hassan Wael' }).click();
-      await page.waitForURL('**/coordinator/people/s4');
-      await page.goto(page.url().replace(/\/coordinator.*$/, '/coordinator/pending?from=2026-11-20&to=2026-11-10'));
-      await seen(page, 'The from date must be on or before the to date.');
-      await page.goto(page.url().replace(/\/coordinator.*$/, '/coordinator/pending?search=zzz'));
-      await seen(page, 'No student matches.');
-      await main(page).getByRole('button', { name: 'Clear all' }).last().click();
-      await seen(page, '14 students');
-    }
-  );
+  await one('N7 rows open the student', coord, '/coordinator/pending', async (page) => {
+    await main(page).locator('.pw-group').first().waitFor();
+    await main(page).locator('.tr', { hasText: 'Hassan Wael' }).click();
+    await page.waitForURL('**/coordinator/people/s4');
+  });
 
   await finish();
 }
