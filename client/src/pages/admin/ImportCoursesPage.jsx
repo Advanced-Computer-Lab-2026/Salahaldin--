@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
-import Stepper from '../../components/s3/Stepper.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import FloppyFace, { S3State } from '../../components/s3/FloppyFace.jsx';
 import useFitRows from '../../components/s3/useFitRows.js';
 import '../../components/s3/s3.css';
+import './ImportCoursesPage.css';
 import { coursesApi } from '../../services/coursesApi.js';
 import { CSV_COLUMNS, COLUMN_HELP, MAX_FILE_BYTES, SAMPLE_CSV, checkRows, parseCsv, splitServerErrors } from '../../utils/courseImport.js';
 
@@ -164,58 +165,65 @@ export default function ImportCoursesPage() {
           </S3State>
         )}
 
-        <div className="win wz">
-          <div className="win-t wt">
-            <span className="t">
-              Step {step + 1} · {STEPS[step]}
-            </span>
-          </div>
-          <Stepper steps={STEPS} current={step} done={step === 2} />
+        <section className="win ci-win" aria-labelledby="ci-step-title">
+          <div className="win-b col ci-body">
+          <StepHead
+            at={step}
+            total={STEPS.length}
+            title={STEPS[step]}
+            titleId="ci-step-title"
+            summary={
+              step === 0
+                ? file
+                  ? `Chosen: ${file.name}`
+                  : 'A .csv file with one course per row.'
+                : step === 1
+                  ? file
+                    ? `${file.name} · ${plural(rows.length, 'row', 'rows')}`
+                    : ''
+                  : 'The catalogue now has these courses.'
+            }
+          />
 
           {step === 0 && (
-            <div className="tf-sec">
-              <div>
-                <span className="wz-n">Step 1 of 3</span>
-                <h2>Choose a file</h2>
-                <p>A .csv file with one course per row.</p>
-              </div>
-              <div className="col">
-                <div className="ci-pick">
-                  <input ref={fileRef} type="file" id="ci-file" accept=".csv,text/csv" className="vh" onChange={chooseFile} aria-describedby="ci-file-name" />
-                  <button type="button" id="ci-pick-btn" className="btn" onClick={() => fileRef.current?.click()}>
-                    <i className="ic ic-file" aria-hidden="true" />
-                    Choose CSV file…
-                  </button>
-                  <span className="ci-name" id="ci-file-name">
-                    {file ? file.name : 'No file chosen'}
-                  </span>
-                </div>
+            <div className="ci-pick-grid">
+              <div className="col ci-acts">
+                <input ref={fileRef} type="file" id="ci-file" accept=".csv,text/csv" className="vh" onChange={chooseFile} aria-describedby="ci-file-name" />
+                <button type="button" id="ci-pick-btn" className="btn pri" onClick={() => fileRef.current?.click()}>
+                  <i className="ic ic-file" aria-hidden="true" />
+                  {file ? 'Upload another CSV…' : 'Upload CSV…'}
+                </button>
+                <span className="vh" id="ci-file-name">
+                  {file ? file.name : 'No file chosen'}
+                </span>
+                <button type="button" className="btn" onClick={downloadSample}>
+                  <i className="ic ic-dn" aria-hidden="true" />
+                  Download a sample CSV
+                </button>
                 {(fileError || fileLevelProblem) && (
                   <span className="msg-err" role="alert">
                     <i className="ic ic-warn" aria-hidden="true" />
                     {fileError || fileLevelProblem}
                   </span>
                 )}
-                <div className="row wrap">
-                  <button type="button" className="btn sm" onClick={downloadSample}>
-                    <i className="ic ic-dn" aria-hidden="true" />
-                    Download a sample CSV
-                  </button>
-                </div>
+              </div>
+              <div className="col ci-format">
                 <button type="button" className="fold-bar" aria-expanded={foldCols} aria-controls="ci-cols" onClick={() => setFoldCols((v) => !v)}>
                   <span className="box" aria-hidden="true">
                     {foldCols ? '−' : '+'}
                   </span>
-                  {foldCols ? 'Hide the columns' : `The ${CSV_COLUMNS.length} columns the file needs`}
+                  {foldCols ? 'Hide the format' : `The format: ${CSV_COLUMNS.length} columns, in this order`}
                 </button>
-                <dl className="ci-cols" id="ci-cols" hidden={!foldCols}>
-                  {CSV_COLUMNS.map((name) => (
-                    <div key={name}>
-                      <dt>{name}</dt>
-                      <dd>{COLUMN_HELP[name]}</dd>
-                    </div>
-                  ))}
-                </dl>
+                {foldCols && (
+                  <dl className="ci-cols" id="ci-cols">
+                    {CSV_COLUMNS.map((name) => (
+                      <div key={name}>
+                        <dt>{name}</dt>
+                        <dd>{COLUMN_HELP[name]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
             </div>
           )}
@@ -293,12 +301,7 @@ export default function ImportCoursesPage() {
           )}
 
           {step === 2 && result && (
-            <div className="tf-sec">
-              <div>
-                <span className="wz-n">Step 3 of 3</span>
-                <h2>Done</h2>
-                <p>The catalogue now has these courses.</p>
-              </div>
+            <div className="tf-sec ci-done-sec">
               <div className="col ci-done" role="status">
                 <FloppyFace mood="happy" size={72} />
                 <span className="chip green">{plural(result.created + result.updated, 'course', 'courses')} imported</span>
@@ -308,20 +311,18 @@ export default function ImportCoursesPage() {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="formbar">
+          <div className="step-nav">
           {step === 0 && (
             <>
-              <button type="button" className="btn" onClick={() => navigate('/admin/courses')}>
+              <button type="button" className="btn" disabled aria-label="Back">
                 <i className="ic ic-left" aria-hidden="true" />
-                Back to catalogue
+                Back
               </button>
               <span className="sp" />
               {why}
               <button type="button" className="btn pri" onClick={next} aria-describedby={stepWhy ? 'ci-why' : undefined}>
                 Next
-                <i className="ic ic-fwd" aria-hidden="true" />
+                <i className="ic ic-left step-flip" aria-hidden="true" />
               </button>
             </>
           )}
@@ -350,7 +351,9 @@ export default function ImportCoursesPage() {
               </button>
             </>
           )}
-        </div>
+          </div>
+          </div>
+        </section>
       </div>
     </Shell>
   );
