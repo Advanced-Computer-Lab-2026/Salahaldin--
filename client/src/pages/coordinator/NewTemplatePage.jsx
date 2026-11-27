@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Field from '../../components/ui/Field.jsx';
-import { useFold } from '../../components/paper/Fold.jsx';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
@@ -12,6 +11,7 @@ import { cleanMessage } from '../../utils/cleanMessage.js';
 import { MAJORS, PERIODS, defaultTerm, sortTerms, termLabel } from '../../utils/offerings.js';
 import {
   SEMESTERS,
+  lectureGroupsOf,
   chosenSessions,
   effectivePicks,
   findClashes,
@@ -29,16 +29,15 @@ const PICK_LABEL = { Lecture: 'Group (lectures)', Tutorial: 'Tutorial', Lab: 'La
 const BODY_FIELD = { Lecture: 'lectureGroup', Tutorial: 'tutorialGroup', Lab: 'labGroup' };
 const pickId = (offeringId, type) => `tpl-${offeringId}-${type}`;
 const isWholeNumber = (value) => /^\d+$/.test(String(value).trim());
+// Odd semesters are taught in Winter terms, even ones in Spring; Summer takes any (the server checks the same).
+const seasonOf = (semester) => (semester % 2 === 1 ? 'Winter' : 'Spring');
+const fitsTerm = (semester, term) => !(term.season === 'Winter' || term.season === 'Spring') || seasonOf(semester) === term.season;
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const groupTag = (type, n) => (type === 'Lecture' ? `L-${n}` : type === 'Tutorial' ? `T-${pad2(n)}` : pad2(n));
 const periodOf = (slot) => PERIODS.find((p) => p.startTime === slot.startTime)?.label || slot.startTime;
 const whenOf = (slot) => `${String(slot.day).slice(0, 3)} ${periodOf(slot)}`;
 const shortName = (major, semester, group) => `${major} ${semester} · T-${pad2(group)}`;
-
-function optionText(offering, type, number) {
-  return `${groupTag(type, number)} · ${sessionsOf(offering, type, number).map(whenOf).join(', ')}`;
-}
 
 function clashText([a, b]) {
   return `${b.code} ${b.slot.type.toLowerCase()} ${groupTag(b.slot.type, b.slot.groupNumber)} clashes with ${a.code} ${groupTag(a.slot.type, a.slot.groupNumber)} (${whenOf(a.slot)})`;
@@ -61,12 +60,17 @@ function validate({ termId, form, ctx, ready, chosenCourses, clashes, duplicate,
   if (!termId) errors['tpl-term'] = 'Choose the term this template is for.';
   if (!form.major) errors['tpl-major'] = 'Choose the major.';
   if (!form.semester) errors['tpl-semester'] = 'Choose the semester.';
-  if (!String(form.groupNumber).trim()) errors['tpl-group'] = 'Enter the study group number.';
+  else if (term && !fitsTerm(Number(form.semester), term)) {
+    errors['tpl-semester'] = `Semester ${form.semester} is taught in ${seasonOf(Number(form.semester))}, not ${termLabel(term)}. Choose an ${
+      term.season === 'Winter' ? 'odd' : 'even'
+    } semester.`;
+  }
+  if (!String(form.groupNumber).trim()) errors['tpl-group'] = 'Choose the tutorial number.';
   else if (!isWholeNumber(form.groupNumber) || ctx.groupNumber < 1 || ctx.groupNumber > MAX_GROUP) {
     errors['tpl-group'] = `The study group number must be a whole number from 1 to ${MAX_GROUP}.`;
   } else if (duplicate) {
     errors['tpl-group'] =
-      `${termLabel(term)} already has a template for ${form.major} semester ${form.semester} group ${ctx.groupNumber}. Choose another group number.`;
+      `${termLabel(term)} already has a template for ${form.major} semester ${form.semester} group ${ctx.groupNumber}. Choose another tutorial number.`;
   }
   if (!ready) return errors;
 
@@ -75,8 +79,11 @@ function validate({ termId, form, ctx, ready, chosenCourses, clashes, duplicate,
     const code = offering.course?.courseCode || 'this course';
     for (const type of typesOf(offering)) {
       if (picks[type] === '') {
+        // The groups come from the lecture group and tutorial number picked above; this course doesn't have them.
         errors[pickId(offering._id, type)] =
-          type === 'Lecture' ? `Choose the ${code} group whose lectures they attend.` : `Choose the ${code} ${type.toLowerCase()}.`;
+          type === 'Lecture'
+            ? `${code} has no lectures in this lecture group. Choose another lecture group.`
+            : `${code} has no ${type.toLowerCase()} ${ctx.groupNumber}. Choose another tutorial number.`;
       }
     }
   }
@@ -106,8 +113,10 @@ export default function NewTemplatePage() {
   const [form, setForm] = useState({ major: '', semester: '', groupNumber: '' });
   const [selected, setSelected] = useState(null);
   const [chosen, setChosen] = useState({});
+  const [lectureGroup, setLectureGroup] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [stepNo, setStepNo] = useState(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -141,6 +150,7 @@ export default function NewTemplatePage() {
         setSaved({ status: 'ready', data, error: '' });
         setTermId(data.academicTerm?._id || '');
         setForm({ major: data.major || '', semester: String(data.semester ?? ''), groupNumber: String(data.groupNumber ?? '') });
+        setLectureGroup(String(lectureGroupsOf(data)[0] ?? ''));
         const courses = savedCourses(data);
         setSelected(courses.map((c) => c.offering));
         setChosen(
@@ -247,30 +257,69 @@ export default function NewTemplatePage() {
       : [];
 
   const errors = validate({ termId, form, ctx, ready, chosenCourses, clashes, duplicate, term });
-  const [previewOpen, togglePreview] = useFold('tpl.preview', true);
 
   const setField = (name, value) => {
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => ({ ...prev, [name]: value, ...(name === 'major' || name === 'semester' ? { groupNumber: groupLocked ? prev.groupNumber : '' } : {}) }));
     if (name === 'major' || name === 'semester') {
       setSelected(null);
       setChosen({});
+      setLectureGroup('');
     }
   };
   const chooseTerm = (id) => {
     setTermId(id);
     setSelected(null);
     setChosen({});
+    setLectureGroup('');
+  };
+
+  // Lecture groups offered by the chosen courses, and the tutorials that belong to the chosen one
+  // (tutorial and lab sessions record their lecture group; a course that doesn't just takes the same number).
+  const chosenOfferings = chosenCourses.map((c) => c.offering);
+  const lectureOptions = [...new Set(chosenOfferings.flatMap((o) => numbersOf(o, 'Lecture')))].sort((a, b) => a - b);
+  const linkedTo = (n) =>
+    chosenOfferings.flatMap((o) => (o.slots || []).filter((s) => (s.type === 'Tutorial' || s.type === 'Lab') && s.lectureGroup === n).map((s) => s.groupNumber));
+  const anyLinked = chosenOfferings.some((o) => (o.slots || []).some((s) => s.lectureGroup !== undefined && s.lectureGroup !== null));
+  const allTutorials = [...new Set(chosenOfferings.flatMap((o) => [...numbersOf(o, 'Tutorial'), ...numbersOf(o, 'Lab')]))];
+  // A group with no linked tutorials offers the tutorials that don't belong to another group (or all of them).
+  const tutorialsOf = (n) => {
+    const own = anyLinked ? linkedTo(n) : allTutorials;
+    if (own.length) return [...new Set(own)].sort((a, b) => a - b);
+    const others = new Set(lectureOptions.filter((g) => g !== n).flatMap(linkedTo));
+    const free = allTutorials.filter((t) => !others.has(t));
+    return [...new Set(free.length ? free : allTutorials)].sort((a, b) => a - b);
+  };
+  const tutorialOptions = lectureGroup ? tutorialsOf(Number(lectureGroup)) : [];
+  // Every course's lecture becomes this group (where it has it); a tutorial from another group is cleared.
+  const chooseLectureGroup = (value) => {
+    setLectureGroup(value);
+    setChosen((prev) => {
+      const next = {};
+      chosenOfferings.forEach((o) => {
+        const has = value !== '' && numbersOf(o, 'Lecture').includes(Number(value));
+        next[o._id] = { ...prev[o._id], Lecture: has ? value : '' };
+      });
+      return next;
+    });
+    // The tutorial menu now lists this group's tutorials only (group 1: 1-3, group 2: 4-6); one from another group is cleared.
+    if (!groupLocked && form.groupNumber !== '' && (value === '' || !tutorialsOf(Number(value)).includes(Number(form.groupNumber)))) {
+      setForm((prev) => ({ ...prev, groupNumber: '' }));
+    }
+  };
+  // Every course's tutorial and lab become this number (where it has it); hand-picked ones are reset.
+  const chooseTutorial = (value) => {
+    setForm((prev) => ({ ...prev, groupNumber: value }));
+    setChosen((prev) => Object.fromEntries(Object.entries(prev).map(([id, picks]) => [id, { Lecture: picks.Lecture }])));
   };
   const toggleCourse = (id) =>
     setSelected((prev) => {
       const current = (prev ?? open.map((o) => o._id)).filter((k) => open.some((o) => o._id === k));
       return current.includes(id) ? current.filter((k) => k !== id) : [...current, id];
     });
-  const pick = (offeringId, type, value) => setChosen((prev) => ({ ...prev, [offeringId]: { ...prev[offeringId], [type]: value } }));
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (submitting || (isEdit && unchanged)) return;
+    if (stepNo < 4 || submitting || (isEdit && unchanged)) return;
     if (Object.keys(errors).length > 0) return;
     setServerError('');
     const name = shortName(form.major, form.semester, ctx.groupNumber);
@@ -283,9 +332,9 @@ export default function NewTemplatePage() {
           changes.courses && assigned > 0
             ? ` Its ${assigned} assigned ${assigned === 1 ? 'student keeps' : 'students keep'} their current schedule until you reassign them.`
             : '';
-        navigate(`/coordinator/templates?term=${termId}`, {
+        navigate(`/coordinator/templates/${templateId}`, {
           replace: true,
-          state: { createdId: templateId, toast: `${name} was saved.${keep}${notes}` }
+          state: { toast: `${name} was saved.${keep}${notes}` }
         });
       } catch (err) {
         setServerError(`The changes were not saved. ${cleanMessage(err.message)}`);
@@ -300,7 +349,7 @@ export default function NewTemplatePage() {
     try {
       const created = await templatesApi.create(body);
       const notes = created?.warnings?.length ? ` Check: ${created.warnings.join(' ')}` : '';
-      navigate(`/coordinator/templates?term=${termId}`, {
+      navigate(created?._id ? `/coordinator/templates/${created._id}` : `/coordinator/templates?term=${termId}`, {
         replace: true,
         state: {
           createdId: created?._id,
@@ -318,10 +367,9 @@ export default function NewTemplatePage() {
   const lockHelp = groupLocked
     ? `${assigned} ${assigned === 1 ? 'student is' : 'students are'} assigned to this group, so it can't move. Its courses can still change.`
     : undefined;
-  const backTo = termId ? `/coordinator/templates?term=${termId}` : '/coordinator/templates';
+  const backTo = isEdit ? `/coordinator/templates/${templateId}` : termId ? `/coordinator/templates?term=${termId}` : '/coordinator/templates';
   const groupReady = ready && isWholeNumber(form.groupNumber) && ctx.groupNumber >= 1;
   const unsaved = useUnsavedChanges({ termId, form, selected, chosen }, 'this template');
-  const laterClash = new Set(clashes.map(([, b]) => String(b.slot._id)));
   const firstError = Object.values(errors)[0];
   const why = blocked
     ? loadError
@@ -337,7 +385,63 @@ export default function NewTemplatePage() {
           ? firstError.replace(/\.$/, '')
           : null;
   const canSave = !blocked && !submitting && !unchanged && !why;
-  const groupHint = groupLocked ? lockHelp : groupReady ? `Becomes group T-${pad2(ctx.groupNumber)}` : 'The study group’s tutorial number';
+
+  // Steps, like a form: 1 the study group, 2 which courses, 3 their groups, 4 check and save.
+  const STEP_KEYS = {
+    1: (key) => ['tpl-term', 'tpl-major', 'tpl-semester'].includes(key),
+    2: (key) => key === 'tpl-courses',
+    3: (key) => !['tpl-term', 'tpl-major', 'tpl-semester', 'tpl-courses'].includes(key)
+  };
+  const stepWhy = (n) => {
+    if (n === 1 && blocked) return loadError ? null : isEdit ? 'Loading the template' : 'Loading the term';
+    if (n === 2 && offerings.status === 'loading') return 'Loading offerings';
+    if (n === 2 && ready && open.length === 0) return `No published offering is open to ${form.major} ${form.semester}`;
+    if (n === 3 && !lectureGroup && lectureOptions.length > 0) return 'Choose the lecture group';
+    if (n === 3 && errors['tpl-group']) return errors['tpl-group'].replace(/\.$/, '');
+    if (n === 3 && clashes.length) return clashText(clashes[0]);
+    const hit = Object.entries(errors).find(([key]) => STEP_KEYS[n]?.(key));
+    return hit ? hit[1].replace(/\.$/, '') : null;
+  };
+  const STEPS = [
+    { title: 'Study group', summary: ready ? `${form.major} · Semester ${form.semester}${term ? ` · ${termLabel(term)}` : ''}` : 'Term, major and semester' },
+    { title: 'Courses', summary: `${chosenCourses.length} chosen · ${totalHours} credit hours` },
+    { title: 'Groups', summary: clashes.length ? `${clashes.length} ${clashes.length === 1 ? 'clash' : 'clashes'}` : groupReady && lectureGroup ? `Group ${lectureGroup} · ${shortName(form.major, form.semester, ctx.groupNumber)}` : 'Choose the lecture group, then the tutorial number' },
+    { title: 'Check and save', summary: isEdit ? (unchanged ? 'Nothing has changed yet' : 'Save the changes') : 'Save the template' }
+  ];
+  const at = Math.min(Math.max(stepNo, 1), STEPS.length);
+  const nextWhy = at < STEPS.length ? stepWhy(at) : null;
+  const goStep = (n) => {
+    setStepNo(n);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const tag = (type, n) => (n === '' || n == null ? '—' : groupTag(type, n));
+  const calendar = (
+    <div className="tpl-wkp">
+      <div className="tpl-leg" aria-hidden="true">
+        <span>
+          <i className="c" />
+          Lecture
+        </span>
+        <span>
+          <i className="t" />
+          Tutorial
+        </span>
+        <span>
+          <i className="l" />
+          Lab
+        </span>
+        <span>
+          <i className="x" />
+          Clash
+        </span>
+      </div>
+      <WeeklyCalendar
+        compact
+        label="Weekly preview of the template"
+        sessions={items.map(({ slot, code, name }) => ({ ...slot, key: String(slot._id), code, name, clash: clashing.has(String(slot._id)) }))}
+      />
+    </div>
+  );
 
   return (
     <Shell
@@ -349,18 +453,7 @@ export default function NewTemplatePage() {
       <PageHead
         title={isEdit ? 'Edit template' : 'New template'}
         chip={isEdit && saved.data && <span className="chip blue">{shortName(saved.data.major, saved.data.semester, saved.data.groupNumber)}</span>}
-        subtitle={`${term ? `${termLabel(term)} · ` : ''}courses come from the published offerings for the chosen major and semester`}
-        actions={
-          isEdit && saved.status === 'ready' ? (
-            <Link
-              className="btn"
-              to={`/coordinator/templates/${templateId}/students`}
-              onClick={unsaved.guardLink(() => navigate(`/coordinator/templates/${templateId}/students`))}
-            >
-              Assign students →
-            </Link>
-          ) : undefined
-        }
+        subtitle={term ? termLabel(term) : undefined}
       />
 
       {loadError && (
@@ -387,99 +480,184 @@ export default function NewTemplatePage() {
       ) : (
         <form className="win tpl-win" onSubmit={handleSubmit} {...unsaved.formProps} noValidate aria-label={isEdit ? 'Edit template' : 'New template'}>
           <div className="tpl-sect">
-            <h2 className="tpl-h">Study group</h2>
-            <div className="tpl-grid">
-              <Field
-                id="tpl-term"
-                label="Term"
-                as="select"
-                className="tpl-f"
-                value={termId}
-                onChange={(event) => chooseTerm(event.target.value)}
-                disabled={terms.status !== 'ready' || groupLocked}
-              >
-                {terms.status === 'loading' && <option value="">Loading terms…</option>}
-                {terms.data.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {termLabel(t)}
-                  </option>
-                ))}
-              </Field>
-              <Field
-                id="tpl-major"
-                label="Major"
-                as="select"
-                className="tpl-f"
-                value={form.major}
-                onChange={(event) => setField('major', event.target.value)}
-                disabled={groupLocked}
-              >
-                <option value="">Choose…</option>
-                {MAJORS.map((major) => (
-                  <option key={major} value={major}>
-                    {major}
-                  </option>
-                ))}
-              </Field>
-              <Field
-                id="tpl-semester"
-                label="Semester"
-                as="select"
-                className="tpl-f"
-                value={form.semester}
-                onChange={(event) => setField('semester', event.target.value)}
-                disabled={groupLocked}
-              >
-                <option value="">Choose…</option>
-                {SEMESTERS.map((semester) => (
-                  <option key={semester} value={semester}>
-                    {semester}
-                  </option>
-                ))}
-              </Field>
-              <Field
-                id="tpl-group"
-                label="Tutorial number"
-                className="tpl-f"
-                inputMode="numeric"
-                value={form.groupNumber}
-                onChange={(event) => setField('groupNumber', event.target.value)}
-                placeholder="e.g. 7"
-                autoComplete="off"
-                disabled={groupLocked}
-                help={groupHint}
-                error={form.groupNumber !== '' && errors['tpl-group'] ? errors['tpl-group'] : undefined}
-              />
+            <div className="tpl-steph">
+              <span className="tpl-of">
+                Step {at} of {STEPS.length}
+              </span>
+              <h2 className="tpl-h" id="tpl-step-title">
+                {STEPS[at - 1].title}
+              </h2>
+              <span className="mut">{STEPS[at - 1].summary}</span>
             </div>
-          </div>
 
-          <div className="tpl-sect">
-            <h2 className="tpl-h">
-              Courses · {chosenCourses.length} chosen · {totalHours} credit hours
-            </h2>
-            {dropped.length > 0 && (
-              <div className="alert warn" role="status">
-                <i className="ic ic-warn" aria-hidden="true" />
-                <span>
-                  {dropped.map((c) => c.course?.courseCode || 'A course').join(', ')} {dropped.length === 1 ? 'is' : 'are'} no longer published or open to{' '}
-                  {form.major} {form.semester}, so saving removes {dropped.length === 1 ? 'it' : 'them'}.
-                </span>
+            {at === 1 && (
+              <div className="tpl-grid">
+                <Field
+                  id="tpl-term"
+                  label="Term"
+                  as="select"
+                  className="tpl-f"
+                  value={termId}
+                  onChange={(event) => chooseTerm(event.target.value)}
+                  disabled={terms.status !== 'ready' || groupLocked}
+                >
+                  {terms.status === 'loading' && <option value="">Loading terms…</option>}
+                  {terms.data.map((t) => (
+                    <option key={t._id} value={t._id}>
+                      {termLabel(t)}
+                    </option>
+                  ))}
+                </Field>
+                <Field
+                  id="tpl-major"
+                  label="Major"
+                  as="select"
+                  className="tpl-f"
+                  value={form.major}
+                  onChange={(event) => setField('major', event.target.value)}
+                  disabled={groupLocked}
+                >
+                  <option value="">Choose…</option>
+                  {MAJORS.map((major) => (
+                    <option key={major} value={major}>
+                      {major}
+                    </option>
+                  ))}
+                </Field>
+                <Field
+                  id="tpl-semester"
+                  label="Semester"
+                  as="select"
+                  className="tpl-f"
+                  value={form.semester}
+                  onChange={(event) => setField('semester', event.target.value)}
+                  disabled={groupLocked}
+                  help={term?.season === 'Winter' ? 'Winter terms: odd semesters' : term?.season === 'Spring' ? 'Spring terms: even semesters' : undefined}
+                  error={form.semester && errors['tpl-semester'] ? errors['tpl-semester'] : undefined}
+                >
+                  <option value="">Choose…</option>
+                  {SEMESTERS.filter((semester) => !term || fitsTerm(semester, term) || String(semester) === form.semester).map((semester) => (
+                    <option key={semester} value={semester}>
+                      {semester}
+                    </option>
+                  ))}
+                </Field>
               </div>
             )}
-            {!ready ? (
-              <p className="mut u-m-0">Choose the major and semester to see the courses offered to them.</p>
-            ) : offerings.status === 'loading' ? (
-              <p className="mut u-m-0" role="status">
-                Loading offerings…
-              </p>
-            ) : open.length === 0 ? (
-              <p className="mut u-m-0">
-                No published offering in {termLabel(term)} is open to {form.major} {form.semester}. Ask the Administrator to publish the term’s offerings first.
-              </p>
-            ) : (
+
+            {at === 2 && (
               <>
-                <div className="tbl tpl-tbl" role="table" aria-label="Courses">
-                  <div className="th tpl-cols" role="row">
+                {dropped.length > 0 && (
+                  <div className="alert warn" role="status">
+                    <i className="ic ic-warn" aria-hidden="true" />
+                    <span>
+                      {dropped.map((c) => c.course?.courseCode || 'A course').join(', ')} {dropped.length === 1 ? 'is' : 'are'} no longer published or open to{' '}
+                      {form.major} {form.semester}, so saving removes {dropped.length === 1 ? 'it' : 'them'}.
+                    </span>
+                  </div>
+                )}
+                {offerings.status === 'loading' ? (
+                  <p className="mut u-m-0" role="status">
+                    Loading offerings…
+                  </p>
+                ) : open.length === 0 ? (
+                  <p className="mut u-m-0">
+                    No published offering in {termLabel(term)} is open to {form.major} {form.semester}. Ask the Administrator to publish the term’s offerings first.
+                  </p>
+                ) : (
+                  <>
+                    <div className="tbl tpl-tbl" role="table" aria-label="Courses">
+                      <div className="th tpl-ccols" role="row">
+                        <span role="columnheader">Course</span>
+                        <span role="columnheader" className="num">
+                          Hours
+                        </span>
+                        <span role="columnheader">Has</span>
+                      </div>
+                      {open.map((offering) => {
+                        const on = selectedIds.includes(offering._id);
+                        return (
+                          <div key={offering._id} className={`tr tpl-ccols ${on ? '' : 'tpl-out'}`.trim()} role="row">
+                            <label className="tpl-ck" role="cell">
+                              <input type="checkbox" id={`tpl-course-${offering._id}`} checked={on} onChange={() => toggleCourse(offering._id)} />
+                              <span>
+                                <span className="nm">{offering.course?.courseCode || 'Course'}</span>
+                                <span className="sub">{offering.course?.courseName}</span>
+                              </span>
+                            </label>
+                            <span role="cell" className="num">
+                              {offering.course?.creditHours ?? '—'}
+                            </span>
+                            <span role="cell" className="mut">
+                              {typesOf(offering).join(' · ')}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {closedCount > 0 && (
+                      <p className="mut u-m-0">
+                        {closedCount} other published {closedCount === 1 ? 'offering is' : 'offerings are'} not open to {form.major} {form.semester}, so not listed.
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {at === 3 && (
+              <>
+                {/* The lecture group first (every course's lectures), then one of its tutorials (every course's tutorial and lab). */}
+                <div className="tpl-grid tpl-pick2">
+                  <Field
+                    id="tpl-lecture"
+                    label="Lecture group"
+                    as="select"
+                    className="tpl-f"
+                    value={lectureGroup}
+                    onChange={(event) => chooseLectureGroup(event.target.value)}
+                    help="The tutorials that attend lectures together"
+                  >
+                    <option value="">Choose…</option>
+                    {lectureOptions.map((n) => (
+                      <option key={n} value={n}>
+                        Group {n}
+                      </option>
+                    ))}
+                  </Field>
+                  <Field
+                    id="tpl-group"
+                    label="Tutorial number"
+                    as="select"
+                    className="tpl-f"
+                    value={form.groupNumber}
+                    onChange={(event) => chooseTutorial(event.target.value)}
+                    disabled={!lectureGroup || groupLocked}
+                    help={groupLocked ? lockHelp : lectureGroup ? 'Every course gets this tutorial and lab' : 'Choose the lecture group first'}
+                    error={form.groupNumber !== '' && errors['tpl-group'] ? errors['tpl-group'] : undefined}
+                  >
+                    <option value="">Choose…</option>
+                    {tutorialOptions.map((n) => (
+                      <option key={n} value={n}>
+                        Tutorial {n}
+                      </option>
+                    ))}
+                  </Field>
+                </div>
+                {warnings.length > 0 && (
+                  <div className="alert warn">
+                    <i className="ic ic-warn" aria-hidden="true" />
+                    <span>{warnings.join(' ')} This is allowed, but check that this is what you meant.</span>
+                  </div>
+                )}
+                {calendar}
+              </>
+            )}
+
+            {at === 4 && (
+              <>
+                <div className="tbl tpl-tbl" role="table" aria-label="The template">
+                  <div className="th tpl-vcols" role="row">
                     <span role="columnheader">Course</span>
                     <span role="columnheader" className="num">
                       Hours
@@ -488,110 +666,25 @@ export default function NewTemplatePage() {
                     <span role="columnheader">Tutorial</span>
                     <span role="columnheader">Lab</span>
                   </div>
-                  {open.map((offering) => {
-                    const course = chosenCourses.find((c) => c.offering._id === offering._id);
-                    const code = offering.course?.courseCode || 'Course';
-                    const types = typesOf(offering);
-                    return (
-                      <div key={offering._id} className={`tr tpl-cols ${course ? '' : 'tpl-out'}`.trim()} role="row">
-                        <label className="tpl-ck" role="cell">
-                          <input type="checkbox" id={`tpl-course-${offering._id}`} checked={Boolean(course)} onChange={() => toggleCourse(offering._id)} />
-                          <span>
-                            <span className="nm">{code}</span>
-                            <span className="sub">{offering.course?.courseName}</span>
-                          </span>
-                        </label>
-                        <span role="cell" className="num">
-                          {offering.course?.creditHours ?? '—'}
+                  {chosenCourses.map(({ offering, picks }) => (
+                    <div key={offering._id} className="tr ro tpl-vcols" role="row">
+                      <span role="cell">
+                        <span className="nm">{offering.course?.courseCode}</span>
+                        <span className="sub">{offering.course?.courseName}</span>
+                      </span>
+                      <span role="cell" className="num">
+                        {offering.course?.creditHours ?? '—'}
+                      </span>
+                      {['Lecture', 'Tutorial', 'Lab'].map((type) => (
+                        <span key={type} role="cell" className={typesOf(offering).includes(type) ? undefined : 'mut'}>
+                          {typesOf(offering).includes(type) ? tag(type, picks[type]) : '—'}
                         </span>
-                        {['Lecture', 'Tutorial', 'Lab'].map((type) => {
-                          if (!types.includes(type))
-                            return (
-                              <span key={type} role="cell" className="mut">
-                                No {type.toLowerCase()}
-                              </span>
-                            );
-                          if (!course)
-                            return (
-                              <span key={type} role="cell" className="mut">
-                                —
-                              </span>
-                            );
-                          const value = course.picks[type] === '' ? '' : String(course.picks[type]);
-                          const bad = course.sessions.some((slot) => slot.type === type && laterClash.has(String(slot._id)));
-                          return (
-                            <span key={type} role="cell">
-                              <select
-                                id={pickId(offering._id, type)}
-                                className={`inp tpl-sel ${bad ? 'bad' : ''}`.trim()}
-                                aria-label={`${code} ${type.toLowerCase()}`}
-                                aria-invalid={bad}
-                                value={value}
-                                onChange={(event) => pick(offering._id, type, event.target.value)}
-                              >
-                                <option value="">Choose…</option>
-                                {numbersOf(offering, type).map((number) => (
-                                  <option key={number} value={number}>
-                                    {optionText(offering, type, number)}
-                                    {bad && String(number) === value ? ' · clash' : ''}
-                                  </option>
-                                ))}
-                              </select>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
+                      ))}
+                    </div>
+                  ))}
                 </div>
-                {warnings.length > 0 && (
-                  <div className="alert warn">
-                    <i className="ic ic-warn" aria-hidden="true" />
-                    <span>{warnings.join(' ')} This is allowed, but check that this is what you meant.</span>
-                  </div>
-                )}
-                {closedCount > 0 && (
-                  <p className="mut u-m-0">
-                    {closedCount} other published {closedCount === 1 ? 'offering is' : 'offerings are'} not open to {form.major} {form.semester}, so{' '}
-                    {closedCount === 1 ? 'it is' : 'they are'} not listed.
-                  </p>
-                )}
+                {calendar}
               </>
-            )}
-            <div>
-              <button type="button" className="disc" aria-expanded={previewOpen} onClick={togglePreview}>
-                <span className="bx" aria-hidden="true">
-                  {previewOpen ? '−' : '+'}
-                </span>
-                Weekly preview
-              </button>
-            </div>
-            {previewOpen && (
-              <div className="tpl-wkp">
-                <div className="tpl-leg" aria-hidden="true">
-                  <span>
-                    <i className="c" />
-                    Lecture
-                  </span>
-                  <span>
-                    <i className="t" />
-                    Tutorial
-                  </span>
-                  <span>
-                    <i className="l" />
-                    Lab
-                  </span>
-                  <span>
-                    <i className="x" />
-                    Clash
-                  </span>
-                </div>
-                <WeeklyCalendar
-                  compact
-                  label="Weekly preview of the template"
-                  sessions={items.map(({ slot, code, name }) => ({ ...slot, key: String(slot._id), code, name, clash: clashing.has(String(slot._id)) }))}
-                />
-              </div>
             )}
           </div>
 
@@ -603,19 +696,33 @@ export default function NewTemplatePage() {
           )}
 
           <div className="tpl-foot">
-            {why && (
-              <span className="why">
-                <i className="ic ic-warn" aria-hidden="true" />
-                {why}
-              </span>
+            {at === 1 ? (
+              <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
+                Cancel
+              </Link>
+            ) : (
+              <button type="button" className="btn" onClick={() => goStep(at - 1)} aria-label={`Back to step ${at - 1}, ${STEPS[at - 2].title}`}>
+                <i className="ic ic-left" aria-hidden="true" />
+                Back
+              </button>
             )}
             <span className="sp" />
-            <Link className="btn" to={backTo} onClick={unsaved.guardLink(() => navigate(backTo))}>
-              Cancel
-            </Link>
-            <button type="submit" className="btn pri" disabled={!canSave}>
-              {submitting ? 'Saving…' : 'Save template'}
-            </button>
+            {(at < STEPS.length ? nextWhy : why) && (
+              <span className="why">
+                <i className="ic ic-warn" aria-hidden="true" />
+                {at < STEPS.length ? nextWhy : why}
+              </span>
+            )}
+            {at < STEPS.length ? (
+              <button type="button" className="btn pri" onClick={() => goStep(at + 1)} disabled={Boolean(nextWhy)} aria-label={`Next: step ${at + 1}, ${STEPS[at].title}`}>
+                Next
+                <i className="ic ic-left tpl-flip" aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="submit" className="btn pri" disabled={!canSave}>
+                {submitting ? 'Saving…' : 'Save template'}
+              </button>
+            )}
           </div>
         </form>
       )}
