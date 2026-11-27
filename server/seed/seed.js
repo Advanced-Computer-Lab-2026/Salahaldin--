@@ -48,7 +48,8 @@
  *   - Credit hours = the curriculum sheet's "Total Hours" column. The sheet's
  *     "0" for DMET 502 in semester 5 is a typo; its semester-7 row says 6.
  *   - Odd recommended semesters are offered in Winter, even ones in Spring;
- *     English/German in every season; electives in Winter and Spring.
+ *     English/German in every season; electives in Winter and Spring. First- and
+ *     second-year maths, physics and programming (SUMMER_CODES) are also offered in Summer.
  *   - Course codes use capitals with one space (CHEMp 102 -> "CHEMP 102"),
  *     matching what POST /api/courses (req 18) stores.
  *   - DMET 502 is one course shared by both majors. Its recommendedSemester is 5
@@ -206,10 +207,16 @@ const CURRICULUM = [
 
 const LANGUAGE_CODES = ["AS 102", "SM 101", "RPW 401", "CPS 402", "DE 101", "DE 202", "DE 303", "DE 404"];
 
+// First- and second-year maths, physics and programming are also taught in Summer, where students most often retake
+// or catch up on them. None of these is still remaining for a semester-9 student, so the graduation-plan and
+// exit-exam test cases (Tamer Hossam, Hassan Wael, Salma Yasser, Sherif Nagy, Omar Galal, Rana Sami) are unchanged.
+const SUMMER_CODES = ["MATH 103", "MATH 203", "MATH 301", "MATH 401", "PHYS 101", "PHYS 202", "CSEN 102", "CSEN 202"];
+
 function seasonsFor(code, semester, type) {
   if (LANGUAGE_CODES.includes(code)) return ["Winter", "Spring", "Summer"];
   if (type === "Elective") return ["Winter", "Spring"];
-  return semester % 2 === 1 ? ["Winter"] : ["Spring"];
+  const main = semester % 2 === 1 ? "Winter" : "Spring";
+  return SUMMER_CODES.includes(code) ? [main, "Summer"] : [main];
 }
 
 // How many separate weekly sessions a declared hour count means: GUC pairs contact hours into
@@ -1145,6 +1152,13 @@ history.push(...[
   { student: S.S26._id, action: "Processed", scheduleVersion: 0, performedBy: A.A9._id, date: at("2026-02-26T11:30:00Z") },
 ].map((h) => ({ _id: oid(), createdAt: h.date, updatedAt: h.date, ...h })));
 
+// req 121: the Coordinator's advising-deadline reminder, worded and counted exactly as DeadlineReminderService
+// does it: every active Advising Student with an assigned Advisor whose Winter 2026 schedule is not Processed is open.
+const openSchedules = ADVISING.filter(
+  (s) => s.active !== false && advising[s.key].assignedAdvisor && advisingSchedules[s.key]?.status !== "Processed"
+).length;
+const deadlineText = TERMS.W26.advisingDeadline.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 // --- In-app notifications (req 5, 117-121). `type` names are suggestions for NotificationService.
 const notify = (user, type, message, isRead, date) => ({ _id: oid(), recipient: user._id, type, message, isRead, createdAt: at(date), updatedAt: at(date) });
 const notifications = [
@@ -1186,6 +1200,8 @@ const notifications = [
   notify(S.S23, "ExtraHoursDecision", `Your extra-hours request was approved (EGP ${total(demoItems)}). Choose how to pay.`, true, "2026-11-17T12:30:00Z"),
   notify(S.S23, "PaymentFailed", "Your card payment did not go through. You can try again.", false, "2026-11-18T19:40:00Z"),
   notify(S.S26, "ExitExamDecision", "Your exit-exam request for CSEN 603 was rejected.", false, "2026-11-12T10:00:00Z"),
+  // req 121: the Coordinator's deadline reminder (the Alerts page opens the People list from it).
+  notify(COORDINATOR, "DeadlineReminder", `The advising deadline is ${deadlineText}. Assigned schedules still open: ${openSchedules}.`, false, "2026-11-27T08:00:00Z"),
   notify(normal.N03, "SwapRequestAvailable", "A whole-schedule swap request matching your group is open.", false, "2026-11-20T10:00:00Z"),
 ];
 
