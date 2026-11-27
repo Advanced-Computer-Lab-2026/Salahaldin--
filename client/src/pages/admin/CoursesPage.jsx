@@ -223,6 +223,11 @@ export default function CoursesPage() {
                         ))}
                       </select>
                     </div>
+                  </>
+                }
+                moreActive={f.season ? 1 : 0}
+                panelMore={
+                  <>
                     <div className="field">
                       <label htmlFor="csea">Offered in</label>
                       <select id="csea" value={f.season} onChange={(e) => setFilter('season', e.target.value)}>

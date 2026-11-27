@@ -7,8 +7,11 @@ import './lists.css';
  * The section 3 list toolbar (🔍 · Filter · quick views · chips) for lists that describe their filters
  * the FilterBar way: `search` {label, placeholder, value, onChange}, `filters` [{key, label, value, options,
  * onChange, type}], optional `views` {label, value, options:[{value,label,count}], onChange}, `onClearAll`.
- * Every filter goes in the Filter panel; each one that is set shows as a chip.
+ * The Filter panel shows the first SHOWN filters (the most important ones, so list them first) and the `children`
+ * (the custom date fields of a shown range filter); the rest, and any filter marked `more: true`, sit behind a
+ * "More filters" button. A from/to date pair is never split between the two. Each set filter shows as a chip.
  */
+const SHOWN = 3;
 const isSet = (value) => value !== '' && value != null && value !== false;
 
 function chipValue(filter) {
@@ -70,6 +73,11 @@ export default function DefsToolbar({ search, filters = [], views, onClearAll, l
       return { key: f.key, label: value ? `${f.label}: ${value}` : f.label };
     })
   ];
+  const main = filters.filter((f) => !f.more).slice(0, SHOWN);
+  const next = filters.filter((f) => !f.more)[SHOWN];
+  if (next?.type === 'date' && main[main.length - 1]?.type === 'date') main.pop();
+  const rest = filters.filter((f) => !main.includes(f));
+  const moreActive = rest.filter((f) => isSet(f.value)).length;
   const clearChip = (key) => {
     if (key === '__search') search.onChange('');
     else {
@@ -88,13 +96,23 @@ export default function DefsToolbar({ search, filters = [], views, onClearAll, l
         panel={
           filters.length > 0 || extra ? (
             <>
-              {filters.map((f) => (
+              {main.map((f) => (
                 <PanelField key={f.key} filter={f} />
               ))}
               {extra}
             </>
           ) : null
         }
+        panelMore={
+          rest.length > 0 ? (
+            <>
+              {rest.map((f) => (
+                <PanelField key={f.key} filter={f} />
+              ))}
+            </>
+          ) : null
+        }
+        moreActive={moreActive}
         views={views?.options}
         view={views?.value}
         onView={views?.onChange}
