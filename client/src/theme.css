@@ -3435,8 +3435,10 @@ button[disabled] {
 }
 .rail .nav .grp,
 .rail .nav a.subi,
-.rail .nav .rec,
-.rail .rail .flop {
+.rail .nav .rec {
+  display: none;
+}
+.rail .flop {
   justify-content: center;
   padding: 6px;
 }
