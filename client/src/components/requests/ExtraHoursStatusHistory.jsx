@@ -152,7 +152,7 @@ function timelineEvents(data) {
 const oldestFirst = (rows, dateKey, prefix) =>
   rows.map((row, i) => ({ ...row, key: `${prefix}-${i}` })).sort((a, b) => (Date.parse(a[dateKey]) || 0) - (Date.parse(b[dateKey]) || 0));
 
-export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, compact = false, bare = false }) {
+export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, compact = false, bare = false, hideNow = false }) {
   const [history, setHistory] = useState({ status: 'loading', data: null, error: '' });
   const [retryKey, setRetryKey] = useState(0);
 
@@ -185,12 +185,13 @@ export default function ExtraHoursStatusHistory({ requestId, refreshKey = 0, com
   const data = history.data;
   const ready = history.status === 'ready';
 
-  const now = ready ? (
-    <span className="mut" aria-live="polite">
-      Now: decision {data.coordinatorDecision || '—'} · settlement {data.settlementStatus || 'none yet'}
-      {data.settlementOption ? ` (${data.settlementOption})` : ''}
-    </span>
-  ) : undefined;
+  const now =
+    ready && !hideNow ? (
+      <span className="mut" aria-live="polite">
+        Now: decision {data.coordinatorDecision || '—'} · settlement {data.settlementStatus || 'none yet'}
+        {data.settlementOption ? ` (${data.settlementOption})` : ''}
+      </span>
+    ) : undefined;
   const Frame = bare ? Bare : compact ? Pane : Window;
   const short = compact || bare;
 

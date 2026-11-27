@@ -40,6 +40,8 @@ const SETTLEMENT_HELP = {
   Refunded: "The payment was refunded to the student's wallet and the hours and courses were taken back."
 };
 
+const SETTLE_TONE = { Paid: 'g', 'Deferred to Next Installment': 'b', 'Awaiting Payment Choice': 'b', Failed: 'r', Cancelled: 'r', Refunded: 'b' };
+
 function settlementHelp(request) {
   if (request.decision === 'Pending') return 'The student chooses to pay now or add it to the next installment after the request is approved.';
   if (request.decision === 'Rejected') return 'Nothing to settle: the request was rejected.';
@@ -83,7 +85,7 @@ const RECEIPT_COLUMNS = [
   {
     key: 'course',
     header: 'Course',
-    width: 'minmax(0, 1fr)',
+    width: 'minmax(0, 1.7fr)',
     render: (c) => (
       <>
         <span className="nm">{c.code}</span>
@@ -91,10 +93,10 @@ const RECEIPT_COLUMNS = [
       </>
     )
   },
-  { key: 'hours', header: 'Hours', width: '70px', align: 'right', render: (c) => c.hours ?? '—' },
-  { key: 'costType', header: 'Cost type', width: '110px', render: (c) => c.costType || '—' },
-  { key: 'rate', header: 'Per hour', width: '100px', align: 'right', render: (c) => num(c.rate) },
-  { key: 'subtotal', header: 'Subtotal', width: '130px', align: 'right', render: (c) => num(c.subtotal) }
+  { key: 'hours', header: 'Hours', width: 'minmax(0, 0.5fr)', align: 'center', render: (c) => c.hours ?? '—' },
+  { key: 'costType', header: 'Cost type', width: 'minmax(0, 0.8fr)', align: 'center', render: (c) => c.costType || '—' },
+  { key: 'rate', header: 'Per hour', width: 'minmax(90px, 0.7fr)', align: 'right', render: (c) => num(c.rate) },
+  { key: 'subtotal', header: 'Subtotal', width: 'minmax(130px, 0.9fr)', align: 'right', render: (c) => num(c.subtotal) }
 ];
 
 export default function ExtraHoursRequestPage() {
@@ -129,6 +131,12 @@ export default function ExtraHoursRequestPage() {
   const failed = request ? request.checks.filter((check) => !check.passed).length : 0;
   const first = student?.fullName?.split(' ')[0] || 'The student';
   const pending = request?.decision === 'Pending';
+  const settled = request?.decision === 'Approved';
+  const history = (
+    <Fold id="ehr.history" level="h2" defaultOpen={false} title="Status history" summary="Every step and payment, newest first">
+      <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} bare hideNow />
+    </Fold>
+  );
 
   const decide = async (decision, responseNote) => {
     setNotice('');
@@ -190,7 +198,9 @@ export default function ExtraHoursRequestPage() {
             pending ? (
               <NextBox> approve or reject, with a note.</NextBox>
             ) : (
-              <NextBox turn={false} icon="check">{doneText(request, first)}</NextBox>
+              <NextBox turn={false} icon="check">
+                {doneText(request, first)}
+              </NextBox>
             )
           ) : !isCoordinator && advisorState ? (
             <NextBox turn={false}>{advisorState.text}</NextBox>
@@ -274,7 +284,7 @@ export default function ExtraHoursRequestPage() {
           {isCoordinator ? (
             <>
               <FoldAll />
-              <Split decided={!pending}>
+              <Split apart>
                 <section className="win" aria-label="The request">
                   <Fold
                     id="ehr.cost"
@@ -329,57 +339,73 @@ export default function ExtraHoursRequestPage() {
                       </ul>
                     )}
                   </Fold>
-                  <Fold id="ehr.settle" level="h2" defaultOpen={false} title="Settlement" summary={request.option || request.status || 'Not chosen yet'}>
-                    <div className="facts n2">
-                      <span>
-                        <span className="k">Option</span>
-                        <span className="v">{request.option || 'Not chosen yet'}</span>
-                      </span>
-                      <span>
-                        <span className="k">Status</span>
-                        <span className="v">
-                          {request.status || 'None yet'}
-                          <span className="sm">{settlementHelp(request)}</span>
-                        </span>
-                      </span>
-                    </div>
-                  </Fold>
-                  <Fold id="ehr.history" level="h2" defaultOpen={false} title="Status history" summary="Every step and payment, oldest first">
-                    <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} bare />
-                  </Fold>
+                  {settled && history}
                 </section>
-                {pending ? (
-                  <DecisionPane
-                    id="ehr-decision"
-                    approveText={`Confirms the checks and the ${egp(request.total)} cost. ${first} then chooses how to pay.`}
-                    rejectText={`The hours are not added. ${request.advisor?.fullName || 'The advisor'} is told why.`}
-                    approveBlocked={failed > 0 ? `${plural(failed, 'eligibility check', 'eligibility checks')} failed, so it can only be rejected.` : ''}
-                    placeholder="Why you approved or rejected. The advisor and student see it."
-                    onDecide={decide}
-                  />
-                ) : (
-                  <DecidedPane
-                    receipt={{
-                      title: 'Extra-hours decision',
-                      number: `No. ${String(request.id).slice(-6).toUpperCase()}`,
-                      rows: [
-                        ['Hours', `${request.hours} h · ${egp(request.total)}`],
-                        ['Result', RESULT[request.decision] || request.decision],
-                        ['Decided on', stamp(request.respondedAt)]
-                      ],
-                      signature: request.respondedBy
-                        ? { name: request.respondedBy.fullName, role: request.decision === 'Withdrawn' ? 'Advisor' : 'Coordinator' }
-                        : null,
-                      stamp: { status: request.decision, text: request.decision.toUpperCase() }
-                    }}
-                    note={request.note}
-                    foot={
-                      request.decision === 'Withdrawn'
-                        ? 'The advisor withdrew it before a decision.'
-                        : `${request.advisor?.fullName || 'The advisor'} and ${first} got an alert with this decision.`
-                    }
-                  />
-                )}
+                <div className="ehr-side">
+                  {pending ? (
+                    <DecisionPane
+                      id="ehr-decision"
+                      approveText={`Confirms the checks and the ${egp(request.total)} cost. ${first} then chooses how to pay.`}
+                      rejectText={`The hours are not added. ${request.advisor?.fullName || 'The advisor'} is told why.`}
+                      approveBlocked={failed > 0 ? `${plural(failed, 'eligibility check', 'eligibility checks')} failed, so it can only be rejected.` : ''}
+                      placeholder="Why you approved or rejected. The advisor and student see it."
+                      onDecide={decide}
+                    />
+                  ) : (
+                    <DecidedPane
+                      receipt={{
+                        title: 'Extra-hours decision',
+                        number: `No. ${String(request.id).slice(-6).toUpperCase()}`,
+                        rows: [
+                          ['Hours', `${request.hours} h · ${egp(request.total)}`],
+                          ['Result', RESULT[request.decision] || request.decision],
+                          ['Decided on', stamp(request.respondedAt)]
+                        ],
+                        signature: request.respondedBy
+                          ? { name: request.respondedBy.fullName, role: request.decision === 'Withdrawn' ? 'Advisor' : 'Coordinator' }
+                          : null,
+                        stamp: { status: request.decision, text: request.decision.toUpperCase() }
+                      }}
+                      note={request.note}
+                      foot={
+                        request.decision === 'Withdrawn'
+                          ? 'The advisor withdrew it before a decision.'
+                          : `${request.advisor?.fullName || 'The advisor'} and ${first} got an alert with this decision.`
+                      }
+                    />
+                  )}
+                  {settled && (
+                    <section className="win ehr-more" aria-label="Settlement">
+                      <Fold id="ehr.settle" level="h2" title="Settlement" summary={request.option || request.status || 'Not chosen yet'}>
+                        <div className={`ehr-settle ${request.status ? '' : 'none'}`.trim()}>
+                          <div className="ehr-st-top">
+                            <span className="col ehr-st-opt">
+                              <span className="lbl">Payment option</span>
+                              <b>{request.option || 'Not chosen yet'}</b>
+                            </span>
+                            {request.status ? (
+                              <Stamp status={request.status} tone={SETTLE_TONE[request.status]} className="ehr-st-stamp">
+                                {request.status.toUpperCase()}
+                              </Stamp>
+                            ) : (
+                              <span className="mut">No status yet</span>
+                            )}
+                          </div>
+                          <div className="ehr-st-amt">
+                            <span className="mut">Amount</span>
+                            <b>{egp(request.total)}</b>
+                          </div>
+                          <p className="help ehr-m0">{settlementHelp(request)}</p>
+                        </div>
+                      </Fold>
+                    </section>
+                  )}
+                  {!settled && (
+                    <section className="win ehr-more" aria-label="Status history">
+                      {history}
+                    </section>
+                  )}
+                </div>
               </Split>
             </>
           ) : (

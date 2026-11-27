@@ -13,6 +13,7 @@ import ProfilePage from './pages/profile/ProfilePage.jsx';
 import AlertsPage from './pages/profile/AlertsPage.jsx';
 import StudentsDirectoryPage from './pages/students/StudentsDirectoryPage.jsx';
 import StudentDetailsPage from './pages/students/StudentDetailsPage.jsx';
+import CoordinatorStudentDetails from './pages/students/CoordinatorStudentDetails.jsx';
 import AdvisingStudentsPage from './pages/advisor/AdvisingStudentsPage.jsx';
 import AdvisingDetailsPage from './pages/advisor/AdvisingDetailsPage.jsx';
 import OfferingsPage from './pages/admin/OfferingsPage.jsx';
@@ -38,7 +39,6 @@ import SwapGroupsPage from './pages/student/SwapGroupsPage.jsx';
 import NewSwapRequestPage from './pages/student/NewSwapRequestPage.jsx';
 import MySwapRequestsPage from './pages/student/MySwapRequestsPage.jsx';
 import RequestsToAcceptPage from './pages/student/RequestsToAcceptPage.jsx';
-import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
@@ -275,11 +275,12 @@ export default function App() {
           </RequireRole>
         }
       />
+      <Route path="/coordinator/people/:studentId/advising" element={<RecordRedirect base="/coordinator/people" to="/progress" />} />
       <Route
-        path="/coordinator/people/:studentId/advising"
+        path="/coordinator/people/:studentId/progress"
         element={
           <RequireRole roles={['coordinator']}>
-            <AdvisingDetailsPage />
+            <CoordinatorStudentDetails section="progress" />
           </RequireRole>
         }
       />
@@ -428,14 +429,7 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route
-        path="/coordinator/people/:studentId/advisor"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <AssignAdvisorPage />
-          </RequireRole>
-        }
-      />
+      <Route path="/coordinator/people/:studentId/advisor" element={<RecordRedirect base="/coordinator/people" to="?advisor=1" />} />
       <Route
         path="/student/schedule"
         element={

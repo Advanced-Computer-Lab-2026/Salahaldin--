@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import Slip from '../../components/paper/Slip.jsx';
 import WhatHappens from '../../components/paper/WhatHappens.jsx';
-import Fold from '../../components/paper/Fold.jsx';
-import { ConfirmWindow, CourseCard, DecidedPane, Split, StudentFold, firstName } from '../../components/requests/Decide.jsx';
+import { Section } from '../../components/paper/Fold.jsx';
+import { ConfirmWindow, CourseCard, DecidedPane, Split, firstName } from '../../components/requests/Decide.jsx';
 import { LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
 import { exitExamsApi } from '../../services/exitExamsApi.js';
-import { studentsApi } from '../../services/studentsApi.js';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDay, formatTime } from '../../utils/formatDate.js';
@@ -30,7 +29,7 @@ function failedAttempts(history, courseId) {
 export default function ExitExamRequestPage() {
   const { requestId } = useParams();
   const [view, setView] = useState({ status: 'loading', data: null, error: null });
-  const [extra, setExtra] = useState({ summary: null, history: null });
+  const [history, setHistory] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState('');
   const [notice, setNotice] = useState('');
@@ -56,11 +55,12 @@ export default function ExitExamRequestPage() {
     if (!studentId) return undefined;
     const controller = new AbortController();
     const options = { signal: controller.signal };
-    Promise.all([studentsApi.advisingSummary(studentId, options).catch(() => null), academicHistoryApi.get(studentId, options).catch(() => null)]).then(
-      ([summary, history]) => {
-        if (!controller.signal.aborted) setExtra({ summary, history });
-      }
-    );
+    academicHistoryApi
+      .get(studentId, options)
+      .catch(() => null)
+      .then((data) => {
+        if (!controller.signal.aborted) setHistory(data);
+      });
     return () => controller.abort();
   }, [studentId]);
 
@@ -95,25 +95,16 @@ export default function ExitExamRequestPage() {
   };
 
   const seasons = course?.offeringSeason || [];
-  const notOffered = placement
-    ? placement.terms
-        .filter((t) => !t.offered)
-        .map((t) => t.season)
-        .concat(placement.missingSeasons || [])
-    : [];
-  const attempts = failedAttempts(extra.history, idOf(course));
-  const facts = [attempts.join(' · '), seasons.length ? `offered in ${seasons.join(' and ')}${seasons.length === 1 ? ' only' : ''}` : 'offered every term']
+  const attempts = failedAttempts(history, idOf(course));
+  const facts = [
+    attempts.join(' · '),
+    placement ? null : seasons.length ? `offered in ${seasons.join(' and ')}${seasons.length === 1 ? ' only' : ''}` : 'offered every term'
+  ]
     .filter(Boolean)
     .join(' · ');
 
   const requestFold = request && (
-    <Fold
-      id={pending ? 'exit.pend.req' : 'exit.done.req'}
-      title="The request"
-      summary={[code, `${first}'s only failed course`, pending && notOffered.length ? `not offered in ${notOffered.join(' or ')}` : null]
-        .filter(Boolean)
-        .join(' · ')}
-    >
+    <Section title="The request">
       <div className={`dq-eeg ${placement ? '' : 'one'}`.trim()}>
         <div className="dq-stk">
           <CourseCard
@@ -134,16 +125,13 @@ export default function ExitExamRequestPage() {
           />
         )}
       </div>
-    </Fold>
+    </Section>
   );
 
-  const studentFold = request && (
-    <StudentFold
-      foldId={pending ? 'exit.pend.stu' : 'exit.done.stu'}
-      student={request.student}
-      summary={extra.summary}
-      advisorName={request.advisor?.fullName}
-    />
+  const studentLink = studentId && (
+    <Link className="btn" to={`/coordinator/people/${studentId}`}>
+      Student details →
+    </Link>
   );
 
   return (
@@ -164,6 +152,7 @@ export default function ExitExamRequestPage() {
         actions={
           pending ? (
             <>
+              {studentLink}
               <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => setConfirm('Rejected')}>
                 Reject…
               </button>
@@ -171,7 +160,9 @@ export default function ExitExamRequestPage() {
                 Approve…
               </button>
             </>
-          ) : undefined
+          ) : (
+            studentLink || undefined
+          )
         }
         box={
           request &&
@@ -201,13 +192,11 @@ export default function ExitExamRequestPage() {
         (pending ? (
           <section className="win dq-win" aria-label="The request">
             {requestFold}
-            {studentFold}
           </section>
         ) : (
           <Split decided>
             <section className="win" aria-label="The request">
               {requestFold}
-              {studentFold}
             </section>
             <DecidedPane
               receipt={{

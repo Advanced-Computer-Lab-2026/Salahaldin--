@@ -6,6 +6,7 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import PeopleTabs from '../../components/PeopleTabs.jsx';
 import FilterBar, { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
+import Pager, { evenSize } from '../../components/ui/Pager.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { dayCell, nextCell } from '../../components/requests/requestCells.jsx';
 import { workflowNext } from '../../utils/workflowNext.js';
@@ -50,7 +51,10 @@ const TABLE_COLUMNS = [
     header: 'Workflow status · blocking step',
     width: 'minmax(0,1.8fr)',
     render: (s) => {
-      const text = workflowNext({ blockingStep: s.blockingStep, workflowStatus: s.workflowStatus, advisorName: s.assignedAdvisor?.fullName });
+      const text =
+        !s.blockingStep || s.blockingStep === 'None'
+          ? ''
+          : workflowNext({ blockingStep: s.blockingStep, workflowStatus: s.workflowStatus, advisorName: s.assignedAdvisor?.fullName });
       const mine = text.startsWith(TURN);
       return nextCell(s.workflowStatus, mine ? text.slice(TURN.length) : text, mine);
     }
@@ -82,6 +86,7 @@ export default function StudentsDirectoryPage() {
   const [debouncedSearch, setDebouncedSearch] = useState(() => (saved.filters?.search || '').trim());
   const sort = { sortBy: 'fullName', sortDir: 'asc' };
   const [page, setPage] = useState(() => saved.page || 1);
+  const [limit, setLimit] = useState(PAGE_SIZE);
 
   const [options, setOptions] = useState(null);
   const [list, setList] = useState({ status: 'loading', data: null, error: '' });
@@ -112,10 +117,7 @@ export default function StudentsDirectoryPage() {
     const controller = new AbortController();
     setList((prev) => ({ ...prev, status: 'loading', error: '' }));
     studentsApi
-      .list(
-        { ...filters, search: debouncedSearch, ...sort, page, limit: PAGE_SIZE },
-        { signal: controller.signal }
-      )
+      .list({ ...filters, search: debouncedSearch, ...sort, page, limit }, { signal: controller.signal })
       .then((data) => setList({ status: 'ready', data, error: '' }))
       .catch((err) => {
         if (err.name === 'AbortError') return;
@@ -133,8 +135,15 @@ export default function StudentsDirectoryPage() {
     filters.blockingStep,
     filters.accountStatus,
     page,
+    limit,
     reloadKey
   ]);
+
+  useEffect(() => {
+    if (list.status !== 'ready') return;
+    const want = evenSize(PAGE_SIZE, list.data?.total ?? 0);
+    if (want !== limit) setLimit(want);
+  }, [list, limit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -208,13 +217,11 @@ export default function StudentsDirectoryPage() {
   const students = list.data?.students || [];
   const total = list.data?.total ?? 0;
   const totalPages = list.data?.totalPages ?? 1;
+  const paged = { page, pages: totalPages, total, from: total ? (page - 1) * limit + 1 : 0, to: Math.min(page * limit, total), setPage };
   const isLoading = list.status === 'loading';
 
   return (
-    <Shell
-      path={[roleSegment, 'PEOPLE', 'STUDENTS']}
-      help="Search or filter the list, then pick a student to see their details."
-    >
+    <Shell path={[roleSegment, 'PEOPLE', 'STUDENTS']} help="Search or filter the list, then pick a student to see their details.">
       <PageHead title="People" tabs={<PeopleTabs />} />
 
       {list.status === 'error' && (
@@ -240,14 +247,7 @@ export default function StudentsDirectoryPage() {
           totalPages > 1 ? (
             <>
               <span className="sp" />
-              <button type="button" className="btn sm" disabled={page <= 1 || isLoading} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-                <i className="ic ic-left" aria-hidden="true" />
-                Previous
-              </button>
-              <button type="button" className="btn sm" disabled={page >= totalPages || isLoading} onClick={() => setPage((p) => p + 1)}>
-                Next
-                <i className="ic ic-left students-flip" aria-hidden="true" />
-              </button>
+              <Pager paged={paged} disabled={isLoading} label="Student pages" />
             </>
           ) : null
         }
@@ -256,13 +256,12 @@ export default function StudentsDirectoryPage() {
           id="students"
           search={{
             label: 'Search by student ID, full name or GUC email',
-            placeholder: 'Search by student ID, full name or GUC email',
+            placeholder: 'Student ID, name or GUC email',
             value: filters.search,
             onChange: (value) => setFilter('search', value)
           }}
           filters={filterDefs}
           onClearAll={clearFilters}
-          matchText={list.status === 'ready' ? `${total} ${total === 1 ? 'student matches' : 'students match'}` : null}
         />
         {!options && <p className="help students-opts">The filter lists could not be loaded. Reload the page to try again.</p>}
         <ResultCaption
@@ -270,8 +269,9 @@ export default function StudentsDirectoryPage() {
           shown={total}
           total={all ?? total}
           always
-          noun={(all ?? total) === 1 ? 'student' : 'students'}
-          extra={list.status === 'ready' && totalPages > 1 ? `Page ${list.data.page} of ${totalPages}` : null}
+          noun={(totalPages > 1 ? total : (all ?? total)) === 1 ? 'student' : 'students'}
+          extra={list.status === 'ready' && all != null && all !== total ? `${all} in all` : null}
+          paged={list.status === 'ready' ? paged : null}
         />
         {list.status === 'ready' && students.length === 0 && hasFilters ? (
           <NoMatch onClearAll={clearFilters} text="No student matches these filters." />

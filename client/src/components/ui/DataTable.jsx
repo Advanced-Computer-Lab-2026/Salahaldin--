@@ -35,7 +35,7 @@ export default function DataTable({
   const opens = Boolean(onRowClick || getRowHref || (onRowPick && pickOpens));
   const widths = columns.map((col) => col.width || 'minmax(0,1fr)');
   const template = (opens ? [...widths, GO_WIDTH] : widths).join(' ');
-  const cellClass = (col) => (col.align === 'right' ? 'num' : undefined);
+  const cellClass = (col) => (col.align === 'right' ? 'num' : col.align === 'center' ? 'mid' : undefined);
 
   return (
     <div className={`tbl dt ${className}`.trim()} role="group" aria-label={label} aria-busy={loading}>

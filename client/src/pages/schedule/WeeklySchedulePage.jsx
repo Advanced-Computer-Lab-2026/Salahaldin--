@@ -236,7 +236,7 @@ export default function WeeklySchedulePage() {
       'Your weekly classes and registered courses this term'
     )
   ) : (
-    [student.data?.studentId, term].filter(Boolean).join(' · ')
+    term
   );
 
   const box = selfAdvising ? (
@@ -341,6 +341,14 @@ export default function WeeklySchedulePage() {
                   <b className="px">{isSelf && isAdvising ? 'Not ready yet' : 'No schedule yet'}</b>
                   <br />
                   {emptyMessage({ isSelf, isAdvising })}
+                  {roleKey === 'coordinator' && !isAdvising && (
+                    <div className="ws-go">
+                      <span className="mut">A normal student gets a schedule when you assign them to a schedule template.</span>
+                      <Link className="btn pri" to="/coordinator/templates">
+                        Schedule templates →
+                      </Link>
+                    </div>
+                  )}
                 </div>
               )}
 

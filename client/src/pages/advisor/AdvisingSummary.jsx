@@ -24,7 +24,7 @@ export function termSummary(data) {
     .join(' · ');
 }
 
-export default function AdvisingSummary({ studentId, firstName = 'the student', mine = false }) {
+export default function AdvisingSummary({ studentId, firstName = 'the student', mine = false, bare = false, hideSchedule = false }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -33,7 +33,7 @@ export default function AdvisingSummary({ studentId, firstName = 'the student', 
     setView({ status: 'loading', data: null, error: '' });
     studentsApi
       .advisingSummary(studentId, { signal: controller.signal })
-      .then((data) => setView({ status: 'ready', data, error: '' }))
+      .then((data) => setView(data ? { status: 'ready', data, error: '' } : { status: 'error', data: null, error: 'The server sent no summary.' }))
       .catch((err) => {
         if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: cleanMessage(err.message) });
       });
@@ -42,8 +42,8 @@ export default function AdvisingSummary({ studentId, firstName = 'the student', 
 
   const summary = view.status === 'ready' ? termSummary(view.data) : view.status === 'loading' ? 'Loading…' : 'Not loaded';
 
-  return (
-    <Fold id="overview.term" level="h2" title="Advising this term" summary={summary}>
+  const body = (
+    <>
       {view.status === 'loading' && (
         <p className="px asum-wait" role="status">
           Calculating the allowance and bachelor-project eligibility
@@ -65,24 +65,35 @@ export default function AdvisingSummary({ studentId, firstName = 'the student', 
           </div>
         </div>
       )}
-      {view.status === 'ready' && <TermCard data={view.data} firstName={firstName} mine={mine} />}
+      {view.status === 'ready' && <TermCard data={view.data} firstName={firstName} mine={mine} hideSchedule={hideSchedule} />}
+    </>
+  );
+  if (bare) return body;
+  return (
+    <Fold id="overview.term" level="h2" title="Advising this term" summary={summary}>
+      {body}
     </Fold>
   );
 }
 
-function TermCard({ data, firstName, mine }) {
+function TermCard({ data, firstName, mine, hideSchedule }) {
   const { advisingReason, allowance, workflow, bachelorProject: bp } = data;
   const waiting = mine && /Draft|Not Started|Reopened/.test(workflow.status || '');
 
   return (
-    <div className="col asum-body">
+    <div className={`col asum-body ${hideSchedule ? 'ns' : ''}`.trim()}>
       <IndexCard
         title={`${workflow.academicTerm || 'This term'} advising`}
         number={allowance.semester != null ? `Semester ${allowance.semester}` : undefined}
         rows={[
           ['Advising reason', advisingReason || 'Not recorded'],
-          ['Allowance', <b key="a" className="asum-n">{allowanceText(allowance)}</b>],
           [
+            'Allowance',
+            <b key="a" className="asum-n">
+              {allowanceText(allowance)}
+            </b>
+          ],
+          !hideSchedule && [
             'Schedule',
             <span key="s">
               <span className={statusChipClass(workflow.status)}>{workflow.status}</span>
@@ -92,7 +103,9 @@ function TermCard({ data, firstName, mine }) {
           ['Bachelor project', bp ? (bp.eligible ? 'Eligible' : 'Not eligible') : 'Cannot check']
         ]}
         wide={[
-          bp ? [bp.eligible ? 'Why eligible' : 'Why not eligible', bp.summary] : ['Why not', `${firstName} has no CS or DMET major yet, so there is no curriculum to check against.`]
+          bp
+            ? [bp.eligible ? 'Why eligible' : 'Why not eligible', bp.summary]
+            : ['Why not', `${firstName} has no CS or DMET major yet, so there is no curriculum to check against.`]
         ]}
         stamp={bp ? (bp.eligible ? 'Eligible' : undefined) : undefined}
         tail={false}

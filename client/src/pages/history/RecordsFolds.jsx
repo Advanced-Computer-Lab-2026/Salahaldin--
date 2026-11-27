@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import Fold from '../../components/paper/Fold.jsx';
 import GpaPlate from '../../components/paper/GpaPlate.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Pager, { FOLD_PAGE_SIZE, rangeText, usePaged } from '../../components/ui/Pager.jsx';
 import { MAJOR_NAMES } from '../../utils/academicHistory.js';
 import './RecordsFolds.css';
 
-const LIMIT = 2;
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hours || 0), 0);
 const plain = (columns) => columns.map(({ sortKey, ...column }) => column);
@@ -26,11 +26,11 @@ export function semestersOf(student, completed) {
   });
 }
 
-function GroupFold({ id, title, rows, summary, columns, empty, more, defaultOpen }) {
-  const [all, setAll] = useState(false);
-  const visible = all ? rows : rows.slice(0, LIMIT);
+function GroupFold({ id, title, rows, summary, columns, empty, defaultOpen }) {
+  const paged = usePaged(rows, FOLD_PAGE_SIZE, rows.length);
+  const visible = paged.rows;
   return (
-    <Fold id={id} level="h2" title={rows.length > 0 ? `${title} · ${rows.length}` : title} summary={summary} defaultOpen={defaultOpen}>
+    <Fold id={id} level="h2" title={title} summary={summary} defaultOpen={defaultOpen}>
       <div className="col rf-body">
         <DataTable
           label={title}
@@ -41,14 +41,9 @@ function GroupFold({ id, title, rows, summary, columns, empty, more, defaultOpen
           emptyTitle={empty[0]}
           emptyMessage={empty[1]}
         />
-        {rows.length > LIMIT && (
-          <div>
-            <button type="button" className="disc" aria-expanded={all} onClick={() => setAll((open) => !open)}>
-              <span className="bx" aria-hidden="true">
-                {all ? '−' : '+'}
-              </span>
-              {all ? 'Show fewer' : more === 'more' ? `Show ${rows.length - LIMIT} more` : `Show all ${rows.length}`}
-            </button>
+        {paged.pages > 1 && (
+          <div className="pager-foot">
+            <Pager paged={paged} label={`${title} pages`} range={rangeText(paged, 'courses')} />
           </div>
         )}
       </div>
@@ -129,35 +124,32 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo })
         summary={current.length ? `${plural(current.length, 'course', 'courses')} · ${sumHours(current)} h` : 'None'}
         columns={plain(columns.current)}
         empty={emptyText.current}
-        more="more"
       />
 
-      <div className="g2 rf-pair">
-        <GroupFold
-          id="records.completed"
-          title="Completed courses"
-          rows={completed}
-          summary={
-            completed.length ? [plural(completed.length, 'course', 'courses'), failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · ') : 'None'
-          }
-          columns={plain(columns.completed)}
-          empty={emptyText.completed}
-          defaultOpen={false}
-        />
+      <GroupFold
+        id="records.completed"
+        title="Completed courses"
+        rows={completed}
+        summary={
+          completed.length ? [plural(completed.length, 'course', 'courses'), failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · ') : 'None'
+        }
+        columns={plain(columns.completed)}
+        empty={emptyText.completed}
+        defaultOpen={false}
+      />
 
-        <GroupFold
-          id="records.remaining"
-          title="Remaining courses"
-          rows={remaining}
-          summary={
-            remaining.length
-              ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
-              : 'None'
-          }
-          columns={plain(columns.remaining)}
-          empty={emptyText.remaining}
-        />
-      </div>
+      <GroupFold
+        id="records.remaining"
+        title="Remaining courses"
+        rows={remaining}
+        summary={
+          remaining.length
+            ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
+            : 'None'
+        }
+        columns={plain(columns.remaining)}
+        empty={emptyText.remaining}
+      />
     </div>
   );
 }

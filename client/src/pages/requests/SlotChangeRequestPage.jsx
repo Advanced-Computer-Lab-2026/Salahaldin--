@@ -10,7 +10,6 @@ import Slip from '../../components/paper/Slip.jsx';
 import PartCards from '../../components/paper/PartCards.jsx';
 import Receipt from '../../components/paper/Receipt.jsx';
 import WhatHappens from '../../components/paper/WhatHappens.jsx';
-import IdCard, { initialsOf } from '../../components/paper/IdCard.jsx';
 import Fold, { CollapseAll } from '../../components/paper/Fold.jsx';
 import NextBox, { Empty } from '../../components/paper/NextBox.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -41,7 +40,10 @@ const VIEWERS = {
   }
 };
 
-const firstName = (name) => String(name || 'The student').trim().split(/\s+/)[0];
+const firstName = (name) =>
+  String(name || 'The student')
+    .trim()
+    .split(/\s+/)[0];
 const stamp = (value) => (value ? `${dayMonth(value)}, ${formatTime(value)}` : '');
 const shortDay = (day) => SHORT_DAY[day] || day || '';
 const sessionText = (s) => `${shortDay(s.day)} ${s.startTime}–${s.endTime}`;
@@ -76,10 +78,19 @@ function decideFailure(err, first, from) {
     if (/schedule is|under review|ready for student review/i.test(err.message || '')) {
       return { where: 'top', title: `${first}'s schedule is no longer under review`, text: `${message} Nothing was changed.` };
     }
-    return { where: 'seat', title: `Could not move ${first}`, text: `${message} Nothing was changed. The groups below are up to date; pick another one or reject.` };
+    return {
+      where: 'seat',
+      title: `Could not move ${first}`,
+      text: `${message} Nothing was changed. The groups below are up to date; pick another one or reject.`
+    };
   }
   if (err.status === 0 || err.status >= 500) {
-    return { where: 'modal', retry: true, title: 'Could not save the decision', text: `The server did not respond. Nothing was changed; ${first} is still in ${from}.` };
+    return {
+      where: 'modal',
+      retry: true,
+      title: 'Could not save the decision',
+      text: `The server did not respond. Nothing was changed; ${first} is still in ${from}.`
+    };
   }
   return { where: 'modal', title: 'Could not save the decision', text: message };
 }
@@ -102,7 +113,7 @@ export default function SlotChangeRequestPage() {
   const [modalError, setModalError] = useState(null);
   const [alert, setAlert] = useState(null);
   const [toast, setToast] = useState('');
-  const [folds, setFolds] = useState({ ask: true, alt: true, stu: false });
+  const [folds, setFolds] = useState({ ask: true, alt: true });
   const closeToast = useCallback(() => setToast(''), []);
 
   useEffect(() => {
@@ -279,89 +290,60 @@ export default function SlotChangeRequestPage() {
     };
   });
 
-  const adv = data.studentAdvising;
-  const studentSummary = [
-    adv?.major ? `${adv.major}${adv.currentSemester != null ? ` ${adv.currentSemester}` : ''}` : null,
-    adv?.academicStanding ? String(adv.academicStanding).toLowerCase() : null,
-    adv?.advisingReason ? String(adv.advisingReason).toLowerCase() : null
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const studentFold = (
-    <Fold
-      title="Student"
-      summary={studentSummary}
-      open={folds.stu}
-      onToggle={() => setFolds((f) => ({ ...f, stu: !f.stu }))}
-      right={
-        student?.id ? (
-          <>
-            <Link className="btn sm" to={viewer.advising(student.id)}>
-              Student record →
-            </Link>
-            <Link className="btn sm" to={viewer.builder(student.id)}>
-              Schedule builder →
-            </Link>
-          </>
-        ) : null
-      }
-    >
-      <div className="scq-stu">
-        <IdCard
-          name={student?.fullName || 'Unknown student'}
-          initials={initialsOf(student?.fullName)}
-          role="Advising student"
-          rows={[
-            ['ID', student?.studentId || '—'],
-            ['Major', adv?.major ? `${adv.major}${adv.currentSemester != null ? ` · semester ${adv.currentSemester}` : ''}` : '—'],
-            ['Standing', adv?.academicStanding || '—'],
-            ['Advising reason', adv?.advisingReason || '—'],
-            ['Advisor', data.advisor?.fullName || 'No advisor'],
-            [
-              'Schedule',
-              data.schedule?.workflowStatus || data.schedule?.status || '—',
-              pending ? '1 change request pending' : 'No request pending'
-            ]
-          ]}
-        />
-      </div>
-    </Fold>
-  );
+  const studentLinks = student?.id ? (
+    <>
+      <Link className="btn" to={viewer.advising(student.id)}>
+        Student record →
+      </Link>
+      <Link className="btn" to={viewer.builder(student.id)}>
+        Schedule →
+      </Link>
+    </>
+  ) : null;
 
   const askFold = (
     <Fold
       title={`What ${first} asked`}
-      summary={[`${courseCode} ${typeWord}`, pending ? `leave ${from}, ${startText(slot)}` : `${from}, ${startText(slot)}`, pending && note2 ? 'with a note' : null]
+      summary={[
+        `${courseCode} ${typeWord}`,
+        pending ? `leave ${from}, ${startText(slot)}` : `${from}, ${startText(slot)}`,
+        pending && note2 ? 'with a note' : null
+      ]
         .filter(Boolean)
         .join(' · ')}
       open={folds.ask}
       onToggle={() => setFolds((f) => ({ ...f, ask: !f.ask }))}
     >
-      <div className={`scq-ask ${pending ? '' : 'one'}`.trim()}>
-        <TicketStrip
-          left={{ label: 'Leaves', value: from, sub: fromWhere }}
-          right={
-            pending
-              ? { label: 'Moves to', value: picked ? pickedText : 'Pick a group', sub: picked ? pickedWhere : 'in the New group table', tone: picked ? '' : 'none' }
-              : data.status === 'Approved'
-                ? { label: 'Moved to', value: slotName(replacement), sub: [startText(replacement), replacement?.room].filter(Boolean).join(' · ') }
-                : { label: 'Stays in', value: from, sub: fromWhere, tone: 'kept' }
-          }
-        />
-        <Slip head={`${first}'s note · ${dayMonth(data.submittedAt)}`} tone={note2 ? '' : 'plain dim'}>
-          {note2 || `${first} sent it without a note.`}
-        </Slip>
+      <div className={`scq-top ${parts.length > 0 ? '' : 'one'}`.trim()}>
+        <div className="scq-ask">
+          {pending || data.status === 'Approved' ? (
+            <TicketStrip
+              left={{ label: 'Leaves', value: from, sub: fromWhere }}
+              right={
+                pending
+                  ? {
+                      label: 'Moves to',
+                      value: picked ? pickedText : 'Pick a group',
+                      sub: picked ? pickedWhere : 'in the New group table',
+                      tone: picked ? '' : 'none'
+                    }
+                  : { label: 'Moved to', value: slotName(replacement), sub: [startText(replacement), replacement?.room].filter(Boolean).join(' · ') }
+              }
+            />
+          ) : (
+            <TicketStrip left={{ label: data.status === 'Rejected' ? 'Stays in' : 'Still in', value: from, sub: fromWhere, tone: 'kept' }} />
+          )}
+          <Slip head={`${first}'s note · ${dayMonth(data.submittedAt)}`} tone={note2 ? '' : 'plain dim'}>
+            {note2 || `${first} sent it without a note.`}
+          </Slip>
+        </div>
+        {parts.length > 0 && <PartCards parts={parts} />}
       </div>
-      {parts.length > 0 && <PartCards parts={parts} className="u-mt-18" />}
     </Fold>
   );
 
   return (
-    <Shell
-      path={viewer.path}
-      backTo={viewer.back}
-      onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
-    >
+    <Shell path={viewer.path} backTo={viewer.back} onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}>
       <PageHead
         title="Slot-change request"
         chip={<span className={`chip ${TONE[data.status] || 'plain'}`}>{data.status}</span>}
@@ -369,16 +351,26 @@ export default function SlotChangeRequestPage() {
         actions={
           pending ? (
             <>
+              {studentLinks}
               <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={() => openConfirm('R')}>
                 Reject…
               </button>
               {!noApprove && (
-                <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => openConfirm('A')} disabled={!picked} aria-describedby={picked ? undefined : 'approve-why'}>
+                <button
+                  type="button"
+                  className="btn pri"
+                  aria-haspopup="dialog"
+                  onClick={() => openConfirm('A')}
+                  disabled={!picked}
+                  aria-describedby={picked ? undefined : 'approve-why'}
+                >
                   Approve and move…
                 </button>
               )}
             </>
-          ) : null
+          ) : (
+            studentLinks
+          )
         }
         box={
           pending && !noApprove && !picked ? (
@@ -406,10 +398,10 @@ export default function SlotChangeRequestPage() {
       {pending ? (
         <>
           <CollapseAll
-            anyOpen={folds.ask || folds.alt || folds.stu}
+            anyOpen={folds.ask || folds.alt}
             onToggle={() => {
-              const open = !(folds.ask || folds.alt || folds.stu);
-              setFolds({ ask: open, alt: open, stu: open });
+              const open = !(folds.ask || folds.alt);
+              setFolds({ ask: open, alt: open });
             }}
           />
           <section className="win scq-win">
@@ -429,7 +421,12 @@ export default function SlotChangeRequestPage() {
                 open={folds.alt}
                 onToggle={() => setFolds((f) => ({ ...f, alt: !f.alt }))}
                 right={
-                  <button type="button" className="btn sm" onClick={() => refreshAlts(true)} disabled={alts.status === 'loading' || alts.status === 'refreshing'}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => refreshAlts(true)}
+                    disabled={alts.status === 'loading' || alts.status === 'refreshing'}
+                  >
                     <i className="ic ic-clock" aria-hidden="true" />
                     Refresh
                   </button>
@@ -534,14 +531,12 @@ export default function SlotChangeRequestPage() {
                 )}
               </Fold>
             </div>
-            <div className="sect">{studentFold}</div>
           </section>
         </>
       ) : (
         <div className="scq-done">
           <section className="win scq-win">
             <div className="sect">{askFold}</div>
-            <div className="sect">{studentFold}</div>
           </section>
           <section className="scq-pane" aria-labelledby="scq-dec">
             <h2 className="scq-ph3" id="scq-dec">

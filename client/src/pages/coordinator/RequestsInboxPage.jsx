@@ -4,10 +4,16 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReviewList from '../../components/requests/ReviewList.jsx';
 import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
-import { courseCell, dayCell, nextCell, studentCell, cutLineCell } from '../../components/requests/requestCells.jsx';
+import { courseCell, cutLineCell, dayCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
 import { removalRequestsApi } from '../../services/requestsApi.js';
 
-const NEXT = { Pending: 'approve or reject removing this course.', Approved: 'Done.', Rejected: 'Done. The course stays mandatory.' };
+const reasonKind = (reason) => {
+  const text = String(reason || '').trim();
+  if (!text) return 'No reason given';
+  const cut = text.indexOf(':');
+  if (cut > 0 && cut <= 40) return text.slice(0, cut);
+  return text.length <= 40 ? text : '';
+};
 
 const COLUMNS = [
   { key: 'student', header: 'Student', width: 'minmax(0, 1fr)', render: (r) => studentCell(r.student) },
@@ -15,11 +21,11 @@ const COLUMNS = [
   {
     key: 'advisor',
     header: 'Requested by · reason',
-    width: 'minmax(0, 1.2fr)',
-    render: (r) => cutLineCell(r.advisor?.fullName || 'Unknown advisor', r.reason || 'No reason given')
+    width: 'minmax(0, 1fr)',
+    render: (r) => cutLineCell(r.advisor?.fullName || 'Unknown advisor', reasonKind(r.reason))
   },
   { key: 'submitted', header: 'Submitted', width: '110px', render: (r) => dayCell(r.submittedAt) },
-  { key: 'status', header: 'Status · next step', width: 'minmax(0, 1.3fr)', render: (r) => nextCell(r.status, NEXT[r.status], r.status === 'Pending') }
+  { key: 'status', header: 'Status', width: 'minmax(0, 0.8fr)', render: (r) => statusCell(r.status) }
 ];
 
 export default function RequestsInboxPage() {
@@ -46,7 +52,7 @@ export default function RequestsInboxPage() {
         showAdvisorFilter
         filterOrder={['advisor', 'status', 'submitted']}
         pendingStatus="Pending"
-        searchPlaceholder="Search by student ID, course code, or advisor name or email"
+        searchPlaceholder="Student ID, course code or advisor"
         columns={COLUMNS}
         onOpen={(r) => navigate(`/coordinator/inbox/removals/${r.id}`)}
         getRowLabel={(r) => `Open the removal request for ${r.course?.courseCode} of ${r.student?.fullName}`}

@@ -114,12 +114,18 @@
   gap: 8px;
 }
 
-.history-wait {
+.history-load {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+}
+
+.history-load p {
   margin: 0;
   font-size: 13px;
 }
 
-.history-wait .cur {
+.history-load .cur {
   margin-left: 8px;
 }
 

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import Window from '../ui/Window.jsx';
 import DataTable from '../ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../ui/FilterBar.jsx';
+import { usePaged } from '../ui/Pager.jsx';
 import { advisorsApi } from '../../services/advisorsApi.js';
 import './ReviewList.css';
 
@@ -30,7 +31,6 @@ export default function ReviewList({
   searchLabel = 'Search',
   searchPlaceholder,
   dateLabel = 'Submitted',
-  caption,
   columns,
   onOpen,
   getRowLabel,
@@ -168,6 +168,7 @@ export default function ReviewList({
     const time = (row) => new Date(row.submittedAt || 0).getTime();
     return [...view.rows].sort((a, b) => (b.status === pendingStatus) - (a.status === pendingStatus) || time(b) - time(a));
   }, [view.rows, pendingStatus]);
+  const paged = usePaged(rows, undefined, searchParams.toString());
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const nothingAtAll = ready && view.total === 0;
@@ -184,7 +185,14 @@ export default function ReviewList({
           <p className="help review-note">The advisor list could not be loaded. Reload the page to try again.</p>
         )}
         {ready && !dateError && (
-          <ResultCaption shown={rows.length} total={view.total} noun={view.total === 1 ? noun[0] : noun[1]} extra={rows.length > 0 ? caption : null} always />
+          <ResultCaption
+            shown={rows.length}
+            total={view.total}
+            noun={(paged.pages > 1 ? rows.length : view.total) === 1 ? noun[0] : noun[1]}
+            extra={paged.pages > 1 && rows.length !== view.total ? `${view.total} in all` : null}
+            paged={paged}
+            always
+          />
         )}
         {view.status === 'loading' && !dateError && (
           <div className="win-b col review-state" role="status">
@@ -233,7 +241,7 @@ export default function ReviewList({
               label={label}
               className="review-table"
               columns={columns}
-              rows={rows}
+              rows={paged.rows}
               getRowKey={(row) => row.id}
               onRowClick={onOpen}
               getRowLabel={getRowLabel}

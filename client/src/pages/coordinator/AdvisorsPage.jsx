@@ -3,6 +3,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { usePaged } from '../../components/ui/Pager.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
@@ -64,7 +65,10 @@ export default function AdvisorsPage() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  const [loads, setLoads] = useAdvisorLoads(list.data.filter((a) => a.inAdvisingSystem).map((a) => a.id), reloadKey);
+  const [loads, setLoads] = useAdvisorLoads(
+    list.data.filter((a) => a.inAdvisingSystem).map((a) => a.id),
+    reloadKey
+  );
 
   const advisors = list.data;
   const looked = useMemo(() => lookUp(email, advisors, list.status), [email, advisors, list.status]);
@@ -93,6 +97,7 @@ export default function AdvisorsPage() {
       .filter((a) => !systemFilter || (systemFilter === 'in' ? a.inAdvisingSystem : !a.inAdvisingSystem))
       .filter((a) => !query || `${a.fullName} ${a.gucEmail}`.toLowerCase().includes(query));
   }, [advisors, search, systemFilter]);
+  const paged = usePaged(shown, undefined, shown.length);
 
   const setSystemFlag = (id, inAdvisingSystem) =>
     setList((prev) => ({ ...prev, data: prev.data.map((item) => (item.id === id ? { ...item, inAdvisingSystem } : item)) }));
@@ -173,7 +178,7 @@ export default function AdvisorsPage() {
         a.inAdvisingSystem ? (
           <button
             type="button"
-            className="btn sm out-dan"
+            className="btn sm out-dan adv-act"
             aria-haspopup="dialog"
             onClick={() => {
               setRemoveError('');
@@ -184,7 +189,7 @@ export default function AdvisorsPage() {
             Remove…
           </button>
         ) : a.isActive ? (
-          <button type="button" className="btn sm" onClick={() => add(a)} disabled={busy}>
+          <button type="button" className="btn sm adv-act" onClick={() => add(a)} disabled={busy}>
             <i className="ic ic-plus" aria-hidden="true" />
             Add
           </button>
@@ -196,9 +201,24 @@ export default function AdvisorsPage() {
   const ready = list.status === 'ready';
 
   let status = null;
-  if (result.kind === 'found') status = <NextBox turn={false} icon="check">Advisor found: {result.advisor.fullName} · not in the advising system yet</NextBox>;
-  else if (result.kind === 'inSystem') status = <NextBox turn={false} icon="check">{result.advisor.fullName} is already in the advising system</NextBox>;
-  else if (result.kind === 'empty' && added) status = <NextBox turn={false} icon="check">{added.fullName} was added and emailed.</NextBox>;
+  if (result.kind === 'found')
+    status = (
+      <NextBox turn={false} icon="check">
+        Advisor found: {result.advisor.fullName} · not in the advising system yet
+      </NextBox>
+    );
+  else if (result.kind === 'inSystem')
+    status = (
+      <NextBox turn={false} icon="check">
+        {result.advisor.fullName} is already in the advising system
+      </NextBox>
+    );
+  else if (result.kind === 'empty' && added)
+    status = (
+      <NextBox turn={false} icon="check">
+        {added.fullName} was added and emailed.
+      </NextBox>
+    );
   const why =
     result.kind === 'found'
       ? null
@@ -229,11 +249,11 @@ export default function AdvisorsPage() {
         </div>
       )}
 
-      <Split>
+      <Split apart>
         <section className="win" aria-label="Advisors">
           <FilterBar
             id="advisors"
-            search={{ label: 'Search by name or GUC email', placeholder: 'Search by name or GUC email', value: search, onChange: setSearch }}
+            search={{ label: 'Search by name or GUC email', placeholder: 'Name or GUC email', value: search, onChange: setSearch }}
             filters={[
               {
                 key: 'system',
@@ -252,17 +272,19 @@ export default function AdvisorsPage() {
               setSystemFilter('');
             }}
           />
-          {ready && <ResultCaption shown={shown.length} total={advisors.length} noun={advisors.length === 1 ? 'advisor' : 'advisors'} always />}
+          {ready && <ResultCaption shown={shown.length} total={advisors.length} noun={advisors.length === 1 ? 'advisor' : 'advisors'} paged={paged} always />}
           <DataTable
             label="Advisors"
             className="adv-table"
             columns={columns}
-            rows={ready ? shown : []}
+            rows={ready ? paged.rows : []}
             getRowKey={(a) => a.id}
             isRowOff={(a) => !a.isActive}
             loading={list.status === 'loading'}
             emptyTitle={advisors.length ? 'No matches' : 'No advisors'}
-            emptyMessage={advisors.length ? 'Try another name or email, or clear the filter.' : 'No advisor accounts exist yet. Ask the administrator to create them.'}
+            emptyMessage={
+              advisors.length ? 'Try another name or email, or clear the filter.' : 'No advisor accounts exist yet. Ask the administrator to create them.'
+            }
           />
         </section>
 
@@ -342,8 +364,7 @@ export default function AdvisorsPage() {
       {confirming && (
         <Modal title={`Remove ${confirming.fullName} from the advising system?`} icon="warn" onClose={closeConfirm} busy={busy}>
           <span>
-            {confirming.fullName} can’t be assigned students any more and is emailed. Students advised now keep their history; you must give each a new
-            advisor.
+            {confirming.fullName} can’t be assigned students any more and is emailed. Students advised now keep their history; you must give each a new advisor.
           </span>
           {removeError && (
             <div className="alert" role="alert">

@@ -52,7 +52,7 @@ export function TillReceipt({ label, columns, rows, total, sign, stamp, classNam
     <div className={`tbl receipt ${className}`.trim()} role="table" aria-label={label}>
       <div className="th" role="row" style={{ gridTemplateColumns: template }}>
         {columns.map((c) => (
-          <span key={c.key} role="columnheader" className={c.align === 'right' ? 'num' : undefined}>
+          <span key={c.key} role="columnheader" className={c.align === 'right' ? 'num' : c.align === 'center' ? 'mid' : undefined}>
             {c.header}
           </span>
         ))}
@@ -60,7 +60,7 @@ export function TillReceipt({ label, columns, rows, total, sign, stamp, classNam
       {rows.map((row, index) => (
         <div key={row.key ?? index} className="tr" role="row" style={{ gridTemplateColumns: template }}>
           {columns.map((c) => (
-            <span key={c.key} role="cell" className={c.align === 'right' ? 'num' : undefined}>
+            <span key={c.key} role="cell" className={c.align === 'right' ? 'num' : c.align === 'center' ? 'mid' : undefined}>
               {c.render ? c.render(row) : row[c.key]}
             </span>
           ))}
@@ -69,8 +69,8 @@ export function TillReceipt({ label, columns, rows, total, sign, stamp, classNam
       {total && (
         <div className="tr totr" role="row" style={{ gridTemplateColumns: template }}>
           {columns.map((c, index) => (
-            <span key={c.key} role="cell" className={c.align === 'right' ? 'num' : undefined}>
-              {index === 0 ? total.label || 'Total' : total[c.key] ?? ''}
+            <span key={c.key} role="cell" className={c.align === 'right' ? 'num' : c.align === 'center' ? 'mid' : undefined}>
+              {index === 0 ? total.label || 'Total' : (total[c.key] ?? '')}
             </span>
           ))}
         </div>

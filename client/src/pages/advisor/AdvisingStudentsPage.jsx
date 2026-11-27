@@ -44,13 +44,9 @@ function readPageSize() {
 function savePageSize(size) {
   try {
     localStorage.setItem(PAGE_SIZE_KEY, String(size));
-  } catch {
-    // storage blocked: the choice just lasts until the page reloads
-  }
+  } catch {}
 }
 
-// Page numbers to show: always the first and last page, plus the current page and its neighbours.
-// Gaps become '…'. Example for page 5 of 9: 1 … 4 5 6 … 9
 function pageNumbers(current, count) {
   const wanted = new Set([1, count, current - 1, current, current + 1]);
   const list = [];
@@ -82,7 +78,6 @@ export default function AdvisingStudentsPage() {
   const [pageSize, setPageSize] = useState(readPageSize);
   const [page, setPage] = useState(1);
 
-  // A new search, filter, sort or page size starts again from the first page.
   useEffect(() => {
     setPage(1);
   }, [filters, sort, pageSize]);
@@ -239,7 +234,9 @@ export default function AdvisingStudentsPage() {
         render: (student) => (
           <span className="as-who">
             <span className="nm">{student.fullName}</span>
-            <span className="sub">{[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}</span>
+            <span className="sub">
+              {[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}
+            </span>
           </span>
         )
       },
@@ -306,15 +303,12 @@ export default function AdvisingStudentsPage() {
   };
 
   return (
-    <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Students marked Your turn are waiting on you. Open any row to see that student. My students shows only the ones assigned to you.">
-      <PageHead
-        title="Advising students"
-        actions={
-          hasStudents && (
-            <QuickViews {...quick} only="seg" />
-          )
-        }
-      />
+    <Shell
+      path={['ADVISOR', 'ADVISING_STUDENTS']}
+      showBack={false}
+      help="Students marked Your turn are waiting on you. Open any row to see that student. My students shows only the ones assigned to you."
+    >
+      <PageHead title="Advising students" actions={hasStudents && <QuickViews {...quick} only="seg" />} />
 
       <Window
         label="Advising students"
@@ -328,7 +322,13 @@ export default function AdvisingStudentsPage() {
               </span>
               <div className="seg as-size" role="group" aria-labelledby="as-size-l">
                 {PAGE_SIZES.map((size) => (
-                  <button key={size} type="button" className={size === pageSize ? 'on' : undefined} aria-pressed={size === pageSize} onClick={() => changePageSize(size)}>
+                  <button
+                    key={size}
+                    type="button"
+                    className={size === pageSize ? 'on' : undefined}
+                    aria-pressed={size === pageSize}
+                    onClick={() => changePageSize(size)}
+                  >
                     {size}
                   </button>
                 ))}
@@ -384,7 +384,6 @@ export default function AdvisingStudentsPage() {
               filters={filterDefs}
               views={quick}
               onClearAll={clearFilters}
-              matchText={matchesLoading ? 'Loading…' : `${visibleStudents.length} ${visibleStudents.length === 1 ? 'student matches' : 'students match'}`}
               compact
             />
             {advisors.status === 'error' && <p className="help as-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}

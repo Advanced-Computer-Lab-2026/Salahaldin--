@@ -158,8 +158,14 @@ function Menu({ roleKey, counts, railed }) {
                     const to = resolve(sub.to);
                     if (!to) return null;
                     const here = index === subOn;
+                    if (sub.onlyHere && !here) return null;
                     return (
-                      <Link key={sub.label} className={`subi ${here ? 'on' : ''}`.trim()} to={to} aria-current={here ? 'page' : undefined}>
+                      <Link
+                        key={sub.label}
+                        className={`subi ${here ? 'on' : ''}`.trim()}
+                        to={sub.onlyHere ? location.pathname : to}
+                        aria-current={here ? 'page' : undefined}
+                      >
                         {sub.label}
                         <Count n={sub.count ? counts[sub.count] : 0} />
                       </Link>

@@ -41,7 +41,6 @@
   justify-content: flex-end;
 }
 
-
 .details-table .tr {
   align-items: center;
 }
@@ -157,4 +156,27 @@
 
 .details-g12 {
   gap: 12px;
+}
+
+.details-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.details-top.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .details-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1101px) {
+  .details-top > .fsec + .fsec {
+    border-top: 0;
+  }
 }

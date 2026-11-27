@@ -14,3 +14,21 @@
 .asum-n {
   font-weight: 400;
 }
+
+.asum-body {
+  container-type: inline-size;
+}
+
+@container (max-width: 760px) {
+  .asum-body .ic-row {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+
+  .asum-body .icard .stmp {
+    top: 198px;
+  }
+
+  .asum-body.ns .icard .stmp {
+    top: 153px;
+  }
+}
