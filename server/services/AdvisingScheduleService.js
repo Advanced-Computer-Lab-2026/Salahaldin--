@@ -616,6 +616,14 @@ async function removeNonMandatoryCourse({ user, studentId, academicTermId, cours
   return schedule;
 }
 
+// A group number as sent: a number, or digits as text ("2"). Anything else (true, "", [2], "2abc") is not a number, so
+// it fails the whole-number check below instead of quietly meaning group 1 or 2.
+function readGroupNumber(value) {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && /^\s*\d+\s*$/.test(value)) return Number(value);
+  return NaN;
+}
+
 /**
  * Assign one lecture, tutorial or lab group (every session of it) to a draft course (req 76).
  * Only a group req 75 lists can be assigned: open to the student's major and semester, not full, and not
@@ -629,7 +637,7 @@ async function assignSlot({ user, studentId, academicTermId, courseId, type, gro
     fail(400, "A valid courseId is required");
   }
   if (!SLOT_TYPE_ORDER.includes(type)) fail(400, "type must be Lecture, Tutorial or Lab");
-  const number = Number(groupNumber);
+  const number = readGroupNumber(groupNumber);
   if (!Number.isInteger(number) || number < 1) fail(400, "groupNumber must be a whole number from 1");
   const name = type === "Lecture" ? `lecture group ${number}` : `${type.toLowerCase()} ${number}`;
 
@@ -697,7 +705,7 @@ async function changeSlot({ user, studentId, academicTermId, courseId, type, gro
     fail(400, "A valid courseId is required");
   }
   if (!SLOT_TYPE_ORDER.includes(type)) fail(400, "type must be Lecture, Tutorial or Lab");
-  const number = Number(groupNumber);
+  const number = readGroupNumber(groupNumber);
   if (!Number.isInteger(number) || number < 1) fail(400, "groupNumber must be a whole number from 1");
   const name = type === "Lecture" ? `lecture group ${number}` : `${type.toLowerCase()} ${number}`;
 

@@ -159,14 +159,23 @@ async function createRequest(req, res) {
     throw httpError(409, `You already have a pending request to change this ${course.courseCode} ${assigned.type.toLowerCase()}. Wait for the answer or withdraw it first.`);
   }
 
-  const request = await SlotChangeRequest.create({
-    student: req.user._id,
-    schedule: schedule._id,
-    course: course._id,
-    currentSlot: { offering: entry.offering, slotId: assigned.slotId, type: assigned.type },
-    preferenceNote,
-    status: "Pending",
-  });
+  let request;
+  try {
+    request = await SlotChangeRequest.create({
+      student: req.user._id,
+      schedule: schedule._id,
+      course: course._id,
+      currentSlot: { offering: entry.offering, slotId: assigned.slotId, type: assigned.type },
+      preferenceNote,
+      status: "Pending",
+    });
+  } catch (error) {
+    // Two submits at the same moment (a double click): the one-pending-request-per-slot index keeps only the first.
+    if (error?.code === 11000) {
+      throw httpError(409, `You already have a pending request to change this ${course.courseCode} ${assigned.type.toLowerCase()}. Wait for the answer or withdraw it first.`);
+    }
+    throw error;
+  }
   // req 81: if the schedule was processed in the moment between reading it above and saving this request, the
   // request must not stay (processing checks again from its side too, so the two can never both go through).
   const still = await AdvisingStudentSchedule.findById(schedule._id).select("status").lean();
