@@ -1,0 +1,52 @@
+.cd-win {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 32px;
+  align-items: start;
+  padding: 16px;
+}
+
+.cd-win > .fsec {
+  min-width: 0;
+}
+
+.cd-win > .fsec + .fsec {
+  border-top: 0;
+}
+
+.cd-win .fhr + * {
+  margin-top: 12px;
+}
+
+.cd-dl dd {
+  font-size: 20px;
+}
+
+.cd-pre {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.cd-h {
+  margin: 0 0 4px;
+  font: 400 10px/1.6 var(--px);
+  text-transform: uppercase;
+}
+
+.cd-sub {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 19px;
+}
+
+.cd-none {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .cd-win {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+}
