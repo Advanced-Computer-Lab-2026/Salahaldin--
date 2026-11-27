@@ -112,7 +112,7 @@ export default function ExtraHoursInboxPage() {
   };
 
   const advisors = useMemo(() => advisorsOf(view.rows), [view.rows]);
-  const { sort, onSort, sortRows } = useSort('', 'asc', ['submitted']);
+  const { sort, onSort, sortRows } = useSort('submitted', 'desc', ['submitted']);
   const undecided = useMemo(() => filterExtraHours(view.rows, { ...filters, decision: '' }), [view.rows, filters]);
   const rows = useMemo(() => {
     const time = (row) => new Date(row.submittedAt || 0).getTime();
