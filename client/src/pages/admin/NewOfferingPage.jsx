@@ -376,7 +376,6 @@ export default function NewOfferingPage() {
 
   const errors = useMemo(() => validate(form, context), [form, context]);
 
-  /* The same page serves New and Edit: start clean when the route switches between them. */
   const firstRoute = useRef(true);
   useEffect(() => {
     if (firstRoute.current) {
@@ -544,7 +543,6 @@ export default function NewOfferingPage() {
     }
   };
 
-  /* Edit: Save with a problem jumps to the first tab that has one. */
   const handleEditSubmit = (event) => {
     event.preventDefault();
     if (submitting) return;
@@ -576,7 +574,6 @@ export default function NewOfferingPage() {
     save();
   };
 
-  /* ----- pieces shared by the edit tabs and the wizard steps ----- */
   const chosenNames = parseInstructors(form.instructors);
   const knownNames = useMemo(
     () => [...new Set(existing.data.flatMap((o) => o.instructors || []))].sort(),
@@ -902,7 +899,6 @@ export default function NewOfferingPage() {
     );
   };
 
-  /* course picker for the wizard's first step */
   const courseSugg = courseQ.trim() ? courses.data.filter((c) => fuzzyMatch(courseQ, `${c.courseCode} ${c.courseName}`)).slice(0, 6) : [];
   const pickCourse = (c) => {
     chooseCourse(c._id);
@@ -1070,7 +1066,7 @@ export default function NewOfferingPage() {
                   }}
                 >
                   {hasBad && <i className="ic ic-warn" aria-hidden="true" />}
-                  {label} <span className="qn">{counts[id]}</span>
+                  {label} {counts[id] > 0 && <span className="qn">{counts[id]}</span>}
                   {changed[id] && (
                     <span className="oe-dot" aria-label="changed">
                       •

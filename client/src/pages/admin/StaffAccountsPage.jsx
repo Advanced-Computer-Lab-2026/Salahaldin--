@@ -305,7 +305,7 @@ export default function StaffAccountsPage() {
                 onClearChip={clearChip}
                 onClearAll={clearAll}
               />
-              {list.status === 'ready' && (
+              {list.status === 'ready' && staff.length > 0 && (
                 <div className="cap" aria-live="polite">
                   <span>
                     {rows.length} of {staff.length} staff

@@ -297,11 +297,13 @@ export default function OfferingDetailsPage() {
               <div className="win-t wt">
                 <span className="t">Slots</span>
               </div>
-              <div className="cap" aria-live="polite">
-                <span>
-                  {slots.length} {slots.length === 1 ? 'slot' : 'slots'}
-                </span>
-              </div>
+              {slots.length > 0 && (
+                <div className="cap" aria-live="polite">
+                  <span>
+                    {slots.length} {slots.length === 1 ? 'slot' : 'slots'}
+                  </span>
+                </div>
+              )}
               {slots.length === 0 ? (
                 <S3State title="No slots yet">This offering has no lecture, tutorial or lab slots yet.</S3State>
               ) : (

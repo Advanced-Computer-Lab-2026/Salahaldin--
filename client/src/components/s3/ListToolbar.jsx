@@ -1,10 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-/*
- * Section 3 list toolbar: a 🔍 button that opens a fuzzy search box (with an always-visible X),
- * a Filter button that opens a panel (children), and quick-view buttons with counts
- * (one dropdown on phones). Active filters are passed as chips, each with its own ×, plus Clear all.
- */
 export default function ListToolbar({
   searchLabel,
   placeholder,
@@ -72,7 +67,14 @@ export default function ListToolbar({
             </button>
           )}
           {panel && (
-            <button ref={filterBtnRef} type="button" className="btn" aria-expanded={panelOpen} aria-controls={`${uid}-panel`} onClick={() => setPanelOpen((o) => !o)}>
+            <button
+              ref={filterBtnRef}
+              type="button"
+              className="btn"
+              aria-expanded={panelOpen}
+              aria-controls={`${uid}-panel`}
+              onClick={() => setPanelOpen((o) => !o)}
+            >
               <i className="ic ic-filter" aria-hidden="true" />
               Filter
               {filterCount > 0 && <span aria-label={`${filterCount} active`}> {filterCount}</span>}
@@ -84,8 +86,14 @@ export default function ListToolbar({
           <div className="qwrap">
             <div className="qseg" role="group" aria-label={viewsLabel}>
               {views.map((v) => (
-                <button key={v.value} type="button" className={view === v.value ? 'on' : undefined} aria-pressed={view === v.value} onClick={() => onView(v.value)}>
-                  {v.label} <span className="qn">{v.count}</span>
+                <button
+                  key={v.value}
+                  type="button"
+                  className={view === v.value ? 'on' : undefined}
+                  aria-pressed={view === v.value}
+                  onClick={() => onView(v.value)}
+                >
+                  {v.label} {v.count > 0 && <span className="qn">{v.count}</span>}
                 </button>
               ))}
             </div>
@@ -95,7 +103,8 @@ export default function ListToolbar({
             <select id={`${uid}-qs`} className="qsel-ph" value={view} onChange={(e) => onView(e.target.value)}>
               {views.map((v) => (
                 <option key={v.value} value={v.value}>
-                  {v.label} ({v.count})
+                  {v.label}
+                  {v.count > 0 ? ` (${v.count})` : ''}
                 </option>
               ))}
             </select>
@@ -136,7 +145,6 @@ export default function ListToolbar({
   );
 }
 
-/* Subject toggle buttons for the Filter panel. */
 export function SubjectButtons({ subjects, selected, counts, onToggle }) {
   return (
     <fieldset className="subj">
@@ -146,7 +154,7 @@ export function SubjectButtons({ subjects, selected, counts, onToggle }) {
           const on = selected.includes(key);
           return (
             <button key={key} type="button" className={`subj-b${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onToggle(key)}>
-              {label} <span className="qn">{counts[key] || 0}</span>
+              {label} {counts[key] > 0 && <span className="qn">{counts[key]}</span>}
             </button>
           );
         })}

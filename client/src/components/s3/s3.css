@@ -53,9 +53,10 @@
 .s3 .tfb .field{flex:0 1 180px}
 .s3 .tfb input,.s3 .tfb select{width:100%}
 .s3 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:3px solid var(--ink);background:var(--paper)}
-.s3 .chipx{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--ink);background:var(--amber);padding:4px 4px 4px 10px;font-size:19px}
-.s3 .chipx button{width:26px;height:26px;border:2px solid var(--ink);background:var(--paper-3);cursor:pointer;font:400 10px/1 var(--px);padding:0}
-.s3 .chipx button:hover{background:var(--tomato);color:#fff}
+.s3 .chipx{display:inline-flex;align-items:center;gap:8px;min-height:0;border:2px solid var(--ink);background:var(--tut);color:var(--ink);padding:4px 4px 4px 10px;font-size:19px}
+.s3 .chipx button{display:inline-grid;place-items:center;width:26px;height:26px;min-width:0;min-height:0;border:2px solid var(--ink);background:var(--paper-3);color:var(--ink);cursor:pointer;font:700 22px/1 var(--tx);padding:0}
+.s3 .chipx button:hover{background:var(--tomato);color:var(--paper-3)}
+.s3 .chipx button:focus-visible{outline:3px dashed var(--ink);outline-offset:2px}
 .s3 .cap{display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:20px;background:var(--paper)}
 .s3 .cap .sp{flex:1}
 .s3 .tt{--cols:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 116px 36px}
