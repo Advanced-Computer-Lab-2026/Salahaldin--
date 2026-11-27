@@ -1,14 +1,7 @@
-/* My slot changes (H2, req 40-42): pending requests as cards, answered ones as a short list. */
 .msc-shd {
   flex-wrap: wrap;
 }
 
-.msc-none {
-  margin: 0;
-  font-size: 19px;
-}
-
-/* Pending request card */
 .msc-card {
   display: flex;
   flex-direction: column;
@@ -45,7 +38,6 @@
   font-size: 19px;
 }
 
-/* Answered requests */
 .msc-tbl {
   border-width: 3px;
 }
@@ -111,7 +103,6 @@
   }
 }
 
-/* The shared slip opens a quote but never closes it; close it on our page only. */
 #slot-changes .slip .sb::after {
   content: '\201D';
   font: 400 16px/1 var(--px);

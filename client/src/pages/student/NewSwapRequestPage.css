@@ -2,7 +2,6 @@
   flex-wrap: wrap;
 }
 
-/* One short form: keep it narrow so the eye moves straight down to Send. */
 .nsr-form {
   max-width: 760px;
 }
@@ -41,7 +40,6 @@
   background: var(--paper-3);
 }
 
-/* A group's schedule, opened right under its option. */
 .nsr-sched {
   padding: 12px;
   border-top: 2px dashed rgba(27, 26, 46, 0.35);
@@ -71,12 +69,6 @@
 }
 
 .nsr-gpick:focus-visible,
-.nsr-see:focus-visible,
-.nsr-tog:focus-visible {
-  outline: 3px dashed var(--amber);
-  outline-offset: -3px;
-}
-
 .nsr-gpick b {
   font: 400 10px/1.4 var(--px);
   text-transform: uppercase;
@@ -110,26 +102,12 @@
   padding: 4px 6px;
 }
 
-.nsr-see {
-  all: unset;
-  cursor: pointer;
-  flex: none;
-  font-size: 19px;
-  color: var(--ink);
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
-}
-
-.nsr-tog {
-  all: unset;
-  cursor: pointer;
+.nsr-mine-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   font-size: 20px;
-  color: var(--ink);
-}
-
-.nsr-tog:hover {
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
 }
 
 .nsr-week {

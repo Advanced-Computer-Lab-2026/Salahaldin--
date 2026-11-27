@@ -15,11 +15,6 @@
   gap: 16px;
 }
 
-.grd-none {
-  margin: 0;
-}
-
-/* Exit exam: a card like the pending cards on our other pages; reasons behind a toggle. */
 .grd-ecard {
   display: flex;
   flex-direction: column;
@@ -45,7 +40,6 @@
   margin: 0;
 }
 
-/* Scoped so the window's own button styles don't win. */
 .grd-win .grd-tg {
   all: unset;
   cursor: pointer;
@@ -73,7 +67,6 @@
   }
 }
 
-/* The shared slip opens a quote but never closes it; close it on our page only. */
 .grd-win .slip .sb::after {
   content: '\201D';
   font: 400 16px/1 var(--px);

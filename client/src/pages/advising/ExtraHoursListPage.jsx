@@ -129,12 +129,14 @@ export default function ExtraHoursListPage() {
         )}
         {view.status === 'ready' && (
           <>
-            <div className="rescap" aria-live="polite">
-              <b>
-                {plural(view.rows.length, 'approved request', 'approved requests')}
-                {needing.length ? ` · ${needing.length} need${needing.length === 1 ? 's' : ''} your choice` : ''}
-              </b>
-            </div>
+            {view.rows.length > 0 && (
+              <div className="rescap" aria-live="polite">
+                <b>
+                  {plural(view.rows.length, 'approved request', 'approved requests')}
+                  {needing.length ? ` · ${needing.length} need${needing.length === 1 ? 's' : ''} your choice` : ''}
+                </b>
+              </div>
+            )}
             <DataTable
               label="Approved extra-hours requests"
               className="ehp-list"
@@ -143,13 +145,14 @@ export default function ExtraHoursListPage() {
               getRowKey={(r) => r.id}
               getRowHref={(r) => `/advising/extra-hours/${r.id}`}
               isRowSelected={waiting}
+              emptyFloppy
               emptyTitle="No approved extra hours"
               emptyMessage="When your advisor asks for extra hours and the coordinator approves them, they appear here for you to pay or add to your next installment."
             />
+            <p className="help ehp-note">Requests still waiting for the coordinator, and rejected ones, don’t show here; your advisor follows those.</p>
           </>
         )}
       </section>
-      <p className="help u-m-0">Requests still waiting for the coordinator, and rejected ones, don’t show here; your advisor follows those.</p>
     </Shell>
   );
 }

@@ -7,10 +7,6 @@
   flex-direction: column;
 }
 
-.ws-in {
-  margin: 0 16px 16px;
-}
-
 .ws-go {
   display: flex;
   flex-direction: column;
@@ -55,9 +51,34 @@
   vertical-align: middle;
 }
 
-/* PDF ▾ menu in the head: Download / Print. */
+.ws-cal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.ws-cal-b {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ws-cal-n {
+  font-size: 17px;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+.ws-cal .why {
+  font-size: 17px;
+  padding: 2px 8px;
+}
+
 .ws-pdf {
   position: relative;
+  align-self: flex-start;
 }
 
 .ws-pdf-m {
@@ -91,7 +112,6 @@
   background: var(--amber);
 }
 
-/* Student's own course list has four short columns: no forced wide-table scroll. */
 .ws-self .mc-table .th,
 .ws-self .mc-table .tr {
   min-width: 0;
@@ -107,4 +127,8 @@
   .ws-self .mc-table .tr {
     grid-template-columns: none !important;
   }
+}
+
+.ph.compact .ws-cal {
+  display: none;
 }

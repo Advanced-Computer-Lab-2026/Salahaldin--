@@ -8,7 +8,7 @@ import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
 import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests.jsx';
-import CalendarSync from '../../components/schedule/CalendarSync.jsx';
+import { CalendarAlerts, CalendarButton, useCalendarSync } from '../../components/schedule/CalendarSync.jsx';
 import RecordTabs from '../../components/RecordTabs.jsx';
 import ScheduleBuilderPage from '../advisor/ScheduleBuilderPage.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -21,6 +21,7 @@ import { cleanMessage } from '../../utils/cleanMessage.js';
 import { DAYS, termLabel } from '../../utils/offerings.js';
 import { saveFile } from '../../utils/saveFile.js';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './WeeklySchedulePage.css';
 
 const HIDDEN_FROM_STUDENT = ['Not Started', 'Draft', 'Reopened'];
@@ -66,7 +67,6 @@ function useSelfAdvisor(enabled) {
   return advisor;
 }
 
-// One PDF button with Download and Print inside (req 49).
 function PdfMenu({ busy, onDownload, onPrint }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -132,6 +132,7 @@ export default function WeeklySchedulePage() {
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
   const canExport = isSelf && schedule.status === 'ready' && data?.isFinal;
+  const cal = useCalendarSync(Boolean(canExport), setToast);
   const fileName = data
     ? `schedule-${student.data?.studentId || 'student'}-${data.academicTerm.season}-${data.academicTerm.year}.pdf`.toLowerCase()
     : 'schedule.pdf';
@@ -176,7 +177,7 @@ export default function WeeklySchedulePage() {
     ? !isAdvising
       ? ''
       : (data?.status && !HIDDEN_FROM_STUDENT.includes(data.status) ? data.status : '') ||
-      (advisor.data?.workflowStatus && !HIDDEN_FROM_STUDENT.includes(advisor.data.workflowStatus) ? advisor.data.workflowStatus : '')
+        (advisor.data?.workflowStatus && !HIDDEN_FROM_STUDENT.includes(advisor.data.workflowStatus) ? advisor.data.workflowStatus : '')
     : data?.status || '';
   const adv = advisor.data?.assignedAdvisor;
   const deadline = currentTerm?.advisingDeadline;
@@ -192,8 +193,10 @@ export default function WeeklySchedulePage() {
           </>
         )}
       </>
+    ) : data?.groupNumber != null ? (
+      `Group ${data.groupNumber}`
     ) : (
-      (data?.groupNumber != null ? `Group ${data.groupNumber}` : '')
+      ''
     )
   ) : (
     term
@@ -204,12 +207,15 @@ export default function WeeklySchedulePage() {
       <NextBox turn>check your schedule. Open a course to ask for a slot change if one doesn’t work.</NextBox>
     ) : data?.isFinal ? (
       <NextBox turn={false}>Your schedule is final. Download it or add it to your calendar.</NextBox>
-    ) : schedule.status === 'none' ? (
-      <NextBox turn={false}>Your advisor is building your schedule.</NextBox>
     ) : null
   ) : null;
 
-  const actions = canExport ? <PdfMenu busy={pdf.busy} onDownload={downloadPdf} onPrint={printPdf} /> : null;
+  const actions = canExport ? (
+    <>
+      <PdfMenu busy={pdf.busy} onDownload={downloadPdf} onPrint={printPdf} />
+      <CalendarButton cal={cal} />
+    </>
+  ) : null;
 
   return (
     <Shell
@@ -237,6 +243,8 @@ export default function WeeklySchedulePage() {
         student={student.status === 'ready' ? student.data : null}
         failedStatus={student.code}
       >
+        {canExport && <CalendarAlerts cal={cal} />}
+
         {pdf.error && (
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
@@ -277,21 +285,22 @@ export default function WeeklySchedulePage() {
           <>
             {!isSelf && <FoldAll />}
             <section className={`win ws-body ${isSelf ? 'ws-self' : ''}`.trim()} aria-label={name}>
-
               {schedule.status === 'none' && (
-                <div className="empty ws-in">
-                  <b className="px">{isSelf && isAdvising ? 'Not ready yet' : 'No schedule yet'}</b>
-                  <br />
+                <EmptyState
+                  title={isSelf && isAdvising ? 'Not ready yet' : 'No schedule yet'}
+                  action={
+                    roleKey === 'coordinator' && !isAdvising ? (
+                      <div className="ws-go">
+                        <span className="mut">A normal student gets a schedule when you assign them to a schedule template.</span>
+                        <Link className="btn pri" to="/coordinator/templates">
+                          Schedule templates →
+                        </Link>
+                      </div>
+                    ) : null
+                  }
+                >
                   {emptyMessage({ isSelf, isAdvising })}
-                  {roleKey === 'coordinator' && !isAdvising && (
-                    <div className="ws-go">
-                      <span className="mut">A normal student gets a schedule when you assign them to a schedule template.</span>
-                      <Link className="btn pri" to="/coordinator/templates">
-                        Schedule templates →
-                      </Link>
-                    </div>
-                  )}
-                </div>
+                </EmptyState>
               )}
 
               {data && (
@@ -307,7 +316,7 @@ export default function WeeklySchedulePage() {
                       {sessions.length ? (
                         <WeeklyCalendar compact={isSelf} label={`${name}, ${term}`} sessions={sessions} />
                       ) : (
-                        <p className="mut ws-in">No lecture, tutorial or lab is on this schedule yet.</p>
+                        <EmptyState title="No classes yet">No lecture, tutorial or lab is on this schedule yet.</EmptyState>
                       )}
                     </Fold>
                   </div>
@@ -334,8 +343,6 @@ export default function WeeklySchedulePage() {
         )}
 
         {selfAdvising && <MySlotChangeRequests isFinal={Boolean(data?.isFinal)} deadline={deadline} onToast={setToast} />}
-
-        {isSelf && data?.isFinal && <CalendarSync onSynced={setToast} />}
 
         <Toast message={toast} onClose={closeToast} />
       </RecordTabs>

@@ -298,18 +298,13 @@ export default function AcademicHistoryPage() {
   const transcriptTo = isStudent ? null : `${recordTo(roleKey, studentId)}/transcript`;
   const crumbs = isStudent ? viewer.path : [...viewer.path.slice(0, -1), student?.fullName || 'RECORDS'];
   const subtitle = isStudent
-    ? [student?.major, student?.advisor?.fullName ? `Advisor: ${student.advisor.fullName}` : null]
-        .filter(Boolean)
-        .join(' · ') || 'Your completed, current and remaining courses'
+    ? [student?.major, student?.advisor?.fullName ? `Advisor: ${student.advisor.fullName}` : null].filter(Boolean).join(' · ') ||
+      'Your completed, current and remaining courses'
     : undefined;
 
   return (
     <Shell path={crumbs} backTo={isStudent ? (openedDirectly ? viewer.backTo : undefined) : viewer.backTo} help={viewer.tip}>
-      <PageHead
-        title={title}
-        chip={isStudent ? undefined : recordHead.chip}
-        subtitle={subtitle}
-      />
+      <PageHead title={title} chip={isStudent ? undefined : recordHead.chip} subtitle={subtitle} />
       <RecordTabs hidden={isStudent} studentId={studentId} current="records" isAdvising student={student} failedStatus={history.code}>
         {history.status === 'error' && (
           <div className="alert" role="alert">
@@ -353,25 +348,24 @@ export default function AcademicHistoryPage() {
               />
             )}
 
-            <nav className="rtabs ftabs history-tabs" role="tablist" aria-label="Course groups">
-              {TABS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  id={`history-tab-${item.key}`}
-                  aria-selected={tab === item.key}
-                  aria-controls="history-panel"
-                  className={`tab ${tab === item.key ? 'on' : ''}`.trim()}
-                  onClick={() => openTab(item.key)}
-                >
-                  {item.label}
-                  {isReady && groups[item.key].length > 0 && <b>{groups[item.key].length}</b>}
-                </button>
-              ))}
-            </nav>
-
-            <section className="win" aria-label={tabInfo.title}>
+            <section className="win history-card" aria-label={tabInfo.title}>
+              <nav className="rtabs ftabs history-tabs" role="tablist" aria-label="Course groups">
+                {TABS.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    id={`history-tab-${item.key}`}
+                    aria-selected={tab === item.key}
+                    aria-controls="history-panel"
+                    className={`tab ${tab === item.key ? 'on' : ''}`.trim()}
+                    onClick={() => openTab(item.key)}
+                  >
+                    {item.label}
+                    {isReady && groups[item.key].length > 0 && <b>{groups[item.key].length}</b>}
+                  </button>
+                ))}
+              </nav>
               <div className="col history-panel" role="tabpanel" id="history-panel" aria-labelledby={`history-tab-${tab}`}>
                 <div className="history-bar" role="search" aria-label={`Search ${groupName} courses`}>
                   <input
@@ -428,6 +422,7 @@ export default function AcademicHistoryPage() {
                     rows={shown}
                     getRowKey={(course) => course.key}
                     loading={isLoading}
+                    emptyFloppy
                     emptyTitle={filtered ? 'No matches' : EMPTY_TEXT[tab][0]}
                     emptyMessage={filtered ? 'Try another course code or name, or clear the filter.' : EMPTY_TEXT[tab][1]}
                   />

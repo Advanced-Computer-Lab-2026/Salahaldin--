@@ -11,6 +11,7 @@ import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { transcriptApi } from '../../services/transcriptApi.js';
 import { attendedYearsOf, normalizeTranscript, readYearParam, yearLabel } from '../../utils/transcript.js';
 import { saveFile } from '../../utils/saveFile.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './TranscriptPage.css';
 
 const VIEWERS = {
@@ -205,13 +206,11 @@ export default function TranscriptPage() {
 
       {view.status === 'empty' && (
         <section className="win" aria-label="Transcript">
-          <div className="empty trn-in">
-            <b className="px">No transcript yet</b>
-            <br />
+          <EmptyState title="No transcript yet">
             {isStudent
               ? 'No results are recorded for you yet. Your transcript appears once your grades are entered.'
               : 'No results are recorded for this student yet. Transcripts appear once grades are entered.'}
-          </div>
+          </EmptyState>
         </section>
       )}
 

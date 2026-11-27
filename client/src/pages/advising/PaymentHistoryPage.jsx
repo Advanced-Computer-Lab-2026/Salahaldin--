@@ -153,9 +153,11 @@ export default function PaymentHistoryPage() {
 
       {list.status !== 'error' && (
         <section className="win" aria-label="Payment history">
-          <div className="rescap" aria-live="polite">
-            <b>{list.status === 'loading' ? 'Loading…' : ready ? summary(records) : 'Not available yet'}</b>
-          </div>
+          {!(ready && records.length === 0) && (
+            <div className="rescap" aria-live="polite">
+              <b>{list.status === 'loading' ? 'Loading…' : ready ? summary(records) : 'Not available yet'}</b>
+            </div>
+          )}
           <DataTable
             label="My extra-hours payments and deferred charges"
             className="ph-table"
@@ -163,16 +165,15 @@ export default function PaymentHistoryPage() {
             rows={records}
             getRowKey={(r) => r.id}
             loading={list.status === 'loading'}
+            emptyFloppy
             emptyTitle="No payments yet"
             emptyMessage="When you pay for approved extra hours or add them to an installment, it shows here."
-          />
-          {ready && records.length === 0 && (
-            <div className="ph-in">
-              <Link className="btn sm" to="/advising/extra-hours">
+            emptyAction={
+              <Link className="btn" to="/advising/extra-hours">
                 See my extra hours →
               </Link>
-            </div>
-          )}
+            }
+          />
         </section>
       )}
     </Shell>

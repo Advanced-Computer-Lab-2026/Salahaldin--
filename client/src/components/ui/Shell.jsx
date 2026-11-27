@@ -15,8 +15,6 @@ const OPEN_KEY = 'campusos-menu-open';
 const PHONE = '(max-width: 860px)';
 
 const DEADLINES = {
-  normalStudent: { key: 'normalSwapDeadline', label: 'Swap deadline' },
-  advisingStudent: { key: 'advisingDeadline', label: 'Preferences close' },
   advisor: { key: 'advisingDeadline', label: 'Advising deadline' },
   coordinator: { key: 'advisingDeadline', label: 'Advising deadline' },
   administrator: { key: 'teachingStart', label: 'Teaching starts' }
@@ -28,7 +26,6 @@ export function useShellBack() {
   return useContext(ShellContext).back;
 }
 
-// Collapsed (icons only) unless the menu was opened with the button at the top left.
 function readRail() {
   try {
     return localStorage.getItem(OPEN_KEY) !== '1';

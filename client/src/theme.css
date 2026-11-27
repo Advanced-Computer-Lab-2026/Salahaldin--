@@ -4145,6 +4145,34 @@ button.tr:hover .nm {
 .fpanel-c .mut {
   font-size: 19px;
 }
+.tgl {
+  all: unset;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  background: var(--paper-3);
+  color: var(--ink);
+  font-size: 19px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tgl:hover,
+.tgl[aria-expanded='true'] {
+  background: var(--lec);
+}
+.tgl:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.tgl:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
 .emp3 {
   display: flex;
   gap: 14px;

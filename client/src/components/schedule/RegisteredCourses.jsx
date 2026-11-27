@@ -66,6 +66,7 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath, ba
       onRowClick={openCourse}
       getRowLabel={rowLabel}
       selectedKey={last ? lastOpened : undefined}
+      emptyFloppy
       emptyTitle="No courses"
       emptyMessage="This schedule has no courses this term."
     />
@@ -109,6 +110,7 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath, ba
         onRowClick={openCourse}
         getRowLabel={rowLabel}
         selectedKey={last ? lastOpened : undefined}
+        emptyFloppy
         emptyTitle="No courses"
         emptyMessage="This schedule has no courses this term."
       />

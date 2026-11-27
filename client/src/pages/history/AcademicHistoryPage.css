@@ -11,10 +11,18 @@
   overflow-wrap: anywhere;
 }
 
+.history-card {
+  padding-top: 10px;
+}
+
 .history-tabs {
-  flex-wrap: wrap;
-  /* The shared tab class grows to fill the page; on a short tab that left a big empty gap above it. */
+  flex-wrap: nowrap;
   flex: none;
+  margin: 0;
+}
+
+.history-card .history-tabs .tab.on {
+  background: var(--paper);
 }
 
 .history-tabs .tab b {
@@ -137,7 +145,6 @@
   color: var(--tomato);
 }
 
-/* Student view: search, season and count on one padded row. */
 .history-bar {
   display: flex;
   flex-wrap: wrap;
@@ -175,13 +182,11 @@
   outline-offset: 2px;
 }
 
-/* Passed / taking-now prerequisites as plain text; only "not passed" is a chip. */
 .history-pre {
   white-space: nowrap;
   font-size: 19px;
 }
 
-/* Student tables are short enough to fit: no forced wide-table scroll. */
 .history-panel .history-table .th,
 .history-panel .history-table .tr {
   min-width: 0;

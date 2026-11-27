@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import Window from '../../components/ui/Window.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import { Empty } from '../../components/paper/NextBox.jsx';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import SwapHead, { useSwapForm } from '../../components/swap/SwapHead.jsx';
 import { closedSentence, groupDays } from '../../utils/swap.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
@@ -38,7 +38,6 @@ const sessionsOf = (schedule) =>
 
 export default function RequestsToAcceptPage() {
   const { key: locationKey } = useLocation();
-  // Opened by link or refresh: Back has no history, so it goes to the parent page.
   const [openedDirectly] = useState(locationKey === 'default');
   const [searchParams, setSearchParams] = useSearchParams();
   const openId = searchParams.get('request') || '';
@@ -70,7 +69,6 @@ export default function RequestsToAcceptPage() {
   const myGroup = data?.myGroup ?? null;
   const opened = ready ? rows.find((r) => String(r.id) === openId) || null : null;
 
-  // Opened from a link (for example a notification): bring that row into view.
   useEffect(() => {
     if (opened) openRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [Boolean(opened)]);
@@ -136,10 +134,7 @@ export default function RequestsToAcceptPage() {
 
       {showEmpty && (
         <section className="win" aria-label="Requests to accept">
-          <div className="rescap">
-            <b>{caption}</b>
-          </div>
-          <Empty>{emptyText}</Empty>
+          <EmptyState title={caption}>{emptyText}</EmptyState>
         </section>
       )}
 
@@ -147,9 +142,7 @@ export default function RequestsToAcceptPage() {
         <section className="win" aria-labelledby="rta-cap">
           <div className="rescap" aria-live="polite">
             <b id="rta-cap">
-              {view.status === 'refreshing'
-                ? 'Loading…'
-                : `${rows.length} ${rows.length === 1 ? 'student wants' : 'students want'} to move into your group`}
+              {view.status === 'refreshing' ? 'Loading…' : `${rows.length} ${rows.length === 1 ? 'student wants' : 'students want'} to move into your group`}
             </b>
           </div>
           <div className="tbl rta-list" role="list" aria-labelledby="rta-cap">
@@ -180,13 +173,14 @@ export default function RequestsToAcceptPage() {
                     <span className="rta-acts">
                       <button
                         type="button"
-                        className="rta-see"
+                        className="tgl"
                         aria-expanded={seen}
                         aria-controls={seen ? `rta-sched-${key}` : undefined}
                         aria-label={`${seen ? 'Hide' : 'See'} ${theirs}'s schedule`}
                         onClick={() => toggleSchedule(r)}
                       >
                         {seen ? 'Hide schedule' : 'See schedule'}
+                        <span aria-hidden="true">{seen ? '▴' : '▾'}</span>
                       </button>
                       <button type="button" className="btn sm pri" aria-haspopup="dialog" onClick={() => setCompleting(r)}>
                         Complete swap…
