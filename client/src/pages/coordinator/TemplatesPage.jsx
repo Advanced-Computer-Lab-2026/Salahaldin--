@@ -32,7 +32,7 @@ const TABLE_COLUMNS = [
     sortKey: 'group',
     render: (t) => (
       <>
-        <Link className="tpl-stretch nm" to={`/coordinator/templates/${t._id}/edit`} aria-label={`Edit ${shortName(t)}`}>
+        <Link className="tpl-stretch nm" to={`/coordinator/templates/${t._id}`} aria-label={`Open ${shortName(t)}`}>
           {shortName(t)}
         </Link>
         <span className="sub">

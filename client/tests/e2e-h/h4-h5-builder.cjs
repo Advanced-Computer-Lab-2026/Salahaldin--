@@ -200,7 +200,9 @@ async function run() {
     await one(`H5 blocker: ${label}`, () => builder({ ...ready, extra }), URL, async (page) => {
       await seen(page, reason);
       expect(await page.getByRole('button', { name: 'Process schedule…' }).isDisabled(), 'process disabled');
-      await seen(page, '1 thing still blocks it');
+      // one small note above the schedule, no Before processing box
+      await page.locator('.sbx-pnote', { hasText: "Can't process yet:" }).waitFor();
+      expect((await page.getByText('Before processing').count()) === 0, 'no Before processing box');
       await page.getByRole('link', { name: link }).waitFor();
     });
   }
@@ -213,7 +215,7 @@ async function run() {
     ['network', NET, 'Could not process', false]
   ]) {
     await one(`H5 process ${label}`, () => builder({ ...ready, extra: (m) => m.on('POST', '/advisingSchedules/st1/process', () => { if (reply.status === 200) m.state.status = 'Processed'; return reply; }) }), URL, async (page) => {
-      await seen(page, 'All 4 settled · validation is checked when you process');
+      expect((await page.locator('.sbx-pnote').count()) === 0, 'nothing blocks: no note');
       await page.getByRole('button', { name: 'Process schedule…' }).click();
       const dialog = page.getByRole('dialog');
       await seen(dialog, 'The schedule becomes final as version 1');

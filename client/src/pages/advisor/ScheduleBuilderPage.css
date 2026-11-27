@@ -1397,3 +1397,19 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
+
+/* What still stops processing: one small line above the schedule */
+.sbx-pnote {
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+.sbx-pnote .ic {
+  color: var(--tomato);
+}
+.sbx-pnote a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

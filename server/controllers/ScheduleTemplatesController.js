@@ -30,6 +30,8 @@ const MAJORS = ["CS", "DMET"];
 const MIN_SEMESTER = 1;
 const MAX_SEMESTER = 10;
 const MAX_GROUP_NUMBER = 99;
+// Odd semesters (1, 3, 5...) are taught in Winter, even ones in Spring.
+const SEMESTER_SEASON = (semester) => (semester % 2 === 1 ? "Winter" : "Spring");
 // The body field that names the chosen group of each slot type.
 const GROUP_FIELDS = { Lecture: "lectureGroup", Tutorial: "tutorialGroup", Lab: "labGroup" };
 
@@ -69,6 +71,14 @@ async function readTemplateInput(body) {
   const semester = toWholeNumber(body.semester);
   if (!(semester >= MIN_SEMESTER && semester <= MAX_SEMESTER)) {
     problems.push(`semester must be a whole number from ${MIN_SEMESTER} to ${MAX_SEMESTER}.`);
+  } else if (academicTerm) {
+    // Odd semesters are taught in Winter terms and even ones in Spring; Summer takes any semester.
+    const wanted = SEMESTER_SEASON(semester);
+    if ((academicTerm.season === "Winter" || academicTerm.season === "Spring") && academicTerm.season !== wanted) {
+      problems.push(
+        `semester ${semester} is ${semester % 2 ? "odd" : "even"}, so it belongs to a ${wanted} term, not ${academicTerm.season} ${academicTerm.year}.`
+      );
+    }
   }
 
   const groupNumber = toWholeNumber(body.groupNumber);
