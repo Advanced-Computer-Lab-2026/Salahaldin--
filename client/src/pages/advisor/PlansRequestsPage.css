@@ -51,14 +51,3 @@
   text-decoration: underline;
 }
 
-.prq-state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.prq-next {
-  font-size: 19px;
-  line-height: 1.15;
-}

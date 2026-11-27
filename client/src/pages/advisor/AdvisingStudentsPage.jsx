@@ -235,7 +235,7 @@ export default function AdvisingStudentsPage() {
         header: 'Status',
         width: 'minmax(0, 1.2fr)',
         sortKey: 'workflowStatus',
-        render: (student) => <StatusCell student={student} viewer={viewer} chipOnly />
+        render: (student) => <StatusCell student={student} />
       },
       {
         key: 'lastUpdate',

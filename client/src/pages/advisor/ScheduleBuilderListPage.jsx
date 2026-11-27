@@ -161,10 +161,10 @@ export default function ScheduleBuilderListPage() {
       },
       {
         key: 'status',
-        header: 'Schedule status · next step',
+        header: 'Schedule status',
         width: 'minmax(0, 1.9fr)',
         sortKey: 'status',
-        render: (student) => <StatusCell student={student} viewer={viewer} />
+        render: (student) => <StatusCell student={student} />
       },
       { key: 'hours', header: 'Credit hours', width: '150px', sortKey: 'hours', render: (student) => <HoursCell fact={facts[student.id]} /> },
       {

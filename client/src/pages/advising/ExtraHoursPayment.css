@@ -332,11 +332,6 @@
   display: block;
 }
 
-.ehp-stc {
-  gap: 4px;
-  align-items: flex-start;
-}
-
 .ehp-split {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
