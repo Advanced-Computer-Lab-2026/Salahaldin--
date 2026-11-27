@@ -2,19 +2,21 @@ import { useEffect, useState } from 'react';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { normalizeHours } from '../../utils/draftSchedule.js';
 
-function cells(hours, mandatoryHours) {
+// One cell per `per` credit hours (a cell takes the kind of its first hour).
+function cells(hours, mandatoryHours, per = 1) {
   const cap = Math.max(hours.maximum || 0, hours.allowed + hours.extra, hours.selected, 1);
   const mandatory = Math.min(mandatoryHours, hours.selected);
   const other = Math.max(0, hours.selected - mandatory);
   const limit = hours.allowed + hours.extra;
-  return Array.from({ length: cap }, (_, i) => {
+  return Array.from({ length: Math.ceil(cap / per) }, (_, n) => {
+    const i = n * per;
     const kind = i < mandatory ? 'm' : i < mandatory + other ? 'o' : i < limit ? 'f' : 'x';
-    return i === limit - 1 ? `${kind} lim` : kind;
+    return n === Math.ceil(limit / per) - 1 ? `${kind} lim` : kind;
   });
 }
 
 // `head`: the schedule builder's page-head layout: the max sits right after the bar, remaining on the right.
-export default function BuilderHours({ studentId, termId, refreshKey, mandatoryHours = 0, onLoaded, head = false }) {
+export default function BuilderHours({ studentId, termId, refreshKey, mandatoryHours = 0, onLoaded, head = false, per = 1 }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [retryKey, setRetryKey] = useState(0);
 
@@ -61,7 +63,7 @@ export default function BuilderHours({ studentId, termId, refreshKey, mandatoryH
                 title="Blue: mandatory · green: other courses · white: free up to the allowance · striped: extra hours only · red line: allowance"
               >
                 <span className="sbx-dk">
-                  {cells(hours, mandatoryHours).map((kind, i) => (
+                  {cells(hours, mandatoryHours, per).map((kind, i) => (
                     <i key={i} className={kind} />
                   ))}
                 </span>

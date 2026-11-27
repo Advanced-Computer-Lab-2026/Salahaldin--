@@ -276,7 +276,7 @@ export default function ScheduleBuilderPage() {
   const mandatory = useMandatory(studentId, data?.termId, changeKey, hasDraft);
   const blockers = useProcessBlockers(studentId, hasDraft && isAdvising, `${blockKey}-${changeKey}`);
   const processedBy = useProcessedBy(studentId, processed, roleKey === 'coordinator', changeKey);
-  const blockReason = processable ? blockerText(blockers, name) : '';
+  const blockReason = processable ? blockerText(blockers, name, Boolean(data.studentConfirmedAt)) : '';
   const missing = hasDraft ? missingSlots(data.courses, types) : 0;
   const mandatoryCourses = hasDraft ? data.courses.filter((course) => course.mandatory) : [];
   const otherCourses = hasDraft ? data.courses.filter((course) => !course.mandatory) : [];
@@ -482,7 +482,7 @@ export default function ScheduleBuilderPage() {
     <NextBox turn={false}>Done. The schedule is final.</NextBox>
   ) : processable ? (
     blockReason ? null : (
-      <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
+      <NextBox>{name} reviewed and confirmed the schedule. Process it to make it final.</NextBox>
     )
   ) : readOnly ? (
     <NextBox turn={false} icon="lock">
@@ -502,7 +502,7 @@ export default function ScheduleBuilderPage() {
   ) : null;
 
   const hoursLoader = hasDraft ? (
-    <BuilderHours head studentId={studentId} termId={data.termId} refreshKey={changeKey} mandatoryHours={mandatoryHours} onLoaded={setHours} />
+    <BuilderHours head per={2} studentId={studentId} termId={data.termId} refreshKey={changeKey} mandatoryHours={mandatoryHours} onLoaded={setHours} />
   ) : null;
 
   const chip = <ScheduleChip status={hasDraft ? data.status : draft.status === 'none' ? 'Not Started' : ''} />;
@@ -622,13 +622,14 @@ export default function ScheduleBuilderPage() {
           : hoursLeft == null
             ? null
             : hoursLeft > 0
-              ? `${hoursLeft} h left to add`
+              ? null
               : editable
                 ? 'no hours left: another course needs approved extra hours first'
                 : 'no hours left'
       ]
         .filter(Boolean)
         .join(' · '),
+      bar: hoursLoader,
       right: editable && (
         <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setOpen('eligible')} disabled={Boolean(busy)}>
           <i className="ic ic-plus" aria-hidden="true" />
@@ -739,7 +740,10 @@ export default function ScheduleBuilderPage() {
           Step {at + 1} of {steps.length}
         </span>
         <h3 id="sbx-step-title">{step(at + 1, current.title, current.done)}</h3>
-        <span className="sbx-sum">{current.summary}</span>
+        <span className="sbx-sum">
+          {current.summary}
+          {current.bar && view === 'list' && <span className="sbx-stephours">{current.bar}</span>}
+        </span>
       </div>
       <span className="row sbx-phr">
         {current.right}
@@ -816,7 +820,7 @@ export default function ScheduleBuilderPage() {
             </>
           }
         />
-        <div hidden>{hoursLoader}</div>
+        {!(hasDraft && !viewOnly && !overview && view === 'list' && at === 1) && <div hidden>{hoursLoader}</div>}
         <RecordTabs studentId={studentId} current="schedule" isAdvising={isAdvising} student={student} failedStatus={profile.code}>
           {profile.status === 'error' && (
             <Failure title="Could not load this student" message={profile.error} onRetry={() => setProfileKey((key) => key + 1)} />
@@ -915,7 +919,7 @@ export default function ScheduleBuilderPage() {
                   <div className="sbx-split solo">
                     <div className="col sbx-main">
                       {processable && blockers.status === 'ready' && blockReason && (
-                        <ProcessNote blockers={blockers} name={name} slotPath={viewer.slotRequest} extraPath={viewer.extraRequest} />
+                        <ProcessNote blockers={blockers} name={name} slotPath={viewer.slotRequest} extraPath={viewer.extraRequest} confirmed={Boolean(data.studentConfirmedAt)} />
                       )}
 
                       <div ref={stepTop} className="sbx-anchor" />

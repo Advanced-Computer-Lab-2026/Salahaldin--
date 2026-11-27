@@ -5,7 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import DateField from '../../components/s3/DateField.jsx';
-import Stepper from '../../components/s3/Stepper.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import '../../components/s3/s3.css';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
@@ -422,14 +422,11 @@ export default function TermFormPage() {
       <>
         <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError]} />
         <div className="win wz">
-          <div className="win-t wt">
-            <span className="t">
-              Step {step + 1} · {sec.title}
-            </span>
+          <div className="wz-head">
+            <StepHead at={step} total={SECTIONS.length} title={sec.title} summary={sec.wizardHelp || sec.help} />
           </div>
-          <Stepper steps={SECTIONS.map((s) => s.title)} current={step} onJump={(n) => setStep(n)} />
           <form id="tform" onSubmit={handleStepSubmit} {...unsaved.formProps} noValidate aria-label="New term">
-            <div className="wz-body">
+            <div className="wz-body wz-solo">
               <div className="tf-sec">
                 <div>
                   <span className="wz-n">

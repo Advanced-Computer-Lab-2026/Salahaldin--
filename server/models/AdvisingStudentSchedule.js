@@ -44,6 +44,9 @@ const advisingStudentScheduleSchema = new Schema(
       season: { type: String, enum: ["Winter", "Spring"] },
     },
     readyForReviewAt: Date,
+    // When the student confirmed this version after reviewing it. Processing (req 81) needs it; marking Ready,
+    // reopening (req 82) or changing the courses clears it.
+    studentConfirmedAt: Date,
     processedAt: Date,
     version: { type: Number, default: 0 }, // bumped on every reopen
   },

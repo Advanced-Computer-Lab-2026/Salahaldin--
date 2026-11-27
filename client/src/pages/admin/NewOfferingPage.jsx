@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
-import Stepper from '../../components/s3/Stepper.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import useFitRows from '../../components/s3/useFitRows.js';
 import '../../components/s3/s3.css';
@@ -481,6 +481,11 @@ export default function NewOfferingPage() {
   const badIn = (part) => PART_KEYS[part].filter((id) => errors[id]);
   const STEP_PARTS = [['course'], ['ins', 'grp'], ['slots']];
   const STEP_NAMES = ['Course and term', 'Teaching', 'Slots'];
+  const STEP_HELP = [
+    'Pick the term and the catalogue course to teach in it.',
+    'Who teaches it and which majors and semesters may take it.',
+    'One row per weekly session. A group that meets more than once a week gets one row per session: use + session. Seats taken are set by the system.'
+  ];
 
   const blocked = terms.status !== 'ready' || courses.status !== 'ready' || (isEdit && saved.status !== 'ready');
   const blockedReason =
@@ -1110,14 +1115,11 @@ export default function NewOfferingPage() {
       <>
         <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError]} />
         <div className="win wz">
-          <div className="win-t wt">
-            <span className="t">
-              Step {step + 1} · {STEP_NAMES[step]}
-            </span>
+          <div className="wz-head">
+            <StepHead at={step} total={STEP_NAMES.length} title={STEP_NAMES[step]} summary={STEP_HELP[step]} />
           </div>
-          <Stepper steps={STEP_NAMES} current={step} onJump={(n) => setStep(n)} />
           <form id="nof-form" onSubmit={handleStepSubmit} {...unsaved.formProps} noValidate aria-label="New offering">
-            <div className="wz-body">
+            <div className={`wz-body${step === 1 ? '' : ' wz-solo'}`}>
               {step === 0 && courseSec(shown)}
               {step === 1 && (
                 <>

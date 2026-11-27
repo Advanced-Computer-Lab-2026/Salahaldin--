@@ -497,3 +497,9 @@ div.s3:not(.app){display:contents}
 .s3 .floppy-btn{position:relative}
 .s3 .floppy-btn .auth-petgif{position:absolute;left:-73.6px;top:-71.1px;width:271.4px;height:271.4px;max-width:none;image-rendering:pixelated;pointer-events:none}
 .s3 .floppy-btn.patted svg{visibility:hidden}
+
+/* Step-by-step admin forms use the shared "Step X of N" head (StepHead), like the builders. On a step with one
+   section the section's own label column would repeat the step title, so it is hidden. */
+.s3 .wz .wz-head{padding:16px 20px 0}
+.s3 .wz-solo .tf-sec{grid-template-columns:minmax(0,1fr)}
+.s3 .wz-solo .tf-sec > div:first-child{display:none}

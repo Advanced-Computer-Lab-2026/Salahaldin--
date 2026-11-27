@@ -171,7 +171,7 @@ export default function ExtraHoursRequestFormPage() {
         tone: 'info',
         icon: 'clock',
         title: `A request for ${first} is already waiting for the coordinator`,
-        text: `Open it, or withdraw it to send a different one. ${first}'s schedule stays Pending Approval until the coordinator decides.`,
+        text: `Open it, or withdraw it to send a different one. You can keep editing ${first}'s draft; it just can't be processed until the coordinator decides.`,
         to: '/advisor/plans',
         label: 'Back to Plans & requests',
         waiting: true
@@ -264,7 +264,7 @@ export default function ExtraHoursRequestFormPage() {
         courses: chosen.map((course) => ({ course: course.id, hours: course.hours }))
       });
       navigate('/advisor/plans', {
-        state: { toast: `Sent to the coordinator. ${first}'s schedule is Pending Approval until they decide.` }
+        state: { toast: `Sent to the coordinator. You can keep editing ${first}'s draft while they decide.` }
       });
     } catch (err) {
       setSending(false);

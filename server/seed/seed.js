@@ -848,10 +848,10 @@ const ADVISING_SCHEDULES = {
   S5: { status: "Pending Approval", readyForReviewAt: "2026-09-26T10:00:00Z", courses: [["MATH 501", true], ["CSEN 501", true], ["CSEN 701", false], ["CSEN 703", false], ["CSEN 704", false], ["CSEN 702", false]] },
   S6: { status: "Awaiting Payment Choice", readyForReviewAt: "2026-09-24T10:00:00Z", courses: [["DMET 702", false], ["DMET 706", false], ["CSEN 701", false], ["DMET 703", false], ["DMET 704", false], ["DMET 901", false]] },
   // CSEN 913 is the extra-hours course; it is active because the charge was deferred (req 92).
-  S7: { status: "Deferred to Next Installment", readyForReviewAt: "2026-09-21T10:00:00Z", courses: [["CSEN 703", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
+  S7: { status: "Deferred to Next Installment", readyForReviewAt: "2026-09-21T10:00:00Z", studentConfirmedAt: "2026-09-22T10:00:00Z", courses: [["CSEN 703", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 911", false], ["CSEN 912", false], ["CSEN 913", false]] },
   // CSEN 701 is the paid extra-hours course (req 91).
-  S8: { status: "Ready to Process", readyForReviewAt: "2026-09-20T10:00:00Z", courses: [["CSEN 701", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 914", false], ["DMET 911", false]] },
-  S9: { status: "Processed", readyForReviewAt: "2026-09-20T10:00:00Z", processedAt: "2026-09-24T13:00:00Z", courses: [["DMET 901", false], ["DMET 904", false], ["DMET 902", false], ["DMET 912", false], ["DMET 913", false], ["CSEN 913", false]] },
+  S8: { status: "Ready to Process", readyForReviewAt: "2026-09-20T10:00:00Z", studentConfirmedAt: "2026-09-21T10:00:00Z", courses: [["CSEN 701", true], ["CSEN 901", false], ["CSEN 903", false], ["DMET 901", false], ["CSEN 914", false], ["DMET 911", false]] },
+  S9: { status: "Processed", readyForReviewAt: "2026-09-20T10:00:00Z", studentConfirmedAt: "2026-09-21T10:00:00Z", processedAt: "2026-09-24T13:00:00Z", courses: [["DMET 901", false], ["DMET 904", false], ["DMET 902", false], ["DMET 912", false], ["DMET 913", false], ["CSEN 913", false]] },
   // No readyForReviewAt: reopening clears it (req 82), so the reopened version must be marked Ready again before it
   // can be processed (req 81).
   S10: { status: "Reopened", version: 1, processedAt: "2026-09-20T12:00:00Z", courses: [["MATH 301", false], ["PHYST 301", false], ["PHYSP 301", false], ["ELCT 301", false], ["CSEN 301", false], ["DE 202", true], ["RPW 401", false]] },
@@ -899,6 +899,7 @@ for (const [key, plan] of Object.entries(ADVISING_SCHEDULES)) {
     })),
     bachelorProject: { included: false },
     readyForReviewAt: plan.readyForReviewAt ? at(plan.readyForReviewAt) : undefined,
+    studentConfirmedAt: plan.studentConfirmedAt ? at(plan.studentConfirmedAt) : undefined,
     processedAt: plan.processedAt ? at(plan.processedAt) : undefined,
     version: plan.version || 0,
   };

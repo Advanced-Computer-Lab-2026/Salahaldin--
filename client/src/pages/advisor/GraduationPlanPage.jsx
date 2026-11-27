@@ -78,6 +78,8 @@ export default function GraduationPlanPage() {
   const [draft, setDraft] = useState(null);
   const [savedAssignments, setSavedAssignments] = useState({});
   const [started, setStarted] = useState(false);
+  // A saved draft opens as an overview; Edit draft goes through the steps again.
+  const [editing, setEditing] = useState(false);
   const [gpStep, setGpStep] = useState(1);
   const [exitPick, setExitPick] = useState('');
   const stepTop = useRef(null);
@@ -102,20 +104,30 @@ export default function GraduationPlanPage() {
       studentsApi.detail(studentId, { signal }).catch((err) => (err.name === 'AbortError' ? Promise.reject(err) : null)),
       academicTermsApi.list({ signal }),
       exitExamsApi.eligibility(studentId, { signal }),
-      graduationPlansApi.draftFor(studentId, { signal })
+      graduationPlansApi.draftFor(studentId, { signal }),
+      // draftFor only returns a Draft: once the plan is submitted, open it read-only instead of showing "no plan".
+      graduationPlansApi
+        .list({ status: 'Submitted' }, { signal })
+        .then((data) => {
+          const row = (data?.plans || []).find((p) => String(p.student?.id) === String(studentId));
+          return row ? graduationPlansApi.detail(row.id, { signal }) : null;
+        })
+        .catch((err) => (err.name === 'AbortError' ? Promise.reject(err) : null))
     ])
-      .then(([history, summary, profile, terms, exitExam, savedDraft]) => {
+      .then(([history, summary, profile, terms, exitExam, savedDraft, sent]) => {
         const normalized = normalizeHistory(history);
         const planTerms = Array.isArray(terms) ? terms : [];
         const termIds = new Set(nextTerms(planTerms).map((t) => String(t._id)));
         const courseIds = new Set(normalized.remaining.filter((c) => c.type !== 'Elective').map((c) => c.id));
         const kept = {};
         let dropped = 0;
-        (savedDraft?.courseAssignments || []).forEach((a) => {
+        const sentAssignments = (sent?.byTerm || []).flatMap((t) => t.courses.map((c) => ({ course: c.id, academicTerm: t.academicTerm.id })));
+        (savedDraft ? savedDraft.courseAssignments || [] : sentAssignments).forEach((a) => {
           if (courseIds.has(String(a.course)) && termIds.has(String(a.academicTerm))) kept[String(a.course)] = String(a.academicTerm);
           else dropped += 1;
         });
         setDraft(savedDraft || null);
+        setSubmittedPlan(!savedDraft && sent ? sent : null);
         setAssignments(kept);
         setSavedAssignments(kept);
         setLoad({
@@ -227,6 +239,8 @@ export default function GraduationPlanPage() {
   const notMine = Boolean(assigned?.id && myId && assigned.id !== myId);
   const returned = Boolean(draft && !readOnly && draft.responseNote && (draft.returnedByCoordinator || draft.respondedAt));
   const showTree = Boolean(draft) || started || readOnly;
+  const overview = showTree && (readOnly || (Boolean(draft) && !started && !editing));
+  const canEditDraft = overview && !readOnly && !notMine;
   const startWhy = notMine ? `Only ${first}'s assigned advisor can start a plan.` : blockedReason;
   const plannedHours = remaining.filter((c) => c.id === exitExamCourseId || assignments[c.id]).reduce((sum, c) => sum + (c.hours || 0), 0);
   const offeredText = (c) => (c.seasons.length ? `offered in ${c.seasons.join(', ')}` : 'any season');
@@ -510,7 +524,25 @@ export default function GraduationPlanPage() {
               level="h2"
               title={`Graduation plan · ${planChip.text.toLowerCase()}`}
               summary={planSummary}
-              right={savedText ? <span className="mut gp-saved">{savedText}</span> : undefined}
+              right={
+                savedText || canEditDraft ? (
+                  <span className="row gp-g12">
+                    {savedText && <span className="mut gp-saved">{savedText}</span>}
+                    {canEditDraft && (
+                      <button
+                        type="button"
+                        className="btn pri sm"
+                        onClick={() => {
+                          setEditing(true);
+                          setGpStep(1);
+                        }}
+                      >
+                        Edit draft
+                      </button>
+                    )}
+                  </span>
+                ) : undefined
+              }
             >
               <div className="col gp-body">
                 {notMine && (
@@ -578,7 +610,40 @@ export default function GraduationPlanPage() {
                 )}
                 {!showTree && !tooEarly && startWhy && <ReasonBox id="gp-start-why">{startWhy}</ReasonBox>}
 
-                {showTree && (
+                {overview && (
+                  <div className="col gp-over">
+                    <Fold id="graduation.overview.plan" title="The plan" summary={`${plural(usedTerms, 'term', 'terms')} · ${plannedHours} of ${remainingHours} hours placed`}>
+                      <FolderTree
+                        path={`C:\\${(first || 'STUDENT').toUpperCase()}\\GRADUATION PLAN`}
+                        label={`${first}'s graduation plan`}
+                        folders={folders.filter((f) => f.courses.length > 0 || f.kind === 'term')}
+                        totalText={`${plannedHours} of ${remainingHours} hours placed`}
+                        errorOf={(course) => errors[courseField(course.id)]}
+                      />
+                    </Fold>
+                    <Fold
+                      id="graduation.overview.checks"
+                      title="Checks"
+                      summary={checks.every((c) => c.k !== 'n') ? `All ${checks.length} pass` : plural(checks.filter((c) => c.k === 'n').length, 'check fails', 'checks fail')}
+                    >
+                      <div className="ckl gp-checks" role="list" aria-label="Plan checks">
+                        {checks.map((c) => (
+                          <div key={c.t} className="ck2" role="listitem">
+                            <i className={c.k} aria-hidden="true">
+                              {c.k === 'y' ? '✓' : c.k === 'n' ? '✕' : '–'}
+                            </i>
+                            <span>
+                              <span className="gp-sr">{c.k === 'y' ? 'Passed: ' : c.k === 'n' ? 'Not passed: ' : 'Not checked: '}</span>
+                              {c.t}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </Fold>
+                  </div>
+                )}
+
+                {showTree && !overview && (
                   <div className="col gp-wiz">
                     <div ref={stepTop} className="gp-anchor" />
                     <div className="gp-ph">

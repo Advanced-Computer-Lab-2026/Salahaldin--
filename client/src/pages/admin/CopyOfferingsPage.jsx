@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
-import Stepper from '../../components/s3/Stepper.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import FloppyFace, { S3State } from '../../components/s3/FloppyFace.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import '../../components/s3/s3.css';
@@ -12,6 +12,11 @@ import { coursesApi } from '../../services/coursesApi.js';
 import { defaultTerm, slotSummary, sortTerms, termLabel } from '../../utils/offerings.js';
 
 const STEPS = ['Choose the terms', 'Check the offerings', 'Done'];
+const STEP_HELP = [
+  'Only terms that already exist can be chosen. Create a term under Academic terms first.',
+  'What will happen to each offering of the source term.',
+  'The copies are unpublished drafts. Check them, fix any clash, then publish.'
+];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // "60 rooms double-booked, 42 instructors teaching twice at once"
 function clashKinds(conflicts) {
@@ -188,13 +193,10 @@ export default function CopyOfferingsPage() {
 
         <ErrorSummary ref={summaryRef} title="Nothing was copied" fieldErrors={[]} messages={[submit.error]} />
 
-        <div className="win wz">
-          <div className="win-t wt">
-            <span className="t">
-              Step {step + 1} · {STEPS[step]}
-            </span>
+        <div className="win wz wz-solo">
+          <div className="wz-head">
+            <StepHead at={step} total={STEPS.length} title={STEPS[step]} summary={STEP_HELP[step]} />
           </div>
-          <Stepper steps={STEPS} current={step} done={step === 2} />
 
           {step === 0 && (
             <div className="tf-sec">

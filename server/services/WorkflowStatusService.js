@@ -126,20 +126,28 @@ function advisingStatus(schedule, slotChanges, extraHours) {
   if (!schedule) return "Not Started";
   const base = schedule.status;
   // Only these stages can be moved along by a request; the other statuses are final for the step.
-  if (base === "Processed" || base === "Draft" || base === "Not Started" || base === "Reopened") return base;
+  if (base === "Processed" || base === "Not Started") return base;
+
+  const live = extraHours.filter((r) => r.coordinatorDecision !== "Rejected" && r.coordinatorDecision !== "Withdrawn");
+  const latest = newest(live);
+  // A draft stays editable while extra hours are asked for, so its stored status stays Draft/Reopened; the
+  // request still says what waits: the Coordinator's decision, then the student's payment choice.
+  if (base === "Draft" || base === "Reopened") {
+    if (latest?.coordinatorDecision === "Pending") return "Pending Approval";
+    if (latest?.settlementStatus === "Awaiting Payment Choice") return "Awaiting Payment Choice";
+    return base;
+  }
 
   if (base === "Ready for Student Review" || base === "Change Request Pending") {
     if (slotChanges.some((r) => r.status === "Pending")) return "Change Request Pending";
     if (base === "Change Request Pending") return "Ready for Student Review"; // request was answered or withdrawn
   }
 
-  const live = extraHours.filter((r) => r.coordinatorDecision !== "Rejected" && r.coordinatorDecision !== "Withdrawn");
-  const latest = newest(live);
   if (latest) {
     if (latest.coordinatorDecision === "Pending") return "Pending Approval";
     if (latest.settlementStatus === "Awaiting Payment Choice") return "Awaiting Payment Choice";
     if (latest.settlementStatus === "Deferred to Next Installment") return "Deferred to Next Installment";
-    if (latest.settlementStatus === "Paid") return "Ready to Process";
+    if (latest.settlementStatus === "Paid") return schedule.studentConfirmedAt ? "Ready to Process" : schedule.readyForReviewAt ? "Ready for Student Review" : base;
   }
   return base;
 }

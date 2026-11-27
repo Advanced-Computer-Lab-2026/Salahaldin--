@@ -96,6 +96,7 @@ export function normalizeDraft(data) {
     updatedAt: schedule.updatedAt || null,
     version: Number.isFinite(schedule.version) ? schedule.version : Number.isFinite(data?.version) ? data.version : null,
     readyForReviewAt: schedule.readyForReviewAt || data?.readyForReviewAt || null,
+    studentConfirmedAt: schedule.studentConfirmedAt || data?.studentConfirmedAt || null,
     processedAt: schedule.processedAt || data?.processedAt || null,
     courses,
     hours: courses.reduce((sum, course) => sum + (course.hours || 0), 0),

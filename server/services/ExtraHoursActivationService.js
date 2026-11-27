@@ -41,7 +41,8 @@ async function activate(request, session) {
     if (selected.length>4 || selected.filter(c=>c.courseType==="Core").length>2 || selected.filter(c=>c.courseType==="Huma").length>2 || selected.some(c=>!["Core","Huma"].includes(c.courseType))) throw httpError(409,"Activated courses exceed bachelor-project course limits");
   }
   // A draft with newly activated courses still needs slots and Advisor review.
-  schedule.status="Draft"; await schedule.save({ session });
+  // Its courses changed, so the student has not reviewed this version: mark it Ready again before processing.
+  schedule.status="Draft"; schedule.readyForReviewAt=undefined; schedule.studentConfirmedAt=undefined; await schedule.save({ session });
 }
 
 module.exports = { activate };

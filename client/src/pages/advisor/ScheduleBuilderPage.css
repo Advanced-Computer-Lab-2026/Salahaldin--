@@ -1396,3 +1396,42 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Step 2 (Other courses): the credit-hours bar on the summary line, after "1 course · 4 h". One cell = 2 hours. */
+.sbx-stephours {
+  display: inline-flex;
+  margin-left: 18px;
+  vertical-align: middle;
+}
+
+.sbx-stephours .sbx-hfact {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sbx-stephours .k {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: inherit;
+  font-family: inherit;
+}
+
+.sbx-stephours .sbx-hv .sbx-disk.sbx-hd {
+  width: 170px;
+  min-width: 0;
+  height: 22px;
+  border-width: 2px;
+}
+
+.sbx-stephours .sbx-hv .sbx-hd .sbx-dk {
+  height: 16px;
+  gap: 3px;
+  padding: 1px;
+}
+
+.sbx-stephours .sbx-dk i.lim::after {
+  top: -4px;
+  bottom: -4px;
+  right: -3px;
+}

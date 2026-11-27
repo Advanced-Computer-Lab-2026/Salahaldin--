@@ -184,6 +184,7 @@ function buildView(student, schedule, kind) {
           // req 80-82: when this version was marked Ready for Student Review and when it was processed (null until
           // then; a reopen clears both), for "Ready since ..." and "Processed on ...".
           readyForReviewAt: schedule.readyForReviewAt ?? null,
+          studentConfirmedAt: schedule.studentConfirmedAt ?? null,
           processedAt: schedule.processedAt ?? null,
         }),
     courses,

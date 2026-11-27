@@ -29,6 +29,8 @@ export const schedulesApi = {
   advising: (studentId, academicTermId, options) => api.get(`/advisingSchedules/${studentId}${termQuery(academicTermId)}`, options),
   swapGroups: (studentId, academicTermId, options) =>
     api.get(`/normalSchedules/${studentId}/swap-eligible-groups${termQuery(academicTermId)}`, options),
+  confirmReview: (studentId, academicTermId, options) =>
+    api.post(`/advisingSchedules/${studentId}/confirm-review`, academicTermId ? { academicTermId } : {}, options),
   downloadPdf: (kind, studentId, academicTermId, options) =>
     api.download(`/${kind === 'advising' ? 'advisingSchedules' : 'normalSchedules'}/${studentId}/download${termQuery(academicTermId)}`, options)
 };
