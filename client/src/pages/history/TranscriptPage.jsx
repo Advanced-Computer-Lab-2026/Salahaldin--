@@ -10,9 +10,9 @@ import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { transcriptApi } from '../../services/transcriptApi.js';
 import { attendedYearsOf, normalizeTranscript, readYearParam, yearLabel } from '../../utils/transcript.js';
-import { saveFile } from '../../utils/saveFile.js';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import './TranscriptPage.css';
+import PdfMenu from '../../components/ui/PdfMenu.jsx';
 
 const VIEWERS = {
   advisingStudent: {
@@ -118,41 +118,8 @@ export default function TranscriptPage() {
     if (next !== year) setSearchParams({ year: String(next) }, { replace: true });
   };
 
-  const downloadPdf = async () => {
-    setDownload({ busy: true, error: '' });
-    try {
-      const blob = await transcriptApi.download(studentId, data.year);
-      saveFile(blob, `transcript-${student.studentId || 'student'}-${fileYear(data.year)}.pdf`);
-      setDownload({ busy: false, error: '' });
-      setToast(`Transcript ${yearLabel(data.year)} downloaded as a PDF.`);
-    } catch (err) {
-      setDownload({ busy: false, error: cleanMessage(err.message) });
-    }
-  };
-
   const title = !isStudent && student?.fullName ? `Transcript · ${student.fullName}` : 'Transcript';
   const subtitle = [student?.fullName, student?.studentId, student?.major, 'the PDF is always the year on screen'].filter(Boolean).join(' · ');
-
-  const printPdf = async () => {
-    const tab = window.open('', '_blank');
-    setDownload({ busy: true, error: '' });
-    try {
-      const blob = await transcriptApi.download(studentId, data.year);
-      if (tab) {
-        const url = URL.createObjectURL(blob);
-        tab.location.href = url;
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        setToast('The transcript opened in a new tab. Use its Print button.');
-      } else {
-        saveFile(blob, `transcript-${student.studentId || 'student'}-${fileYear(data.year)}.pdf`);
-        setToast('The new tab was blocked, so the PDF was downloaded instead. Open it to print.');
-      }
-      setDownload({ busy: false, error: '' });
-    } catch (err) {
-      tab?.close();
-      setDownload({ busy: false, error: cleanMessage(err.message) });
-    }
-  };
 
   return (
     <Shell
@@ -165,14 +132,13 @@ export default function TranscriptPage() {
         subtitle={subtitle}
         actions={
           isReady && (
-            <>
-              <button type="button" className="btn" onClick={printPdf} disabled={download.busy}>
-                Print
-              </button>
-              <button type="button" className="btn pri" onClick={downloadPdf} disabled={download.busy}>
-                {download.busy ? 'Preparing PDF…' : 'Download PDF'}
-              </button>
-            </>
+            <PdfMenu
+              fetchPdf={() => transcriptApi.download(studentId, data.year)}
+              fileName={`transcript-${student.studentId || 'student'}-${fileYear(data.year)}.pdf`}
+              onStart={() => setDownload({ busy: false, error: '' })}
+              onMessage={(text) => setToast(`Transcript ${yearLabel(data.year)}: ${text}`)}
+              onError={(error) => setDownload({ busy: false, error })}
+            />
           )
         }
       />

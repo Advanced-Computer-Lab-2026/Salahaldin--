@@ -16,9 +16,9 @@ import { formatMoney, normalizeExtraHoursDetail, normalizeSettlements, paymentSt
 import { normalizeWallet, requestNumber } from '../../utils/wallet.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDate, formatDateTime, formatTime } from '../../utils/formatDate.js';
-import { saveFile } from '../../utils/saveFile.js';
 import ExtraHoursStatusHistory from '../../components/requests/ExtraHoursStatusHistory.jsx';
 import './ExtraHoursPayment.css';
+import PdfMenu from '../../components/ui/PdfMenu.jsx';
 
 const LIST = '/advising/extra-hours';
 const POLL_MS = 5000;
@@ -77,7 +77,6 @@ export default function ExtraHoursPaymentPage() {
   const [pageError, setPageError] = useState(null);
   const [chooseAgain, setChooseAgain] = useState(false);
   const [downloadError, setDownloadError] = useState(null);
-  const [downloading, setDownloading] = useState(false);
   const [checkedAt, setCheckedAt] = useState(null);
   const [toast, setToast] = useState('');
   const [showHistory, setShowHistory] = useState(false);
@@ -209,19 +208,6 @@ export default function ExtraHoursPaymentPage() {
       setBusy(false);
       setPageError(err);
       if (err.status === 409 || err.status === 404) refresh();
-    }
-  };
-
-  const download = async (kind) => {
-    setDownloading(true);
-    setDownloadError(null);
-    try {
-      const blob = await extraHoursRequestsApi.receipt(requestId);
-      saveFile(blob, `${kind === 'paid' ? 'receipt' : 'deferred-payment-confirmation'}-${requestNumber(requestId)}.pdf`);
-    } catch (err) {
-      setDownloadError(err);
-    } finally {
-      setDownloading(false);
     }
   };
 
@@ -600,9 +586,12 @@ export default function ExtraHoursPaymentPage() {
                   {historyToggle}
                   {stage === 'deferred' && <span className="mut">Not a receipt: nothing has been paid yet.</span>}
                   <span className="sp" />
-                  <button type="button" className="btn" onClick={() => download(stage)} disabled={downloading}>
-                    {downloading ? 'Downloading…' : stage === 'paid' ? 'Download receipt' : 'Download confirmation'}
-                  </button>
+                  <PdfMenu
+                    fetchPdf={() => extraHoursRequestsApi.receipt(requestId)}
+                    fileName={`${stage === 'paid' ? 'receipt' : 'deferred-payment-confirmation'}-${requestNumber(requestId)}.pdf`}
+                    onStart={() => setDownloadError(null)}
+                    onError={(message) => setDownloadError(new Error(message))}
+                  />
                 </div>
               </div>
             )}

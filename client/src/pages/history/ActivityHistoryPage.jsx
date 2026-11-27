@@ -13,11 +13,11 @@ import HistoryTabs from '../../components/HistoryTabs.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { SEARCH_MAX, activityHistoryApi } from '../../services/activityHistoryApi.js';
-import { saveFile } from '../../utils/saveFile.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDate } from '../../utils/formatDate.js';
 import { rangeDays, rangeFilter, readDay, readRange, todayInCairo } from '../../utils/dateRange.js';
 import './ActivityHistoryPage.css';
+import PdfMenu from '../../components/ui/PdfMenu.jsx';
 
 const ACTIONS = ['Processed', 'Reopened'];
 const SEARCH_DELAY = 300;
@@ -111,29 +111,18 @@ export function useScheduleHistory(studentId, studentCode) {
   const entries = dateError ? [] : history.data;
   const ready = history.status === 'ready' && !dateError;
 
-  const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
   useEffect(() => setExportError(''), [search, action, from, to]);
   const searchPending = searchText.trim() !== search;
   const exportBlocked = !ready ? '' : entries.length === 0 ? 'No entries are shown' : searchPending ? 'Wait for the search to finish' : '';
-  const canExport = ready && !exportBlocked && !exporting;
+  const canExport = ready && !exportBlocked;
 
-  const exportPdf = async () => {
-    setExporting(true);
-    setExportError('');
-    try {
-      const blob = await activityHistoryApi.exportPdf({ search, action, from, to }, isStudentView ? studentId : undefined);
-      const who = isStudentView && studentCode ? `-${studentCode}` : '';
-      saveFile(blob, `schedule-activity-history${who}-${todayInCairo()}.pdf`);
-      setToast(`${entriesText(entries.length)} exported as a PDF.`);
-    } catch (err) {
-      setExportError(cleanMessage(err.message));
-    } finally {
-      setExporting(false);
-    }
-  };
+  const fetchPdf = () => activityHistoryApi.exportPdf({ search, action, from, to }, isStudentView ? studentId : undefined);
+  const fileName = `schedule-activity-history${isStudentView && studentCode ? `-${studentCode}` : ''}-${todayInCairo()}.pdf`;
+  const exported = (text) => setToast(`${entriesText(entries.length)}: ${text}`);
+  const clearExportError = () => setExportError('');
 
   return {
     isStudentView,
@@ -153,8 +142,11 @@ export function useScheduleHistory(studentId, studentCode) {
     setRange,
     clearFilters,
     retry: () => setReloadKey((k) => k + 1),
-    exportPdf,
-    exporting,
+    fetchPdf,
+    fileName,
+    exported,
+    clearExportError,
+    setExportError,
     exportBlocked,
     canExport,
     exportError,
@@ -173,10 +165,16 @@ export function ExportHistoryButton({ h }) {
           {h.exportBlocked}
         </span>
       )}
-      <button type="button" className="btn" onClick={h.exportPdf} disabled={!h.canExport} aria-describedby={h.exportBlocked ? 'history-export-why' : undefined}>
-        <i className="ic ic-down" aria-hidden="true" />
-        {h.exporting ? 'Preparing PDF…' : h.ready ? `Export ${h.entries.length} shown (PDF)` : 'Export (PDF)'}
-      </button>
+      <PdfMenu
+        disabled={!h.canExport}
+        describedBy={h.exportBlocked ? 'history-export-why' : undefined}
+        title={h.ready ? `${h.entries.length} shown` : undefined}
+        fetchPdf={h.fetchPdf}
+        fileName={h.fileName}
+        onStart={h.clearExportError}
+        onMessage={h.exported}
+        onError={h.setExportError}
+      />
     </span>
   );
 }
