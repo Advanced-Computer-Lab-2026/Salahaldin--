@@ -3,7 +3,11 @@ import { Link, useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import DataTable from '../../components/ui/DataTable.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { fuzzyMatch } from '../../utils/s3search.js';
 import WalletTabs, { useWaitingExtraHours } from '../../components/wallet/WalletTabs.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
 import { formatMoney } from '../../utils/extraHours.js';
@@ -82,10 +86,16 @@ const COLUMNS = [
 ];
 
 const STATUS_ORDER = ['Pending', 'Paid', 'Deferred', 'Failed', 'Cancelled', 'Refunded'];
-function summary(records) {
-  const counts = STATUS_ORDER.map((s) => [s, records.filter((r) => r.status === s).length]).filter(([, n]) => n > 0);
-  return [`${records.length} ${records.length === 1 ? 'record' : 'records'}`, ...counts.map(([s, n]) => `${n} ${s.toLowerCase()}`)].join(' · ');
-}
+const SORT_KEYS = { date: 'date', request: 'request', option: 'option', amount: 'amount', reference: 'reference', status: 'status' };
+const PICK = {
+  date: (r) => r.createdAt || '',
+  request: (r) => (r.requestId ? requestNumber(r.requestId) : ''),
+  option: (r) => (r.settlementOption || '').toLowerCase(),
+  amount: (r) => Number(r.amount) || 0,
+  reference: (r) => r.transactionReference || r.deferredChargeReference || '',
+  status: (r) => STATUS_ORDER.indexOf(r.status)
+};
+const SORT_COLUMNS = COLUMNS.map((c) => ({ ...c, sortKey: SORT_KEYS[c.key] }));
 
 export default function PaymentHistoryPage() {
   const location = useLocation();
@@ -114,7 +124,18 @@ export default function PaymentHistoryPage() {
 
   const records = list.data;
   const ready = list.status === 'ready';
-  const count = (status) => records.filter((r) => r.status === status).length;
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState('');
+  const [method, setMethod] = useState('');
+  const { sort, onSort, sortRows } = useSort('date', 'desc', ['date', 'amount']);
+  const base = records.filter(
+    (r) => (!q.trim() || fuzzyMatch(q, [r.settlementOption, r.transactionReference, r.deferredChargeReference, r.requestId && requestNumber(r.requestId)].filter(Boolean).join(' '))) && (!method || r.method === method)
+  );
+  const shown = sortRows(
+    base.filter((r) => !status || r.status === status),
+    PICK
+  );
+  const { pageRows, pager } = usePagedRows(shown, { id: 'paymentHistory', resetKey: JSON.stringify([q, status, method, sort]) });
 
   return (
     <Shell
@@ -152,20 +173,56 @@ export default function PaymentHistoryPage() {
       )}
 
       {list.status !== 'error' && (
-        <section className="win" aria-label="Payment history">
+        <section className="win s3" aria-label="Payment history">
+          {ready && records.length > 0 && (
+            <DefsToolbar
+              search={{ label: 'Search payments', placeholder: 'Request #, option or reference', value: q, onChange: setQ }}
+              filters={[
+                {
+                  key: 'method',
+                  label: 'Paid by',
+                  value: method,
+                  options: Object.keys(METHODS)
+                    .filter((m) => records.some((r) => r.method === m))
+                    .map((m) => ({ value: m, label: METHODS[m] })),
+                  onChange: setMethod
+                }
+              ]}
+              views={{
+                label: 'Show',
+                value: status,
+                options: [
+                  { value: '', label: 'All', count: base.length },
+                  ...STATUS_ORDER.filter((s) => records.some((r) => r.status === s)).map((s) => ({ value: s, label: s, count: base.filter((r) => r.status === s).length }))
+                ],
+                onChange: setStatus
+              }}
+              onClearAll={() => {
+                setQ('');
+                setMethod('');
+              }}
+            />
+          )}
           <div className="rescap" aria-live="polite">
-            <b>{list.status === 'loading' ? 'Loading…' : ready ? summary(records) : 'Not available yet'}</b>
+            <b>{list.status === 'loading' ? 'Loading…' : ready ? `${shown.length} of ${records.length} ${records.length === 1 ? 'record' : 'records'}` : 'Not available yet'}</b>
           </div>
-          <DataTable
+          <SortTable
             label="My extra-hours payments and deferred charges"
             className="ph-table"
-            columns={COLUMNS}
-            rows={records}
+            columns={SORT_COLUMNS}
+            sort={sort}
+            onSort={onSort}
+            rows={pageRows}
             getRowKey={(r) => r.id}
             loading={list.status === 'loading'}
-            emptyTitle="No payments yet"
-            emptyMessage="When you pay for approved extra hours or add them to an installment, it shows here."
+            emptyTitle={records.length ? 'No matches' : 'No payments yet'}
+            emptyMessage={records.length ? 'No payment matches these filters. Clear a filter to see more.' : 'When you pay for approved extra hours or add them to an installment, it shows here.'}
           />
+          {pager.total > 0 && (
+            <div className="lp-foot">
+              <ListPager pager={pager} />
+            </div>
+          )}
           {ready && records.length === 0 && (
             <div className="ph-in">
               <Link className="btn sm" to="/advising/extra-hours">

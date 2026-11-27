@@ -4,6 +4,9 @@ import Shell from '../../components/ui/Shell.jsx';
 import Window from '../../components/ui/Window.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import { SortHead, useSort } from '../../components/s3/sortHead.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import { Empty } from '../../components/paper/NextBox.jsx';
 import SwapHead, { useSwapForm } from '../../components/swap/SwapHead.jsx';
 import { closedSentence, groupDays } from '../../utils/swap.js';
@@ -100,6 +103,15 @@ export default function RequestsToAcceptPage() {
       : data?.reason
         ? closedSentence(data.reason)
         : 'No other student wants to move into your group right now.';
+  const [q, setQ] = useState('');
+  const [offDay, setOffDay] = useState('');
+  const { sort, onSort, sortRows } = useSort('when', 'asc', ['off']);
+  const shown = sortRows(
+    rows.filter((r) => (!q.trim() || String(r.requesterGroup ?? '').includes(q.trim().replace(/^group\s*/i, ''))) && (!offDay || groupDays(r.schedule).off.includes(offDay))),
+    { group: (r) => Number(r.requesterGroup) || 0, off: (r) => groupDays(r.schedule).off.length, when: (r) => time(r) }
+  );
+  const { pageRows, pager } = usePagedRows(shown, { id: 'swapAccept', resetKey: JSON.stringify([q, offDay, sort]) });
+  const dayOptions = [...new Set(rows.flatMap((r) => groupDays(r.schedule).off))].map((d) => ({ value: d, label: d }));
   const showEmpty = view.status === 'none' || (ready && (Boolean(data?.reason) || rows.length === 0));
   const caption = view.status === 'none' ? 'No schedule yet' : data?.reason ? 'Swaps are closed' : 'No requests to accept';
 
@@ -144,16 +156,37 @@ export default function RequestsToAcceptPage() {
       )}
 
       {ready && !data?.reason && rows.length > 0 && (
-        <section className="win" aria-labelledby="rta-cap">
+        <section className="win s3" aria-labelledby="rta-cap">
+          <DefsToolbar
+            search={{ label: 'Search requests', placeholder: 'Group number', value: q, onChange: setQ }}
+            filters={dayOptions.length ? [{ key: 'off', label: 'Day off', value: offDay, options: dayOptions, onChange: setOffDay }] : []}
+            onClearAll={() => {
+              setQ('');
+              setOffDay('');
+            }}
+          />
           <div className="rescap" aria-live="polite">
             <b id="rta-cap">
               {view.status === 'refreshing'
                 ? 'Loading…'
-                : `${rows.length} ${rows.length === 1 ? 'student wants' : 'students want'} to move into your group`}
+                : `${shown.length} of ${rows.length} ${rows.length === 1 ? 'student wants' : 'students want'} to move into your group`}
             </b>
           </div>
           <div className="tbl rta-list" role="list" aria-labelledby="rta-cap">
-            {rows.map((r) => {
+            <div className="th tr rta-row" role="presentation">
+              <span>
+                <SortHead label="Group" sortKey="group" sort={sort} onSort={onSort} />
+              </span>
+              <span>
+                <SortHead label="Days off" sortKey="off" sort={sort} onSort={onSort} />
+              </span>
+              <span>
+                <SortHead label="Submitted" sortKey="when" sort={sort} onSort={onSort} />
+              </span>
+              <span />
+            </div>
+            {pageRows.length === 0 && <p className="cap">No request matches these filters.</p>}
+            {pageRows.map((r) => {
               const key = String(r.id);
               const seen = key === openId;
               const theirs = groupText(r.requesterGroup) || 'their group';
@@ -202,6 +235,11 @@ export default function RequestsToAcceptPage() {
               );
             })}
           </div>
+          {pager.total > 0 && (
+            <div className="lp-foot">
+              <ListPager pager={pager} />
+            </div>
+          )}
         </section>
       )}
 

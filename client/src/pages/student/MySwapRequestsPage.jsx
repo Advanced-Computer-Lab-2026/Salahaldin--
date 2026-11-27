@@ -3,6 +3,10 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import Shell from '../../components/ui/Shell.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import { SortHead, useSort } from '../../components/s3/sortHead.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { fuzzyMatch } from '../../utils/s3search.js';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { schedulesApi } from '../../services/schedulesApi.js';
@@ -244,6 +248,16 @@ export default function MySwapRequestsPage() {
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const openRequest = ready ? view.rows.find((r) => r.status === 'Open' && !isCompleter(r)) || null : null;
   const past = ready ? view.rows.filter((r) => r !== openRequest) : [];
+  const [pastQ, setPastQ] = useState('');
+  const [pastStatus, setPastStatus] = useState('');
+  const { sort, onSort, sortRows } = useSort('date', 'desc', ['date']);
+  const pastBase = past.filter((r) => !pastQ.trim() || fuzzyMatch(pastQ, `${swapLine(r)} ${r.academicTerm?.label || ''}`));
+  const pastShown = sortRows(
+    pastBase.filter((r) => !pastStatus || r.status === pastStatus),
+    { swap: (r) => swapLine(r), date: (r) => Date.parse(dateOf(r)) || 0, status: (r) => r.status || '' }
+  );
+  const { pageRows: pastRows, pager } = usePagedRows(pastShown, { id: 'mySwapPast', resetKey: JSON.stringify([pastQ, pastStatus, sort]) });
+  const pastStatuses = [...new Set(past.map((r) => r.status).filter(Boolean))];
   const opened = ready ? view.rows.find((r) => String(r.id) === openId) || null : null;
 
   useEffect(() => {
@@ -351,18 +365,41 @@ export default function MySwapRequestsPage() {
           )}
 
           {past.length > 0 && (
-            <section className="win" aria-labelledby="msr-past-h">
+            <section className="win s3" aria-labelledby="msr-past-h">
+              <DefsToolbar
+                search={{ label: 'Search past requests', placeholder: 'Group or term', value: pastQ, onChange: setPastQ }}
+                views={
+                  pastStatuses.length > 1
+                    ? {
+                        label: 'Show',
+                        value: pastStatus,
+                        options: [{ value: '', label: 'All', count: pastBase.length }, ...pastStatuses.map((x) => ({ value: x, label: x, count: pastBase.filter((r) => r.status === x).length }))],
+                        onChange: setPastStatus
+                      }
+                    : undefined
+                }
+                onClearAll={() => setPastQ('')}
+              />
               <div className="rescap">
-                <b id="msr-past-h">Past requests</b>
+                <b id="msr-past-h">
+                  Past requests · {pastShown.length} of {past.length}
+                </b>
               </div>
               <div className="tbl msr-list" role="group" aria-labelledby="msr-past-h" aria-busy={view.status === 'refreshing'}>
                 <div className="th msr-row">
-                  <span>Swap</span>
-                  <span>Date</span>
-                  <span>Status</span>
+                  <span>
+                    <SortHead label="Swap" sortKey="swap" sort={sort} onSort={onSort} />
+                  </span>
+                  <span>
+                    <SortHead label="Date" sortKey="date" sort={sort} onSort={onSort} />
+                  </span>
+                  <span>
+                    <SortHead label="Status" sortKey="status" sort={sort} onSort={onSort} />
+                  </span>
                   <span aria-hidden="true" />
                 </div>
-                {past.map((r) => {
+                {pastRows.length === 0 && <p className="cap">No request matches these filters.</p>}
+                {pastRows.map((r) => {
                   const key = String(r.id);
                   const open = key === openId;
                   return (
@@ -394,6 +431,11 @@ export default function MySwapRequestsPage() {
                   );
                 })}
               </div>
+              {pager.total > 0 && (
+                <div className="lp-foot">
+                  <ListPager pager={pager} />
+                </div>
+              )}
             </section>
           )}
         </div>

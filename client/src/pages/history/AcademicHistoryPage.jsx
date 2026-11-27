@@ -3,7 +3,9 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import GpaPlate from '../../components/paper/GpaPlate.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
@@ -50,7 +52,11 @@ const SORTERS = {
   code: (course) => course.code,
   taken: (course) => course.order,
   grade: (course) => course.rank,
-  plan: (course) => `${String(course.semester ?? 99).padStart(2, '0')} ${course.code}`
+  plan: (course) => `${String(course.semester ?? 99).padStart(2, '0')} ${course.code}`,
+  hours: (course) => course.hours ?? 0,
+  note: (course) => course.note || '~',
+  prereq: (course) => course.prerequisites.filter((p) => p.status === 'missing').length,
+  seasons: (course) => course.seasons.join(' ') || '~'
 };
 
 export const EMPTY_TEXT = {
@@ -77,7 +83,7 @@ function CourseCell({ course, tag }) {
   );
 }
 
-const hoursColumn = { key: 'hours', header: 'Hours', width: 'minmax(0, 0.5fr)', align: 'center', render: (course) => course.hours ?? '—' };
+const hoursColumn = { key: 'hours', header: 'Hours', width: 'minmax(0, 0.5fr)', align: 'center', sortKey: 'hours', render: (course) => course.hours ?? '—' };
 
 const COLUMNS = {
   completed: [
@@ -100,6 +106,7 @@ const COLUMNS = {
       key: 'note',
       header: 'Note',
       width: 'minmax(0, 1fr)',
+      sortKey: 'note',
       render: (course) => (course.note ? <span className="chip red history-note">{course.note}</span> : <span className="mut">—</span>)
     }
   ],
@@ -116,6 +123,7 @@ const COLUMNS = {
       key: 'prerequisites',
       header: 'Prerequisites',
       width: 'minmax(0, 1.3fr)',
+      sortKey: 'prereq',
       render: (course) =>
         course.prerequisites.length === 0 ? (
           <span className="mut">None</span>
@@ -146,6 +154,7 @@ const COLUMNS = {
       key: 'seasons',
       header: 'Offered in',
       width: '150px',
+      sortKey: 'seasons',
       render: (course) =>
         course.seasons.length === 0 ? (
           <span className="mut">Not set</span>
@@ -275,6 +284,10 @@ export default function AcademicHistoryPage() {
       });
   }, [groups, tab, search, season, sort]);
 
+  const { pageRows, pager } = usePagedRows(shown, { id: 'academicHistory', resetKey: JSON.stringify([tab, search, season, sort]) });
+  const onSort = (key) =>
+    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'taken' ? 'desc' : 'asc' }));
+
   const openTab = (key) => {
     setSearch('');
     setSeason('');
@@ -371,49 +384,24 @@ export default function AcademicHistoryPage() {
               ))}
             </nav>
 
-            <section className="win" aria-label={tabInfo.title}>
+            <section className="win s3" aria-label={tabInfo.title}>
               <div className="col history-panel" role="tabpanel" id="history-panel" aria-labelledby={`history-tab-${tab}`}>
-                <div className="history-bar" role="search" aria-label={`Search ${groupName} courses`}>
-                  <input
-                    type="search"
-                    className="history-q"
-                    aria-label={`Search ${groupName} courses`}
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search by code or name"
-                    autoComplete="off"
-                  />
-                  {tab === 'remaining' && (
-                    <select className="history-season" aria-label="Offering season" value={season} onChange={(event) => setSeason(event.target.value)}>
-                      <option value="">All seasons</option>
-                      <option value="Winter">Winter</option>
-                      <option value="Spring">Spring</option>
-                      <option value="Summer">Summer</option>
-                    </select>
-                  )}
-                  <span className="mut history-count" aria-live="polite">
-                    {isLoading ? (
-                      'Loading…'
-                    ) : filtered ? (
-                      <>
-                        {shown.length} of {total} shown ·{' '}
-                        <button
-                          type="button"
-                          className="history-clear"
-                          onClick={() => {
-                            setSearch('');
-                            setSeason('');
-                          }}
-                        >
-                          Clear
-                        </button>
-                      </>
-                    ) : tab === 'remaining' && total > 0 ? (
-                      `${sumHours(groups.remaining)} h left`
-                    ) : tab === 'current' && total > 0 ? (
-                      `${sumHours(groups.current)} h this term`
-                    ) : null}
-                  </span>
+                <DefsToolbar
+                  search={{ label: `Search ${groupName} courses`, placeholder: 'Search by code or name', value: search, onChange: setSearch }}
+                  filters={
+                    tab === 'remaining'
+                      ? [{ key: 'season', label: 'Offered in', value: season, options: ['Winter', 'Spring', 'Summer'].map((x) => ({ value: x, label: x })), onChange: setSeason }]
+                      : []
+                  }
+                  onClearAll={() => {
+                    setSearch('');
+                    setSeason('');
+                  }}
+                />
+                <div className="rescap" aria-live="polite">
+                  <b>{isLoading ? 'Loading…' : `${shown.length} of ${total} ${total === 1 ? 'course' : 'courses'}`}</b>
+                  {!isLoading && tab === 'remaining' && total > 0 && <span className="mut">{sumHours(groups.remaining)} h left</span>}
+                  {!isLoading && tab === 'current' && total > 0 && <span className="mut">{sumHours(groups.current)} h this term</span>}
                 </div>
 
                 {history.status === 'error' ? (
@@ -421,16 +409,23 @@ export default function AcademicHistoryPage() {
                     The course list is not available right now.
                   </p>
                 ) : (
-                  <DataTable
+                  <SortTable
                     label={`${tabInfo.label} courses`}
                     className={`history-table history-${tab}`}
                     columns={COLUMNS[tab]}
-                    rows={shown}
+                    sort={sort}
+                    onSort={onSort}
+                    rows={pageRows}
                     getRowKey={(course) => course.key}
                     loading={isLoading}
                     emptyTitle={filtered ? 'No matches' : EMPTY_TEXT[tab][0]}
                     emptyMessage={filtered ? 'Try another course code or name, or clear the filter.' : EMPTY_TEXT[tab][1]}
                   />
+                )}
+                {pager.total > 0 && (
+                  <div className="lp-foot">
+                    <ListPager pager={pager} />
+                  </div>
                 )}
               </div>
             </section>
