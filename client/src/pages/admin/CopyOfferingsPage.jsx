@@ -285,9 +285,12 @@ export default function CopyOfferingsPage() {
                 {result.conflicts?.length > 0 && (
                   <div className="notice" role="status">
                     <i className="ic ic-warn" aria-hidden="true" />
-                    <span>
-                      <b>{plural(result.conflicts.length, 'clash', 'clashes')} to fix</b> ({clashKinds(result.conflicts)}). Open the offerings to fix them before you publish.
+                    <span className="sp">
+                      <b>{plural(result.conflicts.length, 'clash', 'clashes')} to fix</b> ({clashKinds(result.conflicts)}). Fix them before you publish.
                     </span>
+                    <button type="button" className="btn sm" onClick={() => navigate(`/admin/offerings/clashes?term=${result?.targetTerm?._id || into}`)}>
+                      See the clashes
+                    </button>
                   </div>
                 )}
                 {result.skipped?.length > 0 && <p className="mut">{plural(result.skipped.length, 'offering was', 'offerings were')} skipped.</p>}

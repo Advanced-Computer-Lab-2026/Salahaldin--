@@ -39,6 +39,9 @@ import { api } from './api.js';
  *        skipped: [{ course, courseCode, reason }], conflicts: [{ type: "Room" | "Instructor", courseCode, withCourseCode, message }] }
  *   Every copy is an Unpublished draft with no students. A course already offered in the target term is skipped.
  *   400 when the source term is not before the target term; 404 when a term is unknown or the source has no offerings.
+ *
+ * GET /api/courseOfferings/clashes?academicTerm=<id>     (req 24/25) -> [{ type: "Room" | "Instructor", offering,
+ *   courseCode, withOffering, withCourseCode, message }]: the room and instructor clashes between a term's offerings.
  */
 export const termsApi = {
   list: (options) => api.get('/academicTerms', options)
@@ -59,5 +62,7 @@ export const offeringsApi = {
   // req 27: publish or unpublish one offering.
   setPublication: (id, publicationStatus, options) => api.patch(`/courseOfferings/${id}/publish`, { publicationStatus }, options),
   // req 24: copy every offering of a previous term into a later term, as unpublished drafts.
-  duplicate: (body, options) => api.post('/courseOfferings/duplicate', body, options)
+  duplicate: (body, options) => api.post('/courseOfferings/duplicate', body, options),
+  // the room and instructor clashes between the offerings of one term
+  clashes: (academicTerm, options) => api.get(`/courseOfferings/clashes?academicTerm=${encodeURIComponent(academicTerm)}`, options)
 };

@@ -24,7 +24,7 @@ const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const { readSlot, findGroupProblems, findClashesWithin, findRoomClashesInTerm } = require("../services/OfferingSlotsService");
 const { planOfferingUpdate } = require("../services/OfferingUpdateService");
 const { assertCanDeleteOffering, assertCanDeleteSlot } = require("../services/OfferingDeleteService");
-const { duplicateTermOfferings } = require("../services/OfferingDuplicateService");
+const { duplicateTermOfferings, findTermClashes } = require("../services/OfferingDuplicateService");
 
 // Handlers throw; ErrorHandlerMiddleware.js turns err.statusCode into the HTTP response.
 function httpError(statusCode, message) {
@@ -252,6 +252,18 @@ async function listOfferings(req, res) {
       String(a.course?.courseCode || "").localeCompare(String(b.course?.courseCode || ""))
     );
 
+  res.status(200).json({ success: true, data, error: null });
+}
+
+// GET /api/courseOfferings/clashes?academicTerm=<id> — req 24/25 — Room and instructor clashes between a term's offerings.
+// 200 -> [{ type: "Room" | "Instructor", offering, courseCode, withOffering, withCourseCode, message }]
+// 400 -> missing or invalid academicTerm. 404 -> unknown term.
+async function listClashes(req, res) {
+  const { academicTerm } = req.query;
+  if (!mongoose.isValidObjectId(academicTerm)) throw httpError(400, "Provide a valid academicTerm id");
+  const term = await AcademicTerm.exists({ _id: academicTerm });
+  if (!term) throw httpError(404, "Academic term not found");
+  const data = await findTermClashes(academicTerm);
   res.status(200).json({ success: true, data, error: null });
 }
 
@@ -487,6 +499,7 @@ async function setPublicationStatus(req, res) {
 module.exports = {
   createOffering,
   listOfferings,
+  listClashes,
   getOffering,
   duplicateOfferings,
   updateOffering,
