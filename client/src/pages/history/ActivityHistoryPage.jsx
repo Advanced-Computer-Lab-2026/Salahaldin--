@@ -222,7 +222,7 @@ export function ScheduleHistoryWindow({ h }) {
       )}
 
       {h.history.status !== 'error' && h.history.status !== 'unavailable' && (
-        <section className="win" aria-label={h.isStudentView ? 'Schedule history' : 'All schedule history'}>
+        <section className="win s3" aria-label={h.isStudentView ? 'Schedule history' : 'All schedule history'}>
           <DefsToolbar
             search={{
               label: h.isStudentView ? 'Search by staff name or GUC email' : 'Search by student ID, or staff name or GUC email',

@@ -252,6 +252,7 @@ export default function StudentsDirectoryPage() {
       <Window
         label="Students"
         bodyClassName={null}
+        className="s3"
         footer={list.status === 'ready' && total > 0 ? <ListPager pager={pager} /> : null}
       >
         <DefsToolbar

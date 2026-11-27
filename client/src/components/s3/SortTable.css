@@ -1,0 +1,73 @@
+/* SortTable: DataTable-style cell contents in the section 3 table. */
+.s3 .tt.stbl .nm {
+  display: block;
+  font: 400 11px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .tt.stbl .sub {
+  display: block;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.s3 .tt.stbl .st-r {
+  text-align: right;
+  justify-self: end;
+}
+
+.s3 .tt.stbl .st-c {
+  text-align: center;
+  justify-self: center;
+}
+
+.s3 .tt.stbl .st-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 14px;
+  min-height: 64px;
+  font-size: 20px;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+  background: var(--paper-3);
+}
+
+.s3 .tt.stbl .st-btn:hover {
+  background: var(--paper-2);
+}
+
+.s3 .tt.stbl .st-btn:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: -3px;
+}
+
+.s3 .tt.stbl .st-off {
+  color: var(--muted);
+}
+
+.s3 .tt.stbl .st-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 14px;
+  font-size: 19px;
+}
+
+.s3 .tt.stbl .st-empty b {
+  font: 400 11px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .tt.stbl .st-pick {
+  cursor: pointer;
+}
+
+.s3 .tt.stbl .st-pick:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: -3px;
+}

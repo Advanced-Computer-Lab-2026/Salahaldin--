@@ -3,8 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import { QuickViews, ResultCaption } from '../../components/ui/FilterBar.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { statusOrder } from '../../config/advisingWorkflow.js';
 import StatusCell from '../../components/status/StatusCell.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -105,36 +108,71 @@ export default function ScheduleBuilderListPage() {
 
   const facts = useDraftFacts(list.students);
   const turn = useMemo(() => list.students.filter((student) => nextStep(student, viewer).mine), [list.students, viewer]);
-  const rows = yourTurn ? turn : list.students;
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState({ sortBy: 'lastUpdate', sortDir: 'desc' });
   const setView = (view) => setSearchParams(view ? { view } : {}, { replace: true });
+  const changeSort = (key) =>
+    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'lastUpdate' ? 'desc' : 'asc' }));
+
+  // Search, then sort by any column, then page (the same list parts as the admin lists).
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const base = (yourTurn ? turn : list.students).filter(
+      (s) => !needle || `${s.fullName} ${s.studentId} ${s.major}`.toLowerCase().includes(needle)
+    );
+    const pick = {
+      fullName: (s) => (s.fullName || '').toLowerCase(),
+      major: (s) => `${s.major || '~'} ${String(s.currentSemester ?? 99).padStart(2, '0')}`,
+      status: (s) => statusOrder(s.workflowStatus),
+      hours: (s) => facts[s.id]?.hours?.selectedCreditHours ?? -1,
+      problems: (s) => (s.workflowStatus === 'Not Started' ? -1 : facts[s.id]?.check?.blocking ?? -1),
+      lastUpdate: (s) => (s.lastUpdate ? new Date(s.lastUpdate).getTime() : 0)
+    }[sort.sortBy];
+    const factor = sort.sortDir === 'asc' ? 1 : -1;
+    return [...base].sort((a, b) => (pick(a) > pick(b) ? factor : pick(a) < pick(b) ? -factor : 0));
+  }, [list.students, turn, yourTurn, q, sort, facts]);
+  const { pageRows, pager } = usePagedRows(rows, { id: 'builderList', resetKey: JSON.stringify([q, yourTurn, sort]) });
 
   const columns = useMemo(
     () => [
       {
         key: 'student',
-        header: 'Student · major',
+        header: 'Student',
         width: 'minmax(0, 1.1fr)',
+        sortKey: 'fullName',
         render: (student) => (
-          <span className="sbl-who">
+          <>
             <span className="nm">{student.fullName}</span>
-            <span className="sub">
-              {[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}
-            </span>
-          </span>
+            <span className="sub">{student.studentId}</span>
+          </>
+        )
+      },
+      {
+        key: 'major',
+        header: 'Major',
+        width: '110px',
+        sortKey: 'major',
+        render: (student) => (
+          <>
+            {student.major || '—'}
+            {student.currentSemester ? <span className="sub">Semester {student.currentSemester}</span> : null}
+          </>
         )
       },
       {
         key: 'status',
         header: 'Schedule status · next step',
         width: 'minmax(0, 1.9fr)',
+        sortKey: 'status',
         render: (student) => <StatusCell student={student} viewer={viewer} />
       },
-      { key: 'hours', header: 'Credit hours', width: '150px', render: (student) => <HoursCell fact={facts[student.id]} /> },
-      { key: 'problems', header: 'Problems', width: '150px', render: (student) => <ProblemsCell student={student} fact={facts[student.id]} /> },
+      { key: 'hours', header: 'Credit hours', width: '150px', sortKey: 'hours', render: (student) => <HoursCell fact={facts[student.id]} /> },
+      { key: 'problems', header: 'Problems', width: '130px', sortKey: 'problems', render: (student) => <ProblemsCell student={student} fact={facts[student.id]} /> },
       {
         key: 'lastUpdate',
         header: 'Last update',
-        width: '124px',
+        width: '130px',
+        sortKey: 'lastUpdate',
         render: (student) =>
           student.lastUpdate ? (
             <span className="sbl-upd">
@@ -157,21 +195,7 @@ export default function ScheduleBuilderListPage() {
 
   return (
     <Shell path={['ADVISOR', 'SCHEDULE_BUILDER']} help="Your turn lists the drafts waiting on you. Open a student to build or continue their schedule.">
-      <PageHead
-        title="Schedule builder"
-        subtitle={`${term ? `${termName(term)} · ` : ''}your assigned advising students`}
-        actions={
-          ready &&
-          list.students.length > 0 && (
-            <QuickViews
-              label="Show"
-              value={yourTurn ? 'turn' : ''}
-              options={views.map((view) => ({ value: view.key, label: view.label, count: view.count }))}
-              onChange={setView}
-            />
-          )
-        }
-      />
+      <PageHead title="Schedule builder" subtitle={`${term ? `${termName(term)} · ` : ''}your assigned advising students`} />
 
       {list.status === 'error' && (
         <div className="alert" role="alert">
@@ -190,7 +214,24 @@ export default function ScheduleBuilderListPage() {
       )}
 
       {list.status !== 'error' && (
-        <Window label="My students" bodyClassName={null}>
+        <Window
+          label="My students"
+          bodyClassName={null}
+          className="s3"
+          footer={ready && rows.length > 0 ? <ListPager pager={pager} /> : null}
+        >
+          {ready && list.students.length > 0 && (
+            <DefsToolbar
+              search={{ label: 'Search by name, student ID or major', placeholder: 'Name, student ID or major', value: q, onChange: setQ }}
+              views={{
+                label: 'Show',
+                value: yourTurn ? 'turn' : '',
+                options: views.map((view) => ({ value: view.key, label: view.label, count: view.count })),
+                onChange: setView
+              }}
+              onClearAll={() => setQ('')}
+            />
+          )}
           {ready && list.students.length > 0 && <ResultCaption shown={rows.length} total={list.students.length} noun="students" />}
           {ready && yourTurn && list.students.length > 0 && rows.length === 0 ? (
             <div className="emp3 sbl-none">
@@ -201,11 +242,13 @@ export default function ScheduleBuilderListPage() {
               </button>
             </div>
           ) : (
-            <DataTable
+            <SortTable
               label="My assigned advising students"
               className="sbl-table"
               columns={columns}
-              rows={rows}
+              rows={pageRows}
+              sort={sort}
+              onSort={changeSort}
               loading={list.status === 'loading'}
               getRowKey={(student) => student.id}
               getRowHref={(student) => `/advisor/students/${student.id}/schedule`}
