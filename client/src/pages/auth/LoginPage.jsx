@@ -9,13 +9,6 @@ import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
 
-const BOOT_LINES = [
-  '> CAMPUS/OS v1.0 starting...',
-  '> Loading term WINTER 2026 ... OK',
-  '> Connecting to schedule server ... OK',
-  '> Ready. Please sign in.'
-];
-
 const PHRASES = [
   "Hi, I'm Floppy! Sign in with your GUC email to see your schedule.",
   'Your lectures, tutorials and labs all sit in one weekly schedule.',
@@ -114,7 +107,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthFrame phrases={PHRASES} log={BOOT_LINES} mood={formError ? 'worried' : 'happy'}>
+    <AuthFrame phrases={PHRASES} mood={formError ? 'worried' : 'happy'}>
       <form className="auth-form" onSubmit={handleSubmit} noValidate aria-labelledby="login-title">
         <h2 className="h1" id="login-title">
           Sign in
@@ -145,12 +138,14 @@ export default function LoginPage() {
           addon={
             <button
               type="button"
-              className="btn"
+              className="icon-btn"
               onClick={() => setShowPassword((v) => !v)}
               aria-controls="password"
               aria-pressed={showPassword}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
             >
-              {showPassword ? 'Hide' : 'Show'}
+              <i className={`ic ${showPassword ? 'ic-eye-off' : 'ic-eye'}`} aria-hidden="true" />
             </button>
           }
         />
@@ -164,7 +159,7 @@ export default function LoginPage() {
             {submitting ? 'Signing in' : 'Sign in'}
           </button>
         </div>
-        <p className="auth-foot">Only active accounts can sign in.</p>
+        <p className="auth-foot">Only active accounts can sign in. Locked out? Ask the university administrator.</p>
       </form>
     </AuthFrame>
   );

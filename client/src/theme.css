@@ -222,6 +222,12 @@ a:hover {
 .ic-lock {
   --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M4 7V4h1V2h1V1h4v1h1v2h1v3h1v8H3V7zM6 4v3h4V4z'/></svg>");
 }
+.ic-eye {
+  --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M5 3h6v1h2v1h2v1h1v4h-1v1h-2v1h-2v1H5v-1H3v-1H1v-1H0V6h1V5h2V4h2zM5 5h6v1h2v4h-2v1H5v-1H3V6h2zM6 6h4v4H6z'/></svg>");
+}
+.ic-eye-off {
+  --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M5 3h6v1h2v1h2v1h1v4h-1v1h-2v1h-2v1H5v-1H3v-1H1v-1H0V6h1V5h2V4h2zM5 5h6v1h2v4h-2v1H5v-1H3V6h2zM6 6h4v4H6z'/><path d='M1 1h2v2H1zM3 3h2v2H3zM5 5h2v2H5zM7 7h2v2H7zM9 9h2v2H9zM11 11h2v2h-2zM13 13h2v2h-2z'/></svg>");
+}
 .ic-grad {
   --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M7 2h2v1h2v1h2v1h2v1h-2v1h-2v1H9v1H7V8H5V7H3V6H1V5h2V4h2V3h2zM4 9h2v2h4V9h2v3H4z'/></svg>");
 }

@@ -11,14 +11,8 @@
 .s3 .floppy-btn:active{transform:translateY(3px)}
 .s3 .floppy-btn:active svg{filter:drop-shadow(2px 2px 0 var(--ink))}
 .s3 .bubble.side.pop{animation:pop .25s ease-out both}
-.s3 .auth-ticker{flex:1;min-width:0;overflow:hidden;white-space:nowrap;border:3px solid var(--ink);background:var(--paper-3);color:var(--ink);height:34px;display:flex;align-items:center}
-.s3 .auth-ticker .track{display:inline-flex;flex:none;animation:tick-loop 120s linear infinite;font-size:20px}
-.s3 .auth-ticker .track span{padding-right:64px}
-.s3 .auth-ticker .track span::before{content:'» ';color:var(--tomato)}
-@keyframes tick-loop{to{transform:translateX(-50%)}}
 .s3 .auth-form .row{flex-wrap:nowrap}
 .s3 .auth-form .row input{flex:1;min-width:0}
-.s3 .auth-ticker:hover .track{animation-play-state:paused}
 .s3 .auth-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px,38%);min-height:0;padding:0}
 .s3 .auth-brand{display:flex;flex-direction:column;justify-content:center;gap:28px;padding:48px max(32px,5vw);min-width:0}
 .s3 .auth-panel{background:var(--paper);border-left:3px solid var(--ink);display:flex;align-items:center;justify-content:center;padding:48px 40px;min-width:0}
@@ -32,17 +26,8 @@
 .s3 .auth-points{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .s3 .auth-points li{background:var(--paper-3);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:14px;display:flex;flex-direction:column;gap:8px;font-size:20px;line-height:1.15}
 .s3 .auth-points b{font:400 11px/1.4 var(--px);text-transform:uppercase}
-.s3 .auth-log{max-width:760px}
-.s3 .auth-log .bootlog{--lh:24px;background:var(--ink);color:var(--amber);padding:8px 16px;font-size:20px;line-height:var(--lh);max-height:calc(var(--lh) * 3 + 16px);overflow-y:auto;scrollbar-color:var(--amber) var(--ink)}
-.s3 .auth-log .bootlog p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.s3 .auth-log .bootlog p.new{animation:type .6s steps(30) both}
-.s3 .auth-log.closed .bootlog{overflow:hidden}
-.s3 .auth-log.closed .bootlog p:not(:last-child){display:none}
-.s3 .auth-log .win-t,.s3 .win-t.wt,.s3 .win-t,.s3 .dpop .win-t{height:41px;min-height:41px;padding:0 12px;gap:12px;background:repeating-linear-gradient(180deg,var(--paper) 0 3px,var(--ink) 3px 5px)}
-.s3 .auth-log .win-t .t,.s3 .win-t.wt .t,.s3 .win-t .t,.s3 .dpop .win-t .t{align-self:stretch;margin:3px 0;padding:0 10px;display:flex;align-items:center;border:3px solid var(--ink);box-shadow:none;background:var(--paper);line-height:1}
-.s3 .log-tog{margin:3px 0 3px auto;align-self:stretch;width:38px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:3px solid var(--ink);background:var(--paper);box-shadow:none;font:400 11px/1 var(--px);color:var(--ink);cursor:pointer}
-.s3 .log-tog[hidden]{display:none}
-.s3 .log-tog:hover{background:var(--amber)}
+.s3 .win-t.wt,.s3 .win-t,.s3 .dpop .win-t{height:41px;min-height:41px;padding:0 12px;gap:12px;background:repeating-linear-gradient(180deg,var(--paper) 0 3px,var(--ink) 3px 5px)}
+.s3 .win-t.wt .t,.s3 .win-t .t,.s3 .dpop .win-t .t{align-self:stretch;margin:3px 0;padding:0 10px;display:flex;align-items:center;border:3px solid var(--ink);box-shadow:none;background:var(--paper);line-height:1}
 .s3 .ic-swap{--m:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M11 1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1V6H2V4h9zM5 8h1v2h8v2H6v2H5v-1H4v-1H3v-1H2v-1h1V9h1V8h1z'/></svg>")}
 .s3 .auth-form .steps{margin:4px 0 6px}
 .s3 .auth-form.done{gap:28px}
@@ -449,7 +434,6 @@
 .s3 .bubble.side{font-size:20px}
 }
 @media (max-width:600px){
-.s3 .auth-ticker{flex:1 1 100%;order:3}
 .s3 .auth-hello{gap:18px}
 .s3 .auth-hello svg{width:80px;height:80px}
 .s3 .auth-headline{font-size:16px;text-shadow:3px 3px 0 var(--ink)}
@@ -467,10 +451,6 @@
 .s3 .floppy-btn:active svg{filter:drop-shadow(2px 2px 0 var(--ink))}
 .s3 .s3-fill{min-height:100%}
 .s3 .s3-flop{display:inline-block;line-height:0}
-@media (max-width:600px){
-  .app.solo.s3 .menubar{flex-wrap:wrap;row-gap:8px;padding-block:8px}
-  .s3 .auth-ticker{flex:1 1 100%;order:3}
-}
 .s3 .s3-dp{position:relative}
 .s3 .s3-dp .dpop{top:calc(100% + 8px);right:-3px}
 .s3 .s3-confirm p{margin:0}

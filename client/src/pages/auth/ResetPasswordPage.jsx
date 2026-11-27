@@ -19,12 +19,6 @@ const TIPS = [
   'All set! Sign in with your new password.'
 ];
 
-const LOGS = [
-  ['> Password reset opened', '> Waiting for your GUC email...'],
-  ['> Password reset opened', '> Code sent to your GUC email', '> Waiting for the code...'],
-  ['> Password reset opened', '> Code sent to your GUC email', '> Password changed. Old codes no longer work.']
-];
-
 function validateEmail(email) {
   if (!email.trim()) return 'Enter your GUC email.';
   if (!GUC_EMAIL.test(email.trim())) return 'Use your GUC email ending in @student.guc.edu.eg or @guc.edu.eg.';
@@ -149,7 +143,7 @@ export default function ResetPasswordPage() {
   );
 
   return (
-    <AuthFrame phrases={[TIPS[step]]} log={LOGS[step]} mood={formError ? 'worried' : 'happy'}>
+    <AuthFrame phrases={[TIPS[step]]} mood={formError ? 'worried' : 'happy'}>
       {step === 0 && (
         <form className="auth-form" onSubmit={handleEmailSubmit} noValidate aria-label="Send a reset code">
           <h2 className="h1">Reset password</h2>
@@ -214,12 +208,14 @@ export default function ResetPasswordPage() {
             addon={
               <button
                 type="button"
-                className="btn"
+                className="icon-btn"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-controls="rp-password rp-confirm"
                 aria-pressed={showPassword}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? 'Hide' : 'Show'}
+                <i className={`ic ${showPassword ? 'ic-eye-off' : 'ic-eye'}`} aria-hidden="true" />
               </button>
             }
           />
