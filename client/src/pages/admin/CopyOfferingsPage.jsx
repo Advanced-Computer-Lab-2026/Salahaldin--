@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
@@ -13,7 +13,15 @@ import { defaultTerm, slotSummary, sortTerms, termLabel } from '../../utils/offe
 
 const STEPS = ['Choose the terms', 'Check the offerings', 'Done'];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const termTime = (term, sorted) => (term?.termStart ? new Date(term.termStart).getTime() : -sorted.indexOf(term));
+// "60 rooms double-booked, 42 instructors teaching twice at once"
+function clashKinds(conflicts) {
+  const rooms = conflicts.filter((c) => c.type === 'Room').length;
+  const people = conflicts.length - rooms;
+  return [rooms && plural(rooms, 'room double-booked', 'rooms double-booked'), people && plural(people, 'instructor teaching twice at once', 'instructors teaching twice at once')]
+    .filter(Boolean)
+    .join(', ');
+}
+const termTime =(term, sorted) => (term?.termStart ? new Date(term.termStart).getTime() : -sorted.indexOf(term));
 
 const SEASON_BOUND_TERMS = ['Winter', 'Spring'];
 function wrongSeason(seasons, targetSeason) {
@@ -278,29 +286,11 @@ export default function CopyOfferingsPage() {
                   <div className="notice" role="status">
                     <i className="ic ic-warn" aria-hidden="true" />
                     <span>
-                      <b>{plural(result.conflicts.length, 'clash to fix', 'clashes to fix')}: </b>
-                      {result.conflicts.map((c) => `${c.type}: ${c.message}`).join(' ')}
+                      <b>{plural(result.conflicts.length, 'clash', 'clashes')} to fix</b> ({clashKinds(result.conflicts)}). Open the offerings to fix them before you publish.
                     </span>
                   </div>
                 )}
-                {result.skipped?.length > 0 && (
-                  <p className="mut">
-                    {plural(result.skipped.length, 'offering was', 'offerings were')} skipped: {result.skipped.map((s) => s.reason).join(' ')}
-                  </p>
-                )}
-                {result.created?.length > 0 && (
-                  <div className="cd-list">
-                    {result.created.map((o) => (
-                      <Link key={o._id} className="cd-link" to={`/admin/offerings/${o._id}`}>
-                        <b>{o.course?.courseCode}</b>
-                        <span>{o.course?.courseName}</span>
-                        <span className="gobox" aria-hidden="true">
-                          ›
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                )}
+                {result.skipped?.length > 0 && <p className="mut">{plural(result.skipped.length, 'offering was', 'offerings were')} skipped.</p>}
               </div>
             </div>
           )}
