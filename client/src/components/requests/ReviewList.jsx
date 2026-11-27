@@ -173,7 +173,8 @@ export default function ReviewList({
     ]
   };
   const filterDefs = filterOrder.filter((key) => key !== 'advisor' || showAdvisorFilter).flatMap((key) => defs[key]);
-  const [sort, setSort] = useState({ sortBy: '', sortDir: 'asc' });
+  // Newest first by date by default, when the list has a Submitted column.
+  const [sort, setSort] = useState(() => (columns.some((c) => c.key === 'submitted') ? { sortBy: 'submitted', sortDir: 'desc' } : { sortBy: '', sortDir: 'asc' }));
   const changeSort = (key) =>
     setSort((cur) =>
       cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }

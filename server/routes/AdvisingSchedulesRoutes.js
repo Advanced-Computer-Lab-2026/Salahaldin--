@@ -40,6 +40,7 @@ router.patch("/:studentId/slots", authorize("Advisor", "Coordinator"), controlle
 router.post("/:studentId/save-draft", authorize("Advisor", "Coordinator"), controller.saveDraft); // req 74 — Persist an incomplete draft.
 router.get("/:studentId/validation-issues", authorize("Advisor", "Coordinator"), controller.getValidationIssues); // req 79 — Computed on read — never stored (missing courses, clashes, capacity, credit-hour limits).
 router.post("/:studentId/ready-for-review", authorize("Advisor", "Coordinator"), controller.markReadyForReview); // req 80 — Only when complete + valid.
+router.post("/:studentId/confirm-review", authorize("AdvisingStudent"), controller.confirmReview); // the student confirms the schedule they reviewed; only then can it be processed (req 81)
 router.post("/:studentId/process", authorize("Advisor", "Coordinator"), controller.processSchedule); // req 81 — Finalize; blocked while a slot-change request is Pending. Writes a ScheduleActivityHistory entry.
 router.post("/:studentId/reopen", authorize("Advisor", "Coordinator"), controller.reopenSchedule); // req 82 — Requires a reason; bumps `version`; writes a ScheduleActivityHistory entry.
 router.get("/:studentId/download", authorize("AdvisingStudent"), controller.downloadSchedule); // req 49 — PDF export of the processed schedule.

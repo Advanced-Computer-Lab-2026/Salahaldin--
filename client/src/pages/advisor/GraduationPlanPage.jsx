@@ -254,6 +254,8 @@ export default function GraduationPlanPage({ edit = false }) {
   const returned = Boolean(draft && !readOnly && draft.responseNote && (draft.returnedByCoordinator || draft.respondedAt));
   const showTree = (edit && !notMine && !tooEarly) || readOnly;
   const draftView = Boolean(draft) && !showTree;
+  // Outside the edit page, a saved draft or a submitted plan shows as an overview: the plan and its checks, folded.
+  const overview = !edit && (draftView || readOnly);
   const startWhy = notMine ? `Only ${first}'s assigned advisor can start a plan.` : blockedReason;
   const plannedHours = remaining.filter((c) => c.id === exitExamCourseId || assignments[c.id]).reduce((sum, c) => sum + (c.hours || 0), 0);
   const offeredText = (c) => (c.seasons.length ? `offered in ${c.seasons.join(', ')}` : 'any season');
@@ -835,7 +837,40 @@ export default function GraduationPlanPage({ edit = false }) {
                   </EmptyState>
                 )}
 
-                {!edit && wizard}
+                {overview && (
+                  <div className="col gp-over">
+                    <Fold id="graduation.overview.plan" title="The plan" summary={`${plural(usedTerms, 'term', 'terms')} · ${plannedHours} of ${remainingHours} hours placed`}>
+                      <FolderTree
+                        path={`C:\\${(first || 'STUDENT').toUpperCase()}\\GRADUATION PLAN`}
+                        label={`${first}'s graduation plan`}
+                        folders={folders.filter((f) => f.courses.length > 0 || f.kind === 'term')}
+                        totalText={`${plannedHours} of ${remainingHours} hours placed`}
+                        errorOf={(course) => errors[courseField(course.id)]}
+                      />
+                    </Fold>
+                    <Fold
+                      id="graduation.overview.checks"
+                      title="Checks"
+                      summary={checks.every((c) => c.k !== 'n') ? `All ${checks.length} pass` : plural(checks.filter((c) => c.k === 'n').length, 'check fails', 'checks fail')}
+                    >
+                      <div className="ckl gp-checks" role="list" aria-label="Plan checks">
+                        {checks.map((c) => (
+                          <div key={c.t} className="ck2" role="listitem">
+                            <i className={c.k} aria-hidden="true">
+                              {c.k === 'y' ? '✓' : c.k === 'n' ? '✕' : '–'}
+                            </i>
+                            <span>
+                              <span className="gp-sr">{c.k === 'y' ? 'Passed: ' : c.k === 'n' ? 'Not passed: ' : 'Not checked: '}</span>
+                              {c.t}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </Fold>
+                  </div>
+                )}
+
+                {!edit && !overview && wizard}
               </div>
             </Fold>
           </div>

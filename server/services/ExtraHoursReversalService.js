@@ -49,6 +49,7 @@ async function removeUnappliedAdditions(request, session) {
   // Its courses changed, so the student has not reviewed this version: it must be marked Ready again (req 80)
   // before it can be processed (req 81).
   schedule.readyForReviewAt = undefined;
+  schedule.studentConfirmedAt = undefined;
   await schedule.save({ session });
   return removed.map((entry) => entry.course);
 }

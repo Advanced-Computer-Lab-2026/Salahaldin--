@@ -158,12 +158,12 @@ async function restoreScheduleStatus(request, session) {
   }).session(session);
   if (live) return null;
   const schedules = await AdvisingStudentSchedule.find({ student: request.student, status: WAITING_FOR_EXTRA_HOURS })
-    .select("readyForReviewAt")
+    .select("readyForReviewAt studentConfirmedAt")
     .session(session)
     .lean();
   let restored = null;
   for (const schedule of schedules) {
-    restored = request.scheduleStatusBefore || (schedule.readyForReviewAt ? "Ready for Student Review" : "Draft");
+    restored = request.scheduleStatusBefore || (schedule.studentConfirmedAt ? "Ready to Process" : schedule.readyForReviewAt ? "Ready for Student Review" : "Draft");
     await AdvisingStudentSchedule.updateOne(
       { _id: schedule._id, status: WAITING_FOR_EXTRA_HOURS },
       { $set: { status: restored } },

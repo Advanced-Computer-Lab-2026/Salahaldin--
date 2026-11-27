@@ -4,7 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Field from '../../components/ui/Field.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
-import Stepper from '../../components/s3/Stepper.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import '../../components/s3/s3.css';
 import { fuzzyMatch } from '../../utils/s3search.js';
@@ -605,14 +605,11 @@ export default function CourseFormPage() {
       <>
         <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError]} />
         <div className="win wz">
-          <div className="win-t wt">
-            <span className="t">
-              Step {step + 1} · {SECTIONS[step].title}
-            </span>
+          <div className="wz-head">
+            <StepHead at={step} total={SECTIONS.length} title={SECTIONS[step].title} summary={SECTIONS[step].help} />
           </div>
-          <Stepper steps={SECTIONS.map((s) => s.title)} current={step} onJump={(n) => setStep(n)} />
           <form id="cform" onSubmit={handleStepSubmit} {...unsaved.formProps} noValidate aria-label="New course">
-            <div className="wz-body">{section(step, shown, true)}</div>
+            <div className="wz-body wz-solo">{section(step, shown, true)}</div>
           </form>
         </div>
         <div className="formbar">

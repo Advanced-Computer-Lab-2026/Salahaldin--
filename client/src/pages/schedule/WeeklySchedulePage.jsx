@@ -92,6 +92,7 @@ export default function WeeklySchedulePage() {
 
   const [pdf, setPdf] = useState({ busy: '', error: '' });
   const [toast, setToast] = useState('');
+  const [confirming, setConfirming] = useState(false);
   const closeToast = useCallback(() => setToast(''), []);
   const canExport = isSelf && schedule.status === 'ready' && data?.isFinal;
   const cal = useCalendarSync(Boolean(canExport), setToast);
@@ -132,9 +133,31 @@ export default function WeeklySchedulePage() {
     term
   );
 
+  const confirm = async () => {
+    setConfirming(true);
+    try {
+      await schedulesApi.confirmReview(studentId, data.academicTerm._id);
+      setToast('Schedule confirmed. Your advisor can now process it.');
+      reload();
+    } catch (err) {
+      setToast(cleanMessage(err.message));
+    } finally {
+      setConfirming(false);
+    }
+  };
+
   const box = selfAdvising ? (
-    data && REVIEW.includes(data.status) ? (
-      <NextBox turn>check your schedule. Open a course to ask for a slot change if one doesn’t work.</NextBox>
+    data && (data.status === 'Change Request Pending' || (REVIEW.includes(data.status) && advisor.data?.workflowStatus === 'Change Request Pending')) ? (
+      <NextBox turn={false}>Your slot-change request is waiting for your advisor. You can confirm your schedule once it is answered.</NextBox>
+    ) : data && REVIEW.includes(data.status) && !data.studentConfirmedAt ? (
+      <NextBox turn>
+        check your schedule. Open a course to ask for a slot change if one doesn’t work, or confirm it if it’s fine.{' '}
+        <button type="button" className="btn sm" onClick={confirm} disabled={confirming}>
+          {confirming ? 'Confirming…' : 'Confirm my schedule'}
+        </button>
+      </NextBox>
+    ) : data?.studentConfirmedAt && !data.isFinal ? (
+      <NextBox turn={false}>You confirmed this schedule. Your advisor will process it next.</NextBox>
     ) : data?.isFinal ? (
       <NextBox turn={false}>Your schedule is final. Download it or add it to your calendar.</NextBox>
     ) : null

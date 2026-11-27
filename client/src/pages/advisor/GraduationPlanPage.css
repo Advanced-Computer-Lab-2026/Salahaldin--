@@ -124,3 +124,8 @@
   text-align: right;
   font-size: 19px;
 }
+
+/* Overview of a saved or submitted plan: the plan and its checks, each folded. */
+.gp-over {
+  gap: 12px;
+}

@@ -51,7 +51,7 @@ export function useProcessBlockers(studentId, enabled, reloadKey) {
   return { ...state, pendingSlots, waiting, unpaid };
 }
 
-export function blockerText(blockers, name) {
+export function blockerText(blockers, name, confirmed = true) {
   if (blockers.pendingSlots.length) return 'answer the pending slot-change request first.';
   if (blockers.waiting.length) return "wait for the coordinator's decision on the extra hours.";
   if (blockers.unpaid.length) {
@@ -59,12 +59,13 @@ export function blockerText(blockers, name) {
       ? `wait for ${name}'s extra-hours payment to go through, or be deferred.`
       : `wait for ${name} to choose how to pay for the extra hours.`;
   }
+  if (!confirmed) return `wait for ${name} to review and confirm the schedule.`;
   return '';
 }
 
 // One short line above the schedule: what still stops "Process schedule", with a link to the request that settles it.
-export function ProcessNote({ blockers, name, slotPath, extraPath }) {
-  const reason = blockerText(blockers, name);
+export function ProcessNote({ blockers, name, slotPath, extraPath, confirmed = true }) {
+  const reason = blockerText(blockers, name, confirmed);
   if (!reason) return null;
   const slot = blockers.pendingSlots[0];
   const extra = blockers.waiting[0] || blockers.unpaid[0];

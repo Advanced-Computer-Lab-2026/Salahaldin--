@@ -73,7 +73,7 @@ async function createDraft(req, res) {
     if (!term) fail(404, "No academic term is available");
   }
 
-  const scheduleFields = "student academicTerm status courses bachelorProject readyForReviewAt processedAt version createdAt updatedAt";
+  const scheduleFields = "student academicTerm status courses bachelorProject readyForReviewAt studentConfirmedAt processedAt version createdAt updatedAt";
   const matches = await AdvisingStudentSchedule.find({ student: student._id, academicTerm: term._id })
     .select(scheduleFields)
     .limit(2)
@@ -306,7 +306,7 @@ async function markReadyForReview(req, res) {
   const readyAt = new Date();
   const updated = await AdvisingStudentSchedule.findOneAndUpdate(
     { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
-    { $set: { status: "Ready for Student Review", readyForReviewAt: readyAt } },
+    { $set: { status: "Ready for Student Review", readyForReviewAt: readyAt }, $unset: { studentConfirmedAt: 1 } },
     { returnDocument: "after", runValidators: true }
   );
   if (!updated) fail(409, "The draft changed during validation; reload it and try again");
@@ -320,11 +320,12 @@ async function markReadyForReview(req, res) {
   });
 }
 
-// req 81: stored statuses that are past the student's review. Draft and Reopened must be marked Ready first (req 80).
+// req 81: stored statuses that are past the student's review. Draft and Reopened must be marked Ready first (req 80);
+// Ready for Student Review and Change Request Pending still wait for the student to confirm.
 const PROCESSABLE_STATUSES = [
-  "Ready for Student Review", "Change Request Pending", "Pending Approval",
-  "Awaiting Payment Choice", "Deferred to Next Installment", "Ready to Process",
+  "Pending Approval", "Awaiting Payment Choice", "Deferred to Next Installment", "Ready to Process",
 ];
+const UNDER_REVIEW = ["Ready for Student Review", "Change Request Pending"];
 // req 81: an extra-hours request whose payment is settled no longer holds the schedule.
 const SETTLED_EXTRA_HOURS = ["Paid", "Deferred to Next Installment", "Cancelled", "Refunded"];
 
@@ -371,6 +372,9 @@ async function processSchedule(req, res) {
   const schedule = schedules[0];
   if (!schedule) fail(404, "No advising schedule exists for this student in that term");
   if (schedule.status === "Processed") fail(409, "The schedule is already Processed");
+  if (UNDER_REVIEW.includes(schedule.status)) {
+    fail(409, "The schedule is still waiting for the student's review; it can be processed once the student confirms it");
+  }
   if (!PROCESSABLE_STATUSES.includes(schedule.status)) {
     fail(409, `The schedule is ${schedule.status}; mark it Ready for Student Review first (req 80)`);
   }
@@ -380,6 +384,9 @@ async function processSchedule(req, res) {
   // (req 102's reversal; req 82's reopen must do the same), so it is always about the current version.
   if (!schedule.readyForReviewAt) {
     fail(409, "The student has not reviewed this schedule yet: mark it Ready for Student Review first (req 80)");
+  }
+  if (!schedule.studentConfirmedAt) {
+    fail(409, "The schedule is still waiting for the student's review; it can be processed once the student confirms it");
   }
 
   const blockedBy = await processBlocker(student, schedule, term);
@@ -427,6 +434,39 @@ async function processSchedule(req, res) {
   res.status(200).json({ success: true, data: { schedule: updated, processedAt, validation }, error: null });
 }
 
+// POST /api/advisingSchedules/:studentId/confirm-review — the Advising Student confirms the schedule they reviewed,
+// which ends the review: it can then be processed (req 81) and no slot change can be asked for (req 40).
+// Body (optional): { academicTermId } (default: the current term). Only the student themself.
+// 200 -> { schedule, studentConfirmedAt }. 403 -> another student's schedule. 404 -> no schedule.
+// 409 -> not marked Ready for Student Review yet, already confirmed or processed, a slot-change request still Pending,
+// or the schedule changed meanwhile.
+async function confirmReview(req, res) {
+  if (String(req.user._id) !== String(req.params.studentId).toLowerCase()) fail(403, "You can only confirm your own schedule");
+  const student = await AdvisingScheduleService.readStudent(req.params.studentId);
+  const term = await AdvisingScheduleService.readTerm(req.body?.academicTermId ?? req.query.academicTermId);
+  const schedule = await AdvisingStudentSchedule.findOne({ student: student._id, academicTerm: term._id }).lean();
+  if (!schedule) fail(404, "No advising schedule exists for you in that term");
+  if (schedule.status === "Processed") fail(409, "Your schedule is already Processed");
+  if (!schedule.readyForReviewAt || ["Draft", "Reopened", "Not Started"].includes(schedule.status)) {
+    fail(409, "Your advisor has not sent you this schedule to review yet");
+  }
+  if (schedule.studentConfirmedAt) fail(409, "You already confirmed this schedule");
+  if (schedule.status === "Change Request Pending" || (await SlotChangeRequest.exists({ schedule: schedule._id, status: "Pending" }))) {
+    fail(409, "A slot-change request is still Pending; wait for your advisor's answer or withdraw it first");
+  }
+
+  const confirmedAt = new Date();
+  const set = { studentConfirmedAt: confirmedAt };
+  if (schedule.status === "Ready for Student Review") set.status = "Ready to Process";
+  const updated = await AdvisingStudentSchedule.findOneAndUpdate(
+    { _id: schedule._id, status: schedule.status, updatedAt: schedule.updatedAt },
+    { $set: set },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!updated) fail(409, "Your schedule changed meanwhile; reload it and try again");
+  res.status(200).json({ success: true, data: { schedule: updated, studentConfirmedAt: confirmedAt }, error: null });
+}
+
 const REOPEN_REASON_MAX = 1000; // the same limit as the request response notes (RequestReviewService)
 
 // POST /api/advisingSchedules/:studentId/reopen — req 82 — Requires a reason; bumps `version`; writes a ScheduleActivityHistory entry.
@@ -461,7 +501,7 @@ async function reopenSchedule(req, res) {
   const reopenedAt = new Date();
   const updated = await AdvisingStudentSchedule.findOneAndUpdate(
     { _id: schedule._id, status: "Processed", updatedAt: schedule.updatedAt },
-    { $set: { status: "Draft" }, $unset: { readyForReviewAt: 1, processedAt: 1 }, $inc: { version: 1 } },
+    { $set: { status: "Draft" }, $unset: { readyForReviewAt: 1, studentConfirmedAt: 1, processedAt: 1 }, $inc: { version: 1 } },
     { returnDocument: "after", runValidators: true }
   );
   if (!updated) fail(409, "The schedule changed while it was being reopened; reload it and try again");
@@ -509,6 +549,7 @@ async function setBachelorProject(req, res) {
 }
 
 module.exports = {
+  confirmReview,
   setBachelorProject,
   getSchedule,
   createDraft,

@@ -27,7 +27,8 @@ async function submit(user, body) {
       itemizedCost: calculated.itemizedCost, totalCost: calculated.totalCost, eligibilityChecks: calculated.eligibilityChecks });
     request.events.push(event("Submitted", user, request)); // req 95: the first entry of the status history
     await request.save({ session });
-    schedule.status = "Pending Approval"; await schedule.save({ session });
+    // The draft stays editable (Draft/Reopened): a pending request only blocks processing (req 81) and the use of
+    // the requested hours (req 87, 91, 92). The workflow status shows "Pending Approval" from the request itself.
     return request;
   });
   await Notifications.notifyExtraHoursActionRequired(student.fullName);

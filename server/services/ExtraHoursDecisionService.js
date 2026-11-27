@@ -37,8 +37,11 @@ async function decide(user, id, body) {
       request.courses = calculated.courses; request.itemizedCost = calculated.itemizedCost;
       request.totalCost = calculated.totalCost; request.eligibilityChecks = calculated.eligibilityChecks;
       request.settlementStatus = "Awaiting Payment Choice";
-      schedule.status = "Awaiting Payment Choice";
-    } else schedule.status = request.scheduleStatusBefore || (schedule.readyForReviewAt ? "Ready for Student Review" : "Draft");
+      // Only a schedule an older request locked as "Pending Approval" moves on; a draft stays a draft.
+      if (schedule.status === "Pending Approval") schedule.status = "Awaiting Payment Choice";
+    } else if (schedule.status === "Pending Approval") {
+      schedule.status = request.scheduleStatusBefore || (schedule.studentConfirmedAt ? "Ready to Process" : schedule.readyForReviewAt ? "Ready for Student Review" : "Draft");
+    }
     request.coordinatorDecision = decision; request.responseNote = responseNote;
     request.respondedBy = user._id; request.respondedAt = new Date();
     request.events.push(event(decision, user, request, responseNote)); // req 95: "Approved" or "Rejected", with the note
