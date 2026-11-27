@@ -44,3 +44,8 @@
     min-width: 820px;
   }
 }
+
+/* In the standard list table the whole row still opens the template (the stretched link). */
+.s3 .tpl-table .tr {
+  position: relative;
+}

@@ -3,9 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import { usePaged } from '../../components/ui/Pager.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
+import { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
 import { dayCell, statusCell, studentCell, twoLineCell } from '../../components/requests/requestCells.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
@@ -30,11 +32,12 @@ function decisionCell(r) {
 }
 
 const COLUMNS = [
-  { key: 'student', header: 'Student', width: 'minmax(0, 1fr)', render: (r) => studentCell(r.student) },
+  { key: 'student', header: 'Student', width: 'minmax(0, 1fr)', sortKey: 'student', render: (r) => studentCell(r.student) },
   {
     key: 'courses',
     header: 'Courses · hours',
     width: 'minmax(0, 1fr)',
+    sortKey: 'courses',
     render: (r) =>
       twoLineCell(
         r.courses.length > 0 ? r.courses.map((course) => course.code).join(', ') : 'No courses',
@@ -43,9 +46,9 @@ const COLUMNS = [
           .join(' · ')
       )
   },
-  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span> },
-  { key: 'submitted', header: 'Submitted', width: '110px', render: (r) => dayCell(r.submittedAt) },
-  { key: 'decision', header: 'Status', width: 'minmax(0, 1fr)', render: decisionCell }
+  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', sortKey: 'advisor', render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span> },
+  { key: 'submitted', header: 'Submitted', width: '110px', sortKey: 'submitted', render: (r) => dayCell(r.submittedAt) },
+  { key: 'decision', header: 'Status', width: 'minmax(0, 1fr)', sortKey: 'decision', render: decisionCell }
 ];
 
 export default function ExtraHoursInboxPage() {
@@ -103,11 +106,23 @@ export default function ExtraHoursInboxPage() {
   };
 
   const advisors = useMemo(() => advisorsOf(view.rows), [view.rows]);
+  // The decision is a view (with counts); the rest are filters. Waiting ones first until a column is sorted.
+  const { sort, onSort, sortRows } = useSort('', 'asc', ['submitted']);
+  const undecided = useMemo(() => filterExtraHours(view.rows, { ...filters, decision: '' }), [view.rows, filters]);
   const rows = useMemo(() => {
     const time = (row) => new Date(row.submittedAt || 0).getTime();
-    return filterExtraHours(view.rows, filters).sort((a, b) => (b.decision === 'Pending') - (a.decision === 'Pending') || time(b) - time(a));
-  }, [view.rows, filters]);
-  const paged = usePaged(rows, undefined, rows.length);
+    const base = undecided.filter((r) => !filters.decision || r.decision === filters.decision);
+    if (!sort.sortBy) return [...base].sort((a, b) => (b.decision === 'Pending') - (a.decision === 'Pending') || time(b) - time(a));
+    return sortRows(base, {
+      student: (r) => (r.student?.fullName || '~').toLowerCase(),
+      courses: (r) => r.hours ?? 0,
+      advisor: (r) => (r.advisor?.fullName || '~').toLowerCase(),
+      submitted: time,
+      decision: (r) => (r.decision === 'Approved' ? r.status || 'Awaiting Payment Choice' : r.decision)
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [undecided, filters.decision, sort]);
+  const { pageRows, pager } = usePagedRows(rows, { id: 'inboxExtraHours', resetKey: searchParams.toString() + JSON.stringify(sort) });
   const ready = view.status === 'ready' || view.status === 'refreshing';
   return (
     <Shell
@@ -118,9 +133,8 @@ export default function ExtraHoursInboxPage() {
       <PageHead title="Requests inbox" subtitle="Requests from advisors and students that need you" tabs={<InboxTabs current="extraHours" counts={counts} />} />
 
       <div className="col ehi-page">
-        <Window label="Extra hours" bodyClassName={null}>
-          <FilterBar
-            id="inbox-extra-hours"
+        <Window label="Extra hours" bodyClassName={null} className="s3" footer={ready && rows.length > 0 ? <ListPager pager={pager} /> : null}>
+          <DefsToolbar
             search={{ label: 'Search by student ID', placeholder: 'Student ID', value: searchText, onChange: setSearchText }}
             filters={[
               {
@@ -137,14 +151,6 @@ export default function ExtraHoursInboxPage() {
                 onChange: (value) => setParams({ advisor: value })
               },
               {
-                key: 'decision',
-                label: 'Coordinator decision',
-                inline: true,
-                value: filters.decision,
-                options: DECISIONS.map((d) => ({ value: d, label: d })),
-                onChange: (value) => setParams({ decision: value })
-              },
-              {
                 key: 'option',
                 label: 'Settlement option',
                 value: filters.option,
@@ -159,9 +165,15 @@ export default function ExtraHoursInboxPage() {
                 onChange: (value) => setParams({ status: value })
               }
             ]}
+            views={{
+              label: 'Coordinator decision',
+              value: filters.decision,
+              options: [{ value: '', label: 'All', count: undecided.length }, ...DECISIONS.map((d) => ({ value: d, label: d, count: undecided.filter((r) => r.decision === d).length }))],
+              onChange: (value) => setParams({ decision: value })
+            }}
             onClearAll={clearFilters}
           />
-          {ready && <ResultCaption shown={rows.length} total={view.rows.length} noun={view.rows.length === 1 ? 'request' : 'requests'} paged={paged} always />}
+          {ready && <ResultCaption shown={rows.length} total={view.rows.length} noun={view.rows.length === 1 ? 'request' : 'requests'} always />}
           {view.status === 'loading' && (
             <div className="win-b col ehi-state" role="status">
               <p className="px u-m-0 u-fs-13">
@@ -189,11 +201,13 @@ export default function ExtraHoursInboxPage() {
 
           {ready && (
             <>
-              <DataTable
+              <SortTable
                 label="Extra-hours requests"
                 className="ehi-table"
                 columns={COLUMNS}
-                rows={paged.rows}
+                rows={pageRows}
+                sort={sort}
+                onSort={onSort}
                 getRowKey={(row) => row.id}
                 onRowClick={(row) => navigate(`/coordinator/inbox/extra-hours/${row.id}`)}
                 getRowLabel={(row) => `Open the extra-hours request of ${row.student?.fullName || 'a student'}`}

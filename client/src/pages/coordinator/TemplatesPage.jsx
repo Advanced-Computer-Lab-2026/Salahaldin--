@@ -3,9 +3,11 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import { usePaged } from '../../components/ui/Pager.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
+import { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import Dropdown from '../../components/ui/Dropdown.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { termsApi } from '../../services/offeringsApi.js';
@@ -27,9 +29,10 @@ const TABLE_COLUMNS = [
     key: 'group',
     header: 'Study group',
     width: 'minmax(0,.9fr)',
+    sortKey: 'group',
     render: (t) => (
       <>
-        <Link className="tpl-stretch" to={`/coordinator/templates/${t._id}`} aria-label={`Open ${shortName(t)}`}>
+        <Link className="tpl-stretch nm" to={`/coordinator/templates/${t._id}`} aria-label={`Open ${shortName(t)}`}>
           {shortName(t)}
         </Link>
         <span className="sub">
@@ -42,15 +45,16 @@ const TABLE_COLUMNS = [
     key: 'courses',
     header: 'Courses',
     width: 'minmax(0,1.8fr)',
+    sortKey: 'courses',
     render: (t) =>
       t.courses
         .map((c) => c.course?.courseCode)
         .filter(Boolean)
         .join(', ') || '—'
   },
-  { key: 'hours', header: 'Credit hours', width: '110px', align: 'center', render: (t) => t.totalCreditHours ?? '—' },
-  { key: 'students', header: 'Students', width: '100px', align: 'center', render: (t) => t.assignedStudents ?? 0 },
-  { key: 'updated', header: 'Updated', width: '100px', align: 'center', render: (t) => (t.updatedAt ? formatDay(t.updatedAt) : '—') },
+  { key: 'hours', header: 'Credit hours', width: '110px', align: 'center', sortKey: 'hours', render: (t) => t.totalCreditHours ?? '—' },
+  { key: 'students', header: 'Students', width: '100px', align: 'center', sortKey: 'students', render: (t) => t.assignedStudents ?? 0 },
+  { key: 'updated', header: 'Updated', width: '100px', align: 'center', sortKey: 'updated', render: (t) => (t.updatedAt ? formatDay(t.updatedAt) : '—') },
   {
     key: 'act',
     header: '',
@@ -145,15 +149,32 @@ export default function TemplatesPage() {
   };
 
   const templates = list.data;
+  // Search, filters, sort by any column (newest change first to start), then pages.
+  const [q, setQ] = useState('');
+  const { sort, onSort, sortRows } = useSort('updated', 'desc', ['updated', 'students', 'hours']);
   const shown = useMemo(
     () =>
-      templates
-        .filter((t) => !filters.major || t.major === filters.major)
-        .filter((t) => !filters.semester || t.semester === Number(filters.semester))
-        .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0) || byGroup(a, b)),
-    [templates, filters]
+      sortRows(
+        templates
+          .filter((t) => !filters.major || t.major === filters.major)
+          .filter((t) => !filters.semester || t.semester === Number(filters.semester))
+          .filter((t) => {
+            const needle = q.trim().toLowerCase();
+            return !needle || `${shortName(t)} ${t.courses.map((c) => c.course?.courseCode).join(' ')}`.toLowerCase().includes(needle);
+          })
+          .sort(byGroup),
+        {
+          group: (t) => `${t.major} ${String(t.semester).padStart(2, '0')} ${shortName(t)}`,
+          courses: (t) => t.courses.length,
+          hours: (t) => t.totalCreditHours ?? 0,
+          students: (t) => t.assignedStudents ?? 0,
+          updated: (t) => new Date(t.updatedAt || 0).getTime()
+        }
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [templates, filters, q, sort]
   );
-  const paged = usePaged(shown, undefined, shown.length);
+  const { pageRows, pager } = usePagedRows(shown, { id: 'templates', resetKey: JSON.stringify([filters, q, sort, termId]) });
 
   const hasFilters = Boolean(filters.major || filters.semester);
   const currentTerm = terms.data.find((t) => t._id === termId);
@@ -179,10 +200,14 @@ export default function TemplatesPage() {
 
       {list.status === 'error' && <ErrorAlert title="Could not load templates" message={list.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
-      <Window label={`Templates · ${termLabel(currentTerm)}`} bodyClassName={null}>
-        <FilterBar
-          id="templates"
-          hideable={false}
+      <Window
+        label={`Templates · ${termLabel(currentTerm)}`}
+        bodyClassName={null}
+        className="s3"
+        footer={!loadFailed && !isLoading && shown.length > 0 ? <ListPager pager={pager} /> : null}
+      >
+        <DefsToolbar
+          search={{ label: 'Search by study group or course code', placeholder: 'Study group or course code', value: q, onChange: setQ }}
           filters={[
             {
               key: 'major',
@@ -201,7 +226,10 @@ export default function TemplatesPage() {
               onChange: (value) => setFilter('semester', value)
             }
           ]}
-          onClearAll={() => setFilters(EMPTY_FILTERS)}
+          onClearAll={() => {
+            setFilters(EMPTY_FILTERS);
+            setQ('');
+          }}
           lead={
             <Dropdown
               id="template-term"
@@ -221,7 +249,6 @@ export default function TemplatesPage() {
             loading={isLoading}
             shown={shown.length}
             total={templates.length}
-            paged={paged}
             always
             noun={`${templates.length === 1 ? 'template' : 'templates'}${currentTerm ? ` · ${termLabel(currentTerm)}` : ''}`}
           />
@@ -231,11 +258,13 @@ export default function TemplatesPage() {
             The templates list is not available right now.
           </p>
         ) : (
-          <DataTable
+          <SortTable
             label="Schedule templates"
             className="templates-table tpl-table"
             columns={TABLE_COLUMNS}
-            rows={paged.rows}
+            rows={pageRows}
+            sort={sort}
+            onSort={onSort}
             getRowKey={(t) => t._id}
             selectedKey={createdId}
             loading={isLoading}

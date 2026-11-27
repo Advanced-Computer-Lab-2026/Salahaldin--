@@ -109,3 +109,8 @@
   justify-content: flex-end;
   gap: 10px;
 }
+
+/* Clicking a row ticks it (it doesn't open anything), so no › box. */
+.s3 .as-st .gobox {
+  visibility: hidden;
+}
