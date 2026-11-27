@@ -7,7 +7,6 @@ import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RecordTabs from '../../components/RecordTabs.jsx';
-import Fold from '../../components/paper/Fold.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import BuilderHours from './BuilderHours.jsx';
@@ -18,7 +17,7 @@ import BuilderSlotsModal from './BuilderSlotsModal.jsx';
 import BachelorProjectWindow from './BachelorProjectWindow.jsx';
 import RemovalRequestModal from './RemovalRequestModal.jsx';
 import BuilderCourses, { missingSlots, notChosen, useOfferingTypes } from './BuilderCourses.jsx';
-import { BeforeProcessing, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
+import { ProcessNote, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { getRoleKey } from '../../config/navigation.js';
@@ -404,7 +403,7 @@ export default function ScheduleBuilderPage() {
   ) : processed ? (
     <NextBox turn={false}>Done. The schedule is final.</NextBox>
   ) : processable ? (
-    // What blocks processing is the red row in Before processing, with its own button: one call to action.
+    // What blocks processing is the note above the schedule, with its own link: one call to action.
     blockReason ? null : (
       <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
     )
@@ -828,22 +827,9 @@ export default function ScheduleBuilderPage() {
                 <>
                   <div className="sbx-split solo">
                     <div className="col sbx-main">
+                      {/* What still stops processing, as one small note above the schedule. */}
                       {processable && blockers.status === 'ready' && blockReason && (
-                        <div className="sbx-sect">
-                          <Fold
-                            title="Before processing"
-                            summary={
-                              blockers.status !== 'ready'
-                                ? 'Checking'
-                                : blockReason
-                                  ? '1 thing still blocks it'
-                                  : 'All 4 settled · validation is checked when you process'
-                            }
-                            id="builder.process"
-                          >
-                            <BeforeProcessing draft={data} blockers={blockers} name={name} slotPath={viewer.slotRequest} extraPath={viewer.extraRequest} />
-                          </Fold>
-                        </div>
+                        <ProcessNote blockers={blockers} name={name} slotPath={viewer.slotRequest} extraPath={viewer.extraRequest} />
                       )}
 
                       <div ref={stepTop} className="sbx-anchor" />
