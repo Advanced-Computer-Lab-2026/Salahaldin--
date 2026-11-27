@@ -133,7 +133,7 @@ export default function ExtraHoursInboxPage() {
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX', 'EXTRA_HOURS']}
       showBack={false}
-      help="Search by student ID. Filter by the advisor who asked, the decision, and how and whether it was paid. Open a row to see the whole request."
+      help="Search by student ID and filter by advisor, decision or payment. Open a row to decide."
     >
       <PageHead title="Requests inbox" subtitle="Requests from advisors and students that need you" tabs={<InboxTabs current="extraHours" counts={counts} />} />
 
@@ -142,6 +142,17 @@ export default function ExtraHoursInboxPage() {
           <DefsToolbar
             search={{ label: 'Search by student ID', placeholder: 'Student ID', value: searchText, onChange: setSearchText }}
             filters={[
+              {
+                key: 'decision',
+                label: 'Status',
+                value: filters.decision,
+                options: DECISIONS.map((d) => {
+                  const n = undecided.filter((r) => r.decision === d).length;
+                  return { value: d, label: n > 0 ? `${d} (${n})` : d };
+                }),
+                chip: () => filters.decision,
+                onChange: (value) => setParams({ decision: value })
+              },
               {
                 key: 'advisor',
                 label: 'Requested by',
@@ -170,15 +181,6 @@ export default function ExtraHoursInboxPage() {
                 onChange: (value) => setParams({ status: value })
               }
             ]}
-            views={{
-              label: 'Coordinator decision',
-              value: filters.decision,
-              options: [
-                { value: '', label: 'All', count: undecided.length },
-                ...DECISIONS.map((d) => ({ value: d, label: d, count: undecided.filter((r) => r.decision === d).length }))
-              ],
-              onChange: (value) => setParams({ decision: value })
-            }}
             onClearAll={clearFilters}
           />
           {ready && <ResultCaption shown={rows.length} total={view.rows.length} noun={view.rows.length === 1 ? 'request' : 'requests'} always />}

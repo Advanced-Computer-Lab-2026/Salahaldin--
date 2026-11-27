@@ -1166,11 +1166,7 @@ export default function NewOfferingPage() {
       onBack={unsaved.guard}
       path={['ADMINISTRATOR', 'OFFERINGS', isEdit ? 'EDIT_OFFERING' : 'NEW_OFFERING']}
       backTo={backTo}
-      help={
-        isEdit
-          ? 'Change what you need and save. Only the changes are sent; existing slots keep their students.'
-          : 'Pick the course and term, then the instructors and groups, then each lecture, tutorial and lab slot.'
-      }
+      help={isEdit ? 'Save only what changed. Existing slots keep their students.' : 'Pick the course and term, then the instructors, groups and each slot.'}
     >
       <div className="s3">
         <PageHead

@@ -150,7 +150,6 @@ export const MENUS = {
             { label: 'Graduation plans', to: '/coordinator/inbox/plans', count: 'plans' }
           ]
         },
-        // req 122: students' workflow status, blocking step and waiting requests, grouped by student type, request type or advisor
         { label: 'Pending work', to: '/coordinator/pending', icon: 'grid' }
       ]
     },
@@ -310,6 +309,14 @@ const parseTo = (to) => {
 };
 
 const matches = (pattern, pathname) => (pattern instanceof RegExp ? pattern.test(pathname) : pathname === pattern || pathname.startsWith(`${pattern}/`));
+
+export function isMenuPage(roleKey, pathname) {
+  return (MENUS[roleKey] || []).some((group) =>
+    (group.items || []).some((item) =>
+      [item, ...(item.subs || [])].some((link) => typeof link.to === 'string' && link.to.startsWith('/') && parseTo(link.to).pathname === pathname)
+    )
+  );
+}
 
 export function itemActive(item, pathname) {
   return (item.base || [item.to]).some((base) => matches(base, pathname));

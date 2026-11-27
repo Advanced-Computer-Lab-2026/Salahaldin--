@@ -32,7 +32,7 @@ export default function PlansInboxPage() {
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX', 'GRADUATION_PLANS']}
       showBack={false}
-      help="Search by student ID, or the advisor's name or GUC email. Filter by status, advisor or submission date. Drafts stay private to their advisor."
+      help="Search by student or advisor and filter the list. Drafts stay private to their advisor."
     >
       <PageHead title="Requests inbox" subtitle="Requests from advisors and students that need you" tabs={<InboxTabs current="plans" counts={counts} />} />
 

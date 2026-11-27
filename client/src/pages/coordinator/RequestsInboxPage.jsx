@@ -34,11 +34,7 @@ export default function RequestsInboxPage() {
   const counts = useInboxCounts(0);
 
   return (
-    <Shell
-      path={['COORDINATOR', 'REQUESTS_INBOX']}
-      showBack={false}
-      help="Search by student ID, course code, or the advisor's name or GUC email. Filter by advisor, status or submission date. Open a row to see the whole request."
-    >
+    <Shell path={['COORDINATOR', 'REQUESTS_INBOX']} showBack={false} help="Search by student, course or advisor, filter the list, then open a row to decide.">
       <PageHead title="Requests inbox" subtitle="Requests from advisors and students that need you" tabs={<InboxTabs current="removals" counts={counts} />} />
 
       <ReviewList

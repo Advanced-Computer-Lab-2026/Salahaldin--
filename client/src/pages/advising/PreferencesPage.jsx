@@ -700,7 +700,7 @@ export default function PreferencesPage() {
       onBack={(goBack) =>
         building && exitRef.current ? exitRef.current() : goBack()
       }
-      help="Preferences are optional: your advisor can build your schedule without them. Choose two days off or a group you like, and when you would like your day to start and end."
+      help="Optional. Pick two days off or a group you like, and when your day should start and end."
     >
       <PageHead
         title="My preferences"

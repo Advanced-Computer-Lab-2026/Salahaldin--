@@ -31,9 +31,6 @@ const VIEWERS = {
 };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
-
-
-
 const COST_COLUMNS = [
   {
     key: 'course',
@@ -152,8 +149,8 @@ export default function ExtraHoursRequestPage() {
       onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
       help={
         isCoordinator
-          ? 'Read the courses and the cost, then approve or reject with a note. Approval alone does not activate the hours.'
-          : 'Your request as the coordinator sees it. Withdraw it while it is still pending.'
+          ? 'Check the courses and cost, then approve or reject with a note. Approving alone doesn’t activate the hours.'
+          : 'Your request as the coordinator sees it. Withdraw it while it’s pending.'
       }
     >
       <PageHead
@@ -211,91 +208,90 @@ export default function ExtraHoursRequestPage() {
 
       {view.status === 'ready' && (
         <>
-          {/* Advisor: the request card and its courses and cost side by side (the student's payment page has the full history). */}
           {!isCoordinator && (
             <div className="ehr-top">
-            <div className="cform ehr-copy">
-              <div className="cf-head">
-                <b>Extra-hours request</b>
-              </div>
-              <div className="cf-row">
-                <span className="cf-k">Student</span>
-                <span>{[student?.fullName, student?.studentId].filter(Boolean).join(' · ') || 'Unknown student'}</span>
-              </div>
-              <div className="cf-row">
-                <span className="cf-k">Hours requested</span>
-                <span>
-                  {plural(request.hours, 'hour', 'hours')} · {request.courses.map((c) => c.code).join(', ') || 'no courses'}
-                </span>
-              </div>
-              <div className="cf-row">
-                <span className="cf-k">Sent by</span>
-                <span>
-                  {request.advisor?.fullName || 'an advisor'}
-                  {request.advisor?.id && request.advisor.id === myId ? ' (you)' : ''}
-                  {request.submittedAt ? ` · ${formatDateTime(request.submittedAt)}` : ''}
-                </span>
-              </div>
-              <div className="cf-row">
-                <span className="cf-k">Decision</span>
-                <span>
-                  {request.decision === 'Pending'
-                    ? 'Not decided yet'
-                    : request.decision === 'Withdrawn'
-                      ? 'Withdrawn'
-                      : `${request.decision}${request.respondedBy?.fullName ? ` by ${request.respondedBy.fullName}` : ''}${request.respondedAt ? ` · ${formatDate(request.respondedAt)}` : ''}`}
-                </span>
-              </div>
-              {request.status && (
+              <div className="cform ehr-copy">
+                <div className="cf-head">
+                  <b>Extra-hours request</b>
+                </div>
                 <div className="cf-row">
-                  <span className="cf-k">Settlement</span>
-                  <span>{request.option && !request.status.includes(request.option) ? `${request.status} · ${request.option}` : request.status}</span>
+                  <span className="cf-k">Student</span>
+                  <span>{[student?.fullName, student?.studentId].filter(Boolean).join(' · ') || 'Unknown student'}</span>
                 </div>
-              )}
-              {request.note && request.note !== `${request.decision}.` && (
                 <div className="cf-row">
-                  <span className="cf-k">Coordinator&apos;s note</span>
-                  <span className="ehr-text">{request.note}</span>
+                  <span className="cf-k">Hours requested</span>
+                  <span>
+                    {plural(request.hours, 'hour', 'hours')} · {request.courses.map((c) => c.code).join(', ') || 'no courses'}
+                  </span>
                 </div>
-              )}
-              {(STAMP_TONES[request.decision] || request.decision === 'Pending') && (
-                <div className="ehr-stampbox">
-                  <Stamp drop status={request.decision} tone={request.decision === 'Pending' ? 'b' : undefined} />
+                <div className="cf-row">
+                  <span className="cf-k">Sent by</span>
+                  <span>
+                    {request.advisor?.fullName || 'an advisor'}
+                    {request.advisor?.id && request.advisor.id === myId ? ' (you)' : ''}
+                    {request.submittedAt ? ` · ${formatDateTime(request.submittedAt)}` : ''}
+                  </span>
                 </div>
-              )}
-            </div>
-            <div className="ehr-sec">
-              <div className="shd">
-                <h2>Courses and cost</h2>
-                <span className="mut ehr-cap">
-                  {plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}
-                </span>
-              </div>
-              <div className="col ehr-cost">
-                <div className="col ehr-cost-box">
-                  <DataTable
-                    label="Requested courses and their cost"
-                    className="ehr-table"
-                    columns={COST_COLUMNS}
-                    rows={request.courses}
-                    getRowKey={(c) => c.key}
-                    emptyTitle="No courses"
-                    emptyMessage="This request has no courses."
-                  />
-                  <div className="ehr-total">
-                    <span className="lbl">{request.estimated ? 'Estimated total' : 'Total'}</span>
-                    <b>{formatMoney(request.total)}</b>
+                <div className="cf-row">
+                  <span className="cf-k">Decision</span>
+                  <span>
+                    {request.decision === 'Pending'
+                      ? 'Not decided yet'
+                      : request.decision === 'Withdrawn'
+                        ? 'Withdrawn'
+                        : `${request.decision}${request.respondedBy?.fullName ? ` by ${request.respondedBy.fullName}` : ''}${request.respondedAt ? ` · ${formatDate(request.respondedAt)}` : ''}`}
+                  </span>
+                </div>
+                {request.status && (
+                  <div className="cf-row">
+                    <span className="cf-k">Settlement</span>
+                    <span>{request.option && !request.status.includes(request.option) ? `${request.status} · ${request.option}` : request.status}</span>
                   </div>
-                </div>
-                <span className="help">
-                  {request.estimated
-                    ? request.decision === 'Pending'
-                      ? 'Estimated from the rules: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each. Approving confirms the itemized cost.'
-                      : 'Estimated from the rules; no cost was confirmed because the request was not approved.'
-                    : 'Repeated courses are charged at a different rate from new ones.'}
-                </span>
+                )}
+                {request.note && request.note !== `${request.decision}.` && (
+                  <div className="cf-row">
+                    <span className="cf-k">Coordinator&apos;s note</span>
+                    <span className="ehr-text">{request.note}</span>
+                  </div>
+                )}
+                {(STAMP_TONES[request.decision] || request.decision === 'Pending') && (
+                  <div className="ehr-stampbox">
+                    <Stamp drop status={request.decision} tone={request.decision === 'Pending' ? 'b' : undefined} />
+                  </div>
+                )}
               </div>
-            </div>
+              <div className="ehr-sec">
+                <div className="shd">
+                  <h2>Courses and cost</h2>
+                  <span className="mut ehr-cap">
+                    {plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}
+                  </span>
+                </div>
+                <div className="col ehr-cost">
+                  <div className="col ehr-cost-box">
+                    <DataTable
+                      label="Requested courses and their cost"
+                      className="ehr-table"
+                      columns={COST_COLUMNS}
+                      rows={request.courses}
+                      getRowKey={(c) => c.key}
+                      emptyTitle="No courses"
+                      emptyMessage="This request has no courses."
+                    />
+                    <div className="ehr-total">
+                      <span className="lbl">{request.estimated ? 'Estimated total' : 'Total'}</span>
+                      <b>{formatMoney(request.total)}</b>
+                    </div>
+                  </div>
+                  <span className="help">
+                    {request.estimated
+                      ? request.decision === 'Pending'
+                        ? 'Estimated from the rules: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each. Approving confirms the itemized cost.'
+                        : 'Estimated from the rules; no cost was confirmed because the request was not approved.'
+                      : 'Repeated courses are charged at a different rate from new ones.'}
+                  </span>
+                </div>
+              </div>
             </div>
           )}
 
@@ -345,8 +341,16 @@ export default function ExtraHoursRequestPage() {
                           ['Hours', `${request.hours} h · ${egp(request.total)}`],
                           ['Result', RESULT[request.decision] || request.decision],
                           ['Decided on', stamp(request.respondedAt)],
-                          // what used to be the Settlement box, in one line
-                          ...(request.decision === 'Approved' ? [['Payment', request.status && request.option && request.status.includes(request.option) ? request.status : [request.option || 'Not chosen yet', request.status].filter(Boolean).join(' · ')]] : [])
+                          ...(request.decision === 'Approved'
+                            ? [
+                                [
+                                  'Payment',
+                                  request.status && request.option && request.status.includes(request.option)
+                                    ? request.status
+                                    : [request.option || 'Not chosen yet', request.status].filter(Boolean).join(' · ')
+                                ]
+                              ]
+                            : [])
                         ],
                         signature: request.respondedBy
                           ? { name: request.respondedBy.fullName, role: request.decision === 'Withdrawn' ? 'Advisor' : 'Coordinator' }

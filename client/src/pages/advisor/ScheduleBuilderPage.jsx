@@ -480,23 +480,24 @@ export default function ScheduleBuilderPage() {
     </NextBox>
   ) : processed ? (
     <NextBox turn={false}>Done. The schedule is final.</NextBox>
-  ) : processable ? (
-    blockReason ? null : (
-      <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
-    )
-  ) : readOnly ? (
-    <NextBox turn={false} icon="lock">
-      Read-only. {advisorName || 'The advisor'} builds this draft. Process schedule appears here once they mark it ready for {name}'s review. Use Edit draft
-      only if you must change it.
+  ) : processable ? null : readOnly ? (
+    <NextBox turn={false} icon="user">
+      {advisorName || 'The advisor'} is building it. Process it once it's ready for review.
     </NextBox>
   ) : editable && canEdit ? (
     canMark ? (
-      <NextBox>finish the changes and mark it ready for {name}'s review.</NextBox>
+      <NextBox turn={isMine}>
+        {isMine ? 'f' : 'F'}inish the changes and mark it ready for {name}'s review.
+      </NextBox>
     ) : (
       <ReasonBox id="mark-why">
-        <span>
-          <b className="yt">Your turn:</b> {markWhy}
-        </span>
+        {isMine ? (
+          <span>
+            <b className="yt">Your turn:</b> {markWhy}
+          </span>
+        ) : (
+          <span>{markWhy.charAt(0).toUpperCase() + markWhy.slice(1)}</span>
+        )}
       </ReasonBox>
     )
   ) : null;
@@ -802,7 +803,7 @@ export default function ScheduleBuilderPage() {
     <Shell
       path={[...staff.path, student?.fullName || 'STUDENT']}
       backTo={staff.listTo}
-      help="Change slots… on a course picks its lecture, tutorial and lab. Seats left are live, and a group that clashes says which course it clashes with."
+      help="‘Change slots’ picks a course’s lecture, tutorial and lab. A clashing group names the course it clashes with."
     >
       <div className="sbx-page">
         <PageHead

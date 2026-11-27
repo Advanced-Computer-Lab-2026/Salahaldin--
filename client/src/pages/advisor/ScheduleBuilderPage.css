@@ -1362,19 +1362,6 @@
   color: var(--muted);
 }
 
-.sbx-ckp-t {
-  all: unset;
-  cursor: pointer;
-  font-size: 19px;
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
-}
-
-.sbx-ckp-t:focus-visible {
-  outline: 3px dashed var(--amber);
-  outline-offset: 2px;
-}
-
 .sbx-phr {
   gap: 10px;
   align-items: center;

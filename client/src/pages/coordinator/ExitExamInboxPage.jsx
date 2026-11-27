@@ -24,7 +24,7 @@ export default function ExitExamInboxPage() {
     <Shell
       path={['COORDINATOR', 'REQUESTS_INBOX', 'EXIT_EXAMS']}
       showBack={false}
-      help="Approve an exit exam only when the course cannot be placed in the next Winter, Spring or Summer term. Open a row to decide."
+      help="Approve only if the course can’t fit in the next Winter, Spring or Summer term."
     >
       <PageHead title="Requests inbox" subtitle="Requests from advisors and students that need you" tabs={<InboxTabs current="exitExams" counts={counts} />} />
 

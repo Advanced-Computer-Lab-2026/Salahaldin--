@@ -264,7 +264,7 @@ export default function FinancialRecordPage() {
                 <div className="fr-amt">
                   <span className="cf-k">Amount</span>
                   <b>{amount}</b>
-                  <span className={`stmp ${STAMP[record.status] || ''}`.trim()}>{STATUS_TEXT[record.status] || record.status}</span>
+                  <span className={`stmp ${STAMP[record.status] || ''}`.trim()}>{record.status}</span>
                 </div>
                 <div className="fr-r">
                   <span className="cf-k">Student</span>

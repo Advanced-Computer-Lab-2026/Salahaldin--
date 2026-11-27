@@ -47,7 +47,7 @@ function ExitCard({ request }) {
         <p className="grd-ecard-l">{line}</p>
         {hasDetails && (
           <div>
-            <button type="button" className="grd-tg" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            <button type="button" className="btn sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
               {open ? 'Hide details' : 'Show details'}
             </button>
           </div>
@@ -155,7 +155,7 @@ export default function GraduationPage() {
     <Shell
       path={['ADVISING_STUDENT', 'ACADEMIC_HISTORY', 'GRADUATION_PLAN']}
       backTo="/advising/history"
-      help="Your plan appears here once the coordinator accepts it. Your advisor still builds each term’s schedule with you; ask them about any change."
+      help="Your plan shows here once the coordinator accepts it. Ask your advisor about any change."
     >
       <PageHead
         title="Graduation plan"
