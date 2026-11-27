@@ -23,7 +23,7 @@ Built by team **Salahaldin** for the Advanced Computer Lab course (CSEN 704, Win
 
 ## Motivation
 
-Advising students at the GUC (students on probation, transfer students, students with failed or unattended courses) cannot register like everyone else: an advisor builds their schedule course by course, and every exception — a mandatory course that should be dropped, extra credit hours, a lab slot that clashes with work, an exit exam, the graduation plan — needs a coordinator's decision. Today that runs on paper forms, emails and spreadsheets: requests get lost, students don't know what is blocking them, advisors re-check the same rules by hand, and nobody can see the history of a decision.
+Advising students at the GUC cannot register like everyone else: an advisor builds their schedule course by course, and every exception needs a coordinator's decision. Today that runs on paper forms, emails and spreadsheets: requests get lost, students don't know what is blocking them, advisors re-check the same rules by hand, and nobody can see the history of a decision.
 
 USMS puts the whole process in one system:
 
