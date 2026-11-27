@@ -236,7 +236,9 @@ export default function WalletPage() {
             setQuery('');
           }}
         />
-        <ResultCaption loading={wallet.status === 'loading'} shown={shown.length} total={entries.length} always noun="transactions" />
+        {(wallet.status === 'loading' || entries.length > 0) && (
+          <ResultCaption loading={wallet.status === 'loading'} shown={shown.length} total={entries.length} always noun="transactions" />
+        )}
         {wallet.status !== 'error' && (
           <DataTable
             label="Wallet transactions"
@@ -245,6 +247,7 @@ export default function WalletPage() {
             rows={shown}
             getRowKey={(entry) => entry.key}
             loading={wallet.status === 'loading'}
+            emptyFloppy
             emptyTitle={searching ? 'No matches' : EMPTY[tab][0]}
             emptyMessage={searching ? 'Try another payment reference or request number.' : EMPTY[tab][1]}
           />

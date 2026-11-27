@@ -11,6 +11,12 @@
   max-width: 100%;
 }
 
+.ehp-note {
+  margin: 0;
+  padding: 10px 14px 14px;
+  border-top: 2px dashed var(--ink);
+}
+
 .ehp-act {
   display: flex;
   justify-content: flex-end;
@@ -472,7 +478,6 @@
   color: var(--green);
 }
 
-/* After the payment choice: the receipt across the page, history behind a toggle. */
 .ehp-done {
   gap: 14px;
 }

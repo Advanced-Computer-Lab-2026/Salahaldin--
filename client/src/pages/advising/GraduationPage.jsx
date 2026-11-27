@@ -9,19 +9,18 @@ import { cleanMessage } from '../../utils/cleanMessage.js';
 import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { formatDate } from '../../utils/formatDate.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './GraduationPage.css';
 
 const toFile = (c) => ({
   id: c.id || c._id || c.courseCode,
   code: c.courseCode,
   name: c.courseName,
-  // The folder already names the term, so the season column stays empty.
   offered: '',
   hours: c.creditHours ?? 0
 });
 const day = (value) => (value ? formatDate(value) : '');
 
-// The exit exam as one line: course, status, date and what happens next; reasons behind a toggle.
 function ExitCard({ request }) {
   const [open, setOpen] = useState(false);
   const course = request.course || {};
@@ -53,27 +52,24 @@ function ExitCard({ request }) {
             </button>
           </div>
         )}
-      {open && (
-        <div className="grd-eeg">
-          {request.justification && (
-            <Slip
-              head="Why your advisor asked"
-              by={request.advisor?.fullName ? { name: request.advisor.fullName, rest: ' · Advisor' } : null}
-            >
-              <span className="u-ws-pre-wrap u-ow-anywhere">{request.justification}</span>
-            </Slip>
-          )}
-          {decided && (
-            <Slip
-              tone="rep"
-              head="Coordinator’s response"
-              by={request.respondedBy?.fullName ? { name: request.respondedBy.fullName, rest: ' · Coordinator' } : null}
-            >
-              <span className="u-ws-pre-wrap u-ow-anywhere">{request.responseNote || 'No note.'}</span>
-            </Slip>
-          )}
-        </div>
-      )}
+        {open && (
+          <div className="grd-eeg">
+            {request.justification && (
+              <Slip head="Why your advisor asked" by={request.advisor?.fullName ? { name: request.advisor.fullName, rest: ' · Advisor' } : null}>
+                <span className="u-ws-pre-wrap u-ow-anywhere">{request.justification}</span>
+              </Slip>
+            )}
+            {decided && (
+              <Slip
+                tone="rep"
+                head="Coordinator’s response"
+                by={request.respondedBy?.fullName ? { name: request.respondedBy.fullName, rest: ' · Coordinator' } : null}
+              >
+                <span className="u-ws-pre-wrap u-ow-anywhere">{request.responseNote || 'No note.'}</span>
+              </Slip>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -181,7 +177,6 @@ export default function GraduationPage() {
           <div className="sect col grd-plan">
             {accepted ? (
               <>
-                {/* With one folder, its own line already gives the total. */}
                 <FolderTree
                   path={`C:\\${first.toUpperCase()}\\GRADUATION PLAN`}
                   label="Your graduation plan"
@@ -199,9 +194,9 @@ export default function GraduationPage() {
                 )}
               </>
             ) : (
-              <p className="mut grd-none">
+              <EmptyState title="No graduation plan yet">
                 Your advisor prepares your graduation plan and the coordinator reviews it. It shows here once it’s accepted.
-              </p>
+              </EmptyState>
             )}
           </div>
           {latest && <ExitCard request={latest} />}

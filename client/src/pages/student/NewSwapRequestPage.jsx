@@ -245,13 +245,14 @@ export default function NewSwapRequestPage() {
                         {meta && (
                           <button
                             type="button"
-                            className="nsr-see"
+                            className="tgl"
                             aria-expanded={seen}
                             aria-controls={seen ? `nsr-sched-${group}` : undefined}
                             aria-label={`${seen ? 'Hide' : 'See'} Group ${group}'s schedule`}
                             onClick={() => setSeeing(seen ? null : group)}
                           >
                             {seen ? 'Hide schedule' : 'See schedule'}
+                            <span aria-hidden="true">{seen ? '▴' : '▾'}</span>
                           </button>
                         )}
                       </div>
@@ -266,10 +267,13 @@ export default function NewSwapRequestPage() {
               </div>
 
               <div className="nsr-mine">
-                <button type="button" className="nsr-tog" aria-expanded={showWeek} aria-controls="nsr-week" onClick={() => setShowWeek((v) => !v)}>
-                  <span aria-hidden="true">{showWeek ? '▾' : '▸'}</span> {showWeek ? 'Hide your week' : 'Show your week'}
-                  <span className="mut"> · what the other student gets</span>
-                </button>
+                <div className="nsr-mine-h">
+                  <button type="button" className="tgl" aria-expanded={showWeek} aria-controls="nsr-week" onClick={() => setShowWeek((v) => !v)}>
+                    {showWeek ? 'Hide your week' : 'Show your week'}
+                    <span aria-hidden="true">{showWeek ? '▴' : '▾'}</span>
+                  </button>
+                  <span className="mut">what the other student gets</span>
+                </div>
                 {showWeek && (
                   <div id="nsr-week" className="nsr-week">
                     <WeeklyCalendar compact label="Your week now" sessions={sessions} />
@@ -280,7 +284,13 @@ export default function NewSwapRequestPage() {
               <div className="row nsr-send">
                 <span className="mut nsr-help">Nothing changes until someone accepts. You'll get an alert.</span>
                 <button type="button" className="btn pri" onClick={send} disabled={sortedPicks.length === 0 || sending}>
-                  {sending ? 'Sending…' : sortedPicks.length === 0 ? 'Pick a group' : sortedPicks.length > 1 ? `Send request for ${sortedPicks.length} groups` : 'Send request'}
+                  {sending
+                    ? 'Sending…'
+                    : sortedPicks.length === 0
+                      ? 'Pick a group'
+                      : sortedPicks.length > 1
+                        ? `Send request for ${sortedPicks.length} groups`
+                        : 'Send request'}
                 </button>
               </div>
             </div>

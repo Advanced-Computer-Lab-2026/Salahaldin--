@@ -2,27 +2,20 @@
   flex-wrap: wrap;
 }
 
-.sg-which {
-  all: unset;
-  cursor: pointer;
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
-  color: var(--ink);
-}
-
-.sg-which:focus-visible {
-  outline: 3px dashed var(--amber);
-  outline-offset: 2px;
-}
-
 .sg-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0;
-  padding: 8px 14px;
+  padding: 10px 14px;
+  list-style: none;
   border-bottom: 2px dashed var(--ink);
-  font-size: 19px;
 }
 
-/* Three short columns: no need for the wide-table scroll the theme adds at narrow widths. */
+.sg-codes .chip {
+  font-size: 11px;
+}
+
 .sg-list .th.sg-row,
 .sg-list .tr.sg-row {
   grid-template-columns: 130px minmax(0, 1fr) 28px;

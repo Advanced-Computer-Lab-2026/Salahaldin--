@@ -210,7 +210,6 @@ async function run() {
   });
 
   await one('A5 menu starts collapsed, the top-left button opens it, the choice is remembered', () => advisor(), '/advisor/students', async (page) => {
-    // the harness opens the menu for the other tests; with nothing saved the app starts collapsed
     await page.evaluate(() => localStorage.removeItem('campusos-menu-open'));
     await page.reload();
     await page.locator('.app.rail').waitFor();
@@ -236,8 +235,6 @@ async function run() {
 
   for (const [label, user, mockTerm, text] of [
     ['advisor', USERS.advisor, term(), /Winter 2026 · Advising deadline/],
-    ['advising student', USERS.advising, term(), /Winter 2026 · Preferences close/],
-    ['normal student', USERS.normal, term(), /Winter 2026 · Swap deadline/],
     [
       'administrator',
       USERS.coordinator && { _id: 'u-admin', id: 'u-admin', role: 'Administrator', fullName: 'Ola Sami' },
@@ -255,6 +252,22 @@ async function run() {
         expect(text.test(await card.textContent()), `card text: ${await card.textContent()}`);
         const left = (await card.locator('.left').textContent()).trim();
         expect(label === 'administrator' ? left === 'Today' : /^\d+ days? left$/.test(left), `days left: ${left}`);
+      }
+    );
+  }
+
+  for (const [label, user] of [
+    ['an advising student', USERS.advising],
+    ['a normal student', USERS.normal]
+  ]) {
+    await one(
+      `A6 no deadline card for ${label}`,
+      () => new Mock(user).on('GET', '/academicTerms', ok([term()])),
+      '/profile',
+      async (page) => {
+        await page.locator('.ph h1', { hasText: 'Profile' }).waitFor();
+        await page.waitForTimeout(400);
+        expect((await page.locator('.termc').count()) === 0, 'no card');
       }
     );
   }

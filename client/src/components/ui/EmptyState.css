@@ -1,0 +1,49 @@
+.es {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin: 14px;
+  padding: 12px 14px;
+  border: 3px dashed var(--ink);
+}
+
+.es > svg {
+  flex: none;
+}
+
+.es-t {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.es-t b {
+  font-size: 10px;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.es-t span {
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.es-a {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .es-t {
+    flex-basis: 200px;
+  }
+
+  .es-a {
+    flex: 1 1 100%;
+  }
+}
