@@ -1772,7 +1772,7 @@
                   ],
                   "query": []
                 },
-                "description": "Log in as youssef.ali.test@student.guc.edu.eg first. Expect basic info + student fields + studentType: \"Advising\" + advisor details + computed status."
+                "description": "Log in as Ahmed Roushdy (ahmed.roushdy@student.guc.edu.eg) first. Expect basic info + student fields + studentType: \"Advising\" + advisor details + computed status."
               }
             },
             {
@@ -2595,7 +2595,7 @@
         },
         {
           "name": "Assign advisor (req 14)",
-          "description": "Coordinator only. Set advisingStudentId = an Advising Student _id (from GET /users?studentType=AdvisingStudent, e.g. Youssef Ali, who has no advisor) and assignAdvisorId = the _id of an advisor in the advising system (from GET /users/advisors). Reassigning closes the previous advisor in advisorHistory and opens a new entry; schedules and requests are not touched.",
+          "description": "Coordinator only. Set advisingStudentId = an Advising Student _id (from GET /users?studentType=AdvisingStudent, e.g. Ahmed Roushdy, who has no advisor) and assignAdvisorId = the _id of an advisor in the advising system (from GET /users/advisors). Reassigning closes the previous advisor in advisorHistory and opens a new entry; schedules and requests are not touched.",
           "item": [
             {
               "name": "Login as Coordinator",
@@ -2897,7 +2897,7 @@
               }
             },
             {
-              "name": "Find Youssef Ali (probation, semester 5)",
+              "name": "Find Ahmed Roushdy (probation, semester 5)",
               "request": {
                 "method": "GET",
                 "header": [],
@@ -2926,7 +2926,7 @@
                     "exec": [
                       "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                       "const s = pm.response.json().data.students.find((x) => x.studentId === '52-10101');",
-                      "pm.test('Youssef Ali exists', () => pm.expect(s).to.be.an('object'));",
+                      "pm.test('Ahmed Roushdy exists', () => pm.expect(s).to.be.an('object'));",
                       "pm.collectionVariables.set('sumStudentId', s.id);"
                     ]
                   }
@@ -3624,7 +3624,7 @@
                     }
                   ]
                 },
-                "description": "200; seed: Youssef Ali."
+                "description": "200; seed: Ahmed Roushdy."
               }
             },
             {
@@ -3674,7 +3674,7 @@
                     }
                   ]
                 },
-                "description": "200; seed: Nada Khaled, Youssef Ali."
+                "description": "200; seed: Nada Khaled, Ahmed Roushdy."
               }
             },
             {

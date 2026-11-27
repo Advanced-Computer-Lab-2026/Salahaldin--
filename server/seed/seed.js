@@ -26,8 +26,9 @@
  *     deactivated) and one with no group yet.
  *   - Two accounts with REAL inboxes, for the emails of req 2 (password-reset OTP) and req 11/13
  *     (advisor added or removed): Hadwa Hassan (hadwa.hassan@guc.edu.eg, an Advisor not yet in the
- *     advising system, so the Coordinator can add her) and Ahmed Waleed (ahmed.roushdy@student.guc.edu.eg,
- *     a Normal Student). See REAL_EMAILS below.
+ *     advising system, so the Coordinator can add her) and Ahmed Roushdy (ahmed.roushdy@student.guc.edu.eg,
+ *     an Advising Student on probation for two semesters, so the req 118 probation warning reaches a real
+ *     inbox too). See REAL_EMAILS below.
  *   - The full MET/DMET curriculum, the 8 English/German courses and 10
  *     electives, with prerequisites linked (req 18-21).
  *   - Academic terms from Winter 2025 to Winter 2027; Winter 2026 is the
@@ -294,7 +295,7 @@ const ADVISORS = {
 //   "F>F>D" failed twice, passed the second makeup (only allowed with 1-2 failed courses)
 //   "F>F>F" failed the regular exam and both makeups      "F>S"  failed, retaken and passed in Summer
 const ADVISING = [
-  { key: "S1", studentId: "52-10101", fullName: "Youssef Ali", major: "CS", sem: 5, gpa: 3.85, standing: "Probation", reason: "Probation", advisor: null, active: true, probationRun: 2, fails: { "MATH 203": "F>F>D", "PHYS 202": "F>D" }, status: "Not Started" },
+  { key: "S1", studentId: "52-10101", fullName: "Ahmed Roushdy", major: "CS", sem: 5, gpa: 3.85, standing: "Probation", reason: "Probation", advisor: null, active: true, probationRun: 2, email: "ahmed.roushdy@student.guc.edu.eg", fails: { "MATH 203": "F>F>D", "PHYS 202": "F>D" }, status: "Not Started" },
   { key: "S2", studentId: "53-10202", fullName: "Mariam Adel", major: "DMET", sem: 5, gpa: 3.1, standing: "Good Academic Standing", reason: "More Than Two Failed Courses", advisor: "A1", active: false, fails: { "MATH 301": "F>F", "CSEN 301": "F>F", "ELCT 301": "F>D" }, status: "Draft" },
   { key: "S3", studentId: "52-10303", fullName: "Ahmed Samir", major: "CS", sem: 7, gpa: 2.45, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A2", previousAdvisor: "A1", active: true, fails: { "CSEN 503": "FA" }, status: "Ready for Student Review" },
   { key: "S4", studentId: "54-10404", fullName: "Nada Khaled", major: "DMET", sem: 3, gpa: 3.75, standing: "Probation", reason: "Probation", advisor: "A2", active: true, probationRun: 1, fails: { "MATH 103": "F>D" }, status: "Change Request Pending" },
@@ -366,7 +367,8 @@ for (const s of ADVISING) {
   advising[s.key] = {
     _id: oid(),
     fullName: s.fullName,
-    gucEmail: studentEmail(s.fullName),
+    // a real inbox (REAL_EMAILS) when given, so its emails (OTP, probation warning) can be seen arriving
+    gucEmail: s.email ? testEmail(s.email) : studentEmail(s.fullName),
     password: SEED_PASSWORD,
     role: "AdvisingStudent",
     isActive: s.active,
@@ -414,7 +416,7 @@ const NORMAL = [
   ["N15", "56-20115", "Nour Ehab", "DMET", 5, 3, true],
   ["N16", "58-20116", "Omar Hatem", "CS", 1, null, true], // no schedule yet ("Schedule Not Assigned")
   ["N17", "57-20117", "Salma Fathy", "CS", 3, 2, false], // deactivated account (req 10)
-  ["N18", "56-20118", "Ahmed Waleed", "CS", 5, 2, true, "ahmed.roushdy@student.guc.edu.eg"], // real inbox (REAL_EMAILS)
+  ["N18", "56-20118", "Ahmed Waleed", "CS", 5, 2, true],
   // Sprint 2 evaluation: two more Open swap requests in semester 1 (section 5), so completing one (req 37) and
   // withdrawing the other (req 39) can both be shown. Seif Ahmed (N03, group 2) has their courses and can complete them.
   ["N19", "58-20119", "Mohamed Saad", "CS", 1, 1, true],
