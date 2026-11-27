@@ -4,27 +4,23 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import TicketStrip from '../../components/paper/TicketStrip.jsx';
-import Stub from '../../components/paper/Stub.jsx';
-import NextBox from '../../components/paper/NextBox.jsx';
 import { useSwapForm } from '../../components/swap/SwapHead.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { schedulesApi } from '../../services/schedulesApi.js';
 import { swapRequestsApi } from '../../services/swapRequestsApi.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { formatDate } from '../../utils/formatDate.js';
-import { dayMonth, daysLeft, groupDays, groupsText, readableDates, sessionsFromWeekly, weekLine } from '../../utils/swap.js';
+import { dayMonth, daysLeft, groupDays, groupsText, readableDates, sessionsFromWeekly } from '../../utils/swap.js';
 import './NewSwapRequestPage.css';
 
 const SWAP_GROUPS = '/student/swap';
 
 function headSub(data) {
   if (!data) return 'Pick the groups you would move to.';
-  const label = data.academicTerm?.label;
   const date = data.deadline?.date;
+  if (!date) return '';
   const left = daysLeft(date);
-  const deadline = date ? `deadline ${formatDate(date)}${left != null && left >= 0 ? `, ${left} ${left === 1 ? 'day' : 'days'} left` : ''}` : null;
-  return [label, deadline, 'one open request at a time'].filter(Boolean).join(' · ');
+  return [`Deadline ${dayMonth(date)}`, left != null && left >= 0 ? `${left} ${left === 1 ? 'day' : 'days'} left` : null].filter(Boolean).join(' · ');
 }
 
 function sendError(err) {
@@ -51,6 +47,8 @@ export default function NewSwapRequestPage() {
   const [picks, setPicks] = useState([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
+  const [showWeek, setShowWeek] = useState(false);
+  const [seeing, setSeeing] = useState(null);
   const unsaved = useUnsavedChanges(picks, 'this swap request');
 
   useEffect(() => {
@@ -72,7 +70,6 @@ export default function NewSwapRequestPage() {
   }, [form.status, eligible]);
 
   const sessions = sessionsFromWeekly(data?.currentSchedule?.weekly);
-  const codes = (data?.currentSchedule?.courses || []).map((c) => c.course?.courseCode).filter(Boolean);
   const myGroup = data?.currentGroup;
   const canSubmit = form.status === 'ready' && data?.canSubmit === true;
   const sortedPicks = [...picks].sort((a, b) => a - b);
@@ -102,11 +99,23 @@ export default function NewSwapRequestPage() {
   };
 
   const leave = (goBack) => unsaved.guard(() => (openedDirectly ? navigate(SWAP_GROUPS) : goBack()));
-  const groupLine = (group) => {
+  const groupMeta = (group) => {
     const info = groupInfo.find((g) => g.groupNumber === group);
-    if (!info) return '';
-    const { used, off } = groupDays(info);
-    return [used.join(', '), off.length ? `${off.join(', ')} off` : 'no day off'].filter(Boolean).join(' · ');
+    if (!info) return null;
+    const sessions = (info.courses || []).flatMap((c) =>
+      (c.slots || []).map((slot) => ({
+        key: String(slot.slotId ?? `${c.course?.courseCode}-${slot.type}-${slot.groupNumber}-${slot.day}-${slot.startTime}`),
+        type: slot.type,
+        groupNumber: slot.groupNumber,
+        code: c.course?.courseCode,
+        name: c.course?.courseName,
+        room: slot.room,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime
+      }))
+    );
+    return { off: groupDays(info).off, sessions };
   };
 
   return (
@@ -116,7 +125,7 @@ export default function NewSwapRequestPage() {
       onBack={leave}
       help="Pick every group you would be happy in: the first student from any of them who accepts gets your group. You can withdraw the request from My swap requests."
     >
-      <PageHead title="New swap request" subtitle={headSub(data)} box={canSubmit ? <NextBox>pick the groups you would move to.</NextBox> : null} />
+      <PageHead title="New swap request" subtitle={headSub(data)} />
 
       {form.status === 'loading' && (
         <section className="win">
@@ -152,12 +161,18 @@ export default function NewSwapRequestPage() {
             {form.status === 'none'
               ? form.error
               : data.activeRequest
-                ? 'You already have an open swap request, and only one can be open at a time. New swap requests open again once it is withdrawn.'
+                ? 'You already have an open swap request.'
                 : cleanMessage(readableDates(data.reason), 'Swap requests are not open.')}
           </span>
-          <Link className="btn sm" to={SWAP_GROUPS}>
-            Swap groups →
-          </Link>
+          {data?.activeRequest ? (
+            <Link className="btn sm" to="/student/swap/requests">
+              View it →
+            </Link>
+          ) : (
+            <Link className="btn sm" to={SWAP_GROUPS}>
+              Swap groups →
+            </Link>
+          )}
         </div>
       )}
 
@@ -187,96 +202,89 @@ export default function NewSwapRequestPage() {
             </div>
           )}
 
-          <section className="win nsr-stub-win" aria-label="What you give">
-            <Stub
-              label="What you give"
-              items={[
-                { label: 'You give', children: <b>{myGroup != null ? `Group ${myGroup}` : '—'}</b> },
-                {
-                  label: 'Your courses',
-                  className: 'grow',
-                  children: (
-                    <span className="crs">
-                      {codes.map((code) => (
-                        <i key={code}>{code}</i>
-                      ))}
-                    </span>
-                  )
-                },
-                { label: 'Each week', children: <span className="tx">{weekLine(sessions)}</span> },
-                {
-                  label: '',
-                  className: 'end',
-                  children: (
-                    <span>
-                      <i className="ic ic-lock" aria-hidden="true" /> From your schedule
-                    </span>
-                  )
-                }
-              ]}
-            />
-          </section>
+          <section className="win nsr-form" aria-labelledby="nsr-want-h" {...unsaved.formProps}>
+            <div className="win-b col nsr-pb">
+              <TicketStrip
+                left={{ label: 'You leave', value: myGroup != null ? `Group ${myGroup}` : '—' }}
+                right={{ label: 'You move into', value: sortedPicks.length ? groupsText(sortedPicks) : 'Pick below', tone: sortedPicks.length ? '' : 'none' }}
+              />
 
-          <div className="nsr-split" {...unsaved.formProps}>
-            <section className="nsr-week" aria-labelledby="nsr-week-h">
-              <div className="shd">
-                <h2 id="nsr-week-h">Your week now</h2>
-                <span className="mut">This is what the other student gets</span>
-              </div>
-              <WeeklyCalendar compact label="Your week now" sessions={sessions} />
-            </section>
-
-            <section className="nsr-pane" aria-labelledby="nsr-want-h">
               <h2 className="nsr-ph3" id="nsr-want-h">
-                Groups you want
+                Groups you would move to
               </h2>
-              <div className="col nsr-pb">
-                <TicketStrip
-                  left={{ label: 'You leave', value: myGroup != null ? `Group ${myGroup}` : '—' }}
-                  right={{ label: 'You move into', value: sortedPicks.length ? groupsText(sortedPicks) : 'Pick below', tone: sortedPicks.length ? '' : 'none' }}
-                />
-                <div className="nsr-glist" role="group" aria-label="Groups you want">
-                  {eligible.map((group) => {
-                    const on = picks.includes(group);
-                    const line = groupLine(group);
-                    return (
-                      <button key={group} type="button" className={`nsr-gopt ${on ? 'on' : ''}`.trim()} aria-pressed={on} onClick={() => toggle(group)}>
-                        <span className="nsr-cbx" aria-hidden="true">
-                          {on ? '✓' : ''}
-                        </span>
-                        <span>
+              <div className="nsr-glist" role="group" aria-labelledby="nsr-want-h">
+                {eligible.map((group) => {
+                  const on = picks.includes(group);
+                  const meta = groupMeta(group);
+                  const seen = seeing === group;
+                  return (
+                    <div key={group} className="nsr-gitem">
+                      <div className={`nsr-gopt ${on ? 'on' : ''}`.trim()}>
+                        <button type="button" className="nsr-gpick" aria-pressed={on} onClick={() => toggle(group)}>
+                          <span className="nsr-cbx" aria-hidden="true">
+                            {on ? '✓' : ''}
+                          </span>
                           <b>Group {group}</b>
-                          {line && <span className="sub">{line}</span>}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <span className="mut nsr-help">
-                  Anyone in a group you pick, with exactly your courses, can accept
-                  {data.deadline?.date ? ` until ${dayMonth(data.deadline.date)}` : ''}. Nothing changes until one of them does; you get an alert when it
-                  happens.
-                </span>
-                <div className="row nsr-send">
-                  {sortedPicks.length === 0 && (
-                    <span className="why" id="nsr-why">
-                      <i className="ic ic-warn" aria-hidden="true" />
-                      Pick at least one group
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className="btn pri"
-                    onClick={send}
-                    disabled={sortedPicks.length === 0 || sending}
-                    aria-describedby={sortedPicks.length === 0 ? 'nsr-why' : undefined}
-                  >
-                    {sending ? 'Sending…' : sortedPicks.length > 1 ? `Send request for ${sortedPicks.length} groups` : 'Send request'}
-                  </button>
-                </div>
+                          {meta && (
+                            <span className="nsr-off">
+                              {meta.off.length > 0 ? (
+                                <>
+                                  <span className="mut">Off</span>
+                                  {meta.off.map((day) => (
+                                    <span key={day} className="chip plain nsr-day">
+                                      {day}
+                                    </span>
+                                  ))}
+                                </>
+                              ) : (
+                                <span className="mut">No day off</span>
+                              )}
+                            </span>
+                          )}
+                        </button>
+                        {meta && (
+                          <button
+                            type="button"
+                            className="nsr-see"
+                            aria-expanded={seen}
+                            aria-controls={seen ? `nsr-sched-${group}` : undefined}
+                            aria-label={`${seen ? 'Hide' : 'See'} Group ${group}'s schedule`}
+                            onClick={() => setSeeing(seen ? null : group)}
+                          >
+                            {seen ? 'Hide schedule' : 'See schedule'}
+                          </button>
+                        )}
+                      </div>
+                      {seen && meta && (
+                        <div className="nsr-sched" id={`nsr-sched-${group}`}>
+                          <WeeklyCalendar compact label={`Weekly schedule of Group ${group}`} sessions={meta.sessions} />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            </section>
-          </div>
+
+              <div className="nsr-mine">
+                <button type="button" className="nsr-tog" aria-expanded={showWeek} aria-controls="nsr-week" onClick={() => setShowWeek((v) => !v)}>
+                  <span aria-hidden="true">{showWeek ? '▾' : '▸'}</span> {showWeek ? 'Hide your week' : 'Show your week'}
+                  <span className="mut"> · what the other student gets</span>
+                </button>
+                {showWeek && (
+                  <div id="nsr-week" className="nsr-week">
+                    <WeeklyCalendar compact label="Your week now" sessions={sessions} />
+                  </div>
+                )}
+              </div>
+
+              <div className="row nsr-send">
+                <span className="mut nsr-help">Nothing changes until someone accepts. You'll get an alert.</span>
+                <button type="button" className="btn pri" onClick={send} disabled={sortedPicks.length === 0 || sending}>
+                  {sending ? 'Sending…' : sortedPicks.length === 0 ? 'Pick a group' : sortedPicks.length > 1 ? `Send request for ${sortedPicks.length} groups` : 'Send request'}
+                </button>
+              </div>
+            </div>
+          </section>
         </>
       )}
       {unsaved.dialog}

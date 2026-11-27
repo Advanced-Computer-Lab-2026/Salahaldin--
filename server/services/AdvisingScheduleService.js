@@ -845,7 +845,9 @@ async function removeSlot({ user, studentId, academicTermId, courseId, slotId })
 /** Return the credit-hour totals for the currently selected draft term (req 73). */
 async function getCreditHoursSummary({ studentId, academicTermId }) {
   const student = await readStudent(studentId);
-  const { term, schedule } = await readSelectedDraft(student, academicTermId);
+  // A read (req 73): the hours are shown for a schedule in any status, not only an editable draft, so a schedule
+  // that is Ready for Student Review, Awaiting Payment Choice or Processed still shows its hours bar.
+  const { term, schedule } = await readScheduleToView(student, academicTermId);
   const summary = await creditHoursSummary(student, schedule);
   // Which courses the active (paid or deferred) extra hours cover, and how many hours each: adding a course past the
   // allowance needs coverage for that very course (addNonMandatoryCourse), so the builder can tell before it asks.

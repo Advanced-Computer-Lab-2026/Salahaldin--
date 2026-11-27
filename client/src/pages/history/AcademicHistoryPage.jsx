@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import GpaPlate from '../../components/paper/GpaPlate.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Field from '../../components/ui/Field.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
 import { academicHistoryApi } from '../../services/academicHistoryApi.js';
-import { MAJOR_NAMES, normalizeHistory } from '../../utils/academicHistory.js';
+import { normalizeHistory } from '../../utils/academicHistory.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import RecordTabs, { RecordSection, recordTo } from '../../components/RecordTabs.jsx';
 import { useRecordHead } from '../../components/RecordHead.jsx';
 import { ScheduleHistorySection } from './ActivityHistoryPage.jsx';
-import RecordsFolds from './RecordsFolds.jsx';
+import RecordsFolds, { semestersOf } from './RecordsFolds.jsx';
 import './AcademicHistoryPage.css';
 
 const VIEWERS = {
@@ -54,7 +53,7 @@ const SORTERS = {
   plan: (course) => `${String(course.semester ?? 99).padStart(2, '0')} ${course.code}`
 };
 
-const EMPTY_TEXT = {
+export const EMPTY_TEXT = {
   completed: ['No completed courses yet', 'Courses appear here after their grades are recorded.'],
   current: ['No current courses', 'Courses appear here once a schedule is processed for this term.'],
   remaining: ['No remaining courses', 'Every course in the study plan is completed or in progress.']
@@ -117,9 +116,18 @@ const COLUMNS = {
           <span className="row history-tags">
             {course.prerequisites.map((item) => {
               const state = PREREQUISITE_STATES[item.status];
+              if (item.status === 'missing') {
+                return (
+                  <span key={item.id || item.code} className="chip red" title={state.label}>
+                    {item.code}
+                    <span className="history-sr">, {state.label}</span>
+                  </span>
+                );
+              }
               return (
-                <span key={item.id || item.code} className={`chip ${state.tone}`} title={state.label}>
+                <span key={item.id || item.code} className="history-pre" title={state.label}>
                   {item.code}
+                  {item.status === 'passed' ? ' ✓' : ' · now'}
                   <span className="history-sr">, {state.label}</span>
                 </span>
               );
@@ -147,7 +155,7 @@ const COLUMNS = {
   ]
 };
 
-const STAFF_COLUMNS = {
+export const STAFF_COLUMNS = {
   current: [{ ...COLUMNS.current[0], render: (course) => <CourseCell course={course} tag={course.note} /> }, hoursColumn],
   completed: COLUMNS.completed,
   remaining: [
@@ -273,12 +281,6 @@ export default function AcademicHistoryPage() {
     );
   };
 
-  const changeSort = (key) =>
-    setSort((current) =>
-      current.sortBy === key ? { sortBy: key, sortDir: current.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'taken' ? 'desc' : 'asc' }
-    );
-
-  const show = (value) => (isReady ? value : '–');
   const filtered = Boolean(search.trim()) || (tab === 'remaining' && Boolean(season));
   const total = groups[tab].length;
   const groupName = tabInfo.label.toLowerCase();
@@ -286,7 +288,13 @@ export default function AcademicHistoryPage() {
   const title = isStudent ? 'Academic history' : student?.fullName || 'Records';
   const transcriptTo = isStudent ? null : `${recordTo(roleKey, studentId)}/transcript`;
   const crumbs = isStudent ? viewer.path : [...viewer.path.slice(0, -1), student?.fullName || 'RECORDS'];
-  const subtitle = isStudent ? 'Your completed, current and remaining courses.' : recordHead.student ? recordHead.facts : undefined;
+  const subtitle = isStudent
+    ? [student?.major, student?.advisor?.fullName ? `Advisor: ${student.advisor.fullName}` : null]
+        .filter(Boolean)
+        .join(' · ') || 'Your completed, current and remaining courses'
+    : recordHead.student
+      ? recordHead.facts
+      : undefined;
 
   return (
     <Shell path={crumbs} backTo={isStudent ? (openedDirectly ? viewer.backTo : undefined) : viewer.backTo} help={viewer.tip}>
@@ -294,22 +302,6 @@ export default function AcademicHistoryPage() {
         title={title}
         chip={isStudent ? undefined : recordHead.chip}
         subtitle={subtitle}
-        actions={
-          isStudent
-            ? studentId && (
-                <>
-                  <Link className="btn" to="/advising/history/graduation">
-                    <i className="ic ic-grad" aria-hidden="true" />
-                    Graduation plan
-                  </Link>
-                  <Link className="btn" to={viewer.transcriptTo(studentId)}>
-                    <i className="ic ic-file" aria-hidden="true" />
-                    Transcript
-                  </Link>
-                </>
-              )
-            : null
-        }
       />
       <RecordTabs hidden={isStudent} studentId={studentId} current="records" isAdvising student={student} failedStatus={history.code}>
         {history.status === 'error' && (
@@ -328,7 +320,14 @@ export default function AcademicHistoryPage() {
           </div>
         )}
 
-        {!isStudent && isReady && <RecordsFolds data={data} columns={STAFF_COLUMNS} emptyText={EMPTY_TEXT} transcriptTo={transcriptTo} />}
+        {!isStudent && isReady && (
+          <RecordsFolds
+            data={data}
+            transcriptTo={transcriptTo}
+            scheduleTo={`${recordTo(roleKey, studentId)}/schedule`}
+            remainingTo={`${recordTo(roleKey, studentId, 'records')}/remaining`}
+          />
+        )}
         {!isStudent && isLoading && (
           <p className="px history-wait" role="status">
             Loading the academic history
@@ -337,35 +336,15 @@ export default function AcademicHistoryPage() {
         )}
         {isStudent && (
           <>
-            <div className="facts n5 history-facts">
-              <span className="history-advisor">
-                <span className="k">Advisor</span>
-                <b className="v history-long">{show(student?.advisor?.fullName || 'Not assigned')}</b>
-                <small className="sm">{isReady ? student?.advisor?.gucEmail : ''}</small>
-              </span>
-              <span>
-                <span className="k">Major</span>
-                <b className="v big">{show(student?.major || '—')}</b>
-                <small className="sm">{isReady ? MAJOR_NAMES[student?.major] || '' : ''}</small>
-              </span>
-              <span>
-                <span className="k">GPA</span>
-                <b className="v big">{show(student?.gpa != null ? student.gpa.toFixed(2) : '—')}</b>
-                <small className="sm">GUC scale, lower is better</small>
-              </span>
-              <span>
-                <span className="k">Completed hours</span>
-                <b className="v big">{show(student?.completedHours ?? '—')}</b>
-                <small className="sm">Credit hours passed</small>
-              </span>
-              <span>
-                <span className="k">Current semester</span>
-                <b className="v big">{show(student?.currentSemester ?? '—')}</b>
-                <small className="sm">{isReady ? data.currentTerm : ''}</small>
-              </span>
-            </div>
+            {isReady && (
+              <GpaPlate
+                gpa={student?.gpa}
+                info={['Semesters', student?.completedHours != null ? `${student.completedHours} h completed` : '']}
+                semesters={semestersOf(student, groups.completed)}
+              />
+            )}
 
-            <div className="tabs history-tabs" role="tablist" aria-label="Course groups">
+            <nav className="rtabs ftabs history-tabs" role="tablist" aria-label="Course groups">
               {TABS.map((item) => (
                 <button
                   key={item.key}
@@ -377,55 +356,56 @@ export default function AcademicHistoryPage() {
                   className={`tab ${tab === item.key ? 'on' : ''}`.trim()}
                   onClick={() => openTab(item.key)}
                 >
-                  <i className={`ic ic-${item.icon}`} aria-hidden="true" />
                   {item.label}
-                  <b>{show(groups[item.key].length)}</b>
+                  {isReady && groups[item.key].length > 0 && <b>{groups[item.key].length}</b>}
                 </button>
               ))}
-            </div>
+            </nav>
 
-            <Window
-              title={tabInfo.title}
-              icon="book"
-              footer={
-                <>
-                  <span aria-live="polite">{isLoading ? 'Loading…' : isReady ? `Showing ${shown.length} of ${total} ${groupName} courses` : 'Not loaded'}</span>
-                  <span className="sp" />
-                  {isReady && <span className="mut">{sumHours(groups[tab])} credit hours in this group</span>}
-                </>
-              }
-            >
+            <section className="win" aria-label={tabInfo.title}>
               <div className="col history-panel" role="tabpanel" id="history-panel" aria-labelledby={`history-tab-${tab}`}>
-                <div className={`history-filters ${tab === 'remaining' ? '' : 'one'}`.trim()} role="search" aria-label={`Search ${groupName} courses`}>
-                  <Field
-                    id="history-search"
-                    label="Search"
+                <div className="history-bar" role="search" aria-label={`Search ${groupName} courses`}>
+                  <input
                     type="search"
+                    className="history-q"
+                    aria-label={`Search ${groupName} courses`}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Course code (CSEN 501) or name"
+                    placeholder="Search by code or name"
                     autoComplete="off"
                   />
                   {tab === 'remaining' && (
-                    <Field id="history-season" label="Offering season" as="select" value={season} onChange={(event) => setSeason(event.target.value)}>
+                    <select className="history-season" aria-label="Offering season" value={season} onChange={(event) => setSeason(event.target.value)}>
                       <option value="">All seasons</option>
                       <option value="Winter">Winter</option>
                       <option value="Spring">Spring</option>
                       <option value="Summer">Summer</option>
-                    </Field>
+                    </select>
                   )}
+                  <span className="mut history-count" aria-live="polite">
+                    {isLoading ? (
+                      'Loading…'
+                    ) : filtered ? (
+                      <>
+                        {shown.length} of {total} shown ·{' '}
+                        <button
+                          type="button"
+                          className="history-clear"
+                          onClick={() => {
+                            setSearch('');
+                            setSeason('');
+                          }}
+                        >
+                          Clear
+                        </button>
+                      </>
+                    ) : tab === 'remaining' && total > 0 ? (
+                      `${sumHours(groups.remaining)} h left`
+                    ) : tab === 'current' && total > 0 ? (
+                      `${sumHours(groups.current)} h this term`
+                    ) : null}
+                  </span>
                 </div>
-
-                {tab === 'remaining' && (
-                  <div className="row wrap history-legend" aria-label="Prerequisite legend">
-                    <span className="lbl">Prerequisites:</span>
-                    {Object.values(PREREQUISITE_STATES).map((state) => (
-                      <span key={state.label} className={`chip ${state.tone}`}>
-                        {state.label}
-                      </span>
-                    ))}
-                  </div>
-                )}
 
                 {history.status === 'error' ? (
                   <p className="mut" role="status">
@@ -438,15 +418,13 @@ export default function AcademicHistoryPage() {
                     columns={COLUMNS[tab]}
                     rows={shown}
                     getRowKey={(course) => course.key}
-                    sort={sort}
-                    onSort={changeSort}
                     loading={isLoading}
                     emptyTitle={filtered ? 'No matches' : EMPTY_TEXT[tab][0]}
                     emptyMessage={filtered ? 'Try another course code or name, or clear the filter.' : EMPTY_TEXT[tab][1]}
                   />
                 )}
               </div>
-            </Window>
+            </section>
           </>
         )}
         {roleKey === 'coordinator' && studentId && (

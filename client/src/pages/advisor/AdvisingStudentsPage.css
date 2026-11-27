@@ -55,6 +55,55 @@
   margin: 8px 14px 0;
 }
 
+/* pagination footer */
+.as-win .win-f {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.as-show {
+  font-size: 10px;
+  margin: 0;
+}
+
+.as-size {
+  box-shadow: none;
+}
+
+.as-size button {
+  min-width: 44px;
+}
+
+.as-range {
+  font-size: 19px;
+  color: var(--muted);
+}
+
+.as-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.as-num {
+  min-width: 44px;
+  padding: 0 8px;
+}
+
+.as-num.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.as-gap {
+  padding: 0 4px;
+}
+
+.as-flip {
+  transform: scaleX(-1);
+}
+
 .as-empty {
   display: block;
   margin-top: 12px;

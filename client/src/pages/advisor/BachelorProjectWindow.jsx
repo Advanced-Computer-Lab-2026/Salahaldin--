@@ -87,6 +87,9 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
   const groups = splitCourses(draft.courses, info.types);
   const inThisTerm = season === termSeason;
   const problems = inThisTerm ? overLimit(groups) : [];
+  // The limits apply only once the project is saved for this term. Before that, picking "This term" is a preview:
+  // its problems are the reason "Add to this term" is off, not a check on the draft.
+  const liveHere = project.included && project.season === termSeason;
   const canChange = editable && canEdit && !busy;
   const blockedReason = !canEdit
     ? `Only ${name}'s assigned advisor or the coordinator can change the bachelor project.`
@@ -94,6 +97,9 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
       ? `${draft.status}: nothing can be changed. Reopen the schedule to change the bachelor project.`
       : '';
   const sameSeason = project.included && project.season === season;
+  // The draft's own season is "this term"; the other season is the next term (req 60: the draft only records it).
+  const when = (s) => (s === termSeason ? `this term (${s})` : `next term (${s})`);
+  const When = (s) => when(s).charAt(0).toUpperCase() + when(s).slice(1);
   const addWhy = !canChange
     ? busy
       ? ''
@@ -101,9 +107,17 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
     : !eligible && !project.included
       ? `${name} isn't eligible for the bachelor project.`
       : sameSeason
-        ? `It is saved for ${season}. Pick the other season to move it.`
+        ? `It is already saved for ${when(season)}. Pick the other option to change it.`
         : problems.length > 0
-          ? 'Fix the course limits above first.'
+          ? liveHere
+            ? 'Fix the course limits above first.'
+            : `To add it this term, first remove ${[
+                groups.electives.length ? `${codes(groups.electives)} (${groups.electives.length === 1 ? 'an elective' : 'electives'})` : null,
+                groups.core.length > LIMITS.core ? plural(groups.core.length - LIMITS.core, 'core course', 'core courses') : null,
+                groups.huma.length > LIMITS.huma ? plural(groups.huma.length - LIMITS.huma, 'humanities course', 'humanities courses') : null
+              ]
+                .filter(Boolean)
+                .join(' and ')}.`
           : '';
 
   const save = async (body, message, onError = setError) => {
@@ -126,7 +140,9 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
     if (problems.length > 0) return;
     save(
       { included: true, season },
-      project.included ? `The bachelor project now runs in ${season}.` : `The bachelor project was added to ${name}'s draft for ${season}.`
+      season === termSeason
+        ? `The bachelor project is now in ${name}'s draft for this term (${season}).`
+        : `The bachelor project is planned for ${name}'s next term (${season}).`
     );
   };
   const takeOff = async () => {
@@ -135,11 +151,13 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
   };
 
   const bpSummary = project.included
-    ? `In the draft · ${project.season}`
+    ? project.season === termSeason
+      ? `In this term (${project.season})`
+      : `Planned for next term (${project.season})`
     : info.status === 'loading'
       ? 'Checking eligibility'
       : eligible
-        ? `Eligible · choose ${SEASONS.join(' or ')}`
+        ? 'Eligible · not planned'
         : info.status === 'ready'
           ? 'Not eligible'
           : 'Not loaded';
@@ -176,127 +194,86 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
         </div>
       )}
 
-      {info.status === 'ready' && (
+      {info.status === 'ready' && !eligible && !project.included && (
+        <p className="mut sb-m0">
+          {name} isn't eligible yet. {info.eligibility?.summary || 'Semesters 1–6 (up to two failed courses) and every English course, RPW included, must be done.'}
+        </p>
+      )}
+
+      {info.status === 'ready' && (eligible || project.included) && (
         <>
-          <div className="row wrap bp-line">
-            <span className="px bp-key">Eligibility</span>
-            <span className={`chip ${eligible ? 'green' : 'red'}`}>{eligible ? 'Eligible' : 'Not eligible'}</span>
-            <span className="px bp-key">On this draft</span>
-            {project.included ? <span className="chip blue">Yes · {project.season}</span> : <span className="chip">No</span>}
-          </div>
-          {info.eligibility?.summary && <span className="help">{info.eligibility.summary}</span>}
+          <fieldset className="bp-seasons">
+            <legend className="bp-hide">When does {name} do the project?</legend>
+            {[...SEASONS].sort((a, b) => Number(b === termSeason) - Number(a === termSeason)).map((s) => (
+              <label key={s} className={`bp-season ${season === s ? 'on' : ''}`.trim()}>
+                <input type="radio" name="bp-season" value={s} checked={season === s} disabled={!canChange} onChange={() => setSeason(s)} />
+                {When(s)}
+              </label>
+            ))}
+          </fieldset>
 
-          {!eligible && !project.included && (
-            <p className="mut sb-m0">
-              {name} can't take the bachelor project yet: every course of semesters 1–6 (one or two failed ones are allowed) and every
-              English course including RPW must be complete.
-            </p>
+          {liveHere ? (
+            <div className="row wrap sb-g8" aria-label="Courses with the bachelor project">
+              <Count label="Core" value={groups.core.length} max={LIMITS.core} />
+              <Count label="Humanities" value={groups.huma.length} max={LIMITS.huma} />
+              {groups.electives.length > 0 && <Count label="Electives" value={groups.electives.length} max={0} />}
+              <span className="mut bp-note">All extra hours.</span>
+            </div>
+          ) : (
+            !inThisTerm && <p className="mut sb-m0">Nothing changes in this draft.</p>
           )}
 
-          {(eligible || project.included) && (
-            <>
-              <fieldset className="bp-seasons">
-                <legend>Taken in</legend>
-                {SEASONS.map((s) => (
-                  <label key={s} className={`bp-season ${season === s ? 'on' : ''}`.trim()}>
-                    <input
-                      type="radio"
-                      name="bp-season"
-                      value={s}
-                      checked={season === s}
-                      disabled={!canChange}
-                      onChange={() => setSeason(s)}
-                    />
-                    {s}
-                    {s === termSeason && <span className="help">this draft's term</span>}
-                  </label>
+          {liveHere && problems.length > 0 && (
+            <div className="alert warn" role="status">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col sb-g6">
+                {problems.map((line) => (
+                  <span key={line}>{line}</span>
                 ))}
-              </fieldset>
-
-              {inThisTerm ? (
-                <div className="col sb-g8">
-                  <div className="row wrap sb-g8" aria-label="Courses with the bachelor project">
-                    <Count label="Courses" value={draft.courses.length} max={LIMITS.all} />
-                    <Count label="Core" value={groups.core.length} max={LIMITS.core} />
-                    <Count label="Humanities" value={groups.huma.length} max={LIMITS.huma} />
-                    {groups.electives.length > 0 && <Count label="Electives" value={groups.electives.length} max={0} />}
-                  </div>
-                  {problems.length > 0 ? (
-                    <div className="alert warn" role="status">
-                      <i className="ic ic-warn lg" aria-hidden="true" />
-                      <div className="col sb-g6">
-                        <b className="px">
-                          {project.included ? 'The draft breaks the bachelor-project limit' : 'The project can’t be added yet'}
-                        </b>
-                        {problems.map((line) => (
-                          <span key={line}>{line}</span>
-                        ))}
-                        <span>Remove them in Draft courses above, then add the project.</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="alert info" role="note">
-                      <i className="ic ic-coin lg" aria-hidden="true" />
-                      <span>
-                        With the project, {name} takes at most four courses: two core and two humanities (German, Seminar, Introduction to
-                        Management or Project Management). They are extra hours, so each needs an extra-hours request that the coordinator
-                        approves and {name} pays or adds to the next installment.
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="help sb-m0">
-                  This draft is for {termSeason || 'another term'}, so the four-course limit applies in the {season} term, not here.
-                </p>
-              )}
-
-              {error && (
-                <div className="alert" role="alert">
-                  <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col sb-g6">
-                    <b className="px">Nothing was changed</b>
-                    <span>{error}</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="row wrap bp-actions">
-                {project.included && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      setRemoveError('');
-                      setConfirming(true);
-                    }}
-                    disabled={!canChange}
-                  >
-                    <i className="ic ic-x" aria-hidden="true" />
-                    Take it off
-                  </button>
-                )}
-                <span className="sp" />
-                <button
-                  type="button"
-                  className="btn pri"
-                  onClick={add}
-                  disabled={!canChange || (!eligible && !project.included) || sameSeason || problems.length > 0}
-                  aria-describedby={addWhy ? 'bp-add-why' : undefined}
-                >
-                  <i className="ic ic-grad" aria-hidden="true" />
-                  {busy === 'add'
-                    ? 'Saving…'
-                    : !project.included
-                      ? `Add the bachelor project (${season})`
-                      : sameSeason
-                        ? `Saved for ${season}`
-                        : `Move to ${season}`}
-                </button>
-                {addWhy && <ReasonBox id="bp-add-why">{addWhy}</ReasonBox>}
               </div>
-            </>
+            </div>
           )}
+
+          {error && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col sb-g6">
+                <b className="px">Nothing was changed</b>
+                <span>{error}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="row wrap bp-actions">
+            {project.included && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setRemoveError('');
+                  setConfirming(true);
+                }}
+                disabled={!canChange}
+              >
+                <i className="ic ic-x" aria-hidden="true" />
+                Take it off
+              </button>
+            )}
+            <span className="sp" />
+            {!sameSeason && (
+              <button
+                type="button"
+                className="btn pri"
+                onClick={add}
+                disabled={!canChange || (!eligible && !project.included) || problems.length > 0}
+                aria-describedby={addWhy ? 'bp-add-why' : undefined}
+              >
+                <i className="ic ic-grad" aria-hidden="true" />
+                {busy === 'add' ? 'Saving…' : season === termSeason ? 'Add to this term' : 'Plan for next term'}
+              </button>
+            )}
+            {!sameSeason && addWhy && <ReasonBox id="bp-add-why">{addWhy}</ReasonBox>}
+          </div>
         </>
       )}
 

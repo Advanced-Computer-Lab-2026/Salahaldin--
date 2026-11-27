@@ -1,17 +1,8 @@
-import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Fold from '../../components/paper/Fold.jsx';
-import GpaPlate from '../../components/paper/GpaPlate.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import { MAJOR_NAMES } from '../../utils/academicHistory.js';
 import './RecordsFolds.css';
 
-const LIMIT = 2;
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hours || 0), 0);
-const plain = (columns) => columns.map(({ sortKey, ...column }) => column);
-
-function semestersOf(student, completed) {
+export function semestersOf(student, completed) {
   const now = student?.currentSemester;
   if (!Number.isFinite(now)) return [];
   const last = Math.max(10, now + 1);
@@ -26,138 +17,74 @@ function semestersOf(student, completed) {
   });
 }
 
-function GroupFold({ id, title, rows, summary, columns, empty, more, defaultOpen }) {
-  const [all, setAll] = useState(false);
-  const visible = all ? rows : rows.slice(0, LIMIT);
-  return (
-    <Fold id={id} level="h2" title={rows.length > 0 ? `${title} · ${rows.length}` : title} summary={summary} defaultOpen={defaultOpen}>
-      <div className="col rf-body">
-        <DataTable
-          label={title}
-          className={`history-table rf-table rf-${id.split('.').pop()}`}
-          columns={columns}
-          rows={visible}
-          getRowKey={(course) => course.key}
-          emptyTitle={empty[0]}
-          emptyMessage={empty[1]}
-        />
-        {rows.length > LIMIT && (
-          <div>
-            <button type="button" className="disc" aria-expanded={all} onClick={() => setAll((open) => !open)}>
-              <span className="bx" aria-hidden="true">
-                {all ? '−' : '+'}
-              </span>
-              {all ? 'Show fewer' : more === 'more' ? `Show ${rows.length - LIMIT} more` : `Show all ${rows.length}`}
-            </button>
-          </div>
-        )}
-      </div>
-    </Fold>
-  );
-}
-
-export default function RecordsFolds({ data, columns, emptyText, transcriptTo }) {
+// Current courses are on the Schedule tab, completed courses with their grades on the transcript and the remaining
+// courses on their own page, so the Records tab links to all three instead of repeating them.
+export default function RecordsFolds({ data, transcriptTo, scheduleTo, remainingTo }) {
   const student = data.student;
-  const sorted = (rows) =>
-    [...rows].sort((a, b) => `${String(a.semester ?? 99).padStart(2, '0')} ${a.code}`.localeCompare(`${String(b.semester ?? 99).padStart(2, '0')} ${b.code}`));
-  const current = useMemo(() => sorted(data.current), [data]);
-  const completed = useMemo(() => [...data.completed].sort((a, b) => b.order - a.order || a.code.localeCompare(b.code)), [data]);
-  const remaining = useMemo(() => sorted(data.remaining), [data]);
-
-  const locked = data.remaining.filter((course) => course.prerequisites.some((item) => item.status === 'missing')).length;
-  const failed = data.remaining.filter((course) => course.lastAttempt).length + data.current.filter((course) => course.note).length;
-  const historySummary = [
-    student.completedHours != null ? `${student.completedHours} h completed` : null,
-    student.gpa != null ? `GPA ${student.gpa.toFixed(2)}` : null
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
+  const remainingHours = data.remaining.reduce((sum, course) => sum + (course.hours || 0), 0);
+  // The three places the rest of the history lives, as tiles beside the card (they fill the row instead of the header).
+  const tiles = [
+    remainingTo && {
+      to: remainingTo,
+      icon: 'list',
+      label: 'Remaining courses',
+      hint: `${data.remaining.length} ${data.remaining.length === 1 ? 'course' : 'courses'} · ${remainingHours} h left`
+    },
+    scheduleTo && { to: scheduleTo, icon: 'cal', label: 'Current courses', hint: 'This term, on the Schedule tab' },
+    transcriptTo && { to: transcriptTo, icon: 'file', label: 'View transcript', hint: 'Completed courses and grades, by year' }
+  ].filter(Boolean);
   return (
     <div className="col rf-folds">
       <Fold
         id="records.history"
         level="h2"
         title="Academic history"
-        summary={historySummary || undefined}
-        right={
-          transcriptTo && (
-            <Link className="btn sm" to={transcriptTo}>
-              <i className="ic ic-file" aria-hidden="true" />
-              View transcript →
-            </Link>
-          )
-        }
       >
-        <GpaPlate
-          gpa={student.gpa}
-          standing="GUC scale, lower is better"
-          info={[
-            <>
-              <span title={MAJOR_NAMES[student.major] || undefined}>{student.major || 'No major yet'}</span>
-              {' · '}
-              {student.advisor?.fullName ? (
-                <>
-                  advisor <b>{student.advisor.fullName}</b>
-                </>
-              ) : (
-                'no advisor yet'
-              )}
-            </>,
-            <>
-              {student.completedHours != null && (
-                <>
-                  <b>{student.completedHours} h</b> completed
-                </>
-              )}
-              {student.completedHours != null && student.currentSemester != null && ' · '}
-              {student.currentSemester != null && (
-                <>
-                  semester <b>{student.currentSemester}</b> now
-                </>
-              )}
-            </>
-          ]}
-          semesters={semestersOf(student, data.completed)}
-        />
+        <div className="rf-row">
+        {/* Req: the academic history shows the student's advisor, major, GPA, completed hours and current semester. */}
+        <dl className="row wrap rf-stats">
+          <div>
+            <dt>GPA</dt>
+            <dd>
+              <b>{Number.isFinite(student.gpa) ? student.gpa.toFixed(2) : '—'}</b>
+            </dd>
+          </div>
+          <div>
+            <dt>Completed</dt>
+            <dd>
+              <b>{student.completedHours ?? '—'}</b> h
+            </dd>
+          </div>
+          <div>
+            <dt>Semester</dt>
+            <dd>
+              <b>{student.currentSemester ?? '—'}</b>
+            </dd>
+          </div>
+          <div>
+            <dt>Major</dt>
+            <dd>{student.major || 'No major yet'}</dd>
+          </div>
+          <div>
+            <dt>Advisor</dt>
+            <dd>{student.advisor?.fullName || 'No advisor yet'}</dd>
+          </div>
+        </dl>
+        {tiles.length > 0 && (
+          <nav className="rf-tiles" aria-label="More of the academic history">
+            {tiles.map((tile) => (
+              <Link key={tile.to} className="rf-tile" to={tile.to}>
+                <i className={`ic ic-${tile.icon}`} aria-hidden="true" />
+                <span className="rf-tl">
+                  <b>{tile.label} →</b>
+                  <span className="mut">{tile.hint}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+        )}
+        </div>
       </Fold>
-
-      <GroupFold
-        id="records.current"
-        title="Current courses"
-        rows={current}
-        summary={current.length ? `${plural(current.length, 'course', 'courses')} · ${sumHours(current)} h` : 'None'}
-        columns={plain(columns.current)}
-        empty={emptyText.current}
-        more="more"
-      />
-
-      <div className="g2 rf-pair">
-        <GroupFold
-          id="records.completed"
-          title="Completed courses"
-          rows={completed}
-          summary={
-            completed.length ? [plural(completed.length, 'course', 'courses'), failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · ') : 'None'
-          }
-          columns={plain(columns.completed)}
-          empty={emptyText.completed}
-          defaultOpen={false}
-        />
-
-        <GroupFold
-          id="records.remaining"
-          title="Remaining courses"
-          rows={remaining}
-          summary={
-            remaining.length
-              ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
-              : 'None'
-          }
-          columns={plain(columns.remaining)}
-          empty={emptyText.remaining}
-        />
-      </div>
     </div>
   );
 }

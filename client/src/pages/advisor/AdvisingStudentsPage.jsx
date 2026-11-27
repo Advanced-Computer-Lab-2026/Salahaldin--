@@ -28,6 +28,39 @@ const SORTERS = {
 const SEARCH_DELAY = 300;
 const NO_MATCHES = { status: 'idle', students: [], error: '' };
 
+const PAGE_SIZES = [5, 10, 25, 50];
+const DEFAULT_PAGE_SIZE = 5;
+const PAGE_SIZE_KEY = 'campusos.advisingStudents.pageSize';
+
+function readPageSize() {
+  try {
+    const saved = Number(localStorage.getItem(PAGE_SIZE_KEY));
+    return PAGE_SIZES.includes(saved) ? saved : DEFAULT_PAGE_SIZE;
+  } catch {
+    return DEFAULT_PAGE_SIZE;
+  }
+}
+
+function savePageSize(size) {
+  try {
+    localStorage.setItem(PAGE_SIZE_KEY, String(size));
+  } catch {
+    // storage blocked: the choice just lasts until the page reloads
+  }
+}
+
+// Page numbers to show: always the first and last page, plus the current page and its neighbours.
+// Gaps become '…'. Example for page 5 of 9: 1 … 4 5 6 … 9
+function pageNumbers(current, count) {
+  const wanted = new Set([1, count, current - 1, current, current + 1]);
+  const list = [];
+  for (let n = 1; n <= count; n += 1) {
+    if (wanted.has(n)) list.push(n);
+    else if (list[list.length - 1] !== '…') list.push('…');
+  }
+  return list;
+}
+
 export default function AdvisingStudentsPage() {
   const { user } = useAuth();
   const myId = user?.id ?? user?._id;
@@ -46,6 +79,13 @@ export default function AdvisingStudentsPage() {
   const [advisors, setAdvisors] = useState({ status: 'loading', list: [] });
   const [searchText, setSearchText] = useState(filters.search);
   const [sort, setSort] = useState({ sortBy: 'lastUpdate', sortDir: 'desc' });
+  const [pageSize, setPageSize] = useState(readPageSize);
+  const [page, setPage] = useState(1);
+
+  // A new search, filter, sort or page size starts again from the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [filters, sort, pageSize]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -170,6 +210,16 @@ export default function AdvisingStudentsPage() {
     });
   }, [visibleStudents, sort]);
 
+  const pageCount = Math.max(1, Math.ceil(sortedStudents.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const firstIndex = (currentPage - 1) * pageSize;
+  const pageStudents = sortedStudents.slice(firstIndex, firstIndex + pageSize);
+
+  const changePageSize = (size) => {
+    setPageSize(size);
+    savePageSize(size);
+  };
+
   const mineCount = useMemo(() => students.filter((student) => myId && student.assignedAdvisor?.id === myId).length, [students, myId]);
 
   const changeSort = (field) =>
@@ -212,10 +262,11 @@ export default function AdvisingStudentsPage() {
       { key: 'advisingReason', header: 'Advising reason', width: '150px', sortKey: 'advisingReason', phone: 'line' },
       {
         key: 'workflow',
-        header: 'Status · blocking step',
-        width: 'minmax(0, 2fr)',
+        header: 'Status',
+        width: 'minmax(0, 1.2fr)',
         sortKey: 'workflowStatus',
-        render: (student) => <StatusCell student={student} viewer={viewer} />
+        // Only the status chip: the blocking-step and pending-request lines made the list too crowded.
+        render: (student) => <StatusCell student={student} viewer={viewer} chipOnly />
       },
       {
         key: 'lastUpdate',
@@ -256,7 +307,7 @@ export default function AdvisingStudentsPage() {
   };
 
   return (
-    <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Students marked Your turn are waiting on you. Open any row to see that student. My students shows only the ones assigned to you.">
+    <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Open any row to see that student. My students shows only the ones assigned to you.">
       <PageHead
         title="Advising students"
         actions={
@@ -266,7 +317,61 @@ export default function AdvisingStudentsPage() {
         }
       />
 
-      <Window label="Advising students" bodyClassName={null}>
+      <Window
+        label="Advising students"
+        bodyClassName={null}
+        className="as-win"
+        footer={
+          showTable && sortedStudents.length > 0 ? (
+            <>
+              <span className="as-show px" id="as-size-l">
+                Show
+              </span>
+              <div className="seg as-size" role="group" aria-labelledby="as-size-l">
+                {PAGE_SIZES.map((size) => (
+                  <button key={size} type="button" className={size === pageSize ? 'on' : undefined} aria-pressed={size === pageSize} onClick={() => changePageSize(size)}>
+                    {size}
+                  </button>
+                ))}
+              </div>
+              <span className="as-range">
+                {firstIndex + 1}–{firstIndex + pageStudents.length} of {sortedStudents.length}
+              </span>
+              <span className="sp" />
+              {pageCount > 1 && (
+                <nav className="as-pager" aria-label="Pages">
+                  <button type="button" className="btn sm" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} aria-label="Previous page">
+                    <i className="ic ic-left" aria-hidden="true" />
+                    Prev
+                  </button>
+                  {pageNumbers(currentPage, pageCount).map((n, i) =>
+                    n === '…' ? (
+                      <span key={`gap-${i}`} className="as-gap" aria-hidden="true">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={n}
+                        type="button"
+                        className={`btn sm as-num${n === currentPage ? ' on' : ''}`}
+                        aria-current={n === currentPage ? 'page' : undefined}
+                        aria-label={`Page ${n}`}
+                        onClick={() => setPage(n)}
+                      >
+                        {n}
+                      </button>
+                    )
+                  )}
+                  <button type="button" className="btn sm" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)} aria-label="Next page">
+                    Next
+                    <i className="ic ic-left as-flip" aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
+            </>
+          ) : null
+        }
+      >
         {hasStudents && (
           <>
             <FilterBar
@@ -280,9 +385,19 @@ export default function AdvisingStudentsPage() {
               filters={filterDefs}
               views={quick}
               onClearAll={clearFilters}
+              matchText={matchesLoading ? 'Loading…' : `${visibleStudents.length} ${visibleStudents.length === 1 ? 'student matches' : 'students match'}`}
+              compact
             />
             {advisors.status === 'error' && <p className="help as-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}
-            {showTable && <ResultCaption loading={matchesLoading} shown={sortedStudents.length} total={total} noun="advising students" />}
+            {showTable && (
+              <ResultCaption
+                loading={matchesLoading}
+                shown={sortedStudents.length}
+                total={total}
+                noun="advising students"
+                extra={pageCount > 1 ? `Page ${currentPage} of ${pageCount}` : null}
+              />
+            )}
           </>
         )}
 
@@ -345,7 +460,7 @@ export default function AdvisingStudentsPage() {
             label="Advising students"
             className="as-table"
             columns={columns}
-            rows={sortedStudents}
+            rows={pageStudents}
             getRowKey={(student) => student.id}
             getRowHref={(student) => `/advisor/students/${student.id}`}
             getRowLabel={(student) => `Open ${student.fullName}'s advising details`}

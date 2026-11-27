@@ -64,10 +64,9 @@ export const MENUS = {
           base: ['/advising/schedule', '/advising/overview', '/advising/preferences', '/advising/courses'],
           count: 'scheduleReview',
           subs: [
-            { label: 'Overview', to: '/advising/overview' },
             { label: 'Registered courses', to: '/advising/schedule#registered-courses', match: ['/advising/schedule/courses'] },
             { label: 'My preferences', to: '/advising/preferences' },
-            { label: 'Slot changes', to: '/advising/schedule/slot-changes' }
+            { label: 'Slot changes', to: '/advising/schedule#slot-changes' }
           ]
         },
         {
@@ -258,7 +257,7 @@ export const RECORD_PATH = {
 };
 
 const CRUMB_ALIASES = {
-  advisingStudent: { WALLET: '/advising/wallet', OVERVIEW: '/advising/overview', PREFERENCES: '/advising/preferences' },
+  advisingStudent: { WALLET: '/advising/wallet', OVERVIEW: '/advising/schedule', PREFERENCES: '/advising/preferences' },
   advisor: { PLANS_AND_REQUESTS: '/advisor/plans' },
   coordinator: { HISTORY: '/coordinator/history', STUDENTS: '/coordinator/people', ADVISORS: '/coordinator/people/advisors' },
   administrator: { HISTORY: '/admin/history', STUDENTS: '/admin/people', STAFF: '/admin/people/staff' }

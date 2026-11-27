@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useShellBack } from './Shell.jsx';
 import { useRecordSection } from '../../state/recordSection.js';
 
@@ -6,17 +6,30 @@ const SHRINK_AT = 80;
 const GROW_AT = 24;
 const PHONE = '(max-width: 860px)';
 
-function useCompact() {
+function useCompact(headRef) {
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const phone = window.matchMedia?.(PHONE);
+    const sizes = { full: 0, small: 0 };
     const onScroll = () => {
       if (phone?.matches) {
         setCompact(false);
         return;
       }
+      const head = headRef.current;
+      if (head) sizes[head.classList.contains('compact') ? 'small' : 'full'] = head.offsetHeight;
       const y = window.scrollY;
-      setCompact((now) => (now ? y > GROW_AT : y > SHRINK_AT));
+      setCompact((now) => {
+        if (now) return y > GROW_AT;
+        // Shrinking the head moves everything under it up by the height it loses, and the browser (scroll
+        // anchoring) pulls the scroll back by the same amount; on a page only a little taller than the window the
+        // page also gets shorter. Either can land the scroll under GROW_AT, the head grows back and the two flicker
+        // in a loop. So shrink only when the scroll stays past GROW_AT after losing that height, on both counts.
+        const loss = sizes.full - (sizes.small || sizes.full * 0.4);
+        if (y <= Math.max(SHRINK_AT, GROW_AT + loss + 16)) return false;
+        const room = document.documentElement.scrollHeight - window.innerHeight - loss;
+        return room > GROW_AT + 16;
+      });
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -25,7 +38,7 @@ function useCompact() {
       window.removeEventListener('scroll', onScroll);
       phone?.removeEventListener('change', onScroll);
     };
-  }, []);
+  }, [headRef]);
   return compact;
 }
 
@@ -57,12 +70,13 @@ export default function PageHead(props) {
   return <FullHead {...props} />;
 }
 
-function FullHead({ title, subtitle, actions, chip, box, tabs }) {
+function FullHead({ title, subtitle, actions, chip, box, tabs, subInline }) {
   const back = useShellBack();
-  const compact = useCompact();
-  const inlineSub = Boolean(tabs && subtitle && actions === undefined);
+  const head = useRef(null);
+  const compact = useCompact(head);
+  const inlineSub = Boolean(tabs && subtitle && (subInline || actions === undefined));
   return (
-    <div className={['ph', compact && 'compact', tabs && 'tabbed'].filter(Boolean).join(' ')}>
+    <div ref={head} className={['ph', compact && 'compact', tabs && 'tabbed'].filter(Boolean).join(' ')}>
       <div className="r1">
         {back && (
           <button type="button" className="btn bk" aria-label="Back" onClick={back}>

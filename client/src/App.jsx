@@ -25,6 +25,7 @@ import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage.jsx';
 import AdvisorsPage from './pages/coordinator/AdvisorsPage.jsx';
 import AcademicHistoryPage from './pages/history/AcademicHistoryPage.jsx';
+import RemainingCoursesPage from './pages/history/RemainingCoursesPage.jsx';
 import ActivityHistoryPage from './pages/history/ActivityHistoryPage.jsx';
 import StudentScheduleHistoryPage from './pages/history/StudentScheduleHistoryPage.jsx';
 import { RecordRedirect } from './components/RecordTabs.jsx';
@@ -39,7 +40,6 @@ import NewSwapRequestPage from './pages/student/NewSwapRequestPage.jsx';
 import MySwapRequestsPage from './pages/student/MySwapRequestsPage.jsx';
 import RequestsToAcceptPage from './pages/student/RequestsToAcceptPage.jsx';
 import AssignAdvisorPage from './pages/coordinator/AssignAdvisorPage.jsx';
-import OverviewPage from './pages/advising/OverviewPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
@@ -54,7 +54,6 @@ import ExtraHoursInboxPage from './pages/coordinator/ExtraHoursInboxPage.jsx';
 import SlotChangeInboxPage from './pages/coordinator/SlotChangeInboxPage.jsx';
 import AdvisorSlotChangesPage from './pages/advisor/AdvisorSlotChangesPage.jsx';
 import SlotChangeRequestPage from './pages/requests/SlotChangeRequestPage.jsx';
-import MySlotChangesPage from './pages/schedule/MySlotChangesPage.jsx';
 import ExtraHoursRequestPage from './pages/coordinator/ExtraHoursRequestPage.jsx';
 import ExtraHoursRequestFormPage from './pages/advisor/ExtraHoursRequestFormPage.jsx';
 import PlansRequestsPage from './pages/advisor/PlansRequestsPage.jsx';
@@ -73,7 +72,7 @@ function CompareRedirect() {
 
 function HomeRedirect() {
   const { user, status } = useAuth();
-  if (status === 'loading') return <FullPageStatus loading title="Loading" message="Checking your session." />;
+  if (status === 'loading') return <FullPageStatus loading />;
   if (!user) return <Navigate to="/login" replace />;
   return <Navigate to={getHomePath(getRoleKey(user))} replace />;
 }
@@ -277,7 +276,14 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route path="/coordinator/people/:studentId/advising" element={<RecordRedirect base="/coordinator/people" />} />
+      <Route
+        path="/coordinator/people/:studentId/advising"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <AdvisingDetailsPage />
+          </RequireRole>
+        }
+      />
       <Route path="/advisor/students/:studentId/builder" element={<RecordRedirect base="/advisor/students" to="/schedule" />} />
       <Route path="/coordinator/people/:studentId/builder" element={<RecordRedirect base="/coordinator/people" to="/schedule" />} />
       <Route path="/admin/people/:studentId/advising" element={<RecordRedirect base="/admin/people" />} />
@@ -347,6 +353,14 @@ export default function App() {
           </RequireRole>
         }
       />
+      <Route
+        path="/advisor/students/:studentId/records/remaining"
+        element={
+          <RequireRole roles={['advisor']}>
+            <RemainingCoursesPage />
+          </RequireRole>
+        }
+      />
       <Route path="/advisor/students/:studentId/history" element={<RecordRedirect base="/advisor/students" to="/records" />} />
       <Route
         path="/advisor/students/:studentId/graduation"
@@ -363,6 +377,14 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <AcademicHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/people/:studentId/records/remaining"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <RemainingCoursesPage />
           </RequireRole>
         }
       />
@@ -487,14 +509,7 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route
-        path="/advising/schedule/slot-changes"
-        element={
-          <RequireRole roles={['advisingStudent']}>
-            <MySlotChangesPage />
-          </RequireRole>
-        }
-      />
+      <Route path="/advising/schedule/slot-changes" element={<Navigate to="/advising/schedule#slot-changes" replace />} />
       <Route
         path="/advising/schedule/courses/:courseId"
         element={
@@ -551,14 +566,7 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route
-        path="/advising/overview"
-        element={
-          <RequireRole roles={['advisingStudent']}>
-            <OverviewPage />
-          </RequireRole>
-        }
-      />
+      <Route path="/advising/overview" element={<Navigate to="/advising/schedule" replace />} />
       <Route
         path="/advising/preferences"
         element={

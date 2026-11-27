@@ -1,77 +1,53 @@
+.fin-table {
+  border: 0;
+}
+
 .fin-table .tr {
   align-items: start;
 }
 
-.fin-search {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  min-width: 0;
+.fin-table .nm,
+.fin-table .sub {
+  display: block;
 }
 
-.fin-help {
-  flex: 1 1 100%;
+.fin-money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fin-upd {
+  font-size: 19px;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .fin-ref {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.fin-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 16px;
-  align-items: start;
+.fin-stc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
-.fin-detail-grid .dl {
-  grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
-}
-
-.fin-detail-grid .dl dt {
-  white-space: normal;
-}
-
-.fin-detail-grid .dl dd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.fin-detail-grid .fin-ref {
-  white-space: normal;
-  overflow-wrap: normal;
-}
-
-.fin-detail-grid .dl dd .sub {
-  display: block;
-  color: var(--muted);
-}
-
-.fin-detail-table .tr {
-  align-items: start;
+.fin-exp {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 @media (max-width: 1100px) {
-  .fin-table,
-  .fin-detail-table {
+  .fin-table {
     overflow-x: auto;
   }
 
   .fin-table .th,
   .fin-table .tr {
-    min-width: 1000px;
-  }
-
-  .fin-detail-table .th,
-  .fin-detail-table .tr {
-    min-width: 560px;
-  }
-}
-
-@media (max-width: 760px) {
-  .fin-detail-grid {
-    grid-template-columns: minmax(0, 1fr);
+    min-width: 960px;
   }
 }

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
+import Stamp from '../../components/paper/Stamp.jsx';
+import Receipt from '../../components/paper/Receipt.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import { LoadingWindow } from '../../components/requests/RequestParts.jsx';
-import SettlementSlip from './SettlementSlip.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
 import { walletApi } from '../../services/walletApi.js';
@@ -42,68 +43,6 @@ const COST_COLUMNS = [
   { key: 'subtotal', header: 'Subtotal', width: '120px', render: (c) => formatMoney(c.subtotal) }
 ];
 
-const ATTEMPT_RESULT = {
-  Failed: 'the payment did not go through',
-  Cancelled: 'cancelled on the gateway page',
-  Pending: 'waiting for the gateway',
-  Paid: 'paid'
-};
-
-const ATTEMPT_COLUMNS = [
-  { key: 'when', header: 'When', width: '200px', render: (a) => (a.createdAt ? formatDateTime(a.createdAt) : '—') },
-  { key: 'method', header: 'Method', width: '110px', render: (a) => (a.method === 'Wallet' ? 'Wallet' : 'Card') },
-  {
-    key: 'result',
-    header: 'Result',
-    width: 'minmax(0, 1fr)',
-    render: (a) => (
-      <span className="row ehp-result">
-        <span className={statusChipClass(a.status)}>{a.status}</span>
-        <span>{ATTEMPT_RESULT[a.status] || ''}</span>
-      </span>
-    )
-  },
-  { key: 'ref', header: 'Reference', width: '150px', render: (a) => a.transactionReference || '—' }
-];
-
-function Steps({ stage, option }) {
-  const deferring = stage === 'deferred' || option === 'Next Installment';
-  const current = stage === 'choose' ? 1 : stage === 'waiting' || stage === 'retry' ? 2 : 3;
-  const done = stage === 'paid' || stage === 'deferred';
-  const labels = ['Choose how to settle', deferring ? 'Confirm the installment' : 'Pay', deferring ? 'Confirmation' : 'Receipt'];
-  return (
-    <ol className="steps ehp-steps" aria-label="Settlement steps">
-      {labels.map((label, index) => {
-        const n = index + 1;
-        const cls = n < current || (done && n === 3) ? 'done' : n === current ? 'cur' : '';
-        return (
-          <li key={label} className={`st ${cls}`.trim()} aria-current={cls === 'cur' ? 'step' : undefined}>
-            <span className="dot">{n}</span>
-            {label}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function Option({ name, value, checked, disabled, onChange, title, amount, points, describedBy }) {
-  return (
-    <label className={`ehp-opt ${checked ? 'on' : ''} ${disabled ? 'off' : ''}`.trim()}>
-      <span className="ehp-opt-h">
-        <input type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={() => onChange(value)} aria-describedby={describedBy} />
-        <b>{title}</b>
-      </span>
-      <span className="ehp-amt">{amount}</span>
-      <ul id={describedBy}>
-        {points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
-    </label>
-  );
-}
-
 function ServerAlert({ error, title }) {
   return (
     <div className="alert" role="alert">
@@ -113,7 +52,7 @@ function ServerAlert({ error, title }) {
         <span>
           {notBuiltYet(error)
             ? "The server can't take extra-hours payments yet. Nothing was charged and your choice wasn't saved. Try again later."
-            : `${error.message} Nothing was charged.`}
+            : `${cleanMessage(error.message)} Nothing was charged.`}
         </span>
       </div>
     </div>
@@ -141,6 +80,7 @@ export default function ExtraHoursPaymentPage() {
   const [downloading, setDownloading] = useState(false);
   const [checkedAt, setCheckedAt] = useState(null);
   const [toast, setToast] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
   const closeToast = useCallback(() => setToast(''), []);
 
   useEffect(() => {
@@ -206,17 +146,6 @@ export default function ExtraHoursPaymentPage() {
           ? 'Go to the payment gateway'
           : 'Continue';
   const canGo = option === 'Next Installment' || (option === 'Pay Now' && Boolean(chosenMethod));
-  const goHint = !option
-    ? 'Pick one option. Nothing is saved or charged until you confirm.'
-    : option === 'Pay Now' && !chosenMethod
-      ? 'Pick how to pay.'
-      : 'You confirm on the next window.';
-
-  const pickOption = (value) => {
-    setOption(value);
-    setPageError(null);
-    if (value === 'Pay Now' && !method) setMethod(walletUsable ? 'Wallet' : 'Gateway');
-  };
 
   const openConfirm = () => {
     setModalError(null);
@@ -241,7 +170,8 @@ export default function ExtraHoursPaymentPage() {
     setModalError(null);
     try {
       if (request.option !== wanted) await extraHoursRequestsApi.choosePayment(requestId, wanted);
-      const result = kind === 'defer' ? await extraHoursRequestsApi.defer(requestId) : await extraHoursRequestsApi.pay(requestId, kind === 'wallet' ? 'Wallet' : 'Gateway');
+      const result =
+        kind === 'defer' ? await extraHoursRequestsApi.defer(requestId) : await extraHoursRequestsApi.pay(requestId, kind === 'wallet' ? 'Wallet' : 'Gateway');
       if (result?.redirectUrl) {
         window.location.assign(result.redirectUrl);
         return;
@@ -301,6 +231,13 @@ export default function ExtraHoursPaymentPage() {
       : stage === 'refunded' || stage === 'cancelled'
         ? { text: 'Taken off your schedule', tone: '' }
         : { text: 'Not yet: added after you settle', tone: '' };
+  // After the choice (N6): the receipt or the explanation says it all.
+  const settled = stage === 'paid' || stage === 'deferred' || stage === 'refunded' || stage === 'cancelled';
+  const historyToggle = (
+    <button type="button" className="ehp-tg" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+      {showHistory ? 'Hide status history' : 'Show status history'}
+    </button>
+  );
   const statusText = request ? request.status || 'Awaiting Payment Choice' : '–';
 
   const notApproved = view.status === 'error' && view.error.status === 409;
@@ -314,17 +251,43 @@ export default function ExtraHoursPaymentPage() {
       help="Pick how to settle first. Nothing is charged until you confirm."
     >
       <PageHead
-        title={request ? `Extra hours · ${courses || 'no courses'}` : 'Extra hours'}
+        title={request ? (stage === 'choose' ? 'Settle extra hours' : `Extra hours #${requestNumber(request.id)}`) : 'Extra hours'}
+        chip={request ? <span className={statusChipClass(statusText)}>{statusText}</span> : null}
         subtitle={
-          request
-            ? `Request #${requestNumber(request.id)} · asked for by ${request.advisor?.fullName || 'your advisor'} · approved by ${
-                request.respondedBy?.fullName || 'the Coordinator'
-              }${request.respondedAt ? ` on ${formatDate(request.respondedAt)}` : ''}`
-            : 'An extra-hours request the Coordinator approved for you.'
+          request && settled
+            ? `Asked for by ${request.advisor?.fullName || 'your advisor'}, your advisor`
+            : request
+            ? [
+                courses || 'No courses',
+                plural(request.hours, 'hour', 'hours'),
+                request.total != null ? formatMoney(request.total) : null,
+                request.respondedAt ? `approved ${formatDate(request.respondedAt)} by ${request.respondedBy?.fullName || 'the coordinator'}` : null,
+                `asked for by ${request.advisor?.fullName || 'your advisor'}`,
+                hoursState.text
+              ]
+                .filter(Boolean)
+                .join(' · ') + (stage === 'choose' ? ' · nothing is charged until you confirm' : '')
+            : 'An extra-hours request the coordinator approved for you'
+        }
+        box={
+          request ? (
+            stage === 'choose' ? (
+              <NextBox turn>pay now, or add it to your next installment.</NextBox>
+            ) : stage === 'retry' ? (
+              <NextBox turn>pay again, or add it to your next installment.</NextBox>
+            ) : stage === 'waiting' ? (
+              <NextBox turn={false}>Waiting for the payment gateway. Don’t pay again.</NextBox>
+            ) : null
+          ) : null
         }
       />
 
-      {view.status === 'loading' && <LoadingWindow title="Extra hours request" text="Loading the request" />}
+      {view.status === 'loading' && (
+        <p className="px" role="status">
+          Loading the request
+          <span className="cur u-ml-8" />
+        </p>
+      )}
 
       {view.status === 'error' && (
         <div className={`alert ${notApproved ? 'info' : ''}`.trim()} role={notApproved ? 'status' : 'alert'}>
@@ -336,17 +299,15 @@ export default function ExtraHoursPaymentPage() {
                 ? "You can pay once the Coordinator approves it. You'll get an alert when they decide."
                 : missing
                   ? 'The link may be wrong, or the request belongs to another student.'
-                  : view.error.message}
+                  : cleanMessage(view.error.message)}
             </span>
             <div className="row u-gap-10">
               {!notApproved && !missing && (
                 <button type="button" className="btn sm" onClick={() => setReloadKey((key) => key + 1)}>
-                  <i className="ic ic-clock" aria-hidden="true" />
                   Try again
                 </button>
               )}
               <Link className="btn sm" to={LIST}>
-                <i className="ic ic-left" aria-hidden="true" />
                 Back to extra hours
               </Link>
             </div>
@@ -354,308 +315,339 @@ export default function ExtraHoursPaymentPage() {
         </div>
       )}
 
-      {view.status === 'ready' && (
-        <>
-          <div className="row ehp-chips">
-            <span className="lbl">Settlement</span>
-            <span className={statusChipClass(statusText)}>{statusText}</span>
-            <span className="lbl">Hours on your schedule</span>
-            <span className={`chip ${hoursState.tone}`.trim()}>{hoursState.text}</span>
-          </div>
+      {view.status === 'ready' && stage === 'choose' && (
+        <div className="ehp-split">
+          <section className="win ehp-win" aria-label="Courses and cost">
+            <div className="shd">
+              <h2>Courses and cost</h2>
+            </div>
+            <DataTable
+              label="Courses and their cost"
+              className="ehp-cost"
+              columns={COST_COLUMNS}
+              rows={request.courses}
+              getRowKey={(c) => c.key}
+              emptyTitle="No courses"
+              emptyMessage="This request has no courses."
+            />
+            <div className="ehp-total">
+              <span className="lbl">Total · {plural(request.hours, 'hour', 'hours')}</span>
+              <b>{formatMoney(total)}</b>
+            </div>
+            <div className="rc-sign">
+              <span>
+                <span className="cf-k">Requested by</span>
+                <span className="sig">{request.advisor?.fullName || 'Your advisor'}</span>
+              </span>
+              <span>
+                <span className="cf-k">Approved by</span>
+                <span className="sig">{request.respondedBy?.fullName || 'The coordinator'}</span>
+              </span>
+              <span className="rc-n">
+                {[request.respondedAt ? formatDateTime(request.respondedAt) : null, request.note ? `“${request.note}”` : null].filter(Boolean).join(' · ')}
+              </span>
+              <Stamp status="Approved">Approved</Stamp>
+            </div>
+          </section>
 
-          {stage !== 'refunded' && stage !== 'cancelled' && <Steps stage={stage} option={option} />}
-
-          <div className="ehp-top">
-            <Window title="Courses and cost" icon="coin" footer={<span>{plural(request.courses.length, 'course', 'courses')} · {plural(request.hours, 'credit hour', 'credit hours')}</span>}>
-              <div className="col u-gap-12">
-                <div className="col u-gap-0">
-                  <DataTable
-                    label="Courses and their cost"
-                    className="ehp-cost"
-                    columns={COST_COLUMNS}
-                    rows={request.courses}
-                    getRowKey={(c) => c.key}
-                    emptyTitle="No courses"
-                    emptyMessage="This request has no courses."
-                  />
-                  <div className="ehp-total">
-                    <span className="lbl">Total</span>
-                    <b>{formatMoney(total)}</b>
-                  </div>
-                </div>
-                <span className="help">The price the Coordinator confirmed: repeated-course hours EGP 1,000 each, new-course hours EGP 800 each.</span>
-              </div>
-            </Window>
-            <Window title="Approval" icon="file">
-              <dl className="dl">
-                <dt>Approved by</dt>
-                <dd>
-                  {request.respondedBy?.fullName || 'The Coordinator'}
-                  {request.respondedAt ? ` · ${formatDate(request.respondedAt)}` : ''}
-                </dd>
-                <dt>Note</dt>
-                <dd className="ehp-text">{request.note || '—'}</dd>
-                <dt>Asked for by</dt>
-                <dd>{request.advisor?.fullName ? `${request.advisor.fullName} (your advisor)` : 'Your advisor'}</dd>
-                <dt>Wallet balance</dt>
-                <dd>{wallet.status === 'ready' ? formatMoney(balance) : wallet.status === 'loading' ? 'Loading…' : "Couldn't load it"}</dd>
-              </dl>
-            </Window>
-          </div>
-
-          {stage === 'choose' && (
-            <Window
-              title="How to settle"
-              icon="check"
-              footer={
-                <>
-                  <span className="mut">{goHint}</span>
-                  <span className="sp" />
-                  {chooseAgain && (
-                    <button type="button" className="btn" onClick={() => setChooseAgain(false)}>
-                      <i className="ic ic-left" aria-hidden="true" />
-                      Back to my attempts
-                    </button>
-                  )}
-                  <button type="button" className="btn pri" disabled={!canGo} onClick={openConfirm}>
-                    <i className="ic ic-check" aria-hidden="true" />
-                    {goLabel}
-                  </button>
-                </>
-              }
-            >
-              <div className="col u-gap-18">
-                <fieldset className="ehp-set">
-                  <legend>1 · How do you want to settle {formatMoney(total)}?</legend>
-                  <div className="ehp-opts">
-                    <Option
-                      name="ehp-option"
-                      value="Pay Now"
-                      checked={option === 'Pay Now'}
-                      onChange={pickOption}
-                      title="Pay now"
-                      amount={`${formatMoney(total)} today`}
-                      describedBy="ehp-pay-now"
-                      points={['From your wallet or by card on the payment gateway.', `${hoursText} are added to your schedule right after the payment goes through.`]}
-                    />
-                    <Option
-                      name="ehp-option"
-                      value="Next Installment"
-                      checked={option === 'Next Installment'}
-                      onChange={pickOption}
-                      title="Add to my next installment"
-                      amount={`${formatMoney(total)} with your next installment`}
-                      describedBy="ehp-defer"
-                      points={['Nothing is charged now, not from your wallet or a card.', `${hoursText} are added to your schedule straight away.`]}
-                    />
-                  </div>
-                </fieldset>
-
-                {option === 'Pay Now' && (
-                  <fieldset className="ehp-set">
-                    <legend>2 · Pay with</legend>
-                    <div className="ehp-opts">
-                      <Option
-                        name="ehp-method"
-                        value="Wallet"
-                        checked={chosenMethod === 'Wallet'}
-                        disabled={!walletUsable}
-                        onChange={setMethod}
-                        title="My wallet"
-                        amount={
-                          wallet.status === 'ready'
-                            ? short
-                              ? `Balance ${formatMoney(balance)} · short by ${formatMoney(total - balance)}`
-                              : `Balance ${formatMoney(balance)} → ${formatMoney(balance - total)} after`
-                            : wallet.status === 'loading'
-                              ? 'Loading your balance…'
-                              : "Couldn't load your balance"
-                        }
-                        describedBy="ehp-wallet"
-                        points={[
-                          short
-                            ? `Not enough for ${formatMoney(total)}, and part-wallet, part-card payments aren't possible. Use a card or add it to your installment.`
-                            : wallet.status === 'error'
-                              ? 'Your wallet balance could not be loaded, so you cannot pay from it right now.'
-                              : 'Taken from your wallet balance at once. Your wallet is topped up only by refunds.'
-                        ]}
-                      />
-                      <Option
-                        name="ehp-method"
-                        value="Gateway"
-                        checked={chosenMethod === 'Gateway'}
-                        onChange={setMethod}
-                        title="Card · payment gateway"
-                        amount="Sandbox gateway"
-                        describedBy="ehp-card"
-                        points={[
-                          "You enter your card on the gateway's own page, not here. CAMPUS/OS never sees or keeps your card number, CVV or password.",
-                          "You come back here when it's done."
-                        ]}
-                      />
-                    </div>
-                    {wallet.status === 'error' && (
-                      <div>
-                        <button type="button" className="btn sm" onClick={() => setWalletKey((key) => key + 1)}>
-                          <i className="ic ic-clock" aria-hidden="true" />
-                          Load my balance again
-                        </button>
-                      </div>
-                    )}
-                  </fieldset>
-                )}
-              </div>
-            </Window>
-          )}
-
-          {stage === 'waiting' && (
-            <Window
-              title="Payment gateway"
-              icon="clock"
-              footer={
-                <>
-                  <span className="mut">{checkedAt ? `Last checked ${formatTime(checkedAt)}` : ''}</span>
-                  <span className="sp" />
-                  <button type="button" className="btn" onClick={refresh}>
-                    <i className="ic ic-clock" aria-hidden="true" />
-                    Check now
-                  </button>
-                </>
-              }
-            >
-              <div className="alert info" role="status">
-                <i className="ic ic-clock lg" aria-hidden="true" />
-                <div className="col u-gap-6">
-                  <b className="px">
-                    Waiting for the payment gateway
-                    <span className="cur u-ml-8" />
-                  </b>
-                  <span>
-                    The gateway hasn't told us the result yet. Don't pay again: a second payment would charge you twice. This page checks every few seconds.
-                  </span>
-                  {latest?.createdAt && <span className="mut">Attempt started {formatDateTime(latest.createdAt)} · card</span>}
-                </div>
-              </div>
-            </Window>
-          )}
-
-          {stage === 'retry' && (
-            <Window
-              title="Payment not done"
-              icon="warn"
-              footer={
-                <>
-                  <span className="mut">Try the card again, or choose another way. Each try is kept in the attempts list.</span>
-                  <span className="sp" />
-                  <button type="button" className="btn" onClick={() => setChooseAgain(true)} disabled={busy}>
-                    <i className="ic ic-left" aria-hidden="true" />
-                    Choose another way
-                  </button>
-                  <button type="button" className="btn pri" onClick={retryCard} disabled={busy}>
-                    <i className="ic ic-clock" aria-hidden="true" />
-                    {busy ? 'Opening the gateway…' : 'Retry card payment'}
-                  </button>
-                </>
-              }
-            >
-              <div className="col u-gap-16">
-                <div className="alert" role="alert">
-                  <i className="ic ic-warn lg" aria-hidden="true" />
-                  <div className="col u-gap-6">
-                    <b className="px">{latest?.status === 'Cancelled' ? 'Your card payment was cancelled' : "Your card payment didn't go through"}</b>
-                    <span>Nothing was charged and {courses} isn't on your schedule yet.</span>
-                  </div>
-                </div>
-                {pageError && <ServerAlert error={pageError} title="Could not open the gateway" />}
-                {attempts.length > 0 && (
-                  <div className="col u-gap-8">
-                    <span className="lbl">Attempts</span>
-                    <DataTable label="Payment attempts" className="ehp-attempts" columns={ATTEMPT_COLUMNS} rows={attempts} getRowKey={(a) => a.id} />
-                  </div>
-                )}
-              </div>
-            </Window>
-          )}
-
-          {(stage === 'paid' || stage === 'deferred') && (
-            <Window
-              title={stage === 'paid' ? 'RECEIPT' : 'DEFERRED_PAYMENT_CONFIRMATION'}
-              icon="file"
-              className="ehp-slip-win"
-              footer={
-                <>
-                  <span className="mut">
-                    {stage === 'paid'
-                      ? 'A paid receipt: payment method and transaction reference included.'
-                      : 'A confirmation, not a receipt: nothing has been paid yet.'}
-                  </span>
-                  <span className="sp" />
-                  <button type="button" className="btn" onClick={() => window.print()}>
-                    <i className="ic ic-print" aria-hidden="true" />
-                    Print
-                  </button>
-                  <button type="button" className="btn pri" onClick={() => download(stage)} disabled={downloading}>
-                    <i className="ic ic-down" aria-hidden="true" />
-                    {downloading ? 'Downloading…' : stage === 'paid' ? 'Download receipt (PDF)' : 'Download confirmation (PDF)'}
-                  </button>
-                </>
-              }
-            >
-              <div className="col u-gap-6">
-                <div className="alert ok" role="status">
-                  <i className="ic ic-check lg" aria-hidden="true" />
-                  <div className="col u-gap-6">
-                    <b className="px">{stage === 'paid' ? `Paid · ${courses} is on your schedule` : `Added to your next installment · ${courses} is on your schedule`}</b>
+          <section className="win ehp-pane" aria-labelledby="ehp-how">
+            <div className="shd">
+              <h2 id="ehp-how">How do you want to settle?</h2>
+            </div>
+            <div className="col ehp-pb" role="radiogroup" aria-labelledby="ehp-how">
+              {[
+                {
+                  key: 'wallet',
+                  title: 'Pay now · my wallet',
+                  text:
+                    wallet.status === 'ready'
+                      ? short
+                        ? `Balance ${formatMoney(balance)}. Not enough for ${formatMoney(total)}.`
+                        : `Balance ${formatMoney(balance)} → ${formatMoney(balance - total)} after.`
+                      : wallet.status === 'loading'
+                        ? 'Loading your balance…'
+                        : 'Your balance could not be loaded.',
+                  disabled: !walletUsable
+                },
+                { key: 'card', title: 'Pay now · card', text: 'Opens the payment gateway (sandbox). Card details never reach this site.' },
+                {
+                  key: 'defer',
+                  title: 'Add to my next installment',
+                  text: `The hours become active now; ${formatMoney(total)} is added to your next university installment.`
+                }
+              ].map((o) => {
+                const on =
+                  (o.key === 'defer' && option === 'Next Installment') ||
+                  (option === 'Pay Now' && ((o.key === 'wallet' && chosenMethod === 'Wallet') || (o.key === 'card' && chosenMethod === 'Gateway')));
+                return (
+                  <button
+                    key={o.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    disabled={o.disabled}
+                    className={`radio ${on ? 'on' : ''}`.trim()}
+                    onClick={() => {
+                      setPageError(null);
+                      if (o.key === 'defer') setOption('Next Installment');
+                      else {
+                        setOption('Pay Now');
+                        setMethod(o.key === 'wallet' ? 'Wallet' : 'Gateway');
+                      }
+                    }}
+                  >
+                    <span className="dot" aria-hidden="true" />
                     <span>
-                      {stage === 'paid'
-                        ? 'Your advisor can now finish your schedule.'
-                        : `Nothing was charged. ${formatMoney(total)} is due with ${settlementOf(settlements, 'Deferred')?.installmentLabel || 'your next installment'}.`}
+                      <b>{o.title}</b>
+                      {o.text}
+                    </span>
+                  </button>
+                );
+              })}
+              {wallet.status === 'error' && (
+                <div>
+                  <button type="button" className="btn sm" onClick={() => setWalletKey((key) => key + 1)}>
+                    Load my balance again
+                  </button>
+                </div>
+              )}
+              {pageError && <ServerAlert error={pageError} title="Could not continue" />}
+              <div className="row ehp-go">
+                {chooseAgain && (
+                  <button type="button" className="btn" onClick={() => setChooseAgain(false)}>
+                    Back to my attempts
+                  </button>
+                )}
+                <span className="sp" />
+                {!canGo && (
+                  <span className="why" id="ehp-go-why">
+                    Choose one way to settle
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="btn pri"
+                  disabled={!canGo}
+                  aria-describedby={canGo ? undefined : 'ehp-go-why'}
+                  aria-haspopup="dialog"
+                  onClick={openConfirm}
+                >
+                  {canGo ? `${goLabel}…` : 'Continue'}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {view.status === 'ready' && stage !== 'choose' && (
+        <div className={settled ? 'col ehp-done' : 'ehp-split'}>
+          <section className="win ehp-win" aria-label="Settlement">
+            {(stage === 'waiting' || stage === 'retry') && (
+              <div className="stk">
+                <div className="rcp nosig att">
+                  <div className="rcp-h">
+                    <span>{latest?.method === 'Wallet' ? 'Wallet payment' : 'Card payment'}</span>
+                    <span>Attempt {attempts.length || 1}</span>
+                  </div>
+                  {[
+                    ['Amount', formatMoney(latest?.amount ?? total)],
+                    ['Method', latest?.method === 'Wallet' ? 'Wallet' : 'Card · payment gateway'],
+                    ['Reference', latest?.transactionReference || '—'],
+                    ['Started', latest?.createdAt ? formatDateTime(latest.createdAt) : '—'],
+                    [
+                      'Result',
+                      stage === 'waiting'
+                        ? 'Waiting for the gateway'
+                        : latest?.status === 'Cancelled'
+                          ? 'Cancelled on the gateway page · nothing charged'
+                          : 'Declined · nothing charged'
+                    ]
+                  ].map(([k, v]) => (
+                    <div key={k} className="rl">
+                      <span className="k">{k}</span>
+                      <span className="ld" />
+                      <span className="v">{v}</span>
+                    </div>
+                  ))}
+                  {stage === 'waiting' ? (
+                    <Stamp drop tone="a">
+                      Processing
+                    </Stamp>
+                  ) : (
+                    <Stamp drop status="Declined">
+                      {latest?.status === 'Cancelled' ? 'Cancelled' : 'Declined'}
+                    </Stamp>
+                  )}
+                </div>
+
+                {stage === 'waiting' && (
+                  <div className="ehp-ckl">
+                    <div className="ehp-ckl-h">While you wait</div>
+                    <div className="ehp-ck">
+                      <i className="d">•</i>
+                      <span>The gateway page opened in this tab; finish or cancel it there</span>
+                    </div>
+                    <div className="ehp-ck">
+                      <i className="n">✕</i>
+                      <span>Don’t start a second payment: none can start while this one is open</span>
+                    </div>
+                    <div className="ehp-ck">
+                      <i className="y">✓</i>
+                      <span>This page checks again every few seconds</span>
+                    </div>
+                    <div className="ehp-ck ft">
+                      <span>Nothing is charged twice. If the card is charged, the hours turn on at once.</span>
+                    </div>
+                  </div>
+                )}
+
+                {stage === 'retry' && (
+                  <div className="why ehp-blk">
+                    <span>
+                      <b>{latest?.status === 'Cancelled' ? 'You cancelled the card payment' : 'Your bank declined the card'}</b>
+                      Your {plural(request.hours, 'extra hour', 'extra hours')} stay off until you pay, or until you add them to your next installment.
                     </span>
                   </div>
+                )}
+                {pageError && <ServerAlert error={pageError} title="Could not open the gateway" />}
+
+                <div className="ehp-foot">
+                  {stage === 'waiting' ? (
+                    <>
+                      <span className="mut">{checkedAt ? `Last checked ${formatTime(checkedAt)}` : ''}</span>
+                      <span className="sp" />
+                      <button type="button" className="btn" onClick={refresh}>
+                        Check again
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="btn" onClick={() => setChooseAgain(true)} disabled={busy}>
+                        Choose another way
+                      </button>
+                      <span className="sp" />
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-haspopup="dialog"
+                        disabled={busy}
+                        onClick={() => {
+                          setOption('Next Installment');
+                          setModalError(null);
+                          setConfirming('defer');
+                        }}
+                      >
+                        Add to next installment…
+                      </button>
+                      <button type="button" className="btn pri" onClick={retryCard} disabled={busy}>
+                        {busy ? 'Opening the gateway…' : 'Pay again…'}
+                      </button>
+                    </>
+                  )}
                 </div>
+              </div>
+            )}
+
+            {(stage === 'paid' || stage === 'deferred') && (
+              <div className="stk">
+                <Receipt
+                  title={stage === 'paid' ? 'Payment receipt' : 'Deferred-payment confirmation'}
+                  number={`No. ${requestNumber(request.id)}`}
+                  rows={
+                    stage === 'paid'
+                      ? [
+                          ['Extra hours', `${courses} · ${plural(request.hours, 'hour', 'hours')}`],
+                          ['Amount paid', formatMoney(settlementOf(settlements, 'Paid')?.amount ?? total)],
+                          ['Method', settlementOf(settlements, 'Paid')?.method === 'Wallet' ? 'Wallet' : 'Card (payment gateway)'],
+                          ['Transaction ref.', settlementOf(settlements, 'Paid')?.transactionReference || '—'],
+                          ['Paid on', settlementOf(settlements, 'Paid')?.createdAt ? formatDateTime(settlementOf(settlements, 'Paid').createdAt) : '—']
+                        ]
+                      : [
+                          ['Extra hours', `${courses} · ${plural(request.hours, 'hour', 'hours')}`],
+                          ['Amount due', formatMoney(total)],
+                          [
+                            'Added to',
+                            [
+                              settlementOf(settlements, 'Deferred')?.installmentLabel || 'Your next installment',
+                              settlementOf(settlements, 'Deferred')?.dueDate ? `due ${formatDate(settlementOf(settlements, 'Deferred').dueDate)}` : null
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
+                          ],
+                          ['Deferred charge', settlementOf(settlements, 'Deferred')?.deferredChargeReference || '—'],
+                          [
+                            'Confirmed on',
+                            settlementOf(settlements, 'Deferred')?.createdAt ? formatDateTime(settlementOf(settlements, 'Deferred').createdAt) : '—'
+                          ]
+                        ]
+                  }
+                  signature={{
+                    name: request.respondedBy?.fullName || 'The coordinator',
+                    role: `Approved by the coordinator${request.respondedAt ? ` · ${formatDate(request.respondedAt)}` : ''}`
+                  }}
+                  stamp={{ status: stage === 'paid' ? 'Paid' : 'Deferred', text: stage === 'paid' ? 'Paid' : 'Deferred' }}
+                />
                 {downloadError && (
                   <div className="alert" role="alert">
                     <i className="ic ic-warn lg" aria-hidden="true" />
-                    <div className="col u-gap-6">
-                      <b className="px">Could not download it</b>
-                      <span>{notBuiltYet(downloadError) ? "The server can't make the PDF yet. Use Print for now." : downloadError.message}</span>
-                    </div>
+                    <span>
+                      Could not download it. {notBuiltYet(downloadError) ? 'The server can’t make the PDF yet.' : cleanMessage(downloadError.message)}
+                    </span>
                   </div>
                 )}
-                <SettlementSlip kind={stage} request={request} student={student} attempt={settlementOf(settlements, stage === 'paid' ? 'Paid' : 'Deferred')} />
+                <div className="ehp-foot">
+                  {historyToggle}
+                  {stage === 'deferred' && <span className="mut">Not a receipt: nothing has been paid yet.</span>}
+                  <span className="sp" />
+                  <button type="button" className="btn" onClick={() => download(stage)} disabled={downloading}>
+                    {downloading ? 'Downloading…' : stage === 'paid' ? 'Download receipt' : 'Download confirmation'}
+                  </button>
+                </div>
               </div>
-            </Window>
-          )}
+            )}
 
-          {(stage === 'refunded' || stage === 'cancelled') && (
-            <div className="alert info" role="status">
-              <i className={`ic ic-${stage === 'refunded' ? 'coin' : 'check'} lg`} aria-hidden="true" />
-              <div className="col u-gap-8">
-                <b className="px">{stage === 'refunded' ? 'Refunded to your wallet' : 'Taken off your installment'}</b>
-                <span>
-                  {stage === 'refunded'
-                    ? `The Coordinator cancelled this request. ${formatMoney(total)} went back to your wallet and ${courses} was taken off your schedule. Nothing to pay.`
-                    : `The Coordinator cancelled this request. ${formatMoney(total)} was removed from your next installment and ${courses} was taken off your schedule. Your wallet wasn't touched.`}
-                </span>
-                {stage === 'refunded' && (
+            {(stage === 'refunded' || stage === 'cancelled') && (
+              <div className="stk">
+                <div className="why info">
                   <span>
-                    <Link className="btn sm" to="/advising/wallet">
-                      <i className="ic ic-coin" aria-hidden="true" />
-                      Open wallet
-                    </Link>
+                    <b>{stage === 'refunded' ? 'Refunded to your wallet' : 'Taken off your installment'}</b>{' '}
+                    {stage === 'refunded'
+                      ? `The coordinator cancelled this request. ${formatMoney(total)} went back to your wallet and ${courses} was taken off your schedule. Nothing to pay.`
+                      : `The coordinator cancelled this request. ${formatMoney(total)} was removed from your next installment and ${courses} was taken off your schedule. Your wallet wasn’t touched.`}
                   </span>
-                )}
+                </div>
+                <div className="ehp-foot">
+                  {historyToggle}
+                  <span className="sp" />
+                  {stage === 'refunded' && (
+                    <Link className="btn" to="/advising/wallet">
+                      My wallet →
+                    </Link>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
+          </section>
+          {settled ? (
+            showHistory && <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
+          ) : (
+            <aside className="ehp-pane">
+              <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
+            </aside>
           )}
-
-          <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
-        </>
+        </div>
       )}
 
       {confirming && request && (
         <Modal
-          title={confirming === 'defer' ? 'Confirm: add to my next installment' : confirming === 'wallet' ? 'Confirm: pay from my wallet' : 'Confirm: pay by card'}
+          title={
+            confirming === 'defer'
+              ? `Add ${formatMoney(total)} to my next installment?`
+              : confirming === 'wallet'
+                ? `Pay ${formatMoney(total)} from my wallet?`
+                : `Pay ${formatMoney(total)} by card?`
+          }
           icon="warn"
           onClose={closeConfirm}
           busy={busy}
@@ -698,12 +690,11 @@ export default function ExtraHoursPaymentPage() {
           {modalError && <ServerAlert error={modalError} title={confirming === 'defer' ? 'Could not add it to your installment' : 'Could not pay'} />}
           <div className="row u-gap-12">
             <button type="button" className="btn" onClick={closeConfirm} disabled={busy} data-autofocus>
-              {modalError ? 'Close' : 'Cancel'}
+              {modalError ? 'Close' : 'Go back'}
             </button>
             <span className="sp" />
             {!modalError && (
               <button type="button" className="btn pri" onClick={settle} disabled={busy}>
-                <i className="ic ic-check" aria-hidden="true" />
                 {busy
                   ? 'Working…'
                   : confirming === 'defer'

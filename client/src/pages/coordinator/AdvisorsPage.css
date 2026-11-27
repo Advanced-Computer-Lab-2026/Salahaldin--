@@ -1,70 +1,21 @@
-.advisors-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.advisors-table .tr .chip {
+.adv-table .tr .chip {
   white-space: nowrap;
 }
 
-.advisors-state {
-  gap: 16px;
-  min-height: 320px;
-  justify-content: center;
+.adv-bad {
+  color: var(--tomato);
 }
 
-.advisors-form {
-  gap: 18px;
-}
-
-.advisors-result {
-  min-height: 132px;
-  display: flex;
-}
-
-.advisors-result > * {
-  flex: 1;
-}
-
-.advisors-hint {
-  display: flex;
+.adv-form {
   gap: 12px;
-  align-items: center;
-  padding: 14px;
-  border: 3px dashed var(--muted);
-  color: var(--muted);
 }
 
-.advisors-name {
-  font: 400 15px/1.5 var(--px);
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.advisors-break {
-  overflow-wrap: anywhere;
-}
-
-.advisors-actions {
+.adv-go {
+  gap: 10px;
+  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 12px;
 }
 
-@media (max-width: 1100px) {
-  .advisors-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 860px) {
-  .advisors-table {
-    overflow-x: auto;
-  }
-
-  .advisors-table .th,
-  .advisors-table .tr {
-    min-width: 580px;
-  }
+.adv-note {
+  font-size: 18px;
 }

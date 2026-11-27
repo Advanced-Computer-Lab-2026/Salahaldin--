@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import DataTable from '../../components/ui/DataTable.jsx';
 import WalletTabs from '../../components/wallet/WalletTabs.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
@@ -17,50 +17,42 @@ const notBuiltYet = (err) => err?.status === 501 || err?.status === 404 || err?.
 const waiting = (r) => !r.status || r.status === 'Awaiting Payment Choice' || r.status === 'Failed';
 const time = (r) => Date.parse(r.respondedAt || r.submittedAt) || 0;
 
-function action(r) {
-  if (waiting(r)) return { label: r.status === 'Failed' ? 'Retry payment' : 'Choose how to settle', primary: true };
-  if (r.status === 'Paid') return { label: 'Receipt', primary: false };
-  if (r.status === 'Deferred to Next Installment') return { label: 'Confirmation', primary: false };
-  return { label: 'Open', primary: false };
+function nextText(r) {
+  if (r.status === 'Failed') return 'Your turn: the payment didn’t go through. Try again or add it to your next installment.';
+  if (waiting(r)) return 'Your turn: pay now or add it to your next installment.';
+  if (r.status === 'Paid') return r.paidAt ? `Paid on ${formatDate(r.paidAt)}.` : 'Paid.';
+  if (r.status === 'Deferred to Next Installment') return 'Added to your next installment.';
+  if (r.status === 'Refunded') return 'Refunded to your wallet.';
+  return '';
 }
 
 const COLUMNS = [
   {
     key: 'courses',
     header: 'Courses',
-    width: 'minmax(0, 1fr)',
+    width: 'minmax(0, 1.4fr)',
     render: (r) => (
       <>
-        <b className="u-fw-400">{r.courses.map((c) => c.code).join(', ') || 'No courses'}</b>
+        <span className="nm">{r.courses.map((c) => c.code).join(', ') || 'No courses'}</span>
         <span className="sub">
-          {r.courses.length === 1 ? r.courses[0].name : plural(r.courses.length, 'course', 'courses')} · request #{requestNumber(r.id)}
+          {[r.advisor?.fullName ? `Asked for by ${r.advisor.fullName}` : null, `request #${requestNumber(r.id)}`].filter(Boolean).join(' · ')}
         </span>
       </>
     )
   },
-  { key: 'hours', header: 'Hours', width: '60px', render: (r) => r.hours },
-  { key: 'total', header: 'Total', width: '120px', render: (r) => formatMoney(r.total) },
-  { key: 'approved', header: 'Approved', width: '150px', render: (r) => (r.respondedAt ? formatDate(r.respondedAt) : '—') },
+  { key: 'hours', header: 'Hours', width: '70px', align: 'right', render: (r) => r.hours },
+  { key: 'total', header: 'Total', width: '130px', align: 'right', render: (r) => formatMoney(r.total) },
+  { key: 'approved', header: 'Approved', width: '110px', render: (r) => (r.respondedAt ? formatDate(r.respondedAt) : '—') },
   {
     key: 'status',
-    header: 'Settlement',
-    width: '240px',
-    render: (r) => <span className={`${statusChipClass(r.status || 'Awaiting Payment Choice')} ehp-chip`}>{r.status || 'Awaiting Payment Choice'}</span>
-  },
-  {
-    key: 'open',
-    header: '',
-    width: '220px',
-    render: (r) => {
-      const a = action(r);
-      return (
-        <span className="ehp-act">
-          <Link className={`btn sm ${a.primary ? 'pri' : ''}`.trim()} to={`/advising/extra-hours/${r.id}`}>
-            {a.label}
-          </Link>
-        </span>
-      );
-    }
+    header: 'Settlement · next step',
+    width: 'minmax(0, 1.6fr)',
+    render: (r) => (
+      <span className="col ehp-stc">
+        <span className={`${statusChipClass(r.status || 'Awaiting Payment Choice')} ehp-chip`}>{r.status || 'Awaiting Payment Choice'}</span>
+        <span className="sub">{nextText(r)}</span>
+      </span>
+    )
   }
 ];
 
@@ -89,111 +81,75 @@ export default function ExtraHoursListPage() {
   }, [reloadKey]);
 
   const needing = useMemo(() => view.rows.filter(waiting), [view.rows]);
-  const first = needing[0];
   const retry = () => setReloadKey((key) => key + 1);
 
   return (
     <Shell
       path={['ADVISING_STUDENT', 'WALLET', 'EXTRA_HOURS']}
-      backTo={openedDirectly ? '/advising/overview' : undefined}
+      backTo={openedDirectly ? '/advising/schedule' : undefined}
       help="Approved extra hours wait here until you pay them or add them to your next installment."
     >
-      <PageHead title="Extra hours" subtitle="Extra hours your advisor asked for and the Coordinator approved, and how you settled them." />
-      <WalletTabs current="extraHours" waiting={needing.length} />
+      <PageHead
+        title="Wallet & extra hours"
+        subtitle="Extra hours your advisor asked for and the coordinator approved"
+        subInline
+        tabs={<WalletTabs current="extraHours" waiting={needing.length} />}
+      />
 
-      {first && (
-        <div className="alert warn" role="status">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-6">
-            <b className="px">{plural(needing.length, 'request needs', 'requests need')} your choice</b>
-            <span>
-              {first.courses.map((c) => c.code).join(', ')} · {formatMoney(first.total)}. The hours and courses are added to your schedule only after you pay or add
-              the amount to your next installment.
-            </span>
-            <span>
-              <Link className="btn sm pri" to={`/advising/extra-hours/${first.id}`}>
-                {first.status === 'Failed' ? 'Retry payment' : 'Choose how to settle'}
-              </Link>
-            </span>
-          </div>
-        </div>
-      )}
-
-      <Window
-        title="Extra hours"
-        icon="list"
-        bodyClassName={null}
-        footer={
-          <>
-            <span aria-live="polite">
-              {view.status === 'loading'
-                ? 'Loading…'
-                : view.status === 'ready'
-                  ? `${plural(view.rows.length, 'approved request', 'approved requests')}${needing.length ? ` · ${needing.length} need${needing.length === 1 ? 's' : ''} your choice` : ''}`
-                  : ''}
-            </span>
-            <span className="sp" />
-            {view.status === 'ready' && view.rows.length > 0 && <span className="mut">Newest first</span>}
-          </>
-        }
-      >
+      <section className="win" aria-label="Extra hours">
         {view.status === 'loading' && (
-          <div className="win-b" role="status">
-            <p className="px u-m-0 u-fs-13">
-              Loading
-              <span className="cur u-ml-8" />
-            </p>
-          </div>
+          <p className="px ehp-in" role="status">
+            Loading
+            <span className="cur u-ml-8" />
+          </p>
         )}
         {view.status === 'unavailable' && (
-          <div className="win-b col ehp-state">
-            <div className="alert info" role="status">
-              <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">This list is not available yet</b>
-                <span>The server can't list your extra-hours requests yet. When the Coordinator approves one, its alert tells you to come here.</span>
-              </div>
-            </div>
-            <div className="row">
+          <div className="col ehp-state ehp-in">
+            <span>The server can’t list your extra-hours requests yet. When the coordinator approves one, its alert tells you to come here.</span>
+            <div>
               <button type="button" className="btn" onClick={retry}>
-                <i className="ic ic-clock" aria-hidden="true" />
                 Check again
               </button>
             </div>
           </div>
         )}
         {view.status === 'error' && (
-          <div className="win-b col ehp-state">
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">Could not load your extra-hours requests</b>
-                <span>{view.error}</span>
+          <div className="alert ehp-in" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col u-gap-6">
+              <b className="px">Could not load your extra-hours requests</b>
+              <span>{cleanMessage(view.error)}</span>
+              <div>
+                <button type="button" className="btn sm" onClick={retry}>
+                  Try again
+                </button>
               </div>
-            </div>
-            <div className="row">
-              <button type="button" className="btn pri" onClick={retry}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
             </div>
           </div>
         )}
         {view.status === 'ready' && (
-          <DataTable
-            label="Approved extra-hours requests"
-            className="ehp-list"
-            columns={COLUMNS}
-            rows={view.rows}
-            getRowKey={(r) => r.id}
-            emptyTitle="No approved extra hours"
-            emptyMessage="When your advisor asks for extra hours and the Coordinator approves them, they appear here for you to pay or add to your next installment."
-          />
+          <>
+            <div className="rescap" aria-live="polite">
+              <b>
+                {plural(view.rows.length, 'approved request', 'approved requests')}
+                {needing.length ? ` · ${needing.length} need${needing.length === 1 ? 's' : ''} your choice` : ''}
+              </b>
+            </div>
+            <DataTable
+              label="Approved extra-hours requests"
+              className="ehp-list"
+              columns={COLUMNS}
+              rows={view.rows}
+              getRowKey={(r) => r.id}
+              getRowHref={(r) => `/advising/extra-hours/${r.id}`}
+              isRowSelected={waiting}
+              emptyTitle="No approved extra hours"
+              emptyMessage="When your advisor asks for extra hours and the coordinator approves them, they appear here for you to pay or add to your next installment."
+            />
+          </>
         )}
-      </Window>
-      <p className="help u-m-0">
-        Requests still waiting for the Coordinator, and rejected ones, don't show here; your advisor follows those. Payments from your wallet also show on the Wallet tab.
-      </p>
+      </section>
+      <p className="help u-m-0">Requests still waiting for the coordinator, and rejected ones, don’t show here; your advisor follows those.</p>
     </Shell>
   );
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Modal from '../../components/ui/Modal.jsx';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { SHORT_DAY, andList, dayMonth } from '../../utils/swap.js';
+import { SHORT_DAY, dayMonth } from '../../utils/swap.js';
 import './BuilderSlotsModal.css';
 
 const TYPES = ['Lecture', 'Tutorial', 'Lab'];
@@ -133,12 +133,7 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
     const isOpen = (open[type] !== undefined ? open[type] : !mine || Boolean(pendingHere)) || pick != null || Boolean(error) || removing === type;
     const note = needLecture
       ? { text: 'Assign the lecture first: tutorials and labs come from its lecture group.', info: false }
-      : attached
-        ? {
-            text: `${andList(heldParts.map((t) => title(t, assigned[t].groupNumber)))} ${heldParts.length === 1 ? 'belongs' : 'belong'} to Lecture ${mine.groupNumber}. Remove ${heldParts.length === 1 ? 'it' : 'them'} first to change the lecture.`,
-            info: false
-          }
-        : pendingHere
+      : pendingHere
           ? {
               text: `${name} asked to change this ${lc}${pendingHere.submittedAt ? ` (${dayMonth(pendingHere.submittedAt)})` : ''}. Answer the request first; until then it can't be changed or removed here.`,
               info: false,
@@ -331,7 +326,7 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
       )}
       {view.status === 'ready' && sections}
       <div className="row mdl-f">
-        <span className="mut bsm-foot">Seats left = the fullest session of the group.{locked ? '' : ' Each change is saved at once.'}</span>
+        <span className="mut bsm-foot">{locked ? '' : 'Each change is saved at once.'}</span>
         <button type="button" className="btn" onClick={onClose} disabled={Boolean(busy)} data-autofocus>
           Close
         </button>

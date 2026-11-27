@@ -35,3 +35,60 @@
 .transcript-grade {
   font: 400 13px/1 var(--px);
 }
+.trn-bar {
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 3px solid var(--ink);
+}
+
+.trn-in {
+  margin: 16px;
+}
+
+/* cumulative GPA at the right of the year bar */
+.trn-gpa {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+  font-size: 20px;
+}
+
+.trn-gpa b {
+  margin-left: 6px;
+  font: 400 16px/1 var(--px);
+}
+
+.trn-paper {
+  display: flex;
+  flex-direction: column;
+  margin: 16px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+
+.trn-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border-bottom: 3px solid var(--ink);
+  font: 400 14px/1.2 var(--px);
+}
+
+.trn-sect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+
+.trn-sect + .trn-sect {
+  border-top: 2px solid var(--ink);
+}
+
+.trn-paper .transcript-table {
+  border: 0;
+}

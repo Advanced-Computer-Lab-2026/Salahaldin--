@@ -2,78 +2,101 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
+import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import ReverseChargePanel from '../../components/finance/ReverseChargePanel.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { financialRecordsApi } from '../../services/financialRecordsApi.js';
-import { statusChipClass } from '../../utils/statusChips.js';
-import { formatDateTime } from '../../utils/formatDate.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import { formatDay, formatTime } from '../../utils/formatDate.js';
 import { formatMoney } from '../../utils/extraHours.js';
-import { FINANCE_VIEWERS, METHOD_LABELS, shortId } from '../../utils/financialRecords.js';
-import './FinancialRecordsPage.css';
+import { FINANCE_VIEWERS, STATUS_CHIP, STATUS_TEXT, settlementText, shortId } from '../../utils/financialRecords.js';
+import './FinancialRecordPage.css';
 
-const WALLET_TYPES = {
-  Credit: { label: 'Into the wallet', chip: 'green' },
-  Debit: { label: 'Out of the wallet', chip: 'amber' }
-};
+const first = (name) => String(name || '').split(/\s+/)[0] || 'the student';
+const when = (value) => (value ? `${formatDay(value)}, ${formatTime(value)}` : '—');
+const STAMP = { Paid: 'g', Refunded: 'b', Deferred: 'b', Cancelled: 'r', Failed: 'r', Pending: '' };
+const HOW = { Wallet: 'Wallet payment', Gateway: 'Gateway payment' };
 
-const WALLET_COLUMNS = [
-  { key: 'date', header: 'Date', width: '190px', render: (t) => (t.date ? formatDateTime(t.date) : '—') },
-  {
-    key: 'type',
-    header: 'Movement',
-    width: 'minmax(0,1fr)',
-    render: (t) => <span className={`chip ${WALLET_TYPES[t.type]?.chip || ''}`.trim()}>{WALLET_TYPES[t.type]?.label || t.type}</span>
-  },
-  { key: 'amount', header: 'Amount', width: '130px', render: (t) => formatMoney(t.amount) },
-  { key: 'balance', header: 'Balance after', width: '140px', render: (t) => (t.balanceAfter == null ? '—' : formatMoney(t.balanceAfter)) }
-];
+const DATE_LABEL = { Paid: 'Paid on', Refunded: 'Paid on', Deferred: 'Deferred on', Cancelled: 'Deferred on', Failed: 'Tried on', Pending: 'Started on' };
 
-const COURSE_COLUMNS = [
-  {
-    key: 'course',
-    header: 'Course',
-    width: 'minmax(0,1.6fr)',
-    render: (c) => (
-      <>
-        {c.course?.courseCode || '—'}
-        <span className="sub">{c.course?.courseName}</span>
-      </>
-    )
-  },
-  { key: 'hours', header: 'Hours', width: '70px', render: (c) => c.hours ?? '—' },
-  { key: 'type', header: 'Type', width: '110px', render: (c) => (c.costType === 'Repeated' ? 'Repeated' : c.costType === 'New' ? 'New' : '—') },
-  { key: 'cost', header: 'Cost', width: '120px', render: (c) => (Number.isFinite(c.subtotal) ? formatMoney(c.subtotal) : '—') }
-];
-
-function coursesWithCost(request) {
-  const costs = request?.itemizedCost || [];
-  return (request?.courses || []).map((c, i) => ({
-    ...c,
-    key: c._id || `course-${i}`,
-    subtotal: costs.find((x) => String(x.course?._id || x.course) === String(c.course?._id || c.course))?.subtotal
-  }));
+function attemptEvents(r, isThis) {
+  const mark = isThis ? ' This record.' : '';
+  const how = HOW[r.method] || 'Payment';
+  const out = [];
+  if (r.status === 'Failed') out.push({ at: r.createdAt, title: 'Payment failed', text: `${how} of ${formatMoney(r.amount)} failed.${mark}`, tone: 'tk-r' });
+  else if (r.status === 'Pending') out.push({ at: r.createdAt, title: 'Payment started', text: `${how} of ${formatMoney(r.amount)} not finished yet.${mark}` });
+  else if (r.status === 'Deferred' || r.status === 'Cancelled')
+    out.push({
+      at: r.createdAt,
+      title: 'Deferred',
+      text: `${formatMoney(r.amount)} added to ${r.installmentLabel || 'the next installment'}.${mark}`,
+      tone: 'tk-g'
+    });
+  else out.push({ at: r.createdAt, title: 'Paid', text: `${how} of ${formatMoney(r.amount)} succeeded.${mark}`, tone: 'tk-g' });
+  if (r.reversedAt) {
+    const by = r.reversedBy?.fullName;
+    out.push(
+      r.status === 'Refunded'
+        ? { at: r.reversedAt, title: 'Refunded', text: `${formatMoney(r.amount)} back to the wallet${by ? ` by ${by}` : ''}.`, tone: 'tk-g' }
+        : { at: r.reversedAt, title: 'Charge cancelled', text: `${formatMoney(r.amount)} taken off the installment${by ? ` by ${by}` : ''}.`, tone: 'tk-r' }
+    );
+  }
+  return out;
 }
 
-function NotFound({ message, backTo }) {
-  return (
-    <div className="alert" role="alert">
-      <i className="ic ic-warn lg" aria-hidden="true" />
-      <div className="col u-gap-8">
-        <b className="px">Could not open this record</b>
-        <span>{message}</span>
-        <div>
-          <Link className="btn sm" to={backTo}>
-            <i className="ic ic-left" aria-hidden="true" />
-            Back to the records
-          </Link>
-        </div>
-      </div>
-    </div>
+function timeline(record, request, attempts, wallet) {
+  const others = attempts.filter((a) => String(a.id) !== String(record.id));
+  const events = [...attemptEvents(record, others.length > 0), ...others.flatMap((a) => attemptEvents(a, false))];
+  wallet.forEach((t) =>
+    events.push({
+      at: t.date,
+      title: t.type === 'Credit' ? 'Into the wallet' : 'Out of the wallet',
+      text: `${formatMoney(t.amount)}${t.balanceAfter != null ? ` · balance after ${formatMoney(t.balanceAfter)}` : ''}.`
+    })
   );
+  if (request?.respondedAt)
+    events.push({
+      at: request.respondedAt,
+      title: request.coordinatorDecision,
+      text: `${request.respondedBy?.fullName || 'The coordinator'} ${String(request.coordinatorDecision).toLowerCase()} request ${shortId(request._id)}${request.responseNote ? `: “${request.responseNote}”` : '.'}`,
+      tone: request.coordinatorDecision === 'Approved' ? 'tk-g' : 'tk-r'
+    });
+  if (request?.createdAt)
+    events.push({
+      at: request.createdAt,
+      title: 'Requested',
+      text: `${request.requestedBy?.fullName || 'The advisor'} asked for ${request.courses?.length || 0} extra-hours course(s).`
+    });
+  return events.filter((e) => e.at).sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+}
+
+function courseLines(request) {
+  const costs = request?.itemizedCost || [];
+  return (request?.courses || []).map((c, i) => {
+    const id = String(c.course?._id || c.course);
+    const cost = costs.find((x) => String(x.course?._id || x.course) === id)?.subtotal;
+    return {
+      key: c._id || `c${i}`,
+      text: [c.course?.courseCode || 'Course', c.hours != null ? `${c.hours} h` : null, c.costType, Number.isFinite(cost) ? formatMoney(cost) : null]
+        .filter(Boolean)
+        .join(' · ')
+    };
+  });
+}
+
+function boxFor(record, request) {
+  const by = record.reversedBy?.fullName ? ` by ${record.reversedBy.fullName}` : '';
+  if (record.status === 'Refunded')
+    return { icon: 'check', text: `Refunded to the wallet on ${formatDay(record.reversedAt)}${by}. It can’t be refunded again.` };
+  if (record.status === 'Cancelled')
+    return { icon: 'check', text: `The charge was cancelled on ${formatDay(record.reversedAt)}${by}. It can’t be cancelled again.` };
+  if (record.status === 'Failed' || record.status === 'Pending') return { icon: 'check', text: 'Nothing to refund or cancel: this attempt took no money.' };
+  if (request?.coordinatorDecision !== 'Approved') return { icon: 'warn', text: 'Only the charge of an approved request can be refunded or cancelled.' };
+  return record.status === 'Paid'
+    ? { icon: 'warn', text: 'Refund this payment only when its request is being cancelled. It can be refunded once.' }
+    : { icon: 'warn', text: 'Cancel this charge only when its request is being cancelled. It can be cancelled once.' };
 }
 
 export default function FinancialRecordPage() {
@@ -82,30 +105,14 @@ export default function FinancialRecordPage() {
   const { recordId } = useParams();
   const [params] = useSearchParams();
   const [view, setView] = useState({ status: 'loading', data: null, error: null });
+  const [attempts, setAttempts] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
   const [notice, setNotice] = useState('');
-
-  const reversed = (details) => {
-    setNotice('');
-    const { removedFromSchedule, ...rest } = details;
-    setView({ status: 'ready', data: rest, error: null });
-    const who = rest.record.student?.fullName || 'The student';
-    const removed = Array.isArray(removedFromSchedule) ? removedFromSchedule.length : 0;
-    const courses = removed
-      ? ` ${removed} ${removed === 1 ? 'course was' : 'courses were'} taken off the draft schedule.`
-      : ' No course had to be taken off the schedule.';
-    setToast(
-      rest.record.status === 'Refunded'
-        ? `Refunded ${formatMoney(rest.record.amount)} to ${who}’s wallet. The extra hours are revoked.${courses}`
-        : `Cancelled the ${formatMoney(rest.record.amount)} deferred charge. The extra hours are revoked.${courses}`
-    );
-  };
-  const changed = (message) => {
-    setNotice(message);
-    setReloadKey((k) => k + 1);
-  };
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   const listQuery = params.get('list') || '';
   const backTo = `${viewer.base}/finance${listQuery ? `?${new URLSearchParams(listQuery).toString()}` : ''}`;
@@ -118,6 +125,11 @@ export default function FinancialRecordPage() {
       .then((data) => {
         if (!data?.record) throw new Error('The server sent the record in an unexpected format, so it cannot be shown. Tell the team.');
         setView({ status: 'ready', data, error: null });
+        if (data.record.requestId)
+          financialRecordsApi
+            .list({ requestId: data.record.requestId }, { signal: controller.signal })
+            .then(setAttempts)
+            .catch(() => {});
       })
       .catch((err) => {
         if (err.name !== 'AbortError') setView({ status: 'error', data: null, error: err });
@@ -128,194 +140,225 @@ export default function FinancialRecordPage() {
   const record = view.data?.record;
   const request = view.data?.request;
   const wallet = view.data?.walletTransactions || [];
-  const reference = record && (record.transactionReference || record.deferredChargeReference);
   const missing = view.error && (view.error.status === 404 || view.error.status === 400);
+  const canReverse = record && (record.status === 'Paid' || record.status === 'Deferred') && request?.coordinatorDecision === 'Approved';
+  const isRefund = record?.status === 'Paid';
+  const name = first(record?.student?.fullName);
+  const amount = record ? formatMoney(record.amount) : '';
+
+  const closeConfirm = () => {
+    if (busy) return;
+    setConfirming(false);
+    setError('');
+  };
+
+  const reverse = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const details = await financialRecordsApi.reverse(record.id);
+      const { removedFromSchedule, ...rest } = details;
+      setNotice('');
+      setConfirming(false);
+      setView({ status: 'ready', data: rest, error: null });
+      setReloadKey((k) => k + 1);
+      const removed = Array.isArray(removedFromSchedule) ? removedFromSchedule.length : 0;
+      const courses = removed ? ` ${removed} ${removed === 1 ? 'course was' : 'courses were'} taken off the draft schedule.` : '';
+      setToast(isRefund ? `${amount} refunded to ${name}’s wallet.${courses}` : `The ${amount} charge was cancelled.${courses}`);
+    } catch (err) {
+      if (err.status === 409 || err.status === 404) {
+        setConfirming(false);
+        setNotice(cleanMessage(err.message));
+        setReloadKey((k) => k + 1);
+      } else {
+        setError(cleanMessage(err.message));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const box = record ? boxFor(record, request) : null;
+  const events = record ? timeline(record, request, attempts, wallet) : [];
+  const reference = record && (record.transactionReference || record.deferredChargeReference);
 
   return (
     <Shell
-      path={[viewer.segment, 'HISTORY', 'FINANCIAL_RECORDS', 'RECORD']}
+      path={[viewer.segment, 'HISTORY_AND_FINANCE', 'FINANCIAL_RECORDS', reference || 'RECORD']}
       backTo={backTo}
-      help="One payment attempt or deferred charge, the request it settles, and what it moved in the student's wallet."
+      help="One payment attempt or deferred charge, the request it settles, and everything that happened to it."
     >
       <PageHead
         title="Financial record"
+        chip={record && <span className={`chip ${STATUS_CHIP[record.status] || ''}`.trim()}>{STATUS_TEXT[record.status] || record.status}</span>}
+        actions={
+          canReverse ? (
+            <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => setConfirming(true)}>
+              {isRefund ? 'Refund to wallet…' : 'Cancel the charge…'}
+            </button>
+          ) : undefined
+        }
         subtitle={
           record
-            ? [record.student?.fullName || 'Unknown student', record.student?.studentId, formatMoney(record.amount), record.createdAt && formatDateTime(record.createdAt)]
-                .filter(Boolean)
-                .join(' · ')
+            ? [record.student?.fullName || 'Student no longer exists', record.student?.studentId, reference].filter(Boolean).join(' · ')
             : 'One extra-hours payment attempt or deferred charge.'
+        }
+        box={
+          box && (
+            <NextBox turn={false} icon={box.icon}>
+              {box.text}
+            </NextBox>
+          )
         }
       />
 
       {view.status === 'loading' && (
-        <Window title="Financial record" icon="coin">
-          <p className="px u-m-0" role="status">
-            Loading
-            <span className="cur" />
-          </p>
-        </Window>
+        <p className="px" role="status">
+          Loading the record
+          <span className="cur" />
+        </p>
       )}
 
-      {view.status === 'error' &&
-        (missing ? (
-          <NotFound
-            message={view.error.status === 404 ? 'This record no longer exists, or the link is wrong.' : 'This link does not point to a financial record.'}
-            backTo={backTo}
-          />
-        ) : (
-          <div className="alert" role="alert">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col u-gap-8">
-              <b className="px">Could not load the record</b>
-              <span>{view.error.message}</span>
-              <div>
+      {view.status === 'error' && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col u-gap-8">
+            <b className="px">{missing ? 'Could not open this record' : 'Could not load the record'}</b>
+            <span>
+              {missing
+                ? view.error.status === 404
+                  ? 'This record no longer exists, or the link is wrong.'
+                  : 'This link does not point to a financial record.'
+                : cleanMessage(view.error.message)}
+            </span>
+            <div>
+              {missing ? (
+                <Link className="btn sm" to={backTo}>
+                  Back to the records
+                </Link>
+              ) : (
                 <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                  <i className="ic ic-clock" aria-hidden="true" />
                   Try again
                 </button>
-              </div>
+              )}
             </div>
           </div>
-        ))}
+        </div>
+      )}
+
+      {notice && (
+        <div className="alert info" role="status">
+          <i className="ic ic-clock lg" aria-hidden="true" />
+          <div className="col u-gap-6">
+            <b className="px">The record changed while you were reading</b>
+            <span>{/[.!?]$/.test(notice) ? notice : `${notice}.`} Nothing was refunded or cancelled. The page now shows the record as it is.</span>
+          </div>
+        </div>
+      )}
 
       {view.status === 'ready' && (
-        <>
-          {notice && (
-            <div className="alert info" role="status">
-              <i className="ic ic-clock lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">The record changed while you were reading</b>
-                <span>{/[.!?]$/.test(notice) ? notice : `${notice}.`}</span>
-                <span>Your refund or cancellation was not applied. The page now shows the record as it is.</span>
+        <section className="win" aria-label="Financial record">
+          <div className="fr-sect">
+            <div className="fr-grid">
+              <div className="receipt fr-slip">
+                <div className="fr-amt">
+                  <span className="cf-k">Amount</span>
+                  <b>{amount}</b>
+                  <span className={`stmp ${STAMP[record.status] || ''}`.trim()}>{STATUS_TEXT[record.status] || record.status}</span>
+                </div>
+                <div className="fr-r">
+                  <span className="cf-k">Student</span>
+                  <span>
+                    {record.student ? [record.student.fullName, record.student.studentId].filter(Boolean).join(' · ') : 'Student no longer exists'}
+                    {record.student?.gucEmail && <span className="sub">{record.student.gucEmail}</span>}
+                  </span>
+                </div>
+                <div className="fr-r">
+                  <span className="cf-k">Settlement</span>
+                  <span>{settlementText(record)}</span>
+                </div>
+                <div className="fr-r">
+                  <span className="cf-k">Reference</span>
+                  <span className="fr-mono">{reference || 'None yet'}</span>
+                </div>
+                <div className="fr-r">
+                  <span className="cf-k">{DATE_LABEL[record.status] || 'Date'}</span>
+                  <span>
+                    {when(record.createdAt)}
+                    {record.updatedAt && record.updatedAt !== record.createdAt && <span className="sub">Last updated {when(record.updatedAt)}</span>}
+                  </span>
+                </div>
+                <div className="fr-r">
+                  <span className="cf-k">Request</span>
+                  {request ? (
+                    <span>
+                      {viewer.requestTo ? <Link to={viewer.requestTo(request._id)}>{shortId(request._id)}</Link> : shortId(request._id)}
+                      {courseLines(request).map((c) => (
+                        <span key={c.key} className="sub">
+                          {c.text}
+                        </span>
+                      ))}
+                      <span className="sub">
+                        {request.coordinatorDecision}
+                        {request.respondedBy ? ` by ${request.respondedBy.fullName}` : ''}
+                        {request.respondedAt ? `, ${formatDay(request.respondedAt)}` : ''}
+                        {request.settlementStatus ? ` · ${request.settlementStatus}` : ''}
+                      </span>
+                      <span className="sub">Total {formatMoney(request.totalCost)}</span>
+                    </span>
+                  ) : (
+                    <span className="mut">The request no longer exists.</span>
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="shd">
+                  <h2>Attempts and changes</h2>
+                </div>
+                {events.length ? (
+                  <div className="tl">
+                    {events.map((e, i) => (
+                      <div key={`${e.title}-${e.at}-${i}`} className={[i === 0 && 'on', e.tone].filter(Boolean).join(' ') || undefined}>
+                        <b>{e.title}</b>
+                        <span>{e.text}</span>
+                        <span className="when">{when(e.at)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mut u-m-0">Nothing has happened to this record yet.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {confirming && record && (
+        <Modal title={isRefund ? `Refund ${amount} to ${name}’s wallet?` : `Cancel the ${amount} charge?`} icon="coin" onClose={closeConfirm} busy={busy}>
+          <span>
+            {isRefund
+              ? 'The money goes back to their wallet now. The request’s extra hours are revoked and its courses come off a draft schedule. A paid amount can only be refunded once.'
+              : `It comes off ${record.installmentLabel || 'the next installment'}, and nothing goes to the wallet since nothing was paid. The request’s extra hours are revoked and its courses come off a draft schedule. A charge can only be cancelled once.`}
+          </span>
+          {error && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col u-gap-4">
+                <b className="px">{isRefund ? 'Not refunded' : 'Not cancelled'}</b>
+                <span>{error}</span>
               </div>
             </div>
           )}
-
-          <div className="row wrap u-gap-10 u-ai-center">
-            <span className="lbl">Status</span>
-            <span className={statusChipClass(record.status)}>{record.status}</span>
-            <span className="lbl">Settlement option</span>
-            <span className="chip">{record.settlementOption || '—'}</span>
+          <div className="row fr-mgo">
+            <button type="button" className="btn" onClick={closeConfirm} disabled={busy} data-autofocus>
+              Go back
+            </button>
+            <button type="button" className="btn pri" onClick={reverse} disabled={busy}>
+              {busy ? 'Working…' : error ? 'Try again' : isRefund ? 'Refund' : 'Cancel the charge'}
+            </button>
           </div>
-
-          <div className="fin-detail-grid">
-            <Window title="Record" icon="coin">
-              <dl className="dl">
-                <dt>Student</dt>
-                <dd>
-                  {record.student ? [record.student.fullName, record.student.studentId].filter(Boolean).join(' · ') : 'Student no longer exists'}
-                  {record.student?.gucEmail && <span className="sub">{record.student.gucEmail}</span>}
-                </dd>
-                <dt>Amount</dt>
-                <dd>{formatMoney(record.amount)}</dd>
-                <dt>Settlement option</dt>
-                <dd>{record.settlementOption || '—'}</dd>
-                <dt>Method</dt>
-                <dd>
-                  {METHOD_LABELS[record.method] || record.method || '—'}
-                  {record.installmentLabel && <span className="sub">{record.installmentLabel}</span>}
-                </dd>
-                <dt>{record.deferredChargeReference ? 'Deferred-charge reference' : 'Transaction reference'}</dt>
-                <dd>{reference ? <span className="fin-ref">{reference}</span> : '—'}</dd>
-                <dt>Date</dt>
-                <dd>{record.createdAt ? formatDateTime(record.createdAt) : '—'}</dd>
-                <dt>Last updated</dt>
-                <dd>{record.updatedAt ? formatDateTime(record.updatedAt) : '—'}</dd>
-                {record.reversedAt && (
-                  <>
-                    <dt>{record.status === 'Cancelled' ? 'Cancelled' : 'Refunded'}</dt>
-                    <dd>
-                      {formatDateTime(record.reversedAt)}
-                      {record.reversedBy && <span className="sub">by {record.reversedBy.fullName}</span>}
-                    </dd>
-                  </>
-                )}
-              </dl>
-            </Window>
-
-            <Window
-              title="Request"
-              icon="file"
-              footer={
-                request && viewer.requestTo ? (
-                  <>
-                    <span className="sp" />
-                    <Link className="btn sm" to={viewer.requestTo(request._id)}>
-                      <i className="ic ic-file" aria-hidden="true" />
-                      Open the request
-                    </Link>
-                  </>
-                ) : undefined
-              }
-            >
-              {request ? (
-                <dl className="dl">
-                  <dt>Request</dt>
-                  <dd>{shortId(request._id)}</dd>
-                  <dt>Asked for by</dt>
-                  <dd>
-                    {request.requestedBy?.fullName || '—'}
-                    {request.createdAt && <span className="sub">{formatDateTime(request.createdAt)}</span>}
-                  </dd>
-                  <dt>Decision</dt>
-                  <dd>
-                    <span className={statusChipClass(request.coordinatorDecision)}>{request.coordinatorDecision}</span>
-                    {request.respondedBy && (
-                      <span className="sub">
-                        by {request.respondedBy.fullName}
-                        {request.respondedAt ? ` · ${formatDateTime(request.respondedAt)}` : ''}
-                      </span>
-                    )}
-                    {request.responseNote && <span className="sub">Note: “{request.responseNote}”</span>}
-                  </dd>
-                  <dt>Settlement now</dt>
-                  <dd>{request.settlementStatus ? <span className={statusChipClass(request.settlementStatus)}>{request.settlementStatus}</span> : 'None yet'}</dd>
-                  <dt>Total cost</dt>
-                  <dd>{formatMoney(request.totalCost)}</dd>
-                </dl>
-              ) : (
-                <div className="empty">
-                  <b className="px">Request not found</b>
-                  <br />
-                  The extra-hours request this record settles no longer exists.
-                </div>
-              )}
-            </Window>
-          </div>
-
-          <ReverseChargePanel record={record} request={request} onReversed={reversed} onChanged={changed} />
-
-          {request && (
-            <Window title="Courses" icon="book" bodyClassName="win-b col">
-              <DataTable
-                label="Courses in the request"
-                className="fin-detail-table"
-                columns={COURSE_COLUMNS}
-                rows={coursesWithCost(request)}
-                getRowKey={(c) => c.key}
-                emptyTitle="No courses"
-                emptyMessage="The request lists no courses."
-              />
-            </Window>
-          )}
-
-          <Window title="Wallet movements" icon="coin" bodyClassName="win-b col">
-            <DataTable
-              label="Wallet movements caused by this record"
-              className="fin-detail-table"
-              columns={WALLET_COLUMNS}
-              rows={wallet}
-              getRowKey={(t) => t.id}
-              emptyTitle="No wallet movement"
-              emptyMessage={
-                record.method === 'Wallet'
-                  ? 'No wallet movement is linked to this record.'
-                  : 'This record did not move money in or out of the student’s wallet.'
-              }
-            />
-          </Window>
-        </>
+        </Modal>
       )}
 
       <Toast message={toast} onClose={closeToast} />

@@ -15,6 +15,8 @@
 const config = require("../config");
 
 const API = "https://api.stripe.com/v1";
+// Keep Checkout parameters stable regardless of the account's default API version.
+const API_VERSION = "2026-09-30.endive";
 const CURRENCY = "egp";
 const CHECKOUT_MINUTES = 31; // Stripe's shortest life for a Checkout page is 30 minutes
 const TIMEOUT_MS = 15000;
@@ -39,6 +41,7 @@ async function stripe(method, path, form, idempotencyKey) {
       method,
       headers: {
         Authorization: `Bearer ${config.stripeSecretKey}`,
+        "Stripe-Version": API_VERSION,
         ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
@@ -62,7 +65,7 @@ async function stripe(method, path, form, idempotencyKey) {
 async function createCheckout({ amount, description, reference, successUrl, cancelUrl }) {
   const session = await stripe("POST", "/checkout/sessions", {
     mode: "payment",
-    "payment_method_types[0]": "card",
+    "allowed_payment_method_types[0]": "card",
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": CURRENCY,
     "line_items[0][price_data][unit_amount]": String(toMinorUnits(amount)),

@@ -15,6 +15,7 @@ const BASES = {
 const TABS = {
   overview: { label: 'Overview', icon: 'user', path: '' },
   details: { label: 'Student details', icon: 'user', path: '' },
+  advising: { label: 'Advising details', icon: 'user', path: '/advising' },
   schedule: { label: 'Schedule', icon: 'cal', path: '/schedule' },
   records: { label: 'Records', icon: 'book', path: '/records' },
   graduation: { label: 'Graduation', icon: 'grad', path: '/graduation' },
@@ -23,7 +24,7 @@ const TABS = {
 
 function tabKeys(roleKey, isAdvising) {
   if (roleKey === 'advisor') return ['overview', 'schedule', 'records', 'graduation'];
-  if (roleKey === 'coordinator') return isAdvising ? ['overview', 'schedule', 'records'] : ['details', 'schedule'];
+  if (roleKey === 'coordinator') return isAdvising ? ['advising', 'schedule', 'records'] : ['details', 'schedule'];
   if (roleKey === 'administrator') return isAdvising ? ['overview', 'schedule', 'history'] : ['details', 'schedule'];
   return [];
 }
@@ -76,7 +77,7 @@ export default function RecordTabs({ studentId, current, isAdvising, student, fa
   const roleKey = getRoleKey(user);
   useStudentVisit(section || hidden ? null : studentId, student, failedStatus);
   const keys = tabKeys(roleKey, isAdvising);
-  const shown = current === 'overview' && !keys.includes('overview') ? 'details' : current;
+  const shown = current === 'overview' && !keys.includes('overview') ? (keys.includes('advising') ? 'advising' : 'details') : current;
   const framed =
     !hidden &&
     !section &&

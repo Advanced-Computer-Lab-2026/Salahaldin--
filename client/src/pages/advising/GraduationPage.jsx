@@ -1,38 +1,83 @@
 import { useEffect, useState } from 'react';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import Floppy from '../../components/ui/Floppy.jsx';
-import PlanTerms from '../../components/requests/PlanTerms.jsx';
-import { courseCell, dateCell, statusCell } from '../../components/requests/requestCells.jsx';
+import Slip from '../../components/paper/Slip.jsx';
+import FolderTree from '../../components/paper/FolderTree.jsx';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { statusChipClass } from '../../utils/statusChips.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { exitExamsApi } from '../../services/exitExamsApi.js';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
-import { formatDate, formatDateTime } from '../../utils/formatDate.js';
-import '../../components/requests/ReviewList.css';
+import { formatDate } from '../../utils/formatDate.js';
+import './GraduationPage.css';
 
-const EXIT_COLUMNS = [
-  { key: 'course', header: 'Course', width: 'minmax(0, 1fr)', render: (r) => courseCell(r.course) },
-  { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', render: (r) => r.advisor?.fullName || '—' },
-  { key: 'submitted', header: 'Submitted', width: '170px', render: (r) => dateCell(r.submittedAt) },
-  { key: 'status', header: 'Status', width: '120px', render: (r) => statusCell(r.status) },
-  {
-    key: 'response',
-    header: 'Coordinator response',
-    width: 'minmax(0, 1.4fr)',
-    render: (r) =>
-      r.respondedAt ? (
-        <>
-          <span className="u-ws-pre-wrap u-ow-anywhere">{r.responseNote || 'No note'}</span>
-          <span className="sub">
-            {r.respondedBy?.fullName || 'Coordinator'} · {formatDate(r.respondedAt)}
-          </span>
-        </>
-      ) : (
-        <span className="mut">Waiting for the Coordinator</span>
-      )
-  }
-];
+const toFile = (c) => ({
+  id: c.id || c._id || c.courseCode,
+  code: c.courseCode,
+  name: c.courseName,
+  // The folder already names the term, so the season column stays empty.
+  offered: '',
+  hours: c.creditHours ?? 0
+});
+const day = (value) => (value ? formatDate(value) : '');
+
+// The exit exam as one line: course, status, date and what happens next; reasons behind a toggle.
+function ExitCard({ request }) {
+  const [open, setOpen] = useState(false);
+  const course = request.course || {};
+  const code = course.courseCode || 'the course';
+  const decided = request.status === 'Approved' || request.status === 'Rejected';
+  const line =
+    request.status === 'Approved'
+      ? `Approved ${day(request.respondedAt)}. An exit exam replaces ${code}; your advisor arranges the date with you.`
+      : request.status === 'Rejected'
+        ? `Not approved ${day(request.respondedAt)}. You take ${code} as planned.`
+        : `Sent ${day(request.submittedAt)}. You get an alert when the coordinator decides.`;
+  const hasDetails = Boolean(request.justification) || decided;
+  return (
+    <div className="sect">
+      <div className="shd">
+        <h2>Exit exam</h2>
+      </div>
+      <div className="grd-ecard">
+        <div className="row grd-ecard-h">
+          <b className="u-fw-400">{course.courseCode}</b>
+          {course.courseName && <span>{course.courseName}</span>}
+          <span className={statusChipClass(request.status)}>{request.status === 'Submitted' ? 'Pending' : request.status}</span>
+        </div>
+        <p className="grd-ecard-l">{line}</p>
+        {hasDetails && (
+          <div>
+            <button type="button" className="grd-tg" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+              {open ? 'Hide details' : 'Show details'}
+            </button>
+          </div>
+        )}
+      {open && (
+        <div className="grd-eeg">
+          {request.justification && (
+            <Slip
+              head="Why your advisor asked"
+              by={request.advisor?.fullName ? { name: request.advisor.fullName, rest: ' · Advisor' } : null}
+            >
+              <span className="u-ws-pre-wrap u-ow-anywhere">{request.justification}</span>
+            </Slip>
+          )}
+          {decided && (
+            <Slip
+              tone="rep"
+              head="Coordinator’s response"
+              by={request.respondedBy?.fullName ? { name: request.respondedBy.fullName, rest: ' · Coordinator' } : null}
+            >
+              <span className="u-ws-pre-wrap u-ow-anywhere">{request.responseNote || 'No note.'}</span>
+            </Slip>
+          )}
+        </div>
+      )}
+      </div>
+    </div>
+  );
+}
 
 function useLoad(loader) {
   const [state, setState] = useState({ status: 'loading', data: null, error: '' });
@@ -59,10 +104,9 @@ function Failed({ title, error, onRetry }) {
       <i className="ic ic-warn lg" aria-hidden="true" />
       <div className="col u-gap-8">
         <b className="px">{title}</b>
-        <span>{error}</span>
+        <span>{cleanMessage(error)}</span>
         <div>
           <button type="button" className="btn sm" onClick={onRetry}>
-            <i className="ic ic-clock" aria-hidden="true" />
             Try again
           </button>
         </div>
@@ -72,104 +116,96 @@ function Failed({ title, error, onRetry }) {
 }
 
 export default function GraduationPage() {
+  const { user } = useAuth();
   const [plan, reloadPlan] = useLoad(loadPlan);
   const [exits, reloadExits] = useLoad(loadExits);
   const accepted = plan.status === 'ready' ? plan.data : null;
   const requests = exits.status === 'ready' ? exits.data.requests : [];
   const latest = requests[0];
+  const first = String(user?.fullName || 'Me').split(/\s+/)[0];
+  const exitCourse = accepted?.exitExamCourse;
+  const folders = accepted
+    ? [
+        ...accepted.byTerm.map((t) => ({
+          key: String(t.academicTerm.id),
+          name: t.academicTerm.label,
+          kind: 'term',
+          limit: null,
+          courses: t.courses.map(toFile)
+        })),
+        ...(exitCourse
+          ? [
+              {
+                key: 'exit',
+                name: 'Exit exam',
+                kind: 'exit',
+                meta: latest?.status === 'Approved' ? `approved ${day(latest.respondedAt)}` : 'approved',
+                courses: [toFile(exitCourse)]
+              }
+            ]
+          : [])
+      ]
+    : [];
+  const subtitle = accepted
+    ? [
+        accepted.advisor?.fullName ? `By ${accepted.advisor.fullName}, your advisor` : null,
+        `accepted${accepted.respondedBy?.fullName ? ` by ${accepted.respondedBy.fullName}` : ''}${accepted.respondedAt ? ` on ${day(accepted.respondedAt)}` : ''}`
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
 
   return (
     <Shell
       path={['ADVISING_STUDENT', 'ACADEMIC_HISTORY', 'GRADUATION_PLAN']}
       backTo="/advising/history"
-      help="Your plan appears here once the Coordinator accepts it. Ask your advisor about any change."
+      help="Your plan appears here once the coordinator accepts it. Your advisor still builds each term’s schedule with you; ask them about any change."
     >
-      <PageHead title="Graduation plan" subtitle="Your accepted plan to finish the remaining graduation requirements, and your exit-exam requests." />
+      <PageHead
+        title="Graduation plan"
+        chip={plan.status === 'ready' ? <span className={accepted ? 'chip green' : 'chip'}>{accepted ? 'Accepted' : 'Not accepted yet'}</span> : null}
+        subtitle={subtitle}
+      />
 
       {plan.status === 'loading' && (
-        <Window title="My graduation plan" icon="grad">
-          <p className="px u-m-0 u-fs-13" role="status">
-            Loading your plan
-            <span className="cur u-ml-8" />
-          </p>
-        </Window>
+        <p className="px" role="status">
+          Loading your plan
+          <span className="cur u-ml-8" />
+        </p>
       )}
       {plan.status === 'error' && <Failed title="Could not load your graduation plan" error={plan.error} onRetry={reloadPlan} />}
-      {plan.status === 'ready' && !accepted && (
-        <Window title="My graduation plan" icon="grad">
-          <div className="col u-minh-220 u-jc-center u-ai-center u-ta-center u-gap-14">
-            <Floppy size={96} />
-            <b className="px u-fs-13">
-              No accepted plan yet
-            </b>
-            <span className="u-maxw-520">
-              Your advisor prepares your graduation plan and the Coordinator reviews it. It shows here as soon as the Coordinator accepts it.
-            </span>
-          </div>
-        </Window>
-      )}
-      {accepted && (
-        <>
-          <div className="row wrap u-gap-14">
-            <span className="stamp green">Accepted</span>
-            <span className="mut">
-              Accepted by {accepted.respondedBy?.fullName || 'the Coordinator'} on {formatDateTime(accepted.respondedAt)} · prepared by{' '}
-              {accepted.advisor?.fullName || 'your advisor'}
-            </span>
-          </div>
-          <div className="facts n3">
-            <span>
-              <span className="k">Courses left</span>
-              <b className="v big">{accepted.courseCount}</b>
-              <small className="sm">{accepted.totalHours} credit hours</small>
-            </span>
-            <span>
-              <span className="k">Terms</span>
-              <b className="v big">{accepted.byTerm.length}</b>
-              <small className="sm">{accepted.terms.join(', ') || 'None'}</small>
-            </span>
-            <span>
-              <span className="k">Exit exam</span>
-              <b className="v big">{accepted.exitExamCourse ? accepted.exitExamCourse.courseCode : 'None'}</b>
-              <small className="sm">{accepted.exitExamCourse ? 'Instead of repeating it' : 'Not part of the plan'}</small>
-            </span>
-          </div>
-          <PlanTerms plan={accepted} />
-          {accepted.responseNote && (
-            <div className="alert ok" role="status">
-              <i className="ic ic-check lg" aria-hidden="true" />
-              <div className="col u-gap-6">
-                <b className="px">Coordinator note</b>
-                <span className="u-ws-pre-wrap u-ow-anywhere">{accepted.responseNote}</span>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
       {exits.status === 'error' && <Failed title="Could not load your exit-exam requests" error={exits.error} onRetry={reloadExits} />}
-      {exits.status !== 'error' && (
-        <Window
-          title="My exit exam requests"
-          icon="file"
-          bodyClassName={null}
-          footer={
-            <span aria-live="polite">
-              {exits.status === 'loading' ? 'Loading…' : `${requests.length} ${requests.length === 1 ? 'request' : 'requests'}`}
-            </span>
-          }
-        >
-          <DataTable
-            label="My exit-exam requests"
-            className="review-table"
-            columns={EXIT_COLUMNS}
-            rows={requests}
-            getRowKey={(r) => r.id}
-            loading={exits.status === 'loading'}
-            emptyTitle="No exit-exam requests"
-            emptyMessage="Your advisor has not requested an exit exam for you."
-          />
-        </Window>
+
+      {plan.status === 'ready' && (
+        <section className="win grd-win" aria-label="Graduation plan">
+          <div className="sect col grd-plan">
+            {accepted ? (
+              <>
+                {/* With one folder, its own line already gives the total. */}
+                <FolderTree
+                  path={`C:\\${first.toUpperCase()}\\GRADUATION PLAN`}
+                  label="Your graduation plan"
+                  folders={folders}
+                  totalText={folders.length > 1 ? `${accepted.totalHours} hours planned` : ''}
+                />
+                {accepted.responseNote && (
+                  <Slip
+                    tone="rep"
+                    head="Coordinator’s note"
+                    by={accepted.respondedBy?.fullName ? { name: accepted.respondedBy.fullName, rest: ' · Coordinator' } : null}
+                  >
+                    <span className="u-ws-pre-wrap u-ow-anywhere">{accepted.responseNote}</span>
+                  </Slip>
+                )}
+              </>
+            ) : (
+              <p className="mut grd-none">
+                Your advisor prepares your graduation plan and the coordinator reviews it. It shows here once it’s accepted.
+              </p>
+            )}
+          </div>
+          {latest && <ExitCard request={latest} />}
+        </section>
       )}
     </Shell>
   );

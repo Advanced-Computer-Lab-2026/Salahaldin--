@@ -2,8 +2,28 @@
   gap: 8px;
 }
 
+.activity-table {
+  border: 0;
+}
+
 .activity-table .tr {
   align-items: start;
+}
+
+.activity-table .nm,
+.activity-table .sub {
+  display: block;
+}
+
+.ah-upd {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.ah-exp {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 @media (max-width: 1100px) {
@@ -13,6 +33,6 @@
 
   .activity-table .th,
   .activity-table .tr {
-    min-width: 960px;
+    min-width: 900px;
   }
 }

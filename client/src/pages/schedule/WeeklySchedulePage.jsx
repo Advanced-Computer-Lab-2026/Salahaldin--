@@ -1,27 +1,30 @@
-import { useCallback, useState } from 'react';
-import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import Window from '../../components/ui/Window.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
+import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
 import RegisteredCourses from '../../components/schedule/RegisteredCourses.jsx';
+import MySlotChangeRequests from '../../components/schedule/MySlotChangeRequests.jsx';
 import CalendarSync from '../../components/schedule/CalendarSync.jsx';
 import RecordTabs from '../../components/RecordTabs.jsx';
 import ScheduleBuilderPage from '../advisor/ScheduleBuilderPage.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
+import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { getRoleKey } from '../../config/navigation.js';
 import { schedulesApi } from '../../services/schedulesApi.js';
+import { overviewApi } from '../../services/overviewApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
-import './WeeklySchedulePage.css';
+import { cleanMessage } from '../../utils/cleanMessage.js';
 import { DAYS, termLabel } from '../../utils/offerings.js';
 import { saveFile } from '../../utils/saveFile.js';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
+import './WeeklySchedulePage.css';
 
 const HIDDEN_FROM_STUDENT = ['Not Started', 'Draft', 'Reopened'];
-
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const REVIEW = ['Ready for Student Review', 'Change Request Pending'];
 
 function toSessions(weekly) {
   return Object.values(weekly || {})
@@ -40,11 +43,66 @@ function toSessions(weekly) {
 }
 
 function emptyMessage({ isSelf, isAdvising }) {
-  if (isSelf && isAdvising) {
-    return 'Your schedule for this term is not ready for you yet. You will see it here once your advisor marks it Ready for Student Review.';
-  }
-  if (isSelf) return 'You have no schedule for this term yet. It shows here once the Coordinator assigns you to a study group.';
+  if (isSelf && isAdvising) return 'Your advisor is still building your schedule. It shows here once they mark it ready for your review.';
+  if (isSelf) return 'You have no schedule for this term yet. It shows here once the coordinator assigns you to a study group.';
   return 'This student has no schedule for the current term yet.';
+}
+
+function useSelfAdvisor(enabled) {
+  const [advisor, setAdvisor] = useState({ status: 'loading', data: null });
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const controller = new AbortController();
+    overviewApi
+      .get({ signal: controller.signal })
+      .then((data) => setAdvisor({ status: 'ready', data }))
+      .catch((err) => {
+        if (err.name !== 'AbortError') setAdvisor({ status: 'error', data: null });
+      });
+    return () => controller.abort();
+  }, [enabled]);
+
+  return advisor;
+}
+
+// One PDF button with Download and Print inside (req 49).
+function PdfMenu({ busy, onDownload, onPrint }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !ref.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  const pick = (fn) => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div className="ws-pdf" ref={ref}>
+      <button type="button" className="btn" aria-haspopup="menu" aria-expanded={open} disabled={busy !== ''} onClick={() => setOpen((v) => !v)}>
+        {busy === 'download' ? 'Preparing PDF…' : busy === 'print' ? 'Opening…' : 'PDF ▾'}
+      </button>
+      {open && (
+        <div className="ws-pdf-m" role="menu">
+          <button type="button" role="menuitem" onClick={() => pick(onDownload)}>
+            Download
+          </button>
+          <button type="button" role="menuitem" onClick={() => pick(onPrint)}>
+            Print
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function WeeklySchedulePage() {
@@ -55,13 +113,16 @@ export default function WeeklySchedulePage() {
   const roleKey = getRoleKey(user);
   const staff = STAFF[roleKey];
   const withBuilder = !isSelf && isAdvising && (roleKey === 'advisor' || roleKey === 'coordinator');
+  const selfAdvising = isSelf && isAdvising;
+  const currentTerm = useCurrentTerm(selfAdvising);
 
   const data = schedule.data;
-  const term = data ? termLabel(data.academicTerm) : '';
+  const term = data ? termLabel(data.academicTerm) : currentTerm ? termLabel(currentTerm) : '';
+  const advisor = useSelfAdvisor(selfAdvising);
   const name = isSelf ? 'My schedule' : student.data?.fullName || 'Schedule';
   const sessions = data ? toSessions(data.weekly) : [];
   const daysOff = data ? DAYS.filter((d) => !(data.weekly[d] || []).length) : [];
-  const mandatory = data ? data.courses.filter((c) => c.isMandatory === true).length : 0;
+  const courseCount = data?.courses?.length || 0;
 
   const path = isSelf
     ? [isAdvising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'MY_SCHEDULE']
@@ -84,7 +145,7 @@ export default function WeeklySchedulePage() {
       setPdf({ busy: '', error: '' });
       setToast(`Your ${term} schedule was downloaded as a PDF.`);
     } catch (err) {
-      setPdf({ busy: '', error: err.message });
+      setPdf({ busy: '', error: cleanMessage(err.message) });
     }
   };
 
@@ -105,49 +166,68 @@ export default function WeeklySchedulePage() {
       setPdf({ busy: '', error: '' });
     } catch (err) {
       tab?.close();
-      setPdf({ busy: '', error: err.message });
+      setPdf({ busy: '', error: cleanMessage(err.message) });
     }
   };
 
-  const exportActions = isSelf && schedule.status === 'ready' && (
-    <div className="col ws-g6 ws-end">
-      <div className="row wrap">
-        <button type="button" className="btn" onClick={printPdf} disabled={!canExport || pdf.busy !== ''}>
-          <i className="ic ic-print" aria-hidden="true" />
-          {pdf.busy === 'print' ? 'Opening…' : 'Print'}
-        </button>
-        <button type="button" className="btn pri" onClick={downloadPdf} aria-describedby="weeklyschedule-why-0" disabled={!canExport || pdf.busy !== ''}>
-          <i className="ic ic-down" aria-hidden="true" />
-          {pdf.busy === 'download' ? 'Preparing PDF…' : 'Download PDF'}
-        </button>
-      </div>
-      {!canExport && <ReasonBox id="weeklyschedule-why-0">Download and print open once your schedule is processed.</ReasonBox>}
-    </div>
+  if (withBuilder) return <ScheduleBuilderPage />;
+
+  const shownStatus = isSelf
+    ? !isAdvising
+      ? ''
+      : (data?.status && !HIDDEN_FROM_STUDENT.includes(data.status) ? data.status : '') ||
+      (advisor.data?.workflowStatus && !HIDDEN_FROM_STUDENT.includes(advisor.data.workflowStatus) ? advisor.data.workflowStatus : '')
+    : data?.status || '';
+  const adv = advisor.data?.assignedAdvisor;
+  const deadline = currentTerm?.advisingDeadline;
+
+  const subtitle = isSelf ? (
+    isAdvising ? (
+      <>
+        {adv ? `Advisor: ${adv.fullName}` : advisor.status === 'ready' ? 'No advisor yet' : null}
+        {adv?.gucEmail && (
+          <>
+            {' · '}
+            <a href={`mailto:${adv.gucEmail}`}>{adv.gucEmail}</a>
+          </>
+        )}
+      </>
+    ) : (
+      (data?.groupNumber != null ? `Group ${data.groupNumber}` : '')
+    )
+  ) : (
+    [student.data?.studentId, term].filter(Boolean).join(' · ')
   );
 
-  if (withBuilder) return <ScheduleBuilderPage />;
+  const box = selfAdvising ? (
+    data && REVIEW.includes(data.status) ? (
+      <NextBox turn>check your schedule. Open a course to ask for a slot change if one doesn’t work.</NextBox>
+    ) : data?.isFinal ? (
+      <NextBox turn={false}>Your schedule is final. Download it or add it to your calendar.</NextBox>
+    ) : schedule.status === 'none' ? (
+      <NextBox turn={false}>Your advisor is building your schedule.</NextBox>
+    ) : null
+  ) : null;
+
+  const actions = canExport ? <PdfMenu busy={pdf.busy} onDownload={downloadPdf} onPrint={printPdf} /> : null;
 
   return (
     <Shell
       path={path}
-      showBack={!isSelf || isAdvising}
-      backTo={isSelf ? '/advising/overview' : staff?.listTo}
+      showBack={!isSelf}
+      backTo={isSelf ? undefined : staff?.listTo}
       help={
         isSelf
-          ? 'Blue blocks are lectures, amber are tutorials and green are labs. Select a course below to see its details.'
-          : 'This is a read-only view of the student’s schedule. Select a course to see its details.'
+          ? 'Blue blocks are lectures, amber are tutorials and green are labs. Open a course to see its slots or ask for a change. Once your schedule is final you can add it to Google Calendar: every class becomes a weekly event in Cairo time. You sign in on Google’s own page; CAMPUS/OS never sees or stores your Google password, and syncing again replaces the last sync.'
+          : 'This is a read-only view of the student’s schedule. Open a course to see its details.'
       }
     >
       <PageHead
         title={name}
-        subtitle={
-          isSelf
-            ? data
-              ? `${term}${!isAdvising && data.groupNumber != null ? ` · Group ${data.groupNumber}` : ''}`
-              : 'Your weekly classes and registered courses this term.'
-            : [student.data?.studentId, term].filter(Boolean).join(' · ')
-        }
-        actions={isSelf ? exportActions : undefined}
+        chip={shownStatus ? <span className={statusChipClass(shownStatus)}>{shownStatus}</span> : null}
+        subtitle={subtitle}
+        actions={actions || undefined}
+        box={box}
       />
       <RecordTabs
         hidden={isSelf}
@@ -160,11 +240,7 @@ export default function WeeklySchedulePage() {
         {pdf.error && (
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
-            <div className="col ws-g8">
-              <b className="px">Could not get the PDF</b>
-              <span>{pdf.error}</span>
-              <span>Your schedule below is still correct.</span>
-            </div>
+            <span>Could not get the PDF: {pdf.error} Your schedule below is still correct.</span>
           </div>
         )}
 
@@ -173,10 +249,9 @@ export default function WeeklySchedulePage() {
             <i className="ic ic-warn lg" aria-hidden="true" />
             <div className="col ws-g8">
               <b className="px">Could not load the schedule</b>
-              <span>{error}</span>
+              <span>{cleanMessage(error)}</span>
               <div>
                 <button type="button" className="btn sm" onClick={reload}>
-                  <i className="ic ic-clock" aria-hidden="true" />
                   Try again
                 </button>
               </div>
@@ -185,104 +260,74 @@ export default function WeeklySchedulePage() {
         )}
 
         {loading && (
-          <Window title="Weekly schedule" icon="cal">
-            <p className="px" role="status">
-              Loading
-              <span className="cur" />
-            </p>
-          </Window>
+          <p className="px" role="status">
+            Loading
+            <span className="cur" />
+          </p>
         )}
 
-        {schedule.status === 'none' && (
-          <Window title="Weekly schedule" icon="cal">
-            <div className="empty">
-              <b className="px">{isSelf && isAdvising ? 'Not ready yet' : 'No schedule yet'}</b>
-              <br />
-              {emptyMessage({ isSelf, isAdvising })}
-            </div>
-            {isSelf && isAdvising && (
-              <div className="ws-mt12">
-                <Link className="btn" to="/advising/overview">
-                  See my schedule status
-                </Link>
-              </div>
-            )}
-          </Window>
+        {!isSelf && isAdvising && data && HIDDEN_FROM_STUDENT.includes(data.status) && (
+          <div className="alert warn" role="status">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div>{name.split(' ')[0]} can’t see this schedule until it is marked ready for their review.</div>
+          </div>
         )}
 
-        {schedule.status === 'ready' && data && (
+        {(schedule.status === 'ready' || schedule.status === 'none' || (selfAdvising && !loading && !failed)) && (
           <>
-            {isSelf && isAdvising && data.status && (
-              <div className={`alert ${data.isFinal ? 'ok' : 'info'}`} role="status">
-                <i className={`ic ic-${data.isFinal ? 'check' : 'clock'} lg`} aria-hidden="true" />
-                <div className="col ws-g6">
-                  <span>
-                    Status: <span className={statusChipClass(data.status)}>{data.status}</span>
-                  </span>
-                  <span>
-                    {data.isFinal ? 'Your schedule is processed and final.' : 'This is your completed draft. It becomes final once your advisor processes it.'}
-                  </span>
-                  {['Ready for Student Review', 'Change Request Pending'].includes(data.status) && (
-                    <span>To ask for a different lecture, tutorial or lab, open its course below and choose Request a change.</span>
-                  )}
-                </div>
-              </div>
-            )}
-            {!isSelf && isAdvising && HIDDEN_FROM_STUDENT.includes(data.status) && (
-              <div className="alert warn" role="status">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div>{name.split(' ')[0]} can't see this schedule until it is marked Ready for Student Review.</div>
-              </div>
-            )}
+            {!isSelf && <FoldAll />}
+            <section className={`win ws-body ${isSelf ? 'ws-self' : ''}`.trim()} aria-label={name}>
 
-            <div className="facts n4">
-              <span>
-                <span className="k">Status</span>
-                <span className={`${statusChipClass(data.status)} ws-self`}>{data.status}</span>
-                <small className="sm">{data.isFinal ? 'Final schedule' : 'Not final yet'}</small>
-              </span>
-              <span>
-                <span className="k">Courses</span>
-                <b className="v big">{data.courses.length}</b>
-                <small className="sm">
-                  {isAdvising
-                    ? plural(mandatory, 'mandatory course', 'mandatory courses')
-                    : data.groupNumber != null
-                      ? `Study group ${data.groupNumber}`
-                      : term}
-                </small>
-              </span>
-              <span>
-                <span className="k">Credit hours</span>
-                <b className="v big">{data.totalCreditHours}</b>
-                <small className="sm">Registered this term</small>
-              </span>
-              <span>
-                <span className="k">Classes a week</span>
-                <b className="v big">{sessions.length}</b>
-                <small className="sm">{daysOff.length ? `Day off: ${daysOff.join(', ')}` : 'No day off'}</small>
-              </span>
-            </div>
-
-            <Window title={`Week · ${term}`} icon="cal">
-              {sessions.length ? (
-                <WeeklyCalendar label={`${name}, ${term}`} sessions={sessions} />
-              ) : (
-                <div className="empty">
-                  <b className="px">No classes yet</b>
+              {schedule.status === 'none' && (
+                <div className="empty ws-in">
+                  <b className="px">{isSelf && isAdvising ? 'Not ready yet' : 'No schedule yet'}</b>
                   <br />
-                  No lecture, tutorial or lab is assigned on this schedule yet.
+                  {emptyMessage({ isSelf, isAdvising })}
                 </div>
               )}
-            </Window>
 
-            <div id="registered-courses">
-              <RegisteredCourses schedule={data} isAdvising={isAdvising} coursePath={(courseId) => `${location.pathname}/courses/${courseId}`} />
-            </div>
-
-            {isSelf && <CalendarSync isFinal={Boolean(data.isFinal)} onSynced={setToast} />}
+              {data && (
+                <>
+                  <div className="sect">
+                    <Fold
+                      id="ws.week"
+                      level="h2"
+                      title={isSelf ? 'Weekly schedule' : 'Week'}
+                      summary={isSelf ? '' : ['Saturday to Thursday', daysOff.length ? `${daysOff.join(', ')} off` : 'No day off'].join(' · ')}
+                      right={isSelf ? null : <span className="mut">Days off are shaded</span>}
+                    >
+                      {sessions.length ? (
+                        <WeeklyCalendar compact={isSelf} label={`${name}, ${term}`} sessions={sessions} />
+                      ) : (
+                        <p className="mut ws-in">No lecture, tutorial or lab is on this schedule yet.</p>
+                      )}
+                    </Fold>
+                  </div>
+                  <div className="sect" id="registered-courses">
+                    <Fold
+                      id="ws.courses"
+                      level="h2"
+                      title="Registered courses"
+                      summary={`${courseCount} ${courseCount === 1 ? 'course' : 'courses'} · ${data.totalCreditHours} credit hours`}
+                    >
+                      <RegisteredCourses
+                        bare
+                        studentView={isSelf}
+                        schedule={data}
+                        isAdvising={isAdvising}
+                        coursePath={(courseId) => `${location.pathname}/courses/${courseId}`}
+                      />
+                    </Fold>
+                  </div>
+                </>
+              )}
+            </section>
           </>
         )}
+
+        {selfAdvising && <MySlotChangeRequests isFinal={Boolean(data?.isFinal)} deadline={deadline} onToast={setToast} />}
+
+        {isSelf && data?.isFinal && <CalendarSync onSynced={setToast} />}
 
         <Toast message={toast} onClose={closeToast} />
       </RecordTabs>

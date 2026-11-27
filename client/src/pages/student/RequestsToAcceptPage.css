@@ -1,4 +1,4 @@
-/* Requests to accept (req 36-37). Theme v1.8 classes (.rescap, .go, .ticket) plus layout only, tokens only. */
+/* Requests to accept (req 36-37): one short row per request, its schedule on demand. */
 .rta-state {
   min-height: 220px;
   justify-content: center;
@@ -15,72 +15,85 @@
   gap: 8px;
 }
 
-.rta-done-actions {
-  gap: 8px;
-}
-
-.rta-empty-action {
-  display: block;
-  margin-top: 12px;
-}
-
-.rta-table {
+.rta-list {
   border-width: 0;
+  container: rta / inline-size;
 }
 
-.tbl.rta-table .tr {
+.rta-list .tr.rta-row {
+  grid-template-columns: 110px minmax(0, 1fr) 150px auto;
+  min-width: 0;
+}
+
+.rta-list .tr.rta-row:hover {
+  background: transparent;
+}
+
+.rta-list .tr.rta-row.sel {
+  outline: 0;
+  background: var(--paper-2);
+}
+
+.rta-off {
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-}
-
-.rta-details {
-  gap: 16px;
-}
-
-.rta-details-head {
-  align-items: center;
-  gap: 12px;
-}
-
-.rta-details-head .h2:focus,
-.rta-details-head .h2:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-.rta-ticket {
-  max-width: 560px;
-}
-
-.rta-codes {
   gap: 6px;
 }
 
-.rta-sub {
-  margin: 0;
+.rta-day {
+  padding: 4px 6px;
 }
 
-.rta-note {
-  margin: 0;
-}
-
-.rta-actions {
-  gap: 12px;
+.rta-acts {
+  display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
 }
 
-@media (max-width: 1100px) {
-  .rta-table,
-  .rta-sessions {
-    overflow-x: auto;
+.rta-see {
+  all: unset;
+  cursor: pointer;
+  font-size: 19px;
+  color: var(--ink);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.rta-see:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+.rta-sched {
+  padding: 12px;
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.4);
+  background: var(--paper);
+  overflow-x: auto;
+}
+
+/* Narrower list: drop the date (rows are already oldest first) and keep one line. */
+@container rta (max-width: 720px) {
+  .rta-list .tr.rta-row {
+    grid-template-columns: 90px minmax(0, 1fr) auto;
   }
 
-  .rta-table .th,
-  .rta-table .tr {
-    min-width: 640px;
+  .rta-when {
+    display: none;
+  }
+}
+
+/* Phone: actions move to their own line under the group and its days off. */
+@container rta (max-width: 460px) {
+  .rta-list .tr.rta-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 8px;
   }
 
-  .rta-sessions .th,
-  .rta-sessions .tr {
-    min-width: 760px;
+  .rta-acts {
+    grid-column: 1 / -1;
+    justify-content: space-between;
   }
 }
