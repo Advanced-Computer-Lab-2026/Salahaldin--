@@ -458,8 +458,8 @@ export default function GraduationPlanPage() {
       onBack={unsaved.guard}
       help={
         readOnly
-          ? 'This plan is submitted. It stays read-only while it waits for the Coordinator’s decision.'
-          : 'Move every remaining course into a term, save, then submit the plan. Until you submit it, the plan is a private draft only you can see.'
+          ? 'Submitted. It stays read-only until the coordinator decides.'
+          : 'Put every remaining course in a term, save, then submit. Until then only you can see it.'
       }
     >
       <PageHead

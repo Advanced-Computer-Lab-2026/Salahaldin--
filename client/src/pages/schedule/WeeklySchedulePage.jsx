@@ -160,8 +160,8 @@ export default function WeeklySchedulePage() {
       backTo={isSelf ? undefined : staff?.listTo}
       help={
         isSelf
-          ? 'Blue blocks are lectures, amber are tutorials and green are labs. Open a course to see its slots or ask for a change. Once your schedule is final you can add it to Google Calendar: every class becomes a weekly event in Cairo time. You sign in on Google’s own page; CAMPUS/OS never sees or stores your Google password, and syncing again replaces the last sync.'
-          : 'This is a read-only view of the student’s schedule. Open a course to see its details.'
+          ? 'Blue is a lecture, amber a tutorial, green a lab. Open a course to see its slots or ask for a change.'
+          : 'A read-only view of the student’s schedule. Open a course for its details.'
       }
     >
       <PageHead

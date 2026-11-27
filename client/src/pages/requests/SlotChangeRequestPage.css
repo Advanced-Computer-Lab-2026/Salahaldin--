@@ -198,14 +198,3 @@
   flex-wrap: wrap;
 }
 
-.scq-win .slip .sb::after,
-.scq-pane .slip .sb::after {
-  content: '\201D';
-  font: 400 16px/1 var(--px);
-  margin-left: 4px;
-}
-
-.scq-win .slip.plain .sb::after,
-.scq-pane .slip.plain .sb::after {
-  content: none;
-}

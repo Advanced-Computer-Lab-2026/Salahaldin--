@@ -117,7 +117,14 @@ export function CalendarButton({ cal }) {
               ? 'Sync again'
               : 'Sync to Google Calendar'
             : 'Add to Google Calendar →';
-  const note = status === 'loading' ? '' : connected ? (lastSyncedAt ? `Last synced ${formatDateTime(lastSyncedAt)}` : 'Connected · not synced yet') : '';
+  const note =
+    status === 'loading'
+      ? ''
+      : connected
+        ? lastSyncedAt
+          ? `Last synced ${formatDateTime(lastSyncedAt)} · syncing again replaces it`
+          : 'Connected · not synced yet'
+        : '';
 
   return (
     <div className="ws-cal">

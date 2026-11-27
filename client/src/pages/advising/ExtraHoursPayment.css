@@ -348,6 +348,10 @@
   min-width: 0;
 }
 
+.ehp-pane > .ehh-pane {
+  padding: 0;
+}
+
 @media (max-width: 1100px) {
   .ehp-split {
     grid-template-columns: minmax(0, 1fr);
@@ -481,15 +485,3 @@
   max-width: none;
 }
 
-.ehp-tg {
-  all: unset;
-  cursor: pointer;
-  font-size: 19px;
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
-}
-
-.ehp-tg:focus-visible {
-  outline: 3px dashed var(--amber);
-  outline-offset: 2px;
-}

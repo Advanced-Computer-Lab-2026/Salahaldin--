@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
+import PeopleTabs from '../../components/PeopleTabs.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import ListToolbar from '../../components/s3/ListToolbar.jsx';
 import Confirm from '../../components/s3/Confirm.jsx';
@@ -20,9 +20,7 @@ const roleLabel = (m) => ROLE_LABELS[getRoleKey(m)] || m.role;
 
 export default function StaffAccountsPage() {
   const { user } = useAuth();
-  const location = useLocation();
   const bodyRef = useRef(null);
-  const [openedDirectly] = useState(location.key === 'default');
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
   const [q, setQ] = useState('');
@@ -240,24 +238,13 @@ export default function StaffAccountsPage() {
   const off = confirming?.isActive;
 
   return (
-    <Shell
-      path={['ADMINISTRATOR', 'PEOPLE', 'STAFF']}
-      backTo={openedDirectly ? '/admin/people' : undefined}
-      help="Activate or deactivate a staff account from its row. Nothing is ever deleted."
-    >
+    <Shell path={['ADMINISTRATOR', 'PEOPLE', 'STAFF']} help="Activate or deactivate a staff account from its row. Nothing is ever deleted.">
       <div className="s3">
         <PageHead
-          title="Staff accounts"
+          title="People"
           subtitle="Advisor, coordinator and administrator accounts. A deactivated account can’t sign in, but all of its history is kept."
+          tabs={<PeopleTabs />}
         />
-        <nav className="ppl-tabs" aria-label="People">
-          <Link className="oe-tab" to="/admin/people">
-            Students
-          </Link>
-          <Link className="oe-tab on" to="/admin/people/staff" aria-current="page">
-            Staff accounts
-          </Link>
-        </nav>
 
         <section className="win" aria-labelledby="st-title">
           <div className="win-t wt">

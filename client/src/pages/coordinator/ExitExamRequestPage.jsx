@@ -139,7 +139,7 @@ export default function ExitExamRequestPage() {
       path={['COORDINATOR', 'REQUESTS_INBOX', 'EXIT_EXAM_REQUEST']}
       backTo={BACK}
       onBack={(goToInbox) => (cameFromApp ? navigate(-1) : goToInbox())}
-      help="Approve only when the course really can't be placed in the next Winter, Spring or Summer term. Your note goes to the advisor and the student."
+      help="Approve only if the course can’t fit in the next Winter, Spring or Summer term. Your note goes to the advisor and student."
     >
       <PageHead
         title="Exit-exam request"

@@ -80,7 +80,6 @@ export default function OfferingsPage() {
     return () => controller.abort();
   }, [termId, reloadKey]);
 
-  // How many room/instructor clashes the term has: a warning above the list links to the Clashes page.
   const [clashCount, setClashCount] = useState(0);
   useEffect(() => {
     setClashCount(0);
@@ -368,10 +367,7 @@ export default function OfferingsPage() {
   }
 
   return (
-    <Shell
-      path={['ADMINISTRATOR', 'OFFERINGS']}
-      help="Pick a term, then open an offering to see all its lecture, tutorial and lab slots. Tick offerings to publish or unpublish them."
-    >
+    <Shell path={['ADMINISTRATOR', 'OFFERINGS']} help="Pick a term and open an offering to see its slots. Tick offerings to publish or unpublish them.">
       <div className="s3">
         <PageHead
           title="Course offerings"

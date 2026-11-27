@@ -103,12 +103,3 @@
   }
 }
 
-#slot-changes .slip .sb::after {
-  content: '\201D';
-  font: 400 16px/1 var(--px);
-  margin-left: 4px;
-}
-
-#slot-changes .slip.plain .sb::after {
-  content: none;
-}

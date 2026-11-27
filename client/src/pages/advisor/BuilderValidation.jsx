@@ -30,7 +30,6 @@ export function checkLights(result) {
   return lights;
 }
 
-// The course code goes first, unless the server's message already starts with it ("DMET 703 is missing…").
 const lineOf = (issue) =>
   issue.course && issue.course !== 'Whole schedule' && !String(issue.message || '').startsWith(issue.course)
     ? `${issue.course}: ${issue.message}`
@@ -61,7 +60,6 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
   const result = view.data;
   const refreshing = view.status === 'refreshing';
   const lights = checkLights(result);
-  // Only checks that need reading are listed, already open; the ones that passed fold into one line.
   const shown = lights.filter((light) => light.tone !== 'ok');
   const passed = lights.filter((light) => light.tone === 'ok');
   return (
@@ -110,7 +108,7 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
                 ✓ {shown.length ? `${plural(passed.length, 'more check', 'more checks')} passed` : `All ${passed.length} checks passed`}
                 {showPassed && <span className="mut">: {passed.map((light) => light.name).join(', ')}</span>}
               </span>
-              <button type="button" className="sbx-ckp-t" aria-expanded={showPassed} onClick={() => setShowPassed((v) => !v)}>
+              <button type="button" className="btn sm" aria-expanded={showPassed} onClick={() => setShowPassed((v) => !v)}>
                 {showPassed ? 'Hide' : 'Show'}
               </button>
             </div>

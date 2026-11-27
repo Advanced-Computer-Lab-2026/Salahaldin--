@@ -2302,6 +2302,16 @@ button.tr:hover .go,
   grid-template-areas: 'dot when' 'dot t' 'dot d';
   row-gap: 4px;
 }
+.tl {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .tl > div {
+    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-areas: 'dot when' 'dot t' 'dot d';
+    row-gap: 4px;
+  }
+}
 
 .prog {
   display: grid;
@@ -2804,7 +2814,13 @@ button[disabled] {
   font: 400 16px/1 var(--px);
   margin-right: 4px;
 }
-.slip.plain .sb::before {
+.slip .sb::after {
+  content: '\201D';
+  font: 400 16px/1 var(--px);
+  margin-left: 4px;
+}
+.slip.plain .sb::before,
+.slip.plain .sb::after {
   content: none;
 }
 .slip.dim .sb {

@@ -90,8 +90,9 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
 
   const [sort, setSort] = useState({ sortBy: 'submitted', sortDir: 'desc' });
   const changeSort = (key) =>
-    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }));
-  // Everything but the status view, so the view buttons can count each status.
+    setSort((cur) =>
+      cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }
+    );
   const filtered = useMemo(() => {
     const wanted = compact(search);
     return view.rows.filter((r) => {
@@ -201,17 +202,30 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
               onChange: setSearchText
             }}
             filters={[
-              ...(showAdvisor ? [{ key: 'advisor', label: 'Advisor', value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }] : []),
-              { key: 'course', label: 'Course', value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
+              {
+                key: 'status',
+                label: 'Status',
+                value: status,
+                options: STATUSES.map((x) => {
+                  const n = filtered.filter((r) => r.status === x).length;
+                  return { value: x, label: n > 0 ? `${x} (${n})` : x };
+                }),
+                chip: () => status,
+                onChange: (value) => setParams({ status: value })
+              },
+              ...(showAdvisor
+                ? [{ key: 'advisor', label: 'Advisor', value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }]
+                : []),
+              {
+                key: 'course',
+                label: 'Course',
+                value: course,
+                options: courses.map((c) => ({ value: c, label: c })),
+                onChange: (value) => setParams({ course: value })
+              },
               { key: 'from', label: 'Submitted from', type: 'date', value: from, chip: () => dayLabel(from), onChange: (value) => setParams({ from: value }) },
               { key: 'to', label: 'Submitted to', type: 'date', value: to, chip: () => dayLabel(to), onChange: (value) => setParams({ to: value }) }
             ]}
-            views={{
-              label: 'Show',
-              value: status,
-              options: [{ value: '', label: 'All', count: filtered.length }, ...STATUSES.map((x) => ({ value: x, label: x, count: filtered.filter((r) => r.status === x).length }))],
-              onChange: (value) => setParams({ status: value })
-            }}
             onClearAll={clearAll}
           />
           {reversed && (
@@ -264,7 +278,9 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
                   return (
                     <>
                       {[r.course?.courseCode, slot?.type].filter(Boolean).join(' · ') || 'Course not found'}
-                      <span className="sub">{slot ? [slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ') : 'Slot no longer offered'}</span>
+                      <span className="sub">
+                        {slot ? [slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ') : 'Slot no longer offered'}
+                      </span>
                     </>
                   );
                 }
