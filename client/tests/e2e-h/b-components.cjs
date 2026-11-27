@@ -160,7 +160,7 @@ async function run() {
       const group = page.getByRole('radiogroup', { name: 'How sections open' });
       await group.waitFor();
       expect((await group.getByRole('radio').count()) === 3, 'three modes');
-      expect((await group.getByRole('radio', { name: /Remember my choices/ }).getAttribute('aria-checked')) === 'true', 'remember is the default');
+      expect((await group.getByRole('radio', { name: /Always collapsed/ }).getAttribute('aria-checked')) === 'true', 'always collapsed is the default');
       await group.getByRole('radio', { name: /Always expanded/ }).click();
       await seen(page, 'Sections: always expanded.');
       expect((await page.evaluate(() => localStorage.getItem('campusos-foldmode:Advisor'))) === 'open', 'mode saved');
@@ -185,6 +185,9 @@ async function run() {
     () => lockedBuilder(),
     '/advisor/students/st1/schedule',
     async (page) => {
+      // Always collapsed is the default, so pick Remember my choices first
+      await page.evaluate(() => localStorage.setItem('campusos-foldmode:Advisor', 'remember'));
+      await page.reload();
       await coursesFold(page).waitFor();
       const start = await coursesFold(page).getAttribute('aria-expanded');
       const flipped = start === 'true' ? 'false' : 'true';

@@ -36,9 +36,10 @@ function writeJson(key, value) {
 export function readFoldMode() {
   try {
     const mode = localStorage.getItem(modeKey());
-    return FOLD_MODES.includes(mode) ? mode : 'remember';
+    // Nothing picked yet: every section starts collapsed (Always collapsed is the default for everyone).
+    return FOLD_MODES.includes(mode) ? mode : 'closed';
   } catch {
-    return 'remember';
+    return 'closed';
   }
 }
 
