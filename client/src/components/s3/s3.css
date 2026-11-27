@@ -114,10 +114,10 @@
 .s3 .field.err select{background-color:#FFF1EC;border-color:var(--tomato)}
 .s3 .tt.cc{--cols:minmax(0,1.5fr) 64px 96px minmax(0,.8fr) 112px minmax(0,1fr) minmax(0,1fr) 36px}
 .s3 .tt .th button{white-space:nowrap}
-.s3 .tt .th button[data-sort]{white-space:nowrap}
-.s3 .tt .th button[data-sort]{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-.s3 .tt .th button[data-sort]:focus-visible{outline:3px dashed var(--amber);outline-offset:2px}
-.s3 .tt .th button[data-sort] .ic{width:14px;height:14px}
+.s3 .tbl .th button[data-sort]{white-space:nowrap}
+.s3 .tbl .th button[data-sort]{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.s3 .tbl .th button[data-sort]:focus-visible{outline:3px dashed var(--amber);outline-offset:2px}
+.s3 .tbl .th button[data-sort] .ic{width:14px;height:14px}
 .s3 .dp{display:flex;align-items:stretch;border:3px solid var(--ink);background:#fff;box-shadow:inset 3px 3px 0 rgba(27,26,46,.14)}
 .s3 .dp .dp-in{flex:1;min-width:0;border:0;box-shadow:none;background:transparent;outline-offset:-4px}
 .s3 .field.err .dp{border-color:var(--tomato);background:#FFF1EC}
