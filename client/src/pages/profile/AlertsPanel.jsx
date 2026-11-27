@@ -1,26 +1,32 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
-import ReasonBox from '../../components/ui/ReasonBox.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Toast from '../../components/ui/Toast.jsx';
+import ListToolbar from '../../components/s3/ListToolbar.jsx';
+import { S3State } from '../../components/s3/FloppyFace.jsx';
+import useFitRows from '../../components/s3/useFitRows.js';
+import '../../components/s3/s3.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { notificationsApi } from '../../services/notificationsApi.js';
 import { notifyNotificationsChanged } from '../../state/useUnreadNotifications.js';
 import { CATEGORIES, describeNotification } from '../../utils/notificationTypes.js';
 import { formatDateTime, formatRelative } from '../../utils/formatDate.js';
+import { fuzzyMatch } from '../../utils/s3search.js';
 
+/* Board 24b: alerts in the section 3 list style. Rendered inside a `.s3` page. */
 export default function AlertsPanel() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const roleKey = getRoleKey(user);
+  const bodyRef = useRef(null);
   const [list, setList] = useState({ status: 'loading', data: [], error: '' });
   const [reloadKey, setReloadKey] = useState(0);
-  const [show, setShow] = useState('all');
+  const [show, setShow] = useState('');
   const [category, setCategory] = useState('');
+  const [q, setQ] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
+  const [why, setWhy] = useState('');
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -40,16 +46,18 @@ export default function AlertsPanel() {
   const notifications = useMemo(() => list.data.map((n) => ({ ...n, ...describeNotification(n, roleKey) })), [list.data, roleKey]);
   const unreadCount = notifications.filter((n) => !n.isRead).length;
   const categories = Object.keys(CATEGORIES).filter((key) => notifications.some((n) => n.category === key));
-  const shown = notifications
-    .filter((n) => show !== 'unread' || !n.isRead)
-    .filter((n) => !category || n.category === category);
+  const base = notifications.filter((n) => (!q.trim() || fuzzyMatch(q, `${n.message} ${n.label}`)) && (!category || n.category === category));
+  const shown = base.filter((n) => show !== 'unread' || !n.isRead);
 
-  const markRead = async (notification) => {
-    setBusyId(notification._id);
+  useFitRows(bodyRef, [shown.length, list.status]);
+
+  const markRead = async (n) => {
+    if (busyId) return;
+    setBusyId(n._id);
     setError('');
     try {
-      await notificationsApi.markRead(notification._id);
-      setList((prev) => ({ ...prev, data: prev.data.map((n) => (n._id === notification._id ? { ...n, isRead: true } : n)) }));
+      await notificationsApi.markRead(n._id);
+      setList((prev) => ({ ...prev, data: prev.data.map((x) => (x._id === n._id ? { ...x, isRead: true } : x)) }));
       notifyNotificationsChanged();
     } catch (err) {
       setError(`That notification was not marked as read. ${err.message}`);
@@ -58,7 +66,14 @@ export default function AlertsPanel() {
     }
   };
 
+  /* Never greyed out: with nothing unread, pressing it says so. */
   const markAllRead = async () => {
+    if (busyId) return;
+    if (list.status !== 'ready' || unreadCount === 0) {
+      setWhy(notifications.length ? 'Everything is already read.' : 'There is nothing to mark yet.');
+      return;
+    }
+    setWhy('');
     setBusyId('all');
     setError('');
     try {
@@ -74,153 +89,183 @@ export default function AlertsPanel() {
     }
   };
 
-  const columns = [
-    {
-      key: 'state',
-      header: 'Status',
-      width: '120px',
-      render: (n) => <span className={`chip ${n.isRead ? '' : 'amber'}`.trim()}>{n.isRead ? 'Read' : 'Unread'}</span>
-    },
-    {
-      key: 'message',
-      header: 'Notification',
-      width: 'minmax(0,1fr)',
-      render: (n) => (
-        <span>
-          {n.message}
-          <span className="sub">
-            {n.label} · {CATEGORIES[n.category]}
-          </span>
-        </span>
-      )
-    },
-    {
-      key: 'when',
-      header: 'Received',
-      width: '190px',
-      render: (n) => <span title={formatDateTime(n.createdAt)}>{formatRelative(n.createdAt)}</span>
-    },
-    {
-      key: 'action',
-      header: '',
-      width: '230px',
-      render: (n) => (
-        <span className="row wrap alerts-actions">
-          {n.to && (
-            <Link className="btn sm" to={n.to} onClick={() => !n.isRead && notificationsApi.markRead(n._id).then(notifyNotificationsChanged, () => {})} aria-label={`Open: ${n.message}`}>
-              Open
-              <i className="ic ic-left alerts-next" aria-hidden="true" />
-            </Link>
-          )}
-          {!n.isRead && (
-            <button type="button" className="btn sm" onClick={() => markRead(n)} disabled={busyId !== null} aria-label={`Mark as read: ${n.message}`}>
-              <i className="ic ic-check" aria-hidden="true" />
-              {busyId === n._id ? 'Saving' : 'Mark read'}
+  const open = (n) => {
+    if (!n.isRead) notificationsApi.markRead(n._id).then(notifyNotificationsChanged, () => {});
+    navigate(n.to);
+  };
+
+  const chips = [];
+  if (q.trim()) chips.push({ key: 'q', label: `Search: ${q.trim()}` });
+  if (category) chips.push({ key: 'category', label: `Type: ${CATEGORIES[category]}` });
+
+  let body;
+  if (list.status === 'error') {
+    body = (
+      <S3State
+        mood="worried"
+        action={
+          <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
+            Try again
+          </button>
+        }
+      >
+        Your notifications could not load. {list.error}
+      </S3State>
+    );
+  } else if (list.status === 'loading') {
+    body = (
+      <p className="cap" role="status">
+        <span>Loading notifications…</span>
+      </p>
+    );
+  } else if (notifications.length === 0) {
+    body = <S3State mood="asleep">No notifications yet. Updates about your schedule, requests and deadlines will appear here.</S3State>;
+  } else if (shown.length === 0) {
+    body =
+      show === 'unread' && !q.trim() && !category ? (
+        <S3State mood="happy">All caught up: you have read every notification.</S3State>
+      ) : (
+        <S3State
+          mood="asleep"
+          action={
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setQ('');
+                setCategory('');
+                setShow('');
+              }}
+            >
+              Clear all
             </button>
-          )}
-          {n.isRead && !n.to && <span className="mut">—</span>}
-        </span>
-      )
-    }
-  ];
+          }
+        >
+          No notification matches these filters.
+        </S3State>
+      );
+  } else {
+    body = (
+      <div className="tbl tt al">
+        <div className="th" role="row">
+          <span>Status</span>
+          <span>Notification</span>
+          <span>Received</span>
+          <span />
+        </div>
+        <div className="tt-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Notifications, scrolls">
+          {shown.map((n) => (
+            <div className={`tr${n.isRead ? ' al-read' : ''}`} key={n._id}>
+              <div className="c-st">
+                <span className={`chip ${n.isRead ? '' : 'amber'}`.trim()}>{n.isRead ? 'Read' : 'Unread'}</span>
+              </div>
+              <div className="tt-nm">
+                <b>{n.message}</b>
+                <span>
+                  {n.label} · {CATEGORIES[n.category]}
+                </span>
+              </div>
+              <div className="tt-dl c-wh">
+                <span className="tt-k">Received</span>
+                <span title={formatDateTime(n.createdAt)}>{formatRelative(n.createdAt)}</span>
+              </div>
+              <div className="c-do">
+                {n.to && (
+                  <button type="button" className="btn sm" onClick={() => open(n)} aria-label={`Open: ${n.message}`}>
+                    Open
+                  </button>
+                )}
+                {!n.isRead && (
+                  <button type="button" className="btn sm" onClick={() => markRead(n)} aria-label={`Mark as read: ${n.message}`}>
+                    <i className="ic ic-check" aria-hidden="true" />
+                    {busyId === n._id ? 'Saving' : 'Mark read'}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
-      {list.status === 'error' && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <div className="col u-gap-8">
-            <b className="px">Could not load your notifications</b>
-            <span>{list.error}</span>
-            <div>
-              <button type="button" className="btn sm" onClick={() => setReloadKey((k) => k + 1)}>
-                <i className="ic ic-clock" aria-hidden="true" />
-                Try again
-              </button>
-            </div>
-          </div>
+      <section className="win" aria-labelledby="al-title">
+        <div className="win-t wt">
+          <span className="t" id="al-title">
+            Notifications
+          </span>
         </div>
-      )}
-
-      {list.status !== 'error' && (
-        <Window
-          label="My notifications"
-          bodyClassName={null}
-          footer={
-            <>
-              <span className="sp" />
-              {list.status === 'ready' && unreadCount === 0 && (
-                <ReasonBox id="alerts-mark-why">{notifications.length > 0 ? 'Everything is already read' : 'Nothing to mark yet'}</ReasonBox>
-              )}
-              <button
-                type="button"
-                className="btn pri"
-                onClick={markAllRead}
-                disabled={busyId !== null || unreadCount === 0}
-                aria-describedby={list.status === 'ready' && unreadCount === 0 ? 'alerts-mark-why' : undefined}
-              >
-                <i className="ic ic-check" aria-hidden="true" />
-                {busyId === 'all' ? 'Saving…' : 'Mark all as read'}
-              </button>
-            </>
-          }
-        >
-          <FilterBar
-            id="alerts"
-            views={{
-              label: 'Show',
-              value: show,
-              options: [
-                { value: 'all', label: 'All', count: notifications.length },
-                { value: 'unread', label: 'Unread', count: unreadCount }
-              ],
-              onChange: setShow
-            }}
-            filters={
-              categories.length > 1
-                ? [
-                    {
-                      key: 'category',
-                      label: 'Type',
-                      inline: true,
-                      value: category,
-                      options: categories.map((key) => ({ value: key, label: `${CATEGORIES[key]} (${notifications.filter((n) => n.category === key).length})` })),
-                      chip: (value) => CATEGORIES[value],
-                      onChange: setCategory
-                    }
-                  ]
-                : []
-            }
-            onClearAll={() => setCategory('')}
-          />
-          {list.status !== 'loading' && <ResultCaption shown={shown.length} total={notifications.length} noun={notifications.length === 1 ? 'notification' : 'notifications'} extra={unreadCount ? `${unreadCount} unread` : null} />}
-
-          {error && (
-            <div className="win-b">
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div>{error}</div>
+        {list.status !== 'error' && (
+          <>
+            <ListToolbar
+              searchLabel="Search notifications"
+              placeholder="Search, e.g. swap or deadline"
+              query={q}
+              onQuery={setQ}
+              filterCount={category ? 1 : 0}
+              panel={
+                categories.length > 1 ? (
+                  <div className="field">
+                    <label htmlFor="al-type">Type</label>
+                    <select id="al-type" value={category} onChange={(e) => setCategory(e.target.value)}>
+                      <option value="">Any type</option>
+                      {categories.map((key) => (
+                        <option key={key} value={key}>
+                          {CATEGORIES[key]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null
+              }
+              views={[
+                { value: '', label: 'All', count: base.length },
+                { value: 'unread', label: 'Unread', count: base.filter((n) => !n.isRead).length }
+              ]}
+              view={show}
+              onView={setShow}
+              viewsLabel="Show notifications"
+              chips={chips}
+              onClearChip={(k) => (k === 'q' ? setQ('') : setCategory(''))}
+              onClearAll={() => {
+                setQ('');
+                setCategory('');
+              }}
+            />
+            {list.status === 'ready' && notifications.length > 0 && (
+              <div className="cap" aria-live="polite">
+                <span>
+                  {shown.length} of {notifications.length} notifications
+                </span>
               </div>
-            </div>
-          )}
+            )}
+          </>
+        )}
+        {error && (
+          <div className="notice" role="alert">
+            <i className="ic ic-warn" aria-hidden="true" />
+            {error}
+          </div>
+        )}
+        {body}
+      </section>
 
-          <DataTable
-            label="My notifications"
-            className="alerts-table"
-            columns={columns}
-            rows={shown}
-            getRowKey={(n) => n._id}
-            loading={list.status === 'loading'}
-            emptyTitle={category ? 'Nothing here' : show === 'unread' && notifications.length ? 'All caught up' : 'No notifications'}
-            emptyMessage={
-              category
-                ? `No ${show === 'unread' ? 'unread ' : ''}${CATEGORIES[category].toLowerCase()} notifications. Clear the type to see the rest.`
-                : show === 'unread' && notifications.length
-                  ? 'You have read every notification. Switch to All to see them again.'
-                  : 'Updates about your schedule, requests and deadlines will appear here.'
-            }
-          />
-        </Window>
+      {list.status === 'ready' && (
+        <div className="formbar">
+          <span className="sp" />
+          {why && (
+            <span className="why" id="al-why" role="status">
+              <i className="ic ic-warn" aria-hidden="true" />
+              {why}
+            </span>
+          )}
+          <button type="button" className="btn pri" onClick={markAllRead} aria-describedby={why ? 'al-why' : undefined}>
+            <i className="ic ic-check" aria-hidden="true" />
+            {busyId === 'all' ? 'Saving…' : 'Mark all as read'}
+          </button>
+        </div>
       )}
 
       <Toast message={toast} onClose={closeToast} />

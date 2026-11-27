@@ -502,3 +502,9 @@ div.s3:not(.app){display:contents}
 .s3 .prof-modes{display:flex;flex-direction:column;gap:10px}
 .s3 .prof-modes .radio{width:100%;text-align:left}
 .s3 .prof-acts{align-items:center;gap:10px}
+/* alerts (board 24b) */
+.s3 .tt.al{--cols:110px minmax(0,1fr) 150px 210px}
+.s3 .tt.al .tt-nm b{font:400 18px/1.35 var(--tx);text-transform:none}
+.s3 .tt.al .al-read .tt-nm b{color:var(--muted)}
+.s3 .tt.al .c-do{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+@media (max-width:600px){.s3 .tt.al .tr{grid-template-columns:minmax(0,1fr);grid-template-areas:none}.s3 .tt.al .c-do{justify-content:flex-start}}

@@ -4,7 +4,6 @@ import AlertsPanel from './AlertsPanel.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
 import { ROLE_LABELS, getRoleKey } from '../../config/navigation.js';
-import './AlertsPage.css';
 
 export default function AlertsPage() {
   const { user } = useAuth();
@@ -16,8 +15,10 @@ export default function AlertsPage() {
       path={[(ROLE_LABELS[roleKey] || 'USER').toUpperCase().replace(/ /g, '_'), 'ALERTS']}
       help="Mark a notification read once you have seen it. The bell at the top shows how many are left."
     >
-      <PageHead title="Alerts" subtitle="Your notifications, newest first." />
-      <AlertsPanel />
+      <div className="s3">
+        <PageHead title="Alerts" subtitle={unread ? `Your notifications, newest first. ${unread} unread.` : 'Your notifications, newest first.'} />
+        <AlertsPanel />
+      </div>
     </Shell>
   );
 }
