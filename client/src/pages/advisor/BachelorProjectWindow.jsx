@@ -15,7 +15,8 @@ const notBuiltYet = (err) => err?.status === 501 || (err?.status === 404 && /\(e
 const NOT_BUILT = "The bachelor project can't be saved yet because the server part isn't finished. Try again once it is.";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const codes = (list) => list.map((c) => c.code).join(', ');
+// A mandatory course is listed in step 1, not in the step 2 table, so say so next to its code.
+const codes = (list) => list.map((c) => (c.mandatory ? `${c.code} (mandatory, step 1)` : c.code)).join(', ');
 
 function Count({ label, value, max }) {
   const over = value > max;
@@ -42,9 +43,9 @@ function overLimit({ core, huma, electives }) {
       `Remove ${plural(electives.length, 'elective', 'electives')} (${codes(electives)}): only core and humanities go with the project.`
     );
   if (core.length > LIMITS.core)
-    lines.push(`Remove ${core.length - LIMITS.core} of the core courses (${codes(core)}): at most ${LIMITS.core}.`);
+    lines.push(`To add the project this term, remove ${core.length - LIMITS.core} core ${core.length - LIMITS.core === 1 ? 'course' : 'courses'} (at most ${LIMITS.core}): ${codes(core)}.`);
   if (huma.length > LIMITS.huma)
-    lines.push(`Remove ${huma.length - LIMITS.huma} of the humanities (${codes(huma)}): at most ${LIMITS.huma}.`);
+    lines.push(`To add the project this term, remove ${huma.length - LIMITS.huma} humanities (at most ${LIMITS.huma}): ${codes(huma)}.`);
   return lines;
 }
 
@@ -105,9 +106,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
       ? `${name} isn't eligible for the bachelor project.`
       : sameSeason
         ? `It is already saved for ${when(season)}. Pick the other option to change it.`
-        : problems.length > 0
-          ? 'Fix the course limits above first.'
-          : '';
+        : '';
 
   const save = async (body, message, onError = setError) => {
     if (!canChange) return false;
@@ -206,20 +205,18 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               <Count label="Core" value={groups.core.length} max={LIMITS.core} />
               <Count label="Humanities" value={groups.huma.length} max={LIMITS.huma} />
               {groups.electives.length > 0 && <Count label="Electives" value={groups.electives.length} max={0} />}
-              <span className="mut bp-note">All extra hours.</span>
+              <span className="mut bp-note">With the project, every course needs paid or deferred extra hours.</span>
             </div>
           ) : (
             <p className="mut sb-m0">Nothing changes in this draft.</p>
           )}
 
+          {/* The one warning about the limits (the red chip marks which); the Add button repeats it on hover. */}
           {problems.length > 0 && (
-            <div className="alert warn" role="status">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col sb-g6">
-                {problems.map((line) => (
-                  <span key={line}>{line}</span>
-                ))}
-              </div>
+            <div className="col bp-over" role="status" id="bp-over">
+              {problems.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
             </div>
           )}
 
@@ -255,7 +252,8 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                 className="btn pri"
                 onClick={add}
                 disabled={!canChange || (!eligible && !project.included) || problems.length > 0}
-                aria-describedby={addWhy ? 'bp-add-why' : undefined}
+                aria-describedby={addWhy ? 'bp-add-why' : problems.length > 0 ? 'bp-over' : undefined}
+                title={problems.length > 0 ? problems.join(' ') : undefined}
               >
                 <i className="ic ic-grad" aria-hidden="true" />
                 {busy === 'add' ? 'Saving…' : season === termSeason ? 'Add to this term' : 'Plan for next term'}

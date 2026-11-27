@@ -13,7 +13,8 @@ function cells(hours, mandatoryHours) {
   });
 }
 
-export default function BuilderHours({ studentId, termId, refreshKey, mandatoryHours = 0, onLoaded }) {
+// `head`: the schedule builder's page-head layout: the max sits right after the bar, remaining on the right.
+export default function BuilderHours({ studentId, termId, refreshKey, mandatoryHours = 0, onLoaded, head = false }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '' });
   const [retryKey, setRetryKey] = useState(0);
 
@@ -34,6 +35,49 @@ export default function BuilderHours({ studentId, termId, refreshKey, mandatoryH
   }, [studentId, termId, refreshKey, retryKey]);
 
   const hours = view.data;
+
+  // In the page head it is one more fact like Student ID: a label, then "20 [bar] 26 · 6 left".
+  if (head) {
+    return (
+      <span className="sbx-hfact" role="group" aria-label="Credit hours" aria-busy={view.status === 'refreshing'}>
+        <span className="k">Credit hours</span>
+        <span className="v sbx-hv">
+          {view.status === 'loading' && <span className="mut">Loading…</span>}
+          {view.status === 'error' && (
+            <>
+              <span className="sbx-err">Could not load them.</span>
+              <button type="button" className="btn sm" onClick={() => setRetryKey((key) => key + 1)}>
+                Try again
+              </button>
+            </>
+          )}
+          {hours && view.status !== 'error' && (
+            <>
+              <span title="Selected">{hours.selected}</span>
+              <span
+                className="sbx-disk sbx-hd"
+                role="img"
+                aria-label={`${hours.selected} of ${hours.allowed + hours.extra} credit hours used`}
+                title="Blue: mandatory · green: other courses · white: free up to the allowance · striped: extra hours only · red line: allowance"
+              >
+                <span className="sbx-dk">
+                  {cells(hours, mandatoryHours).map((kind, i) => (
+                    <i key={i} className={kind} />
+                  ))}
+                </span>
+              </span>
+              <span title={`At most ${hours.allowed + hours.extra} credit hours${hours.extra ? `, ${hours.extra} of them extra` : ''}`}>
+                {hours.allowed + hours.extra}
+              </span>
+              <span className={hours.remaining > 0 ? 'sbx-ok' : 'sbx-no'}>
+                · {hours.remaining >= 0 ? `${hours.remaining} left` : `${-hours.remaining} over`}
+              </span>
+            </>
+          )}
+        </span>
+      </span>
+    );
+  }
 
   return (
     <div className="sbx-hours" role="group" aria-label="Credit hours" aria-busy={view.status === 'refreshing'}>

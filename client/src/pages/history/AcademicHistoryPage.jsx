@@ -292,9 +292,7 @@ export default function AcademicHistoryPage() {
     ? [student?.major, student?.advisor?.fullName ? `Advisor: ${student.advisor.fullName}` : null]
         .filter(Boolean)
         .join(' · ') || 'Your completed, current and remaining courses'
-    : recordHead.student
-      ? recordHead.facts
-      : undefined;
+    : undefined; // staff: the student's facts are on the Overview tab
 
   return (
     <Shell path={crumbs} backTo={isStudent ? (openedDirectly ? viewer.backTo : undefined) : viewer.backTo} help={viewer.tip}>

@@ -63,3 +63,10 @@
 .bp-note {
   font-size: 18px;
 }
+
+/* Over the course limits: one plain line in red, no alert box. */
+.bp-over {
+  gap: 4px;
+  color: var(--tomato);
+  font-size: 19px;
+}
