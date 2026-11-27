@@ -7,7 +7,7 @@ import { EDITABLE, normalizeDraft, normalizeHours } from '../../utils/draftSched
 import { formatDate } from '../../utils/formatDate.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import MandatoryWindow, { useMandatory } from './BuilderMandatory.jsx';
-import './AdvisingDetailsPage.css';
+import './MandatoryCandidates.css';
 
 const STATUS_LABEL = { 'Ready for Student Review': 'Ready for review' };
 
@@ -29,8 +29,8 @@ const COLUMNS = [
     header: "Why it's mandatory",
     width: '250px',
     render: (course) => (
-      <span className="col details-why">
-        <span className="row details-reasons">
+      <span className="col mc-why">
+        <span className="row mc-reasons">
           {course.reasons.map((reason) => (
             <span key={reason.text} className={`chip ${reason.tone}`}>
               {reason.text}
@@ -52,7 +52,7 @@ const COLUMNS = [
     width: '150px',
     phone: 'line',
     phonePrefix: 'in the draft:',
-    render: (course) => (course.inDraft ? 'Yes' : <span className="details-no">Not yet</span>)
+    render: (course) => (course.inDraft ? 'Yes' : <span className="mc-no">Not yet</span>)
   }
 ];
 
@@ -159,7 +159,7 @@ export default function MandatoryCandidates({ studentId, first, canEdit, canPick
         summary={summary}
         right={
           mandatory.ready && rows.length > 0 && canPick ? (
-            <span className="row details-acts">
+            <span className="row mc-acts">
               {!canChoose && chooseWhy && <ReasonBox id="choose-why">{chooseWhy}</ReasonBox>}
               <button
                 type="button"
@@ -175,9 +175,9 @@ export default function MandatoryCandidates({ studentId, first, canEdit, canPick
           ) : undefined
         }
       >
-        <div className="col details-mandatory">
+        <div className="col mc-body">
           {(mandatory.status === 'loading' || draft.status === 'loading') && (
-            <p className="px details-wait" role="status">
+            <p className="px mc-wait" role="status">
               Loading mandatory courses
               <span className="cur" />
             </p>
@@ -186,7 +186,7 @@ export default function MandatoryCandidates({ studentId, first, canEdit, canPick
           {mandatory.status === 'error' && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col details-gap">
+              <div className="col mc-gap">
                 <b className="px">Could not load the mandatory courses</b>
                 <span>{cleanMessage(mandatory.error)} The student's details above are still correct.</span>
                 <div>
@@ -202,7 +202,7 @@ export default function MandatoryCandidates({ studentId, first, canEdit, canPick
           {mandatory.ready && (
             <DataTable
               label="Mandatory-course candidates"
-              className="details-table"
+              className="mc-table"
               columns={COLUMNS}
               rows={rows}
               getRowKey={(course) => course.key}

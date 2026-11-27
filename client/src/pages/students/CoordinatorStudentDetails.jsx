@@ -296,7 +296,7 @@ export default function CoordinatorStudentDetails({ section = 'overview' }) {
                             : []
                         }
                       />
-                      <AdvisingSummary bare hideSchedule studentId={student.id} firstName={firstName} />
+                      <AdvisingSummary bare studentId={student.id} firstName={firstName} />
                     </div>
                   </Fold>
                 )}

@@ -1,23 +1,7 @@
-<<<<<<< HEAD
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import Fold from '../../components/paper/Fold.jsx';
-import GpaPlate from '../../components/paper/GpaPlate.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import Pager, { FOLD_PAGE_SIZE, rangeText, usePaged } from '../../components/ui/Pager.jsx';
-import { MAJOR_NAMES } from '../../utils/academicHistory.js';
-import './RecordsFolds.css';
-
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-const sumHours = (courses) => courses.reduce((sum, course) => sum + (course.hours || 0), 0);
-const plain = (columns) => columns.map(({ sortKey, ...column }) => column);
-
-=======
 import { Link } from 'react-router-dom';
 import Fold from '../../components/paper/Fold.jsx';
 import './RecordsFolds.css';
 
->>>>>>> origin/main
 export function semestersOf(student, completed) {
   const now = student?.currentSemester;
   if (!Number.isFinite(now)) return [];
@@ -33,38 +17,9 @@ export function semestersOf(student, completed) {
   });
 }
 
-<<<<<<< HEAD
-function GroupFold({ id, title, rows, summary, columns, empty, defaultOpen }) {
-  const paged = usePaged(rows, FOLD_PAGE_SIZE, rows.length);
-  const visible = paged.rows;
-  return (
-    <Fold id={id} level="h2" title={title} summary={summary} defaultOpen={defaultOpen}>
-      <div className="col rf-body">
-        <DataTable
-          label={title}
-          className={`history-table rf-table rf-${id.split('.').pop()}`}
-          columns={columns}
-          rows={visible}
-          getRowKey={(course) => course.key}
-          emptyTitle={empty[0]}
-          emptyMessage={empty[1]}
-        />
-        {paged.pages > 1 && (
-          <div className="pager-foot">
-            <Pager paged={paged} label={`${title} pages`} range={rangeText(paged, 'courses')} />
-          </div>
-        )}
-      </div>
-    </Fold>
-  );
-}
-
-export default function RecordsFolds({ data, columns, emptyText, transcriptTo }) {
-=======
 // Current courses are on the Schedule tab, completed courses with their grades on the transcript and the remaining
 // courses on their own page, so the Records tab links to all three instead of repeating them.
 export default function RecordsFolds({ data, transcriptTo, scheduleTo, remainingTo }) {
->>>>>>> origin/main
   const student = data.student;
   const remainingHours = data.remaining.reduce((sum, course) => sum + (course.hours || 0), 0);
   // The three places the rest of the history lives, as tiles beside the card (they fill the row instead of the header).
@@ -130,43 +85,6 @@ export default function RecordsFolds({ data, transcriptTo, scheduleTo, remaining
         )}
         </div>
       </Fold>
-<<<<<<< HEAD
-
-      <GroupFold
-        id="records.current"
-        title="Current courses"
-        rows={current}
-        summary={current.length ? `${plural(current.length, 'course', 'courses')} · ${sumHours(current)} h` : 'None'}
-        columns={plain(columns.current)}
-        empty={emptyText.current}
-      />
-
-      <GroupFold
-        id="records.completed"
-        title="Completed courses"
-        rows={completed}
-        summary={
-          completed.length ? [plural(completed.length, 'course', 'courses'), failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · ') : 'None'
-        }
-        columns={plain(columns.completed)}
-        empty={emptyText.completed}
-        defaultOpen={false}
-      />
-
-      <GroupFold
-        id="records.remaining"
-        title="Remaining courses"
-        rows={remaining}
-        summary={
-          remaining.length
-            ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
-            : 'None'
-        }
-        columns={plain(columns.remaining)}
-        empty={emptyText.remaining}
-      />
-=======
->>>>>>> origin/main
     </div>
   );
 }

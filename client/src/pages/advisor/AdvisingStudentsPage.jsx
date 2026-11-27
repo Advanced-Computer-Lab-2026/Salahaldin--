@@ -304,14 +304,6 @@ export default function AdvisingStudentsPage() {
   };
 
   return (
-<<<<<<< HEAD
-    <Shell
-      path={['ADVISOR', 'ADVISING_STUDENTS']}
-      showBack={false}
-      help="Students marked Your turn are waiting on you. Open any row to see that student. My students shows only the ones assigned to you."
-    >
-      <PageHead title="Advising students" actions={hasStudents && <QuickViews {...quick} only="seg" />} />
-=======
     <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Open any row to see that student. My students shows only the ones assigned to you.">
       <PageHead
         title="Advising students"
@@ -321,7 +313,6 @@ export default function AdvisingStudentsPage() {
           )
         }
       />
->>>>>>> origin/main
 
       <Window
         label="Advising students"

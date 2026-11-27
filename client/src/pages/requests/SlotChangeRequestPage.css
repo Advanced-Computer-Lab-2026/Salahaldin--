@@ -2,28 +2,19 @@
   padding: 0;
 }
 
-.scq-top {
+.scq-ask {
   display: grid;
   grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
 
-.scq-top.one {
-  grid-template-columns: minmax(0, 560px);
-}
-
-.scq-ask {
-  display: grid;
-  gap: 14px;
+.scq-ask.one {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .scq-ask .tk1 {
   max-width: 560px;
-}
-
-.scq-win .pcards {
-  grid-template-columns: repeat(auto-fill, minmax(220px, 270px));
 }
 
 .scq-why {
@@ -193,13 +184,12 @@
   }
 }
 
-@media (max-width: 1100px) {
-  .scq-top {
+@media (max-width: 860px) {
+  .scq-ask {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* Pending: plain section heads ("What … asked", "New group" with Refresh on the right). */
 .scq-shd {
   display: flex;
   align-items: center;
@@ -208,7 +198,6 @@
   flex-wrap: wrap;
 }
 
-/* The shared slip opens a quote but never closes it; close it on this page only. */
 .scq-win .slip .sb::after,
 .scq-pane .slip .sb::after {
   content: '\201D';

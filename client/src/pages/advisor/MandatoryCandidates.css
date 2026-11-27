@@ -1,0 +1,49 @@
+.mc-body {
+  gap: 18px;
+}
+
+.mc-gap {
+  gap: 8px;
+}
+
+.mc-wait {
+  margin: 0;
+  font-size: 13px;
+}
+
+.mc-wait .cur {
+  margin-left: 8px;
+}
+
+.mc-no {
+  color: var(--tomato);
+}
+
+.mc-acts {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.mc-table .tr {
+  align-items: center;
+}
+
+.mc-table .th > :nth-child(2),
+.mc-table .tr > :nth-child(2) {
+  text-align: center;
+}
+
+.tbl.mc-table .tr .chip {
+  white-space: nowrap;
+}
+
+.mc-reasons {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mc-why {
+  gap: 6px;
+  align-items: flex-start;
+}

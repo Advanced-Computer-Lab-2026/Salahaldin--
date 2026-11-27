@@ -1,32 +1,17 @@
-<<<<<<< HEAD
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import Shell from '../../components/ui/Shell.jsx';
-import PageHead from '../../components/ui/PageHead.jsx';
-import Toast from '../../components/ui/Toast.jsx';
-import Fold from '../../components/paper/Fold.jsx';
-=======
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
->>>>>>> origin/main
 import IdCard, { initialsOf } from '../../components/paper/IdCard.jsx';
 import RecordTabs from '../../components/RecordTabs.jsx';
 import { useRecordSection } from '../../state/recordSection.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { studentsApi } from '../../services/studentsApi.js';
-<<<<<<< HEAD
-import { ScheduleChip } from '../../components/RecordHead.jsx';
-import { cleanMessage } from '../../utils/cleanMessage.js';
-import MandatoryCandidates from './MandatoryCandidates.jsx';
-=======
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { normalizeDraft } from '../../utils/draftSchedule.js';
 import { ScheduleChip } from '../../components/RecordHead.jsx';
 import { cleanMessage } from '../../utils/cleanMessage.js';
->>>>>>> origin/main
 import AdvisingSummary from './AdvisingSummary.jsx';
 import './AdvisingDetailsPage.css';
 
@@ -34,6 +19,11 @@ const VIEWERS = {
   advisor: {
     path: ['ADVISOR', 'ADVISING_STUDENTS', 'ADVISING_DETAILS'],
     backTo: '/advisor/students'
+  },
+  coordinator: {
+    path: ['COORDINATOR', 'PEOPLE', 'ADVISING_DETAILS'],
+    backTo: '/coordinator/people',
+    assignTo: (id) => `/coordinator/people/${id}/advisor`
   },
   administrator: {
     path: ['ADMINISTRATOR', 'PEOPLE', 'ADVISING_DETAILS'],
@@ -73,13 +63,7 @@ export default function AdvisingDetailsPage() {
 
   const [profile, setProfile] = useState({ status: 'loading', data: null, error: null });
   const [profileKey, setProfileKey] = useState(0);
-<<<<<<< HEAD
-  const [scheduleStatus, setScheduleStatus] = useState('');
-  const [toast, setToast] = useState('');
-  const closeToast = useCallback(() => setToast(''), []);
-=======
   const [draft, setDraft] = useState({ status: 'loading', data: null });
->>>>>>> origin/main
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,8 +77,6 @@ export default function AdvisingDetailsPage() {
     return () => controller.abort();
   }, [studentId, profileKey]);
 
-<<<<<<< HEAD
-=======
   // The draft only feeds the schedule-status chip in the header. Its mandatory courses are chosen on the Schedule tab.
   useEffect(() => {
     if (!showMandatory) return undefined;
@@ -112,18 +94,13 @@ export default function AdvisingDetailsPage() {
   }, [studentId, showMandatory]);
 
   const hasDraft = draft.status === 'ready';
->>>>>>> origin/main
   const student = profile.data;
   const isAdvising = student?.role === 'AdvisingStudent';
   const isReady = profile.status === 'ready' && isAdvising;
   const isMine = roleKey === 'advisor' && Boolean(myId) && student?.assignedAdvisor?.id === myId;
   const first = student?.fullName?.split(' ')[0] || 'the student';
 
-<<<<<<< HEAD
-  const chip = showMandatory && isReady ? <ScheduleChip status={scheduleStatus} /> : null;
-=======
   const chip = showMandatory && isReady ? <ScheduleChip status={hasDraft ? draft.data.status : draft.status === 'none' ? 'Not Started' : ''} /> : null;
->>>>>>> origin/main
 
   return (
     <Shell
@@ -172,54 +149,6 @@ export default function AdvisingDetailsPage() {
 
         {isReady && (
           <div className="col details-folds">
-<<<<<<< HEAD
-            <div className={embedded ? 'details-top one' : 'details-top'}>
-              {!embedded && (
-                <Fold
-                  id="overview.student"
-                  level="h2"
-                  title="Student"
-                  summary={[
-                    student.fullName,
-                    [student.major, student.currentSemester].filter((x) => x != null && x !== '').join(' '),
-                    Number.isFinite(student.gpa) ? `GPA ${student.gpa.toFixed(2)}` : null
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                >
-                  <div className="col details-who">
-                    <IdCard
-                      wide
-                      name={student.fullName}
-                      initials={initialsOf(student.fullName)}
-                      role="Student"
-                      rows={[
-                        ['ID', student.studentId || '—'],
-                        [
-                          'Major',
-                          [student.major || 'No major yet', student.currentSemester != null ? `Semester ${student.currentSemester}` : null]
-                            .filter(Boolean)
-                            .join(' · ')
-                        ],
-                        ['Email', student.gucEmail ? breakable(student.gucEmail) : '—'],
-                        ['Advisor', student.assignedAdvisor ? `${student.assignedAdvisor.fullName}${isMine ? ' (you)' : ''}` : 'No advisor yet']
-                      ]}
-                    />
-                  </div>
-                </Fold>
-              )}
-
-              <AdvisingSummary studentId={student.id} firstName={first} mine={isMine} />
-            </div>
-
-            {showMandatory && (
-              <MandatoryCandidates studentId={studentId} first={first} canEdit={isMine} canPick={isAdvisor} onStatus={setScheduleStatus} onSaved={setToast} />
-            )}
-          </div>
-        )}
-
-        <Toast message={toast} onClose={closeToast} />
-=======
             {/* The ID card and this term's advising card side by side (stacked on narrow screens). */}
             {!embedded ? (
               <div className="details-pair">
@@ -260,7 +189,6 @@ export default function AdvisingDetailsPage() {
             )}
           </div>
         )}
->>>>>>> origin/main
       </RecordTabs>
     </Shell>
   );
