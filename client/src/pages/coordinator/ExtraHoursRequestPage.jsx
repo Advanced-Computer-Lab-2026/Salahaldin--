@@ -31,23 +31,8 @@ const VIEWERS = {
 };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
-const SETTLEMENT_HELP = {
-  'Awaiting Payment Choice': 'Waiting for the student to pay now or add the amount to the next installment.',
-  Paid: 'Paid, so the hours and courses are active for the student.',
-  'Deferred to Next Installment': 'Added to the next installment, so the hours and courses are active for the student.',
-  Failed: 'The gateway payment failed. The student can try it again.',
-  Cancelled: 'The deferred charge was cancelled and the hours and courses were taken back.',
-  Refunded: "The payment was refunded to the student's wallet and the hours and courses were taken back."
-};
 
-const SETTLE_TONE = { Paid: 'g', 'Deferred to Next Installment': 'b', 'Awaiting Payment Choice': 'b', Failed: 'r', Cancelled: 'r', Refunded: 'b' };
 
-function settlementHelp(request) {
-  if (request.decision === 'Pending') return 'The student chooses to pay now or add it to the next installment after the request is approved.';
-  if (request.decision === 'Rejected') return 'Nothing to settle: the request was rejected.';
-  if (request.decision === 'Withdrawn') return 'Nothing to settle: the advisor withdrew the request.';
-  return SETTLEMENT_HELP[request.status] || 'The student has not settled it yet.';
-}
 
 const COST_COLUMNS = [
   {
@@ -134,7 +119,7 @@ export default function ExtraHoursRequestPage() {
   const settled = request?.decision === 'Approved';
   const history = (
     <Fold id="ehr.history" level="h2" defaultOpen={false} title="Status history" summary="Every step and payment, newest first">
-      <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} bare hideNow />
+      <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} bare hideNow stepsOnly />
     </Fold>
   );
 
@@ -167,7 +152,7 @@ export default function ExtraHoursRequestPage() {
       onBack={(goToList) => (cameFromApp ? navigate(-1) : goToList())}
       help={
         isCoordinator
-          ? 'Read the checks and the cost, then approve or reject with a note. Approval alone does not activate the hours.'
+          ? 'Read the courses and the cost, then approve or reject with a note. Approval alone does not activate the hours.'
           : 'Your request as the coordinator sees it. Withdraw it while it is still pending.'
       }
     >
@@ -339,46 +324,13 @@ export default function ExtraHoursRequestPage() {
                       </p>
                     )}
                   </Fold>
-                  <Fold
-                    id="ehr.checks"
-                    level="h2"
-                    title="Eligibility checks · saved when sent"
-                    summary={
-                      request.checks.length === 0
-                        ? 'None saved'
-                        : failed > 0
-                          ? `${plural(failed, 'check', 'checks')} failed`
-                          : `All ${request.checks.length} checks passed`
-                    }
-                  >
-                    {request.checks.length === 0 ? (
-                      <p className="help ehr-m0">No checks were saved with this request.</p>
-                    ) : (
-                      <ul className="dq-cks">
-                        {request.checks.map((check) => (
-                          <li key={check.key}>
-                            <i className={check.passed ? 'ok' : 'no'} aria-hidden="true">
-                              {check.passed ? '✓' : '✕'}
-                            </i>
-                            <span className="col ehr-rule">
-                              <span>
-                                <span className="ehr-sr">{check.passed ? 'Passed: ' : 'Failed: '}</span>
-                                {check.rule}
-                              </span>
-                              {check.detail && <span className="mut">{check.detail}</span>}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </Fold>
                   {settled && history}
                 </section>
                 <div className="ehr-side">
                   {pending ? (
                     <DecisionPane
                       id="ehr-decision"
-                      approveText={`Confirms the checks and the ${egp(request.total)} cost. ${first} then chooses how to pay.`}
+                      approveText={`Confirms the ${egp(request.total)} cost. ${first} then chooses how to pay.`}
                       rejectText={`The hours are not added. ${request.advisor?.fullName || 'The advisor'} is told why.`}
                       approveBlocked={failed > 0 ? `${plural(failed, 'eligibility check', 'eligibility checks')} failed, so it can only be rejected.` : ''}
                       placeholder="Why you approved or rejected. The advisor and student see it."
@@ -392,7 +344,9 @@ export default function ExtraHoursRequestPage() {
                         rows: [
                           ['Hours', `${request.hours} h · ${egp(request.total)}`],
                           ['Result', RESULT[request.decision] || request.decision],
-                          ['Decided on', stamp(request.respondedAt)]
+                          ['Decided on', stamp(request.respondedAt)],
+                          // what used to be the Settlement box, in one line
+                          ...(request.decision === 'Approved' ? [['Payment', request.status && request.option && request.status.includes(request.option) ? request.status : [request.option || 'Not chosen yet', request.status].filter(Boolean).join(' · ')]] : [])
                         ],
                         signature: request.respondedBy
                           ? { name: request.respondedBy.fullName, role: request.decision === 'Withdrawn' ? 'Advisor' : 'Coordinator' }
@@ -400,38 +354,8 @@ export default function ExtraHoursRequestPage() {
                         stamp: { status: request.decision, text: request.decision.toUpperCase() }
                       }}
                       note={request.note}
-                      foot={
-                        request.decision === 'Withdrawn'
-                          ? 'The advisor withdrew it before a decision.'
-                          : `${request.advisor?.fullName || 'The advisor'} and ${first} got an alert with this decision.`
-                      }
+                      foot={request.decision === 'Withdrawn' ? 'The advisor withdrew it before a decision.' : undefined}
                     />
-                  )}
-                  {settled && (
-                    <section className="win ehr-more" aria-label="Settlement">
-                      <Fold id="ehr.settle" level="h2" title="Settlement" summary={request.option || request.status || 'Not chosen yet'}>
-                        <div className={`ehr-settle ${request.status ? '' : 'none'}`.trim()}>
-                          <div className="ehr-st-top">
-                            <span className="col ehr-st-opt">
-                              <span className="lbl">Payment option</span>
-                              <b>{request.option || 'Not chosen yet'}</b>
-                            </span>
-                            {request.status ? (
-                              <Stamp status={request.status} tone={SETTLE_TONE[request.status]} className="ehr-st-stamp">
-                                {request.status.toUpperCase()}
-                              </Stamp>
-                            ) : (
-                              <span className="mut">No status yet</span>
-                            )}
-                          </div>
-                          <div className="ehr-st-amt">
-                            <span className="mut">Amount</span>
-                            <b>{egp(request.total)}</b>
-                          </div>
-                          <p className="help ehr-m0">{settlementHelp(request)}</p>
-                        </div>
-                      </Fold>
-                    </section>
                   )}
                   {!settled && (
                     <section className="win ehr-more" aria-label="Status history">

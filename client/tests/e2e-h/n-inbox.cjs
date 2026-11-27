@@ -332,8 +332,9 @@ async function run() {
     async (page, mock) => {
       await seen(page, 'Farah Hesham · 51-10606 · from Karim Fawzy');
       const titles = await foldTitles(page);
-      expect(JSON.stringify(titles) === JSON.stringify(['Courses and cost', 'Eligibility checks · saved when sent', 'Status history']), `folds ${titles}`);
-      await seen(page, 'All 3 checks passed');
+      // no eligibility checks section: the courses and cost, then the status history
+      expect(JSON.stringify(titles) === JSON.stringify(['Courses and cost', 'Status history']), `folds ${titles}`);
+      expect((await main(page).getByText('Eligibility checks').count()) === 0, 'no eligibility checks');
       await seen(page, '11,500 EGP');
       await main(page).getByRole('button', { name: 'Collapse all' }).waitFor();
       expect((await main(page).locator('.win-t').count()) === 0, 'no striped title bars');
