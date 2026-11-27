@@ -5,7 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import ListToolbar from '../../components/s3/ListToolbar.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
-import useFitRows from '../../components/s3/useFitRows.js';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import '../../components/s3/s3.css';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { formatDate } from '../../utils/formatDate.js';
@@ -116,7 +116,8 @@ export default function AcademicTermsPage() {
       .sort((a, b) => factor * (new Date(a.termStart) - new Date(b.termStart)));
   }, [base, status, newest]);
 
-  useFitRows(bodyRef, [shown, list.status]);
+  // Pages instead of a scroll box: the shared list footer (Show 5/10/25/50 and the pages).
+  const { pageRows, pager } = usePagedRows(shown, { id: 'terms', resetKey: JSON.stringify([query, season, status, newest]) });
 
   const views = [{ value: '', label: 'All', count: base.length }].concat(
     STATUSES.map((s) => ({ value: s, label: s, count: base.filter((t) => termStatus(t).label === s).length }))
@@ -253,7 +254,7 @@ export default function AcademicTermsPage() {
                     <span />
                   </div>
                   <div className="tt-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Terms list, scrolls">
-                    {shown.map((t) => {
+                    {pageRows.map((t) => {
                       const st = termStatus(t);
                       return (
                         <Link
@@ -284,6 +285,11 @@ export default function AcademicTermsPage() {
                       );
                     })}
                   </div>
+                </div>
+              )}
+              {!loading && pager.total > 0 && (
+                <div className="lp-foot">
+                  <ListPager pager={pager} />
                 </div>
               )}
             </>

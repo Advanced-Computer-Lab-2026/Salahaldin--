@@ -31,7 +31,7 @@ export default function CoursesPage() {
   const sortBy = SORTS.includes(searchParams.get('sort')) ? searchParams.get('sort') : 'sem';
   const asc = searchParams.get('dir') !== 'desc';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
-  const per = [10, 25, 50].includes(Number(searchParams.get('per'))) ? Number(searchParams.get('per')) : 10;
+  const per = [5, 10, 25, 50].includes(Number(searchParams.get('per'))) ? Number(searchParams.get('per')) : 10;
 
   useEffect(() => {
     if (!location.state?.toast) return;

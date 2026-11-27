@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
@@ -222,9 +223,7 @@ export function ScheduleHistoryWindow({ h }) {
 
       {h.history.status !== 'error' && h.history.status !== 'unavailable' && (
         <section className="win" aria-label={h.isStudentView ? 'Schedule history' : 'All schedule history'}>
-          <FilterBar
-            compact
-            id={h.isStudentView ? 'history-student' : 'history-all'}
+          <DefsToolbar
             search={{
               label: h.isStudentView ? 'Search by staff name or GUC email' : 'Search by student ID, or staff name or GUC email',
               placeholder: h.isStudentView ? 'Staff name or GUC email' : 'Student ID, or staff name or email',
@@ -253,7 +252,7 @@ export function ScheduleHistoryWindow({ h }) {
                 onTo={(value) => h.setFilters({ to: value })}
               />
             )}
-          </FilterBar>
+          </DefsToolbar>
           {h.dateError && (
             <div className="win-b">
               <div className="alert warn" role="status">
