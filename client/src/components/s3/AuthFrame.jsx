@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import FloppyFace from './FloppyFace.jsx';
+import petGif from '../../assets/floppy-pet.gif';
 import './s3.css';
 
 const PET_AT = 10;
 const IDLE_MS = 5000;
 const BYE_LINE = 'Okay, back to work.';
 const MAX_HEARTS = 15;
+// The petting gif: 112 px square, 5 frames of 60 ms. It plays two loops per pet.
+const PET_GIF_MS = 600;
 const UNLOCK_LINE = '…okay, fine. You can pet me now.';
 const PET_LINES = [
   'Hehe, that tickles!',
@@ -23,6 +26,8 @@ export default function AuthFrame({ phrases, mood = 'happy', children }) {
   const [petLine, setPetLine] = useState('');
   const [blush, setBlush] = useState(false);
   const [hearts, setHearts] = useState([]);
+  const [patKey, setPatKey] = useState(0);
+  const patTimer = useRef(null);
   const petAt = useRef(0);
   const heartId = useRef(0);
   const blushTimer = useRef(null);
@@ -39,11 +44,16 @@ export default function AuthFrame({ phrases, mood = 'happy', children }) {
     () => () => {
       clearTimeout(blushTimer.current);
       clearTimeout(idleTimer.current);
+      clearTimeout(patTimer.current);
     },
     []
   );
 
   const pet = () => {
+    // A new key restarts the gif from its first frame on every pet.
+    setPatKey((k) => k + 1);
+    clearTimeout(patTimer.current);
+    patTimer.current = setTimeout(() => setPatKey(0), PET_GIF_MS);
     setPetLine(PET_LINES[petAt.current % PET_LINES.length]);
     petAt.current += 1;
     setBlush(true);
@@ -101,12 +111,13 @@ export default function AuthFrame({ phrases, mood = 'happy', children }) {
             <span className="auth-pet">
               <button
                 type="button"
-                className={`floppy-btn${petting ? ' petting' : ''}`}
+                className={`floppy-btn${petting ? ' petting' : ''}${patKey ? ' patted' : ''}`}
                 onClick={speak}
                 aria-label={petting ? 'Pet Floppy' : 'Floppy: say something else'}
                 aria-controls="auth-say"
               >
                 <FloppyFace mood={blush ? 'blush' : mood} size={180} />
+                {patKey > 0 && <img key={patKey} className="auth-petgif" src={petGif} alt="" aria-hidden="true" />}
               </button>
               {hearts.map((h) => (
                 <span key={h.id} className={`auth-heart ${h.spot}`} aria-hidden="true" onAnimationEnd={() => dropHeart(h.id)} />
