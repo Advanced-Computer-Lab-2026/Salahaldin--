@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Window from '../ui/Window.jsx';
-import DataTable from '../ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../ui/FilterBar.jsx';
-import { usePaged } from '../ui/Pager.jsx';
+import SortTable from '../s3/SortTable.jsx';
+import DefsToolbar from '../s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../ui/ListPager.jsx';
+import { ResultCaption } from '../ui/FilterBar.jsx';
 import { advisorsApi } from '../../services/advisorsApi.js';
 import './ReviewList.css';
 
@@ -17,6 +18,16 @@ const daysAgo = (days) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const SEARCH_DELAY = 300;
+
+// What each common column sorts by; a column can bring its own `sortValue(row)` instead.
+const SORT_VALUES = {
+  student: (r) => (r.student?.fullName || '~').toLowerCase(),
+  course: (r) => r.course?.courseCode || '~',
+  advisor: (r) => (r.advisor?.fullName || '~').toLowerCase(),
+  submitted: (r) => new Date(r.submittedAt || 0).getTime(),
+  status: (r) => r.status || '',
+  plan: (r) => (r.terms?.length || 0) * 1000 + (r.totalHours || 0)
+};
 export default function ReviewList({
   idPrefix,
   label,
@@ -163,20 +174,30 @@ export default function ReviewList({
     ]
   };
   const filterDefs = filterOrder.filter((key) => key !== 'advisor' || showAdvisorFilter).flatMap((key) => defs[key]);
+  // Until a column is picked: waiting ones first, newest first. Then that column, either way.
+  const [sort, setSort] = useState({ sortBy: '', sortDir: 'asc' });
+  const changeSort = (key) =>
+    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }));
+  const sortable = columns.map((c) => (c.sortValue || SORT_VALUES[c.key] ? { ...c, sortKey: c.key } : c));
   const rows = useMemo(() => {
-    if (!pendingStatus) return view.rows;
     const time = (row) => new Date(row.submittedAt || 0).getTime();
-    return [...view.rows].sort((a, b) => (b.status === pendingStatus) - (a.status === pendingStatus) || time(b) - time(a));
-  }, [view.rows, pendingStatus]);
-  const paged = usePaged(rows, undefined, searchParams.toString());
+    if (!sort.sortBy) {
+      if (!pendingStatus) return view.rows;
+      return [...view.rows].sort((a, b) => (b.status === pendingStatus) - (a.status === pendingStatus) || time(b) - time(a));
+    }
+    const col = columns.find((c) => c.key === sort.sortBy);
+    const pick = col?.sortValue || SORT_VALUES[sort.sortBy];
+    const factor = sort.sortDir === 'asc' ? 1 : -1;
+    return [...view.rows].sort((a, b) => (pick(a) > pick(b) ? factor : pick(a) < pick(b) ? -factor : 0));
+  }, [view.rows, pendingStatus, sort, columns]);
+  const { pageRows, pager } = usePagedRows(rows, { id: `review-${idPrefix}`, resetKey: searchParams.toString() + JSON.stringify(sort) });
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const nothingAtAll = ready && view.total === 0;
   return (
     <div className="col review-list">
-      <Window label={title} bodyClassName={null}>
-        <FilterBar
-          id={`review-${idPrefix}`}
+      <Window label={title} bodyClassName={null} className="s3" footer={ready && !dateError && rows.length > 0 ? <ListPager pager={pager} /> : null}>
+        <DefsToolbar
           search={{ label: searchLabel, placeholder: searchPlaceholder, value: searchText, onChange: setSearchText }}
           filters={filterDefs}
           onClearAll={clearFilters}
@@ -188,9 +209,7 @@ export default function ReviewList({
           <ResultCaption
             shown={rows.length}
             total={view.total}
-            noun={(paged.pages > 1 ? rows.length : view.total) === 1 ? noun[0] : noun[1]}
-            extra={paged.pages > 1 && rows.length !== view.total ? `${view.total} in all` : null}
-            paged={paged}
+            noun={view.total === 1 ? noun[0] : noun[1]}
             always
           />
         )}
@@ -237,11 +256,13 @@ export default function ReviewList({
 
         {ready && !dateError && (
           <>
-            <DataTable
+            <SortTable
               label={label}
               className="review-table"
-              columns={columns}
-              rows={paged.rows}
+              columns={sortable}
+              rows={pageRows}
+              sort={sort}
+              onSort={changeSort}
               getRowKey={(row) => row.id}
               onRowClick={onOpen}
               getRowLabel={getRowLabel}

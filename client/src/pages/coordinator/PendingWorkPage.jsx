@@ -3,11 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { QuickViews } from '../../components/ui/FilterBar.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import { QuickViews } from '../../components/ui/FilterBar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
-import Pager, { FOLD_PAGE_SIZE, rangeText, usePaged } from '../../components/ui/Pager.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import { pendingWorkApi } from '../../services/pendingWorkApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
@@ -51,6 +53,7 @@ const COLUMNS = [
     key: 'student',
     header: 'Student',
     width: 'minmax(0, 1fr)',
+    sortKey: 'student',
     render: (s) => (
       <>
         <span className="nm">{s.fullName}</span>
@@ -63,13 +66,15 @@ const COLUMNS = [
     key: 'advisor',
     header: 'Advisor',
     width: 'minmax(0, .6fr)',
+    sortKey: 'advisor',
     render: (s) => (s.studentType !== 'Advising' ? <span className="mut">—</span> : s.assignedAdvisor?.fullName || <span className="pw-noadv">No advisor</span>)
   },
-  { key: 'status', header: 'Workflow status', width: '340px', render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> },
+  { key: 'status', header: 'Workflow status', width: '340px', sortKey: 'status', render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> },
   {
     key: 'blocking',
     header: 'Blocking step',
     width: 'minmax(0, 1.15fr)',
+    sortKey: 'blocking',
     render: (s) =>
       s.blockingStep === NOTHING_BLOCKS ? (
         <span className="pw-blk none">Nothing blocks it</span>
@@ -83,6 +88,7 @@ const COLUMNS = [
     key: 'waiting',
     header: 'Waiting',
     width: 'minmax(0, .85fr)',
+    sortKey: 'waiting',
     render: (s) =>
       s.pendingRequests.length ? (
         <span className="pw-wait">{[...new Set(s.pendingRequests.map((r) => requestName(r.type)))].join(', ')}</span>
@@ -94,13 +100,41 @@ const COLUMNS = [
     key: 'updated',
     header: 'Last update',
     width: '92px',
+    sortKey: 'updated',
     render: (s) => (s.lastUpdate ? <span title={formatDateTime(s.lastUpdate)}>{formatDay(s.lastUpdate)}</span> : <span className="mut">—</span>)
   }
 ];
 
-function Group({ group, navigate, grouping }) {
-  const paged = usePaged(group.rows, FOLD_PAGE_SIZE, group.rows.length);
-  const rows = paged.rows;
+// What each column sorts by (one sort for every group).
+const PICK = {
+  student: (s) => (s.fullName || '').toLowerCase(),
+  advisor: (s) => (s.studentType !== 'Advising' ? '~~' : (s.assignedAdvisor?.fullName || '~').toLowerCase()),
+  status: (s) => s.workflowStatus || '',
+  blocking: (s) => (s.blockingStep === NOTHING_BLOCKS ? '~' : s.blockingStep || ''),
+  waiting: (s) => s.pendingRequests.length,
+  updated: (s) => (s.lastUpdate ? new Date(s.lastUpdate).getTime() : 0)
+};
+
+// Each group has its own search and filters.
+function Group({ group, navigate, grouping, sort, onSort, sortRows, statusOptions, blockingOptions }) {
+  const [q, setQ] = useState('');
+  const [f, setF] = useState({ status: '', blocking: '', from: '', to: '' });
+  const set = (key) => (v) => setF((cur) => ({ ...cur, [key]: v }));
+  const filtered = useMemo(() => {
+    const text = q.trim().toLowerCase();
+    const compact = text.replace(/-/g, '');
+    const badDates = f.from && f.to && f.from > f.to;
+    return group.rows.filter((s) => {
+      if (text && ![s.fullName, s.gucEmail, s.studentId].some((v) => (v || '').toLowerCase().includes(text)) && !(s.studentId || '').replace(/-/g, '').includes(compact)) return false;
+      if (f.status && s.workflowStatus !== f.status) return false;
+      if (f.blocking && s.blockingStep !== f.blocking) return false;
+      if (!badDates && f.from && day(s.lastUpdate) < f.from) return false;
+      if (!badDates && f.to && day(s.lastUpdate) > f.to) return false;
+      return true;
+    });
+  }, [group.rows, q, f]);
+  const sorted = useMemo(() => sortRows(filtered, PICK), [filtered, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { pageRows: rows, pager } = usePagedRows(sorted, { id: 'pendingWork', resetKey: JSON.stringify([sort, q, f]) + group.rows.length, defaultSize: 5 });
   return (
     <div className="sect pw-group">
       <Fold
@@ -109,18 +143,33 @@ function Group({ group, navigate, grouping }) {
         summary={group.summary}
         right={group.chip ? <span className="chip amber">{group.chip}</span> : undefined}
       >
-        <DataTable
+        <DefsToolbar
+          search={{ label: `Search ${group.heading} by student ID or name`, placeholder: 'Student ID or name', value: q, onChange: setQ }}
+          filters={[
+            { key: 'status', label: 'Workflow status', value: f.status, options: statusOptions.map((x) => ({ value: x, label: x })), onChange: set('status') },
+            { key: 'blocking', label: 'Blocking step', value: f.blocking, options: blockingOptions, onChange: set('blocking') },
+            { key: 'from', label: 'Last update from', type: 'date', value: f.from, chip: (v) => `from ${formatDay(v)}`, onChange: set('from') },
+            { key: 'to', label: 'Last update to', type: 'date', value: f.to, chip: (v) => `to ${formatDay(v)}`, onChange: set('to') }
+          ]}
+          onClearAll={() => {
+            setQ('');
+            setF({ status: '', blocking: '', from: '', to: '' });
+          }}
+        />
+        <SortTable
           label={group.heading}
           className="pw-table"
           columns={COLUMNS}
           rows={rows}
+          sort={sort}
+          onSort={onSort}
           getRowKey={(s) => s.id}
           onRowClick={(s) => navigate(`/coordinator/people/${s.id}`)}
           getRowLabel={(s) => `Open ${s.fullName}`}
         />
-        {paged.pages > 1 && (
-          <div className="pager-foot">
-            <Pager paged={paged} label={`${group.heading} pages`} range={rangeText(paged, 'students')} />
+        {pager.total > 5 && (
+          <div className="lp-foot">
+            <ListPager pager={pager} label={`${group.heading} pages`} />
           </div>
         )}
       </Fold>
@@ -224,6 +273,7 @@ export default function PendingWorkPage() {
     });
   }, [students, filters, dateError]);
 
+  const { sort, onSort, sortRows } = useSort('updated', 'desc', ['updated', 'waiting']);
   const counts = useMemo(() => Object.fromEntries((data?.groups?.byRequestType || []).map((g) => [g.type, g])), [data]);
   const cards = CARD_ORDER.map((type) => ({ ...REQUESTS.find((r) => r.type === type), n: Number(counts[type]?.count) || 0 })).filter((c) => c.n > 0);
   const waitingOnYou = CARD_ORDER.reduce((sum, type) => sum + (Number(counts[type]?.count) || 0), 0);
@@ -347,7 +397,7 @@ export default function PendingWorkPage() {
       )}
 
       {ready && (
-        <Window label="Pending work" bodyClassName={null}>
+        <Window label="Pending work" bodyClassName={null} className="s3">
           <div className="sect">
             {cards.length > 0 ? (
               <div className="pw-wqs" role="group" aria-label="Requests waiting on you">
@@ -367,38 +417,6 @@ export default function PendingWorkPage() {
             )}
           </div>
 
-          <FilterBar
-            id="pending-work"
-            search={{ label: 'Student ID or name', placeholder: 'Student ID or name', value: searchText, onChange: setSearchText }}
-            filters={[
-              {
-                key: 'status',
-                label: 'Workflow status',
-                inline: true,
-                value: filters.status,
-                options: statusOptions.map((x) => ({ value: x, label: x })),
-                onChange: (v) => setParam('status', v)
-              },
-              {
-                key: 'blocking',
-                label: 'Blocking step',
-                inline: true,
-                value: filters.blocking,
-                options: blockingOptions,
-                onChange: (v) => setParam('blocking', v)
-              },
-              {
-                key: 'from',
-                label: 'Last update from',
-                type: 'date',
-                value: filters.from,
-                chip: (v) => `from ${formatDay(v)}`,
-                onChange: (v) => setParam('from', v)
-              },
-              { key: 'to', label: 'Last update to', type: 'date', value: filters.to, chip: (v) => `to ${formatDay(v)}`, onChange: (v) => setParam('to', v) }
-            ]}
-            onClearAll={clearFilters}
-          />
           {dateError && (
             <p className="err pw-err" role="alert">
               The from date must be on or before the to date.
@@ -418,7 +436,7 @@ export default function PendingWorkPage() {
           </div>
 
           {groups.map((group) => (
-            <Group key={`${grouping}-${group.key}`} group={group} navigate={navigate} grouping={grouping} />
+            <Group key={`${grouping}-${group.key}`} group={group} navigate={navigate} grouping={grouping} sort={sort} onSort={onSort} sortRows={sortRows} statusOptions={statusOptions} blockingOptions={blockingOptions} />
           ))}
 
           {groups.length === 0 && (

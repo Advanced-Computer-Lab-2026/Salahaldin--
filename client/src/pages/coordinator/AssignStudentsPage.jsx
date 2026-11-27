@@ -10,6 +10,10 @@ import { studentsApi } from '../../services/studentsApi.js';
 import { templatesApi } from '../../services/templatesApi.js';
 import { slotLeft, termLabel } from '../../utils/offerings.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
 import './AssignStudentsPage.css';
 
 const PAGE_SIZE = 100;
@@ -115,7 +119,17 @@ export default function AssignStudentsPage() {
   const fewest = sessions.length && seats.status === 'ready' ? Math.min(...sessions.map((s) => (s.live ? slotLeft(s.live) : 0))) : null;
 
   const query = search.trim().toLowerCase();
-  const shown = students.data.filter((s) => !query || [s.studentId, s.fullName, s.gucEmail].join(' ').toLowerCase().includes(query)).sort(byStudentId);
+  // The list standard: search, sort by any column, pages. "Tick all shown" still ticks every match, not just this page.
+  const { sort, onSort, sortRows } = useSort('student');
+  const shown = sortRows(
+    students.data.filter((s) => !query || [s.studentId, s.fullName, s.gucEmail].join(' ').toLowerCase().includes(query)).sort(byStudentId),
+    {
+      student: (s) => (s.fullName || '').toLowerCase(),
+      schedule: (s) => (s.groupNumber == null ? '' : STATUS_TEXT[s.workflowStatus] || s.workflowStatus || ''),
+      group: (s) => (s.groupNumber == null ? -1 : s.groupNumber)
+    }
+  );
+  const { pageRows, pager } = usePagedRows(shown, { id: 'assignStudents', resetKey: query + JSON.stringify(sort) });
   const allShownSelected = shown.length > 0 && shown.every((s) => selected.has(String(s.id)));
   const count = selected.size;
 
@@ -261,23 +275,16 @@ export default function AssignStudentsPage() {
       )}
 
       {t && (
-        <section className="win as-win" aria-label="Students">
-          <div className="tbar as-bar">
-            <span className="srchw">
-              <i className="ic ic-search" aria-hidden="true" />
-              <input
-                className="srchin"
-                type="search"
-                aria-label="Search by student ID, name or email"
-                placeholder="Student ID (53-11010), name or email"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </span>
-            <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setIdsOpen(true)} disabled={students.status !== 'ready'}>
-              Tick by student IDs…
-            </button>
-          </div>
+        <section className="win as-win s3" aria-label="Students">
+          <DefsToolbar
+            search={{ label: 'Search by student ID, name or email', placeholder: 'Student ID (53-11010), name or email', value: search, onChange: setSearch }}
+            onClearAll={() => setSearch('')}
+            lead={
+              <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setIdsOpen(true)} disabled={students.status !== 'ready'}>
+                Tick by student IDs…
+              </button>
+            }
+          />
           <div className="rescap as-cap" aria-live="polite">
             <button type="button" className="btn sm" onClick={toggleShown} disabled={shown.length === 0}>
               {allShownSelected ? 'Untick all shown' : 'Tick all shown'}
@@ -319,31 +326,51 @@ export default function AssignStudentsPage() {
                 : `No active normal student is in ${t.major} semester ${t.semester}. Only those students can join this group.`}
             </p>
           ) : (
-            <div className="tbl as-tbl" role="table" aria-label="Normal students who can join this group">
-              <div className="th as-cols" role="row">
-                <span role="columnheader" />
-                <span role="columnheader">Student</span>
-                <span role="columnheader">Schedule</span>
-                <span role="columnheader">Current group</span>
+            <>
+              <SortTable
+                label="Normal students who can join this group"
+                className="as-st"
+                rows={pageRows}
+                getRowKey={(s) => String(s.id)}
+                onRowPick={(s) => toggle(String(s.id))}
+                getRowLabel={(s) => `Tick or untick ${s.fullName}`}
+                sort={sort}
+                onSort={onSort}
+                columns={[
+                  {
+                    key: 'tick',
+                    header: '',
+                    width: '32px',
+                    render: (s) => (
+                      <input type="checkbox" checked={selected.has(String(s.id))} onChange={() => toggle(String(s.id))} aria-label={`Tick ${s.fullName}`} />
+                    )
+                  },
+                  {
+                    key: 'student',
+                    header: 'Student',
+                    width: 'minmax(0, 1.2fr)',
+                    sortKey: 'student',
+                    render: (s) => (
+                      <>
+                        <span className="nm">{s.fullName}</span>
+                        <span className="sub">{s.studentId || 'No student ID'}</span>
+                      </>
+                    )
+                  },
+                  {
+                    key: 'schedule',
+                    header: 'Schedule',
+                    width: 'minmax(0, 1fr)',
+                    sortKey: 'schedule',
+                    render: (s) => (s.groupNumber == null ? 'None yet' : STATUS_TEXT[s.workflowStatus] || s.workflowStatus || '—')
+                  },
+                  { key: 'group', header: 'Current group', width: 'minmax(0, 1fr)', sortKey: 'group', render: (s) => groupText(s.groupNumber) }
+                ]}
+              />
+              <div className="lp-foot">
+                <ListPager pager={pager} />
               </div>
-              {shown.map((s) => {
-                const on = selected.has(String(s.id));
-                return (
-                  <label key={s.id} className={`tr as-cols as-row ${on ? 'on' : ''}`.trim()} role="row">
-                    <input className="as-sr" type="checkbox" checked={on} onChange={() => toggle(String(s.id))} aria-label={`Tick ${s.fullName}`} />
-                    <span className="as-cb" role="cell" aria-hidden="true">
-                      {on ? '✓' : ''}
-                    </span>
-                    <span role="cell">
-                      <span className="nm">{s.fullName}</span>
-                      <span className="sub">{s.studentId || 'No student ID'}</span>
-                    </span>
-                    <span role="cell">{s.groupNumber == null ? 'None yet' : STATUS_TEXT[s.workflowStatus] || s.workflowStatus || '—'}</span>
-                    <span role="cell">{groupText(s.groupNumber)}</span>
-                  </label>
-                );
-              })}
-            </div>
+            </>
           )}
           <div className="as-foot">
             <span className="sp" />
