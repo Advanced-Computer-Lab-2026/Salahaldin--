@@ -3,6 +3,9 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import { SortHead, useSort } from '../../components/s3/sortHead.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import SwapHead, { SwapBlockStrip, swapBlock, useAcceptCount, useSwapForm } from '../../components/swap/SwapHead.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
@@ -133,6 +136,15 @@ export default function SwapGroupsPage() {
   const groups = data?.groups || [];
   const selected = groups.find((g) => String(g._id) === selectedKey) || null;
 
+  const [q, setQ] = useState('');
+  const [offDay, setOffDay] = useState('');
+  const { sort, onSort, sortRows } = useSort('group', 'asc', ['off']);
+  const shownGroups = sortRows(
+    groups.filter((g) => (!q.trim() || String(g.groupNumber).includes(q.trim().replace(/^group\s*/i, ''))) && (!offDay || daysOff(g).includes(offDay))),
+    { group: (g) => Number(g.groupNumber) || 0, off: (g) => daysOff(g).length }
+  );
+  const { pageRows, pager } = usePagedRows(shownGroups, { id: 'swapGroups', resetKey: JSON.stringify([q, offDay, sort]) });
+
   const toggleGroup = (g) => setSearchParams(String(g._id) === selectedKey ? {} : { group: String(g._id) });
   const closeWeek = () => setSearchParams({});
   const block = swapBlock(form);
@@ -186,9 +198,19 @@ export default function SwapGroupsPage() {
         <>
           <SwapBlockStrip block={groups.length > 0 ? block : null} current="groups" />
 
-          <section className="win" aria-label="Groups you can swap with">
+          <section className="win s3" aria-label="Groups you can swap with">
+            {groups.length > 0 && (
+              <DefsToolbar
+                search={{ label: 'Search groups', placeholder: 'Group number', value: q, onChange: setQ }}
+                filters={[{ key: 'off', label: 'Day off', value: offDay, options: DAYS.map((d) => ({ value: d, label: d })), onChange: setOffDay }]}
+                onClearAll={() => {
+                  setQ('');
+                  setOffDay('');
+                }}
+              />
+            )}
             <div className="rescap sg-cap">
-              <b>{groups.length > 0 ? `${plural(groups.length, 'group')} you can swap with` : 'Groups you can swap with'}</b>
+              <b>{groups.length > 0 ? `${shownGroups.length} of ${plural(groups.length, 'group')} you can swap with` : 'Groups you can swap with'}</b>
               {myCodes.length > 0 && (
                 <span className="mut">
                   Same {coursesText} as you{' '}
@@ -210,13 +232,19 @@ export default function SwapGroupsPage() {
             )}
 
             {groups.length > 0 ? (
+              <>
               <div className="tbl sg-list" role="group" aria-label="Groups you can swap with">
                 <div className="th sg-row">
-                  <span>Group</span>
-                  <span>Days off</span>
+                  <span>
+                    <SortHead label="Group" sortKey="group" sort={sort} onSort={onSort} />
+                  </span>
+                  <span>
+                    <SortHead label="Days off" sortKey="off" sort={sort} onSort={onSort} />
+                  </span>
                   <span aria-hidden="true" />
                 </div>
-                {groups.map((g) => {
+                {pageRows.length === 0 && <p className="cap">No group matches these filters.</p>}
+                {pageRows.map((g) => {
                   const key = String(g._id);
                   const open = key === selectedKey;
                   const off = daysOff(g);
@@ -250,6 +278,12 @@ export default function SwapGroupsPage() {
                   );
                 })}
               </div>
+              {pager.total > 0 && (
+                <div className="lp-foot">
+                  <ListPager pager={pager} />
+                </div>
+              )}
+              </>
             ) : (
               <EmptyState title="No groups to swap with">No other group takes exactly your {coursesText} this term.</EmptyState>
             )}

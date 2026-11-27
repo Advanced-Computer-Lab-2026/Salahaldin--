@@ -19,6 +19,7 @@
   container: rta / inline-size;
 }
 
+.rta-list .th.rta-row,
 .rta-list .tr.rta-row {
   grid-template-columns: 110px minmax(0, 1fr) 150px auto;
   min-width: 0;
@@ -59,6 +60,11 @@
 }
 
 @container rta (max-width: 720px) {
+  .rta-list .th.rta-row > :nth-child(3) {
+    display: none;
+  }
+
+  .rta-list .th.rta-row,
   .rta-list .tr.rta-row {
     grid-template-columns: 90px minmax(0, 1fr) auto;
   }
@@ -69,6 +75,10 @@
 }
 
 @container rta (max-width: 460px) {
+  .rta-list .th.rta-row {
+    display: none;
+  }
+
   .rta-list .tr.rta-row {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 8px;

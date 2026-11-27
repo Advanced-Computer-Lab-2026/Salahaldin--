@@ -3,7 +3,11 @@ import { useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import DataTable from '../../components/ui/DataTable.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import { useSort } from '../../components/s3/sortHead.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { fuzzyMatch } from '../../utils/s3search.js';
 import WalletTabs from '../../components/wallet/WalletTabs.jsx';
 import { extraHoursRequestsApi } from '../../services/requestsApi.js';
 import { formatMoney, normalizeExtraHoursList } from '../../utils/extraHours.js';
@@ -54,7 +58,15 @@ const COLUMNS = [
       </span>
     )
   }
-];
+].map((c) => ({ ...c, sortKey: c.key }));
+
+const PICK = {
+  courses: (r) => r.courses.map((c) => c.code).join(', '),
+  hours: (r) => Number(r.hours) || 0,
+  total: (r) => Number(r.total) || 0,
+  approved: (r) => Date.parse(r.respondedAt) || 0,
+  status: (r) => (waiting(r) ? '0' : r.status || '')
+};
 
 export default function ExtraHoursListPage() {
   const location = useLocation();
@@ -82,6 +94,15 @@ export default function ExtraHoursListPage() {
 
   const needing = useMemo(() => view.rows.filter(waiting), [view.rows]);
   const retry = () => setReloadKey((key) => key + 1);
+  const [q, setQ] = useState('');
+  const [show, setShow] = useState('');
+  const { sort, onSort, sortRows } = useSort('approved', 'desc', ['approved', 'hours', 'total']);
+  const base = view.rows.filter((r) => !q.trim() || fuzzyMatch(q, `${r.courses.map((c) => c.code).join(' ')} ${r.advisor?.fullName || ''} ${requestNumber(r.id)}`));
+  const shown = sortRows(
+    base.filter((r) => !show || (show === 'waiting' ? waiting(r) : !waiting(r))),
+    PICK
+  );
+  const { pageRows, pager } = usePagedRows(shown, { id: 'extraHoursList', resetKey: JSON.stringify([q, show, sort]) });
 
   return (
     <Shell
@@ -96,7 +117,7 @@ export default function ExtraHoursListPage() {
         tabs={<WalletTabs current="extraHours" waiting={needing.length} />}
       />
 
-      <section className="win" aria-label="Extra hours">
+      <section className="win s3" aria-label="Extra hours">
         {view.status === 'loading' && (
           <p className="px ehp-in" role="status">
             Loading
@@ -130,24 +151,45 @@ export default function ExtraHoursListPage() {
         {view.status === 'ready' && (
           <>
             {view.rows.length > 0 && (
-              <div className="rescap" aria-live="polite">
-                <b>
-                  {plural(view.rows.length, 'approved request', 'approved requests')}
-                  {needing.length ? ` · ${needing.length} need${needing.length === 1 ? 's' : ''} your choice` : ''}
-                </b>
-              </div>
+              <DefsToolbar
+                search={{ label: 'Search extra hours', placeholder: 'Course code, advisor or request #', value: q, onChange: setQ }}
+                views={{
+                  label: 'Show',
+                  value: show,
+                  options: [
+                    { value: '', label: 'All', count: base.length },
+                    { value: 'waiting', label: 'Your turn', count: base.filter(waiting).length },
+                    { value: 'settled', label: 'Settled', count: base.filter((r) => !waiting(r)).length }
+                  ],
+                  onChange: setShow
+                }}
+                onClearAll={() => setQ('')}
+              />
             )}
-            <DataTable
+            <div className="rescap" aria-live="polite">
+              <b>{`${shown.length} of ${plural(view.rows.length, 'approved request', 'approved requests')}`}</b>
+            </div>
+            <SortTable
               label="Approved extra-hours requests"
               className="ehp-list"
               columns={COLUMNS}
-              rows={view.rows}
+              sort={sort}
+              onSort={onSort}
+              rows={pageRows}
               getRowKey={(r) => r.id}
               getRowHref={(r) => `/advising/extra-hours/${r.id}`}
-              isRowSelected={waiting}
-              emptyTitle="No approved extra hours"
-              emptyMessage="When your advisor asks for extra hours and the coordinator approves them, they appear here for you to pay or add to your next installment."
+              emptyTitle={view.rows.length ? 'No matches' : 'No approved extra hours'}
+              emptyMessage={
+                view.rows.length
+                  ? 'No request matches these filters. Clear a filter to see more.'
+                  : 'When your advisor asks for extra hours and the coordinator approves them, they appear here for you to pay or add to your next installment.'
+              }
             />
+            {pager.total > 0 && (
+              <div className="lp-foot">
+                <ListPager pager={pager} />
+              </div>
+            )}
             <p className="help ehp-note">Requests still waiting for the coordinator, and rejected ones, don’t show here; your advisor follows those.</p>
           </>
         )}
