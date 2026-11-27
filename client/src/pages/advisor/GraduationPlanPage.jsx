@@ -876,73 +876,75 @@ export default function GraduationPlanPage({ edit = false }) {
           </div>
         )}
 
-        {unsaved.dialog}
-
-        {confirmSubmit && (
-          <Modal title={`Submit ${first}'s graduation plan?`} icon="up" onClose={() => !submitting && setConfirmSubmit(false)} busy={submitting}>
-            <WhatHappens
-              items={[
-                { kind: 'd', text: 'The plan is read-only until a coordinator decides' },
-                { kind: 'y', text: 'The coordinators get an alert' },
-                { kind: 'y', text: `If it is accepted, ${first} can see it` },
-                { kind: 'n', text: "If it is rejected, it comes back to you as a private draft with the coordinator's note" }
-              ]}
-              footnote="You can't take it back once it is sent. Every check runs again on the server first."
-            />
-            {submitError && (
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col gp-g6">
-                  <b className="px">Not submitted</b>
-                  <span>{submitError}</span>
-                </div>
-              </div>
-            )}
-            <div className="row gp-g12">
-              <button type="button" className="btn" onClick={() => setConfirmSubmit(false)} disabled={submitting} data-autofocus>
-                Go back
-              </button>
-              <span className="sp" />
-              <button type="button" className="btn pri" onClick={submitPlan} disabled={submitting}>
-                {submitting ? 'Submitting…' : 'Submit plan'}
-              </button>
-            </div>
-          </Modal>
-        )}
-
-        {confirmDelete && draft && (
-          <Modal title="Delete this graduation plan?" icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
-            <WhatHappens
-              items={[
-                { kind: 'n', text: `The private draft for ${first} is deleted, with every term you picked` },
-                { kind: 'y', text: `${first}'s schedule and records are not touched` }
-              ]}
-              footnote="This can't be undone."
-            />
-            {deleteError && (
-              <div className="alert" role="alert">
-                <i className="ic ic-warn lg" aria-hidden="true" />
-                <div className="col gp-g6">
-                  <b className="px">Not deleted</b>
-                  <span>{deleteError}</span>
-                </div>
-              </div>
-            )}
-            <div className="row gp-g12">
-              <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={deleting} data-autofocus>
-                Keep it
-              </button>
-              <span className="sp" />
-              <button type="button" className="btn dan" onClick={deletePlan} disabled={deleting}>
-                {deleting ? 'Deleting…' : 'Delete plan'}
-              </button>
-            </div>
-          </Modal>
-        )}
-
-        <Toast message={toast} onClose={closeToast} />
       </RecordTabs>
       )}
+
+      {/* Shared by the tab and the edit page (…/graduation/edit), where Delete and Submit are. */}
+      {unsaved.dialog}
+
+      {confirmSubmit && (
+        <Modal title={`Submit ${first}'s graduation plan?`} icon="up" onClose={() => !submitting && setConfirmSubmit(false)} busy={submitting}>
+          <WhatHappens
+            items={[
+              { kind: 'd', text: 'The plan is read-only until a coordinator decides' },
+              { kind: 'y', text: 'The coordinators get an alert' },
+              { kind: 'y', text: `If it is accepted, ${first} can see it` },
+              { kind: 'n', text: "If it is rejected, it comes back to you as a private draft with the coordinator's note" }
+            ]}
+            footnote="You can't take it back once it is sent. Every check runs again on the server first."
+          />
+          {submitError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col gp-g6">
+                <b className="px">Not submitted</b>
+                <span>{submitError}</span>
+              </div>
+            </div>
+          )}
+          <div className="row gp-g12">
+            <button type="button" className="btn" onClick={() => setConfirmSubmit(false)} disabled={submitting} data-autofocus>
+              Go back
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn pri" onClick={submitPlan} disabled={submitting}>
+              {submitting ? 'Submitting…' : 'Submit plan'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {confirmDelete && draft && (
+        <Modal title="Delete this graduation plan?" icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
+          <WhatHappens
+            items={[
+              { kind: 'n', text: `The private draft for ${first} is deleted, with every term you picked` },
+              { kind: 'y', text: `${first}'s schedule and records are not touched` }
+            ]}
+            footnote="This can't be undone."
+          />
+          {deleteError && (
+            <div className="alert" role="alert">
+              <i className="ic ic-warn lg" aria-hidden="true" />
+              <div className="col gp-g6">
+                <b className="px">Not deleted</b>
+                <span>{deleteError}</span>
+              </div>
+            </div>
+          )}
+          <div className="row gp-g12">
+            <button type="button" className="btn" onClick={() => setConfirmDelete(false)} disabled={deleting} data-autofocus>
+              Keep it
+            </button>
+            <span className="sp" />
+            <button type="button" className="btn dan" onClick={deletePlan} disabled={deleting}>
+              {deleting ? 'Deleting…' : 'Delete plan'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }
