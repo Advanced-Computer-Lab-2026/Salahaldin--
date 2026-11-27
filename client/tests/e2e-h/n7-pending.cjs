@@ -152,11 +152,12 @@ const groupHeads = async (page) => (await main(page).locator('.pw-group h3').all
 
 async function run() {
   await one(
-    'N7 head: board subtitle, Your turn box counts every request a coordinator decides, slot changes included, no KPI row',
+    'N7 head: term subtitle, Updated beside Refresh, Your turn box counts every request a coordinator decides, slot changes included, no KPI row',
     coord,
     '/coordinator/pending',
     async (page) => {
-      await seen(page, 'every student, worked out from what was done');
+      await page.locator('.ph .pw-upd', { hasText: /^Updated / }).waitFor();
+      expect((await page.getByText('every student, worked out from what was done').count()) === 0, 'no fixed subtitle sentence');
       await page.locator('.ph .nextbox', { hasText: '10 requests wait for a coordinator.' }).waitFor();
       expect((await page.locator('.facts').count()) === 0, 'no KPI facts row');
     }
@@ -191,28 +192,43 @@ async function run() {
     }
   );
 
-  await one('N7 groups are folds in one window: advising first, 5 rows then Show all, Your turn chip and mark', coord, '/coordinator/pending', async (page) => {
-    await main(page).locator('.pw-group').first().waitFor();
-    expect((await groupHeads(page)).join('|') === 'Advising students|Normal students', 'advising first');
-    const advising = main(page).locator('.pw-group').first();
-    await advising.locator('.chip.amber', { hasText: '2 your turn' }).waitFor();
-    expect((await advising.locator('.tr').count()) === 5, 'five rows first');
-    await advising.getByRole('button', { name: 'Show all 10' }).click();
-    expect((await advising.locator('.tr').count()) === 10, 'all ten after Show all');
-    expect((await advising.locator('.pw-blk b', { hasText: 'Your turn:' }).count()) === 2, 'coordinator steps marked');
-    const overlap = await page.evaluate(() =>
-      [...document.querySelectorAll('.pw-table .tr')].some((tr) => {
-        const chip = tr.children[2]?.querySelector('.chip');
-        const next = tr.children[3];
-        return chip && next && chip.getBoundingClientRect().right > next.getBoundingClientRect().left;
-      })
-    );
-    expect(!overlap, 'no status chip runs into the blocking step');
-    const blue = await main(page).locator('.tr', { hasText: 'Youssef Said' }).locator('.chip').first().getAttribute('class');
-    expect(/blue/.test(blue), `Not Started is blue: ${blue}`);
-    await seen(page, 'group swaps this term: 1 open, 1 completed');
-    expect((await page.getByRole('button', { name: /Collapse all/ }).count()) === 0, 'no Collapse all with two folds');
-  });
+  await one(
+    'N7 groups are folds in one window: advising first, 5 rows a page with a pager, Your turn chip and mark',
+    coord,
+    '/coordinator/pending',
+    async (page) => {
+      await main(page).locator('.pw-group').first().waitFor();
+      expect((await groupHeads(page)).join('|') === 'Advising students|Normal students', 'advising first');
+      const advising = main(page).locator('.pw-group').first();
+      await advising.locator('.chip.amber', { hasText: '2 your turn' }).waitFor();
+      expect((await advising.locator('.tr').count()) === 5, 'five rows on page 1');
+      await advising.locator('.pager-r', { hasText: '1–5 of 10 students' }).waitFor();
+      let marks = await advising.locator('.pw-blk b', { hasText: 'Your turn:' }).count();
+      await advising.getByRole('button', { name: 'Next page' }).click();
+      await advising.locator('.pager-r', { hasText: '6–10 of 10 students' }).waitFor();
+      expect((await advising.locator('.tr').count()) === 5, 'five rows on page 2');
+      marks += await advising.locator('.pw-blk b', { hasText: 'Your turn:' }).count();
+      expect(marks === 2, `coordinator steps marked: ${marks}`);
+      expect((await advising.getByRole('button', { name: /Show all/ }).count()) === 0, 'no Show all');
+      const overlap = await page.evaluate(() =>
+        [...document.querySelectorAll('.pw-table .tr')].some((tr) => {
+          const chip = tr.children[2]?.querySelector('.chip');
+          const next = tr.children[3];
+          return chip && next && chip.getBoundingClientRect().right > next.getBoundingClientRect().left;
+        })
+      );
+      expect(!overlap, 'no status chip runs into the blocking step');
+      const blue = await main(page).locator('.tr', { hasText: 'Youssef Said' }).locator('.chip').first().getAttribute('class');
+      expect(/blue/.test(blue), `Not Started is blue: ${blue}`);
+      await seen(page, 'group swaps this term: 1 open, 1 completed');
+      const all = page.getByRole('button', { name: 'Collapse all' });
+      await all.click();
+      await page.getByRole('button', { name: 'Expand all' }).waitFor();
+      expect((await main(page).locator('.pw-table').count()) === 0, 'every group collapsed');
+      await page.getByRole('button', { name: 'Expand all' }).click();
+      await main(page).locator('.pw-table').first().waitFor();
+    }
+  );
 
   await one('N7 group by request type and by advisor', coord, '/coordinator/pending', async (page) => {
     const by = page.getByRole('group', { name: 'Group by' });

@@ -371,18 +371,32 @@ export default function AssignStudentsPage() {
 
       {idsOpen && (
         <Modal title="Tick by student IDs" icon="user" onClose={() => setIdsOpen(false)}>
-          <div className="field">
+          <div className={`field ${pasteNote ? 'err' : ''}`.trim()}>
             <label htmlFor="as-paste">Student IDs</label>
             <textarea
               id="as-paste"
               className="inp area"
               rows={4}
               value={pasted}
-              onChange={(event) => setPasted(event.target.value)}
+              onChange={(event) => {
+                setPasted(event.target.value);
+                if (pasteNote) setPasteNote('');
+              }}
+              aria-invalid={Boolean(pasteNote)}
+              aria-describedby="as-paste-msg"
               placeholder="53-11010, 53-11011 (paste a list)"
               data-autofocus
             />
-            <span className="help">{pasteNote || 'Paste IDs from a sheet. Commas, spaces or new lines all work.'}</span>
+            {pasteNote ? (
+              <span className="msg-err" id="as-paste-msg" role="alert">
+                <i className="ic ic-warn" aria-hidden="true" />
+                {pasteNote}
+              </span>
+            ) : (
+              <span className="help" id="as-paste-msg">
+                Paste IDs from a sheet. Commas, spaces or new lines all work.
+              </span>
+            )}
           </div>
           <div className="row as-mgo">
             <button type="button" className="btn" onClick={() => setIdsOpen(false)}>

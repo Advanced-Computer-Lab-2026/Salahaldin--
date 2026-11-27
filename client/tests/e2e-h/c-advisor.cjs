@@ -160,7 +160,8 @@ async function run() {
           .waitFor();
       const row = page.getByRole('link', { name: "Open Farah Hesham's advising details" });
       expect((await row.getAttribute('href')) === '/advisor/students/st1', 'row links to the record');
-      await page.locator('.stc-nx', { hasText: 'Your turn:' }).first().waitFor();
+      // the Status column is only the chip: no blocking-step ("Your turn", "Waiting for …") lines
+      expect((await page.locator('.stc-nx').count()) === 0, 'no blocking-step line in the list');
       await seen(page, 'Karim Fawzy');
     }
   );
@@ -248,18 +249,33 @@ async function run() {
   );
 
   await one(
-    'P3 Records: GPA card with major and advisor, links to current courses (Schedule) and the transcript, remaining courses fold',
+    'P3 Records: GPA card with major and advisor, links to remaining courses (own page), current courses (Schedule) and the transcript',
     () => base(),
     '/advisor/students/st1/records',
     async (page) => {
-      const head = page.locator('.fhr', { hasText: 'Academic history' });
-      await head.getByRole('link', { name: 'View transcript →' }).waitFor();
-      await head.getByRole('link', { name: 'Current courses →' }).waitFor();
+      // the three links sit beside the card (a nav of tiles), each with a one-line hint
+      const tiles = page.getByRole('navigation', { name: 'More of the academic history' });
+      await tiles.getByRole('link', { name: /^View transcript →/ }).waitFor();
+      await tiles.getByRole('link', { name: /^Current courses →/ }).waitFor();
+      const remaining = tiles.getByRole('link', { name: /^Remaining courses →/ });
+      await remaining.waitFor();
+      expect((await remaining.getAttribute('href')) === '/advisor/students/st1/records/remaining', 'opens the remaining courses page');
       for (const key of ['GPA', 'Major', 'Advisor']) await page.locator('.rf-stats dt', { hasText: key }).waitFor();
-      await page.locator('.fhr h2', { hasText: 'Remaining courses' }).waitFor();
-      for (const name of ['Current courses', 'Completed courses']) {
+      for (const name of ['Current courses', 'Completed courses', 'Remaining courses']) {
         expect((await page.locator('.fhr h2', { hasText: name }).count()) === 0, `no ${name} fold`);
       }
+    }
+  );
+
+  await one(
+    'P3 Remaining courses page: only the title and the table of remaining courses, Back to Records',
+    () => base(),
+    '/advisor/students/st1/records/remaining',
+    async (page) => {
+      await page.locator('.ph h1', { hasText: 'Remaining courses' }).waitFor();
+      await page.getByRole('group', { name: /remaining courses/i }).or(page.locator('.rf-remaining')).first().waitFor();
+      expect((await page.locator('.fhr').count()) === 0, 'no folds');
+      expect((await page.getByRole('navigation', { name: 'This student' }).count()) === 0, 'no record tabs');
     }
   );
 
@@ -409,7 +425,10 @@ async function run() {
 
   await one('P3 Schedule tab shows the schedule status once', recordMock, '/advisor/students/st1/schedule', async (page) => {
     await page.locator('.ph .chip', { hasText: 'Draft' }).waitFor();
-    await page.getByRole('button', { name: /^Other courses/ }).waitFor();
+    // the open draft first shows what is added so far; Edit draft goes to step 1
+    await page.getByRole('button', { name: 'Edit draft' }).waitFor();
+    await page.getByRole('button', { name: 'Edit draft' }).click();
+    await page.locator('.sbx-of', { hasText: 'Step 1 of' }).waitFor();
     await page.waitForTimeout(500);
     const chips = await page.locator('.ph .chip, .rec-body .chip', { hasText: /^\s*Draft\s*$/ }).count();
     expect(chips === 1, `Draft chip shown ${chips} times`);
@@ -557,7 +576,7 @@ async function run() {
   );
 
   await one(
-    'P10 Extra-hours details: one split window, plain headings, no title bars',
+    'P10 Extra-hours details: request card and courses and cost on one row, no eligibility or status history',
     () =>
       base()
         .on(
@@ -572,12 +591,13 @@ async function run() {
         .on('GET', '/extraHoursRequests/x1', ok(EXTRA[0])),
     '/advisor/plans/extra-hours/x1',
     async (page) => {
-      const split = page.locator('.ehr-split');
-      await split.waitFor();
-      expect((await split.locator('.win-t').count()) === 0, 'no striped title bars inside');
-      const heads = (await split.locator('h2').allTextContents()).map((t) => t.trim());
-      expect(heads.join('|') === 'Courses and cost|Eligibility, checked when sent|Status history', `headings: ${heads.join('|')}`);
-      expect((await page.locator('main .win .win-t').count()) === 0 || (await page.locator('.ehr-split .win').count()) === 0, 'no nested windows');
+      const row = page.locator('.ehr-top');
+      await row.waitFor();
+      await row.locator('.ehr-copy').waitFor();
+      expect((await row.locator('.win-t').count()) === 0, 'no striped title bars inside');
+      const heads = (await page.locator('main h2').allTextContents()).map((t) => t.trim());
+      // the advisor's view: the request card beside Courses and cost; no eligibility, no status history
+      expect(heads.join('|') === 'Courses and cost', `headings: ${heads.join('|')}`);
     }
   );
 

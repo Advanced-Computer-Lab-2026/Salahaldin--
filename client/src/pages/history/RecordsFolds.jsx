@@ -1,12 +1,6 @@
-import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Fold from '../../components/paper/Fold.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
 import './RecordsFolds.css';
-
-const LIMIT = 2;
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-const plain = (columns) => columns.map(({ sortKey, ...column }) => column);
 
 export function semestersOf(student, completed) {
   const now = student?.currentSemester;
@@ -23,70 +17,30 @@ export function semestersOf(student, completed) {
   });
 }
 
-function GroupFold({ id, title, rows, summary, columns, empty, more, defaultOpen }) {
-  const [all, setAll] = useState(false);
-  const visible = all ? rows : rows.slice(0, LIMIT);
-  return (
-    <Fold id={id} level="h2" title={rows.length > 0 ? `${title} · ${rows.length}` : title} summary={summary} defaultOpen={defaultOpen}>
-      <div className="col rf-body">
-        <DataTable
-          label={title}
-          className={`history-table rf-table rf-${id.split('.').pop()}`}
-          columns={columns}
-          rows={visible}
-          getRowKey={(course) => course.key}
-          emptyTitle={empty[0]}
-          emptyMessage={empty[1]}
-        />
-        {rows.length > LIMIT && (
-          <div>
-            <button type="button" className="disc" aria-expanded={all} onClick={() => setAll((open) => !open)}>
-              <span className="bx" aria-hidden="true">
-                {all ? '−' : '+'}
-              </span>
-              {all ? 'Show fewer' : more === 'more' ? `Show ${rows.length - LIMIT} more` : `Show all ${rows.length}`}
-            </button>
-          </div>
-        )}
-      </div>
-    </Fold>
-  );
-}
-
-// Current courses are on the Schedule tab and completed courses with their grades on the transcript, so the Records
-// tab links to both instead of repeating them.
-export default function RecordsFolds({ data, columns, emptyText, transcriptTo, scheduleTo }) {
+// Current courses are on the Schedule tab, completed courses with their grades on the transcript and the remaining
+// courses on their own page, so the Records tab links to all three instead of repeating them.
+export default function RecordsFolds({ data, transcriptTo, scheduleTo, remainingTo }) {
   const student = data.student;
-  const sorted = (rows) =>
-    [...rows].sort((a, b) => `${String(a.semester ?? 99).padStart(2, '0')} ${a.code}`.localeCompare(`${String(b.semester ?? 99).padStart(2, '0')} ${b.code}`));
-  const remaining = useMemo(() => sorted(data.remaining), [data]);
-
-  const locked = data.remaining.filter((course) => course.prerequisites.some((item) => item.status === 'missing')).length;
+  const remainingHours = data.remaining.reduce((sum, course) => sum + (course.hours || 0), 0);
+  // The three places the rest of the history lives, as tiles beside the card (they fill the row instead of the header).
+  const tiles = [
+    remainingTo && {
+      to: remainingTo,
+      icon: 'list',
+      label: 'Remaining courses',
+      hint: `${data.remaining.length} ${data.remaining.length === 1 ? 'course' : 'courses'} · ${remainingHours} h left`
+    },
+    scheduleTo && { to: scheduleTo, icon: 'cal', label: 'Current courses', hint: 'This term, on the Schedule tab' },
+    transcriptTo && { to: transcriptTo, icon: 'file', label: 'View transcript', hint: 'Completed courses and grades, by year' }
+  ].filter(Boolean);
   return (
     <div className="col rf-folds">
       <Fold
         id="records.history"
         level="h2"
         title="Academic history"
-        right={
-          (transcriptTo || scheduleTo) && (
-            <span className="row rf-links">
-              {scheduleTo && (
-                <Link className="btn sm" to={scheduleTo}>
-                  <i className="ic ic-cal" aria-hidden="true" />
-                  Current courses →
-                </Link>
-              )}
-              {transcriptTo && (
-                <Link className="btn sm" to={transcriptTo}>
-                  <i className="ic ic-file" aria-hidden="true" />
-                  View transcript →
-                </Link>
-              )}
-            </span>
-          )
-        }
       >
+        <div className="rf-row">
         {/* Req: the academic history shows the student's advisor, major, GPA, completed hours and current semester. */}
         <dl className="row wrap rf-stats">
           <div>
@@ -116,20 +70,21 @@ export default function RecordsFolds({ data, columns, emptyText, transcriptTo, s
             <dd>{student.advisor?.fullName || 'No advisor yet'}</dd>
           </div>
         </dl>
+        {tiles.length > 0 && (
+          <nav className="rf-tiles" aria-label="More of the academic history">
+            {tiles.map((tile) => (
+              <Link key={tile.to} className="rf-tile" to={tile.to}>
+                <i className={`ic ic-${tile.icon}`} aria-hidden="true" />
+                <span className="rf-tl">
+                  <b>{tile.label} →</b>
+                  <span className="mut">{tile.hint}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+        )}
+        </div>
       </Fold>
-
-      <GroupFold
-        id="records.remaining"
-        title="Remaining courses"
-        rows={remaining}
-        summary={
-          remaining.length
-            ? [plural(remaining.length, 'course', 'courses'), locked > 0 ? `${locked} not unlocked yet` : null].filter(Boolean).join(' · ')
-            : 'None'
-        }
-        columns={plain(columns.remaining)}
-        empty={emptyText.remaining}
-      />
     </div>
   );
 }

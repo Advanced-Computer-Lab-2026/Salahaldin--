@@ -134,8 +134,10 @@ export default function ScheduleBuilderPage() {
   const [reopening, setReopening] = useState(false);
   const [processedAt, setProcessedAt] = useState(null);
   const [reopenNote, setReopenNote] = useState(null);
-  const [view, setView] = useState('list');
+  const [view, setView] = useState(roleKey === 'coordinator' ? 'week' : 'list');
+  const [editing, setEditing] = useState(false);
   const [stepNo, setStepNo] = useState(1);
+  const [building, setBuilding] = useState(false);
   const stepTop = useRef(null);
   const [open, setOpen] = useState('');
   const [slotsFor, setSlotsFor] = useState(null);
@@ -176,13 +178,15 @@ export default function ScheduleBuilderPage() {
   const student = profile.data;
   const isAdvising = student?.role === 'AdvisingStudent';
   const isMine = Boolean(myId) && student?.assignedAdvisor?.id === myId;
-  const canEdit = roleKey === 'coordinator' || isMine;
+  const coordinator = roleKey === 'coordinator';
+  const canEdit = isMine || (coordinator && editing);
+  const canCreate = isMine || coordinator;
   const data = draft.data;
   const hasDraft = draft.status === 'ready';
   const editable = hasDraft && EDITABLE.includes(data.status);
   const locked = hasDraft && !editable;
   const name = firstName(student);
-  const blockedHelp = !canEdit ? `Only ${name}'s assigned advisor can build this draft.` : '';
+  const readOnly = coordinator && !editing && editable;
   const canChange = editable && canEdit && !busy;
   const canMark = canChange && validation?.isValid === true;
   const processable = hasDraft && PROCESSABLE.includes(data.status);
@@ -190,8 +194,8 @@ export default function ScheduleBuilderPage() {
   const inReview = hasDraft && REVIEW.includes(data.status);
   const advisorName = student?.assignedAdvisor?.fullName;
   const notMine = roleKey === 'advisor' && profile.status === 'ready' && !isMine;
-  // Only the student's own advisor (or the coordinator) builds the draft; anyone else just sees the schedule so far.
   const viewOnly = hasDraft && (!editable || !canEdit);
+  const overview = hasDraft && editable && canEdit && !building;
   const types = useOfferingTypes(studentId, data?.termId, hasDraft ? data.courses : []);
   const mandatory = useMandatory(studentId, data?.termId, changeKey, hasDraft);
   const blockers = useProcessBlockers(studentId, hasDraft && isAdvising, `${blockKey}-${changeKey}`);
@@ -250,7 +254,8 @@ export default function ScheduleBuilderPage() {
   };
 
   const create = async () => {
-    if (busy || !canEdit) return;
+    if (busy || !canCreate) return;
+    if (coordinator) setEditing(true);
     setBusy('create');
     setActionError(null);
     try {
@@ -259,6 +264,9 @@ export default function ScheduleBuilderPage() {
         .get(studentId, opened.termId || undefined)
         .then(normalizeDraft)
         .catch(() => opened);
+      setBuilding(true);
+      setStepNo(1);
+      setView('list');
       draftChanged(keepTerm(opened, fresh), `Draft opened for ${opened.term ? termName(opened.term) : 'this term'}. ${name} can't see it yet.`);
       setSavedAt(opened.updatedAt);
     } catch (err) {
@@ -276,6 +284,10 @@ export default function ScheduleBuilderPage() {
       const next = normalizeDraft(await draftSchedulesApi.save(studentId, data.termId || undefined));
       setDraft({ status: 'ready', data: keepTerm(data, next), error: '' });
       setSavedAt(next.updatedAt || new Date().toISOString());
+      setBuilding(false);
+      setView('list');
+      setStepNo(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       setToast(`Draft saved. You can keep editing it later; ${name} still can't see it.`);
     } catch (err) {
       setActionError({ title: 'Could not save the draft', message: err.message });
@@ -284,8 +296,6 @@ export default function ScheduleBuilderPage() {
     }
   };
 
-  // Req 60: with the bachelor project in this term, the check names every draft course still missing paid or deferred
-  // extra hours. Save the draft, then open the extra-hours request with exactly those courses ticked.
   const uncovered = (validation?.issues || [])
     .map((issue) => /([A-Z]{2,5} \d{3,4}) must have paid or deferred extra-hours coverage/.exec(issue.message || '')?.[1])
     .filter(Boolean)
@@ -398,6 +408,11 @@ export default function ScheduleBuilderPage() {
     blockReason ? null : (
       <NextBox>{name}'s schedule was marked ready for review. Process it to make it final.</NextBox>
     )
+  ) : readOnly ? (
+    <NextBox turn={false} icon="lock">
+      Read-only. {advisorName || 'The advisor'} builds this draft. Process schedule appears here once they mark it ready for {name}'s review. Use Edit draft
+      only if you must change it.
+    </NextBox>
   ) : editable && canEdit ? (
     canMark ? (
       <NextBox>finish the changes and mark it ready for {name}'s review.</NextBox>
@@ -418,12 +433,8 @@ export default function ScheduleBuilderPage() {
 
   const chip = <ScheduleChip status={hasDraft ? data.status : draft.status === 'none' ? 'Not Started' : ''} />;
 
-  // The builder in the order an advisor works: 1 mandatory courses, 2 other courses while hours are left,
-  // 3 the lecture/tutorial/lab of every chosen course, 4 check the draft and send it for the student's review.
   const hoursLeft = hours ? Math.max(hours.remaining, 0) : null;
   const allCourses = [...mandatoryCourses, ...otherCourses];
-  // Req 60: the bachelor project has no credit hours of its own. In its term it takes the whole allowance, so every
-  // course with it is extra hours (approved, then paid or deferred). It shows as the first row of the other courses.
   const project = data?.bachelorProject;
   const projectHere = Boolean(project?.included && project.season && project.season === data?.term?.season);
   const projectRow = projectHere
@@ -443,7 +454,6 @@ export default function ScheduleBuilderPage() {
     </>
   );
 
-  // One step per page, like a form: the advisor reads one step, then presses Next or Back.
   const steps = [
     {
       title: 'Mandatory courses',
@@ -476,9 +486,7 @@ export default function ScheduleBuilderPage() {
             busy={busy}
             onSlots={setSlotsFor}
             empty={
-              mandatory.ready && mandatory.candidates.length === 0
-                ? `${name} has no failed or unattended course.`
-                : 'No mandatory course is in the draft yet.'
+              mandatory.ready && mandatory.candidates.length === 0 ? `${name} has no failed or unattended course.` : 'No mandatory course is in the draft yet.'
             }
           />
           {roleKey === 'advisor' && (
@@ -543,9 +551,7 @@ export default function ScheduleBuilderPage() {
             }}
             empty="No other course yet. Add an eligible course once the mandatory courses are in."
           />
-          {isAdvising && (
-            <BachelorProjectWindow studentId={studentId} draft={data} editable={editable} canEdit={canEdit} name={name} onSaved={draftChanged} />
-          )}
+          {isAdvising && <BachelorProjectWindow studentId={studentId} draft={data} editable={editable} canEdit={canEdit} name={name} onSaved={draftChanged} />}
         </>
       )
     },
@@ -590,10 +596,9 @@ export default function ScheduleBuilderPage() {
   ];
   const at = Math.min(stepNo, steps.length) - 1;
   const current = steps[at];
-  const onCheck = editable && view === 'list' && at === steps.length - 1;
+  const onCheck = editable && !overview && view === 'list' && at === steps.length - 1;
   const goStep = (n) => {
     setStepNo(n);
-    // Bring the step bar back into view, just under the sticky page head, when it scrolled away.
     const bar = stepTop.current;
     if (!bar) return;
     const head = document.querySelector('.ph');
@@ -602,10 +607,16 @@ export default function ScheduleBuilderPage() {
     if (top < cover) window.scrollTo({ top: window.scrollY + top - cover - 12, behavior: 'smooth' });
   };
 
+  const editDraft = () => {
+    setView('list');
+    setBuilding(true);
+    goStep(1);
+  };
+
   // Steps / Timetable, on the step head's row. Steps 1 and 2 pick courses only; a timetable only means
   // something once slots are picked (step 3 on).
   const viewSwitch =
-    !viewOnly && (view === 'week' || at >= 2) ? (
+    !viewOnly && !overview && (view === 'week' || at >= 2) ? (
     <div className="seg sbx-vseg" role="group" aria-label="Show the draft as">
       {[
         ['list', 'Steps', 'list', 'The current step: its courses and their lecture, tutorial and lab groups'],
@@ -643,7 +654,6 @@ export default function ScheduleBuilderPage() {
     </div>
   );
 
-  // Kept mounted on every step (hidden until the last one): its result is what enables "Mark ready".
   const checkBlock = editable ? (
     <div hidden={!onCheck}>
       <BuilderValidation studentId={studentId} termId={data.termId} refreshKey={changeKey} onLoaded={setValidation} />
@@ -652,6 +662,30 @@ export default function ScheduleBuilderPage() {
 
   const sideActions = (
     <>
+      {readOnly && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setEditing(true);
+            editDraft();
+          }}
+        >
+          Edit draft
+        </button>
+      )}
+      {coordinator && editing && editable && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setEditing(false);
+            setBuilding(false);
+          }}
+        >
+          Done editing
+        </button>
+      )}
       {inReview && !notMine && (
         <Link className="btn" to={`${viewer.slotList}${student?.studentId ? `?search=${encodeURIComponent(student.studentId)}` : ''}`}>
           {name}'s slot-change requests →
@@ -711,9 +745,15 @@ export default function ScheduleBuilderPage() {
                 <div className="alert info" role="status">
                   <i className="ic ic-user lg" aria-hidden="true" />
                   <span>
-                    <b>Not your student.</b> {name} is {advisorName ? `${advisorName}'s` : "another advisor's"} student
-                    {editable ? `, and ${advisorName || 'their advisor'} is still building this draft` : ''}. You can see the schedule so far but not
-                    change it.
+                    <b>Not your student.</b>{' '}
+                    {advisorName ? (
+                      <>
+                        {name} is {advisorName}'s student{editable ? `, and ${advisorName} is still building this draft` : ''}. You can see the schedule so
+                        far but not change it.
+                      </>
+                    ) : (
+                      <>{name} has no advisor yet. Their advisor builds the schedule once one is assigned.</>
+                    )}
                   </span>
                 </div>
               )}
@@ -768,20 +808,18 @@ export default function ScheduleBuilderPage() {
                 <div className="col sb-empty">
                   <b className="px">No draft{termLabel ? ` for ${termLabel}` : ''} yet</b>
                   <span>
-                    Open a draft to start choosing {name}'s courses. {name} can't see it until it is marked Ready for Student Review.
+                    Start a draft to choose {name}'s courses. {name} can't see it until it is marked Ready for Student Review.
                   </span>
                   <div className="row sb-create">
                     <button
                       type="button"
                       className="btn pri"
                       onClick={create}
-                      aria-describedby={blockedHelp ? 'schedulebuilder-why-0' : undefined}
-                      disabled={!canEdit || Boolean(busy) || profile.status !== 'ready'}
+                      disabled={!canCreate || Boolean(busy) || profile.status !== 'ready'}
                     >
                       <i className="ic ic-plus" aria-hidden="true" />
-                      {busy === 'create' ? 'Opening…' : 'Create draft'}
+                      {busy === 'create' ? 'Starting…' : 'Start draft'}
                     </button>
-                    {blockedHelp && <ReasonBox id="schedulebuilder-why-0">{blockedHelp}</ReasonBox>}
                   </div>
                 </div>
               )}
@@ -790,7 +828,6 @@ export default function ScheduleBuilderPage() {
                 <>
                   <div className="sbx-split solo">
                     <div className="col sbx-main">
-                      {/* Only when something still blocks processing; otherwise the header's Process button says enough. */}
                       {processable && blockers.status === 'ready' && blockReason && (
                         <div className="sbx-sect">
                           <Fold
@@ -811,7 +848,6 @@ export default function ScheduleBuilderPage() {
 
                       <div ref={stepTop} className="sbx-anchor" />
 
-                      {/* Out of the draft (with the student, waiting, processed): no steps, just the timetable that was made. */}
                       {viewOnly && (
                         <section className="col sbx-body sbx-made" aria-label={`${name}'s schedule, ${termLabel}`}>
                           {sessions.length ? (
@@ -822,7 +858,26 @@ export default function ScheduleBuilderPage() {
                         </section>
                       )}
 
-                      {!viewOnly && (
+                      {overview && (
+                        <section className="col sbx-body sbx-made" aria-labelledby="sbx-sofar">
+                          <div className="row sbx-ph">
+                            <div className="sbx-pt">
+                              <h3 id="sbx-sofar">Draft so far</h3>
+                              <span className="sbx-sum">{coursesLine}</span>
+                            </div>
+                            <button type="button" className="btn pri" onClick={editDraft} disabled={Boolean(busy)}>
+                              Edit draft
+                            </button>
+                          </div>
+                          {sessions.length ? (
+                            <WeeklyCalendar compact label={`${name}'s draft so far, ${termLabel}`} sessions={sessions} />
+                          ) : (
+                            <div className="emp3">No lecture, tutorial or lab is chosen yet.</div>
+                          )}
+                        </section>
+                      )}
+
+                      {!viewOnly && !overview && (
                       <section className="col sbx-body" aria-labelledby="sbx-step-title">
                         {stepHead}
                         {view === 'list' ? (
@@ -836,15 +891,20 @@ export default function ScheduleBuilderPage() {
                       </section>
                       )}
 
-                      {!viewOnly && (
+                      {!viewOnly && !overview && (
                         <div className="row sbx-foot">
-                          <button type="button" className="btn" onClick={() => goStep(at)} disabled={at === 0} aria-label={at > 0 ? `Back to step ${at}, ${steps[at - 1].title}` : 'Back'}>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => (at === 0 ? setBuilding(false) : goStep(at))}
+                            aria-label={at > 0 ? `Back to step ${at}, ${steps[at - 1].title}` : 'Back to the draft so far'}
+                          >
                             <i className="ic ic-left" aria-hidden="true" />
                             Back
                           </button>
                           {editable && savedAt && <span className="mut">Saved {formatRelative(savedAt).replace(/^Today, /, 'today at ')}</span>}
                           <span className="sp" />
-                          {editable && (
+                          {editable && !readOnly && (
                             <button type="button" className="btn" onClick={save} disabled={!canEdit || Boolean(busy)}>
                               {busy === 'save' ? 'Saving…' : 'Save draft'}
                             </button>
@@ -856,7 +916,12 @@ export default function ScheduleBuilderPage() {
                             </button>
                           )}
                           {at < steps.length - 1 ? (
-                            <button type="button" className="btn pri" onClick={() => goStep(at + 2)} aria-label={`Next: step ${at + 2}, ${steps[at + 1].title}`}>
+                            <button
+                              type="button"
+                              className="btn pri"
+                              onClick={() => goStep(at + 2)}
+                              aria-label={`Next: step ${at + 2}, ${steps[at + 1].title}`}
+                            >
                               Next
                               <i className="ic ic-left sbx-flip" aria-hidden="true" />
                             </button>

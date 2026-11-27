@@ -66,6 +66,17 @@ const results = [];
 async function open(mock, path, { width = 1440, height = 1000 } = {}) {
   if (!browser) browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const context = await browser.newContext({ viewport: { width, height }, timezoneId: 'Africa/Cairo' });
+  // The menu starts collapsed in the app; the tests start with it open (once per tab, so a test can still close it).
+  await context.addInitScript(() => {
+    try {
+      if (!sessionStorage.getItem('e2e-menu')) {
+        sessionStorage.setItem('e2e-menu', '1');
+        localStorage.setItem('campusos-menu-open', '1');
+      }
+    } catch {
+      /* storage blocked: the menu stays collapsed */
+    }
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('console', (msg) => {

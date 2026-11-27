@@ -124,7 +124,7 @@ async function run() {
     async (page) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
       expect((await current(page)) === 'Schedule', 'Schedule is open');
-      await page.locator('.ph .sub', { hasText: '51-10601' }).waitFor();
+      expect((await page.locator('.ph', { hasText: '51-10601' }).count()) === 0, 'no student facts under the name');
       await page.getByRole('button', { name: /^Other courses/ }).waitFor();
       if (phone(page)) await page.locator('button.sbx-pbar', { hasText: "Farah's preferences" }).click();
       await page.locator('#preferences', { hasText: 'Sun' }).waitFor();
@@ -142,7 +142,7 @@ async function run() {
     async (page) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
       expect((await current(page)) === 'Records', 'Records is open');
-      const link = page.getByRole('link', { name: 'View transcript →' });
+      const link = page.getByRole('link', { name: /^View transcript →/ });
       expect((await link.getAttribute('href')) === '/advisor/students/st1/transcript', 'transcript link');
       await link.click();
       await at(page, '/advisor/students/st1/transcript');
@@ -225,6 +225,7 @@ async function run() {
     '/coordinator/people',
     async (page, mock) => {
       for (const [from, to] of [
+        ['/coordinator/people/st1/advising', '/coordinator/people/st1/progress'],
         ['/coordinator/people/st1/builder', '/coordinator/people/st1/schedule'],
         ['/coordinator/people/st1/preferences', '/coordinator/people/st1/schedule#preferences'],
         ['/coordinator/people/st1/history?view=current', '/coordinator/people/st1/records?view=current'],
@@ -245,14 +246,21 @@ async function run() {
   );
 
   await both(
-    'S13 coordinator: advising student details link to advising details and schedule history',
+    'S13 coordinator: advising student Overview holds profile and advising, Progress holds workflow and mandatory courses',
     () => record(USERS.coordinator),
     '/coordinator/people/st1',
     async (page) => {
       await page.locator('.ph h1', { hasText: 'Farah Hesham' }).waitFor();
-      await page.locator('.ph').getByRole('link', { name: 'Advising details →' }).waitFor();
-      await page.locator('.ph').getByRole('link', { name: 'Schedule history →' }).waitFor();
-      expect((await page.getByRole('navigation', { name: 'This student' }).count()) === 0, 'board 13 has no tab row');
+      await tabs(page).waitFor();
+      expect((await tabNames(page)).join() === 'Overview,Progress,Schedule,Records', `tabs: ${await tabNames(page)}`);
+      expect((await current(page)) === 'Overview', 'Overview open');
+      await page.locator('.rec-body .fhr', { hasText: 'Profile' }).waitFor();
+      await page.locator('.rec-body .fhr', { hasText: 'Advising' }).first().waitFor();
+      expect((await page.locator('.rec-body .fhr', { hasText: 'Mandatory-course candidates' }).count()) === 0, 'mandatory courses are on Progress');
+      await page.goto(BASE + '/coordinator/people/st1/progress');
+      expect((await current(page)) === 'Progress', 'Progress open');
+      await page.locator('.rec-body .fhr', { hasText: 'Mandatory-course candidates' }).waitFor();
+      await page.locator('.rec-body .fhr', { hasText: 'Scheduling workflow' }).waitFor();
     }
   );
 
@@ -272,13 +280,14 @@ async function run() {
   );
 
   await one(
-    'S13 normal student details link to the schedule',
+    'S13 normal student: Overview and Schedule tabs, no advising folds',
     () => record(USERS.coordinator),
     '/coordinator/people/st9',
     async (page) => {
       await page.locator('.ph h1', { hasText: 'Omar Khaled' }).waitFor();
-      await page.locator('.ph').getByRole('link', { name: 'Schedule →' }).waitFor();
-      expect((await page.locator('.ph').getByRole('link', { name: 'Advising details →' }).count()) === 0, 'no advising details for a normal student');
+      await tabs(page).waitFor();
+      expect((await tabNames(page)).join() === 'Overview,Schedule', `tabs: ${await tabNames(page)}`);
+      expect((await page.locator('.rec-body .fhr', { hasText: 'Mandatory-course candidates' }).count()) === 0, 'no mandatory courses for a normal student');
     }
   );
 

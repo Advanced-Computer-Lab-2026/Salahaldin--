@@ -1,7 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import Fold from '../paper/Fold.jsx';
-import IdCard, { initialsOf } from '../paper/IdCard.jsx';
 import Modal from '../ui/Modal.jsx';
 import Receipt from '../paper/Receipt.jsx';
 import Slip from '../paper/Slip.jsx';
@@ -11,8 +8,8 @@ import './Decide.css';
 
 export const NOTE_MAX = 1000;
 
-export function Split({ decided = false, children }) {
-  return <div className={`dq-split ${decided ? 'rv2' : ''}`.trim()}>{children}</div>;
+export function Split({ decided = false, apart = false, children }) {
+  return <div className={`dq-split ${decided || apart ? 'rv2' : ''}`.trim()}>{children}</div>;
 }
 
 export function Pane({ title, children }) {
@@ -226,51 +223,3 @@ export function CourseCard({ code, title, lines }) {
 }
 
 export const firstName = (name, fallback = 'the student') => String(name || fallback).split(/\s+/)[0];
-
-export function StudentFold({ foldId, student, summary, advisorName }) {
-  const info = summary?.student || {};
-  const major = info.major || student?.major;
-  const semester = info.currentSemester ?? student?.currentSemester;
-  const hours = info.completedHours;
-  const reason = summary?.advisingReason;
-  const line = [[major, semester].filter((x) => x != null && x !== '').join(' '), hours != null && `${hours} hours`, reason && reason.toLowerCase()]
-    .filter(Boolean)
-    .join(' · ');
-  const id = student?.id || student?._id;
-  return (
-    <Fold
-      id={foldId}
-      defaultOpen={false}
-      title="Student"
-      summary={line || student?.fullName}
-      right={
-        id && (
-          <>
-            <Link className="btn sm" to={`/coordinator/people/${id}`}>
-              Advising details →
-            </Link>
-            <Link className="btn sm" to={`/coordinator/people/${id}/records`}>
-              Academic history →
-            </Link>
-          </>
-        )
-      }
-    >
-      <div className="dq-stug">
-        <IdCard
-          name={student?.fullName || 'Unknown student'}
-          initials={initialsOf(student?.fullName)}
-          role="Advising student"
-          rows={[
-            ['ID', student?.studentId || '—'],
-            ['Major', [major, semester != null && `semester ${semester}`].filter(Boolean).join(' · ') || '—'],
-            ['Standing', info.academicStanding || '—'],
-            ['Advising reason', reason || '—'],
-            ['Advisor', advisorName || '—'],
-            ['Completed', [hours != null && `${hours} hours`, info.gpa != null && `GPA ${info.gpa}`].filter(Boolean).join(' · ') || '—']
-          ]}
-        />
-      </div>
-    </Fold>
-  );
-}

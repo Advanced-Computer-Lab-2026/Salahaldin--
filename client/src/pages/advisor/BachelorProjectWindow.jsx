@@ -88,6 +88,9 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
   const groups = splitCourses(draft.courses, info.types);
   const inThisTerm = season === termSeason;
   const problems = inThisTerm ? overLimit(groups) : [];
+  // The limits apply only once the project is saved for this term. Before that, picking "This term" is a preview:
+  // its problems are the reason "Add to this term" is off, not a check on the draft.
+  const liveHere = project.included && project.season === termSeason;
   const canChange = editable && canEdit && !busy;
   const blockedReason = !canEdit
     ? `Only ${name}'s assigned advisor or the coordinator can change the bachelor project.`
@@ -106,7 +109,15 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
       ? `${name} isn't eligible for the bachelor project.`
       : sameSeason
         ? `It is already saved for ${when(season)}. Pick the other option to change it.`
-        : '';
+        : problems.length > 0 && !liveHere
+          ? `To add it this term, first remove ${[
+              groups.electives.length ? `${codes(groups.electives)} (${groups.electives.length === 1 ? 'an elective' : 'electives'})` : null,
+              groups.core.length > LIMITS.core ? plural(groups.core.length - LIMITS.core, 'core course', 'core courses') : null,
+              groups.huma.length > LIMITS.huma ? plural(groups.huma.length - LIMITS.huma, 'humanities course', 'humanities courses') : null
+            ]
+              .filter(Boolean)
+              .join(' and ')}.`
+          : ''; // once it is saved for this term, the red line under the chips says it
 
   const save = async (body, message, onError = setError) => {
     if (!canChange) return false;
@@ -200,7 +211,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
             ))}
           </fieldset>
 
-          {inThisTerm ? (
+          {liveHere ? (
             <div className="row wrap sb-g8" aria-label="Courses with the bachelor project">
               <Count label="Core" value={groups.core.length} max={LIMITS.core} />
               <Count label="Humanities" value={groups.huma.length} max={LIMITS.huma} />
@@ -208,11 +219,11 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
               <span className="mut bp-note">With the project, every course needs paid or deferred extra hours.</span>
             </div>
           ) : (
-            <p className="mut sb-m0">Nothing changes in this draft.</p>
+            !inThisTerm && <p className="mut sb-m0">Nothing changes in this draft.</p>
           )}
 
-          {/* The one warning about the limits (the red chip marks which); the Add button repeats it on hover. */}
-          {problems.length > 0 && (
+          {/* The one warning about the limits once the project is in this term (the red chip marks which). */}
+          {liveHere && problems.length > 0 && (
             <div className="col bp-over" role="status" id="bp-over">
               {problems.map((line) => (
                 <span key={line}>{line}</span>
@@ -252,7 +263,7 @@ export default function BachelorProjectWindow({ studentId, draft, editable, canE
                 className="btn pri"
                 onClick={add}
                 disabled={!canChange || (!eligible && !project.included) || problems.length > 0}
-                aria-describedby={addWhy ? 'bp-add-why' : problems.length > 0 ? 'bp-over' : undefined}
+                aria-describedby={addWhy ? 'bp-add-why' : liveHere && problems.length > 0 ? 'bp-over' : undefined}
                 title={problems.length > 0 ? problems.join(' ') : undefined}
               >
                 <i className="ic ic-grad" aria-hidden="true" />

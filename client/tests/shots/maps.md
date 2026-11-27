@@ -128,7 +128,7 @@ Shots (board left, page right): `12-inbox-removals`, `12-removal`, `12-inbox-ext
 |---|---|---|
 | Columns: Student, Course, Requested by · reason, Submitted, Status · next step, › | Same; reason cut with … and full on hover | same |
 | Filters: Advisor, Status, Submitted (Last 7 days / Last 30 days) | Same; sent as `submittedFrom` | same |
-| Search "Student ID, course code, or advisor name or email" | Same | same |
+| Search "Student ID, course code or advisor" | Shorter | changed | The full sentence was cut off in the search box |
 
 #### 12 Course removal request
 

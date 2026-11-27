@@ -4,17 +4,15 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReviewList from '../../components/requests/ReviewList.jsx';
 import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
-import { courseCell, dayCell, nextCell, studentCell } from '../../components/requests/requestCells.jsx';
+import { courseCell, dayCell, statusCell, studentCell } from '../../components/requests/requestCells.jsx';
 import { exitExamsApi } from '../../services/exitExamsApi.js';
-
-const NEXT = { Pending: 'approve or reject, with a note.', Approved: 'The plan can use an exit exam.', Rejected: 'The course must be placed in a term.' };
 
 const COLUMNS = [
   { key: 'student', header: 'Student', width: 'minmax(0, 1fr)', render: (r) => studentCell(r.student) },
   { key: 'course', header: 'Course', width: 'minmax(0, 1fr)', render: (r) => courseCell(r.course) },
   { key: 'advisor', header: 'Requested by', width: 'minmax(0, 0.9fr)', render: (r) => r.advisor?.fullName || <span className="mut">Unknown advisor</span> },
   { key: 'submitted', header: 'Submitted', width: '110px', render: (r) => dayCell(r.submittedAt) },
-  { key: 'status', header: 'Status · next step', width: 'minmax(0, 1.3fr)', render: (r) => nextCell(r.status, NEXT[r.status], r.status === 'Pending') }
+  { key: 'status', header: 'Status', width: 'minmax(0, 0.8fr)', render: (r) => statusCell(r.status) }
 ];
 
 export default function ExitExamInboxPage() {
@@ -42,7 +40,6 @@ export default function ExitExamInboxPage() {
         filterOrder={['status', 'advisor']}
         pendingStatus="Pending"
         searchPlaceholder="Student ID, name or course code"
-        caption="Pending first, then newest"
         columns={COLUMNS}
         onOpen={(r) => navigate(`/coordinator/inbox/exit-exams/${r.id}`)}
         getRowLabel={(r) => `Open the exit-exam request for ${r.student?.fullName}`}

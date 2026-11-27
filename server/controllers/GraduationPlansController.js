@@ -166,13 +166,20 @@ async function createPlan(req, res) {
   const complete = await assertPlanFollowsRules(student, courseAssignments, exitExamCourse, unfinished);
 
   // 5. Save as a private draft
-  const plan = await GraduationPlan.create({
-    student: student._id,
-    createdBy: req.user._id,
-    courseAssignments,
-    exitExamCourse: exitExamCourse || undefined,
-    status: "Draft",
-  });
+  let plan;
+  try {
+    plan = await GraduationPlan.create({
+      student: student._id,
+      createdBy: req.user._id,
+      courseAssignments,
+      exitExamCourse: exitExamCourse || undefined,
+      status: "Draft",
+    });
+  } catch (error) {
+    // Two saves at the same moment (a double click): the one-draft-per-advisor index keeps only the first.
+    if (error?.code === 11000) fail(409, "You already have a draft plan for this student. Update it instead (req 104).");
+    throw error;
+  }
   res.status(201).json({ success: true, data: { ...plan.toObject(), complete }, error: null });
 }
 

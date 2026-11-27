@@ -13,9 +13,16 @@
  * response is wired below; logging is still TODO.
  */
 
+// Two saves of the same document at the same moment: Mongoose refuses the later one (VersionError) so it cannot
+// overwrite the first. That is a conflict for the user to retry, not a server fault.
+const CONCURRENT_EDIT_MESSAGE = "Someone else changed this record at the same moment. Reload and try again.";
+
 // Express only treats a middleware as an error handler if it declares all four
 // arguments, so `next` stays even though it is unused.
 function errorHandler(err, req, res, next) {
+  if (err?.name === "VersionError" && !err.statusCode) {
+    err = Object.assign(new Error(CONCURRENT_EDIT_MESSAGE), { statusCode: 409 });
+  }
   const statusCode = err.statusCode || 500;
   if (statusCode >= 500) {
     console.error(err);
