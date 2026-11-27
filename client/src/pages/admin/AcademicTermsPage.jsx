@@ -182,9 +182,11 @@ export default function AcademicTermsPage() {
                 onClearAll={clearAll}
               />
 
-              <div className="cap" aria-live="polite">
-                <span>{loading ? 'Loading terms…' : `${shown.length} of ${terms.length} terms`}</span>
-              </div>
+              {(loading || terms.length > 0) && (
+                <div className="cap" aria-live="polite">
+                  <span>{loading ? 'Loading terms…' : `${shown.length} of ${terms.length} terms`}</span>
+                </div>
+              )}
 
               {!loading && shown.length === 0 ? (
                 terms.length === 0 ? (
