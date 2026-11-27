@@ -93,7 +93,9 @@ function findConflicts(copies, existing) {
             roomFound = true;
             conflicts.push({
               type: "Room",
+              offering: copy._id,
               courseCode: copy.courseCode,
+              withOffering: other._id,
               withCourseCode: other.courseCode,
               message: `Room ${s.room} is double-booked: ${copy.courseCode} ${slotName(s)} (${when(s)}) and ${other.courseCode} ${slotName(t)} (${when(t)}).`,
             });
@@ -102,7 +104,9 @@ function findConflicts(copies, existing) {
             instructorFound = true;
             conflicts.push({
               type: "Instructor",
+              offering: copy._id,
               courseCode: copy.courseCode,
+              withOffering: other._id,
               withCourseCode: other.courseCode,
               message: `${shared.join(", ")} would teach two sessions at once: ${copy.courseCode} ${slotName(s)} (${when(s)}) and ${other.courseCode} ${slotName(t)} (${when(t)}).`,
             });
@@ -176,4 +180,18 @@ async function duplicateTermOfferings(sourceTerm, targetTerm) {
   };
 }
 
-module.exports = { duplicateTermOfferings };
+// Every room and instructor clash between the offerings of one term (the Clashes view on the Offerings page).
+// Returns [{ type: "Room" | "Instructor", offering, courseCode, withOffering, withCourseCode, message }], one per
+// pair of offerings and kind, at their first clashing session.
+async function findTermClashes(academicTermId) {
+  const offerings = await CourseOffering.find({ academicTerm: academicTermId })
+    .select("course instructors slots")
+    .populate("course", "courseCode")
+    .lean();
+  const list = offerings
+    .map((o) => ({ ...o, courseCode: o.course?.courseCode || "another offering" }))
+    .sort((a, b) => a.courseCode.localeCompare(b.courseCode, "en", { numeric: true }));
+  return findConflicts(list, []);
+}
+
+module.exports = { duplicateTermOfferings, findTermClashes };

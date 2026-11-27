@@ -80,6 +80,19 @@ export default function OfferingsPage() {
     return () => controller.abort();
   }, [termId, reloadKey]);
 
+  // How many room/instructor clashes the term has: a warning above the list links to the Clashes page.
+  const [clashCount, setClashCount] = useState(0);
+  useEffect(() => {
+    setClashCount(0);
+    if (!termId) return undefined;
+    const controller = new AbortController();
+    offeringsApi
+      .clashes(termId, { signal: controller.signal })
+      .then((data) => setClashCount((data || []).length))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [termId, reloadKey]);
+
   useEffect(() => {
     if (list.status !== 'ready' || !saved.lastOpened) return;
     saveListView(OFFERINGS_VIEW_KEY, {});
@@ -376,6 +389,21 @@ export default function OfferingsPage() {
             </>
           }
         />
+
+        {clashCount > 0 && (
+          <div className="notice" role="status">
+            <i className="ic ic-warn" aria-hidden="true" />
+            <span className="sp">
+              <b>
+                {clashCount} {clashCount === 1 ? 'clash' : 'clashes'} to fix
+              </b>{' '}
+              in {termLabel(currentTerm)}: a room or an instructor is used twice at the same time.
+            </span>
+            <button type="button" className="btn sm" onClick={() => navigate(`/admin/offerings/clashes?term=${termId}`)}>
+              See the clashes
+            </button>
+          </div>
+        )}
 
         <section className="win" aria-labelledby="of-title">
           <div className="win-t wt">

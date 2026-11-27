@@ -476,7 +476,27 @@ const ELECTIVE_GROUPS = 3;
 // beside the semester-9 block (cells 3-10) — final-year students take both.
 const cohortBase = (key) => (key === "E" ? 11 : (key * 7) % 30);
 const CAPACITY = { Lecture: 120, Tutorial: 25, Lab: 20 };
-const INSTRUCTORS = ["Dr. Amr Talaat", "Dr. Heba Farouk", "Dr. Sherif Nabil", "Dr. Dina Mahmoud", "Dr. Wael Hany", "Dr. Yasmine Adel", "Dr. Ayman Zaki", "Dr. Reem Samir"];
+// One instructor per offering in a term (see spreadRoomsAndInstructors), so nobody teaches two sessions at once.
+const INSTRUCTORS = [
+  "Dr. Amr Talaat", "Dr. Heba Farouk", "Dr. Sherif Nabil", "Dr. Dina Mahmoud", "Dr. Wael Hany", "Dr. Yasmine Adel",
+  "Dr. Ayman Zaki", "Dr. Reem Samir", "Dr. Karim Lotfy", "Dr. Nadia Fathy", "Dr. Omar Shawky", "Dr. Rania Helmy",
+  "Dr. Tamer Ghoneim", "Dr. Laila Abdelaziz", "Dr. Hesham Ragab", "Dr. Mai Elsayed", "Dr. Bassem Kamal", "Dr. Nourhan Saad",
+  "Dr. Ihab Mansour", "Dr. Salma Wahba", "Dr. Khaled Eid", "Dr. Ghada Rashad", "Dr. Mostafa Hegazy", "Dr. Hala Nasser",
+  "Dr. Yehia Badr", "Dr. Marwa Taha", "Dr. Sameh Fouad", "Dr. Dalia Emam", "Dr. Ashraf Galal", "Dr. Engy Morsy",
+  "Dr. Fady Boutros", "Dr. Shereen Osman", "Dr. Hatem Sabry", "Dr. Inas Zaher", "Dr. Magdy Saleh", "Dr. Noha Ibrahim",
+  "Dr. Wessam Adly", "Dr. Rasha Kandil", "Dr. Adel Barakat", "Dr. Sahar Gamal", "Dr. Ramy Hafez", "Dr. Lobna Farid",
+  "Dr. Ehab Shalaby", "Dr. Mona Ezzat", "Dr. Hany Selim", "Dr. Amira Lashin", "Dr. Ziad Hamdy", "Dr. Doaa Abbas",
+  "Dr. Maged Wahid", "Dr. Yara Sobhy", "Dr. Tarek Nour", "Dr. Heba Kassem", "Dr. Moataz Saber", "Dr. Basma Rizk",
+  "Dr. Galal Youssef", "Dr. Sally Naguib", "Dr. Hazem Tawfik", "Dr. Nermeen Atef", "Dr. Waleed Fikry", "Dr. Iman Sherif",
+];
+// Rooms in buildings C1-C7 and D1-D7: lecture halls, tutorial rooms and labs. Each 90-minute period hands its
+// sessions different rooms, so no room is double-booked (see spreadRoomsAndInstructors).
+const BUILDINGS = [1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`C${n}`, `D${n}`]);
+const ROOMS = {
+  Lecture: BUILDINGS.flatMap((b) => [`${b}.001`, `${b}.002`]),
+  Tutorial: BUILDINGS.flatMap((b) => [201, 202, 203, 204, 205, 206].map((n) => `${b}.${n}`)),
+  Lab: BUILDINGS.flatMap((b) => [301, 302, 303].map((n) => `${b}.${n} (Lab)`)),
+};
 
 const wrap = (cell) => ((cell % CELLS) + CELLS) % CELLS;
 const cellTime = (cell) => {
@@ -487,7 +507,6 @@ const cellTime = (cell) => {
 const cellOf = (slot) => DAYS.indexOf(slot.day) * PERIODS.length + PERIODS.findIndex((p) => p[0] === slot.startTime);
 
 const offerings = {}; // termKey -> courseCode -> offering doc
-let roomCounter = 0;
 
 // Tutorial/lab groups 1-3 belong to lecture group 1 and groups 4-6 to lecture group 2: a lecture group is the
 // set of tutorials that attend its lectures together. Groups 1, 2 and 4, 5 are CS study groups; 3 and 6 DMET.
@@ -504,10 +523,8 @@ const SHARED_COURSES = {
 };
 
 const newSlot = (type, groupNumber, cell, lectureGroup) => {
-  roomCounter += 1;
-  const room = type === "Lecture" ? `H${(roomCounter % 18) + 1}` : type === "Lab" ? `C6.${200 + (roomCounter % 30)} (Lab)` : `C7.${100 + (roomCounter % 40)}`;
   const link = lectureGroup ? { lectureGroup } : {};
-  return { _id: oid(), type, groupNumber, ...link, ...cellTime(cell), room, maxCapacity: CAPACITY[type], assignedCount: 0, remainingCapacity: CAPACITY[type] };
+  return { _id: oid(), type, groupNumber, ...link, ...cellTime(cell), room: "", maxCapacity: CAPACITY[type], assignedCount: 0, remainingCapacity: CAPACITY[type] };
 };
 
 function buildOfferings(termKey, season) {
@@ -623,8 +640,31 @@ function buildOfferings(termKey, season) {
   }
 }
 
+// Gives every offering of a term its own instructor and every session a room nobody else uses at that time,
+// so the term has no room or instructor clashes (and copying it into an empty term, req 24, reports none).
+function spreadRoomsAndInstructors(termKey) {
+  const list = Object.values(offerings[termKey]).sort((a, b) => a.code.localeCompare(b.code));
+  if (list.length > INSTRUCTORS.length) throw new Error(`Add instructors: ${termKey} has ${list.length} offerings`);
+  list.forEach((o, i) => {
+    o.instructors = [INSTRUCTORS[i]];
+  });
+  const used = new Map(); // "type@cell" -> rooms handed out so far
+  for (const o of list) {
+    for (const slot of o.slots) {
+      const key = `${slot.type}@${cellOf(slot)}`;
+      const n = used.get(key) || 0;
+      const pool = ROOMS[slot.type];
+      if (n >= pool.length) throw new Error(`Not enough ${slot.type} rooms for ${termKey} at ${slot.day} ${slot.startTime}`);
+      slot.room = pool[(cellOf(slot) * 7 + n) % pool.length];
+      used.set(key, n + 1);
+    }
+  }
+}
+
 buildOfferings("S26", "Spring");
 buildOfferings("W26", "Winter");
+spreadRoomsAndInstructors("S26");
+spreadRoomsAndInstructors("W26");
 // req 27: one unpublished Winter 2026 offering (can't be scheduled until published).
 offerings.W26["CSEN 915"].publicationStatus = "Unpublished";
 
