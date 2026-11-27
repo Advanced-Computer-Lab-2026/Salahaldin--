@@ -5,11 +5,12 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import ListToolbar, { SubjectButtons } from '../../components/s3/ListToolbar.jsx';
 import Pager from '../../components/s3/Pager.jsx';
+import { SortHead, useSort } from '../../components/s3/sortHead.jsx';
 import Confirm from '../../components/s3/Confirm.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import '../../components/s3/s3.css';
 import { offeringsApi, termsApi } from '../../services/offeringsApi.js';
-import { MAJORS, defaultTerm, seatsLeftByType, slotSummary, sortTerms, termLabel } from '../../utils/offerings.js';
+import { MAJORS, defaultTerm, seatsLeftByType, slotLeft, slotSummary, sortTerms, termLabel } from '../../utils/offerings.js';
 import { readListView, saveListView } from '../../utils/listView.js';
 import { SUBJECTS, fuzzyMatch, subjectName, subjectOf } from '../../utils/s3search.js';
 
@@ -111,7 +112,20 @@ export default function OfferingsPage() {
     (skipSubj || !f.subjects.length || f.subjects.includes(subjectOf(o.course?.courseCode))) &&
     (skipStatus || !f.status || statusOf(o) === f.status);
 
-  const rows = useMemo(() => offerings.filter((o) => passes(o)).sort(byCode), [offerings, f]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { sort, onSort, sortRows } = useSort('course');
+  const seats = (o) => (o.slots || []).reduce((sum, slot) => sum + slotLeft(slot), 0);
+  const rows = useMemo(
+    () =>
+      sortRows(offerings.filter((o) => passes(o)).sort(byCode), {
+        course: (o) => o.course?.courseCode || '',
+        hours: (o) => o.course?.creditHours ?? 0,
+        instructors: (o) => (o.instructors || []).join(', ').toLowerCase() || '~',
+        slots: (o) => (o.slots || []).length,
+        seats,
+        status: (o) => statusOf(o)
+      }),
+    [offerings, f, sort] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const pages = Math.max(1, Math.ceil(rows.length / per));
   const cur = Math.min(page, pages);
   const shown = rows.slice((cur - 1) * per, cur * per);
@@ -266,12 +280,24 @@ export default function OfferingsPage() {
           <span>
             <input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Tick all offerings on this page" />
           </span>
-          <span>Course</span>
-          <span>Hours</span>
-          <span>Instructors</span>
-          <span>Slots</span>
-          <span>Seats left</span>
-          <span>Status</span>
+          <span>
+            <SortHead label="Course" sortKey="course" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Hours" sortKey="hours" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Instructors" sortKey="instructors" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Slots" sortKey="slots" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Seats left" sortKey="seats" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Status" sortKey="status" sort={sort} onSort={onSort} />
+          </span>
           <span />
         </div>
         <div className="tt-body">

@@ -7,6 +7,7 @@ import ListToolbar from '../../components/s3/ListToolbar.jsx';
 import Confirm from '../../components/s3/Confirm.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { SortHead, useSort } from '../../components/s3/sortHead.jsx';
 import '../../components/s3/s3.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { accountsApi } from '../../services/accountsApi.js';
@@ -58,7 +59,17 @@ export default function StaffAccountsPage() {
     (!sys || (m.role === 'Advisor' && (sys === 'in') === Boolean(m.inAdvisingSystem))) &&
     (skipAcct || !acct || (acct === 'on') === Boolean(m.isActive));
 
-  const rows = useMemo(() => staff.filter((m) => passes(m)).sort((a, b) => a.fullName.localeCompare(b.fullName)), [staff, q, role, sys, acct]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { sort, onSort, sortRows } = useSort('name');
+  const rows = useMemo(
+    () =>
+      sortRows(staff.filter((m) => passes(m)).sort((a, b) => a.fullName.localeCompare(b.fullName)), {
+        name: (m) => m.fullName.toLowerCase(),
+        role: (m) => roleLabel(m),
+        system: (m) => (m.role === 'Advisor' ? (m.inAdvisingSystem ? 0 : 1) : 2),
+        account: (m) => (m.isActive ? 0 : 1)
+      }),
+    [staff, q, role, sys, acct, sort] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const base = staff.filter((m) => passes(m, true));
   const views = [
     { value: '', label: 'All', count: base.length },
@@ -67,7 +78,7 @@ export default function StaffAccountsPage() {
   ];
 
   // Pages instead of a scroll box: the shared list footer (Show 5/10/25/50 and the pages).
-  const { pageRows, pager } = usePagedRows(rows, { id: 'staffAccounts', resetKey: JSON.stringify([q, role, sys, acct]) });
+  const { pageRows, pager } = usePagedRows(rows, { id: 'staffAccounts', resetKey: JSON.stringify([q, role, sys, acct, sort]) });
 
   const chips = [];
   if (q.trim()) chips.push({ key: 'q', label: `Search: ${q.trim()}` });
@@ -155,10 +166,18 @@ export default function StaffAccountsPage() {
     body = (
       <div className="tbl tt sf">
         <div className="th" role="row">
-          <span>Name · GUC email</span>
-          <span>Role</span>
-          <span>Advising system</span>
-          <span>Account</span>
+          <span>
+            <SortHead label="Name · GUC email" sortKey="name" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Role" sortKey="role" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Advising system" sortKey="system" sort={sort} onSort={onSort} />
+          </span>
+          <span>
+            <SortHead label="Account" sortKey="account" sort={sort} onSort={onSort} />
+          </span>
           <span />
         </div>
         <div className="tt-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Staff, scrolls">
