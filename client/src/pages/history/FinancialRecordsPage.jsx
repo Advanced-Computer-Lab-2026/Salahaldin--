@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
@@ -243,9 +244,7 @@ export default function FinancialRecordsPage() {
 
       {list.status !== 'error' && list.status !== 'unavailable' && (
         <section className="win" aria-label="Extra-hours financial records">
-          <FilterBar
-            compact
-            id="finance"
+          <DefsToolbar
             search={{
               label: 'Search by student ID, request ID or reference',
               placeholder: 'Student ID, request ID or reference',
@@ -282,7 +281,7 @@ export default function FinancialRecordsPage() {
                 onTo={(value) => setParams({ to: value })}
               />
             )}
-          </FilterBar>
+          </DefsToolbar>
           {dateError && (
             <div className="win-b">
               <div className="alert warn" role="status">

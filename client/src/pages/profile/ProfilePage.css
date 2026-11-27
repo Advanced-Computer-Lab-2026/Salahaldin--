@@ -1,50 +1,7 @@
-.prof-disp {
-  gap: 14px;
-}
-
-.prof-disp-t {
-  max-width: 75ch;
-}
-
-.prof-modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 20px;
-}
-
-.prof-pro .prof-modes {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-
-.prof-acts {
-  gap: 10px;
-  align-items: center;
-}
-
-@media (max-width: 860px) {
-  .prof-modes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
+/* Profile: the ID card on the left, a short panel on the right (studies for students, the current term for staff). */
 .prof-win {
-  display: flex;
-  flex-direction: column;
-}
-
-.prof-pro {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  border-bottom: 3px solid var(--ink);
-}
-
-.prof-pro.one {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.prof-pro > .prof-blk + .prof-blk {
-  border-left: 3px solid var(--ink);
 }
 
 .prof-blk {
@@ -55,22 +12,63 @@
   min-width: 0;
 }
 
-.prof-win > .prof-blk + .prof-blk {
-  border-top: 3px solid var(--ink);
+.prof-panel {
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
 }
 
-.prof-schl {
+.prof-row {
+  display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
 }
 
-@media (max-width: 860px) {
-  .prof-pro {
+.prof-row + .prof-row {
+  border-top: 2px dashed var(--muted);
+}
+
+.prof-rv {
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.prof-rv .k {
+  font: 400 10px/1.2 var(--px);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.prof-row .btn {
+  flex: none;
+}
+
+/* Display settings window */
+.prof-mdl {
+  max-width: 560px;
+}
+
+.prof-modes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.prof-acts {
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 1000px) {
+  .prof-win {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .prof-pro > .prof-blk + .prof-blk {
-    border-left: 0;
-    border-top: 3px solid var(--ink);
-  }
+/* long student emails wrap inside the card on narrow screens */
+.prof-win .idc-f > span {
+  overflow-wrap: anywhere;
 }
