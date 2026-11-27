@@ -79,3 +79,16 @@
   color: var(--amber);
   padding: 1px 6px;
 }
+
+/* The list sits under the inbox tabs like a window directly after a tabbed head (theme: .ph.tabbed + .win). */
+.ph.tabbed + .review-list,
+.ph.tabbed + .ehi-page {
+  margin-top: -23px;
+}
+
+@media (max-width: 600px) {
+  .ph.tabbed + .review-list,
+  .ph.tabbed + .ehi-page {
+    margin-top: -19px;
+  }
+}
