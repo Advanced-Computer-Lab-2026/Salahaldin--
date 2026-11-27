@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import FilterBar from '../ui/FilterBar.jsx';
-import Pager, { usePaged } from '../ui/Pager.jsx';
+import SortTable from '../s3/SortTable.jsx';
+import DefsToolbar from '../s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../ui/ListPager.jsx';
 import { Empty } from '../paper/NextBox.jsx';
 import { slotChangeReviewApi } from '../../services/requestsApi.js';
 import { errorText } from '../../utils/cleanMessage.js';
@@ -87,11 +88,14 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
   const to = ISO_DAY.test(searchParams.get('to') || '') ? searchParams.get('to') : '';
   const reversed = Boolean(from && to && from > to);
 
-  const shown = useMemo(() => {
+  const [sort, setSort] = useState({ sortBy: 'submitted', sortDir: 'desc' });
+  const changeSort = (key) =>
+    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }));
+  // Everything but the status view, so the view buttons can count each status.
+  const filtered = useMemo(() => {
     const wanted = compact(search);
     return view.rows.filter((r) => {
       if (wanted && !matches(r, wanted)) return false;
-      if (status && r.status !== status) return false;
       if (advisor && advisorKey(r) !== advisor) return false;
       if (course && r.course?.courseCode !== course) return false;
       if (!reversed && (from || to)) {
@@ -100,8 +104,20 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
       }
       return true;
     });
-  }, [view.rows, search, status, advisor, course, from, to, reversed]);
-  const paged = usePaged(shown, undefined, [search, status, advisor, course, from, to].join('|'));
+  }, [view.rows, search, advisor, course, from, to, reversed]);
+  const shown = useMemo(() => {
+    const pick = {
+      student: (r) => (r.student?.fullName || '').toLowerCase(),
+      course: (r) => `${r.course?.courseCode || ''} ${r.currentSlot?.type || ''}`,
+      note: (r) => String(r.preferenceNote || '').toLowerCase(),
+      advisor: (r) => (r.advisor?.fullName || '').toLowerCase(),
+      submitted: (r) => time(r),
+      status: (r) => STATUSES.indexOf(r.status)
+    }[sort.sortBy];
+    const factor = sort.sortDir === 'asc' ? 1 : -1;
+    return filtered.filter((r) => !status || r.status === status).sort((a, b) => (pick(a) > pick(b) ? factor : pick(a) < pick(b) ? -factor : 0));
+  }, [filtered, status, sort]);
+  const { pageRows, pager } = usePagedRows(shown, { id: 'slotChanges', resetKey: JSON.stringify([search, status, advisor, course, from, to, sort]) });
 
   const setParams = useCallback(
     (changes) =>
@@ -141,7 +157,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
   const pendingCount = view.rows.filter((r) => r.status === 'Pending').length;
 
   return (
-    <section className="win scr-win" aria-label="Slot-change requests">
+    <section className="win scr-win s3" aria-label="Slot-change requests">
       {view.status === 'loading' && (
         <div className="win-b" role="status">
           <p className="px">
@@ -177,8 +193,7 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
 
       {ready && view.rows.length > 0 && (
         <>
-          <FilterBar
-            id="slot-changes"
+          <DefsToolbar
             search={{
               label: 'Search by student ID, name or course code',
               placeholder: 'Student ID, name or course code',
@@ -186,28 +201,17 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
               onChange: setSearchText
             }}
             filters={[
-              {
-                key: 'status',
-                label: 'Status',
-                inline: true,
-                value: status,
-                options: STATUSES.map((x) => ({ value: x, label: x })),
-                onChange: (value) => setParams({ status: value })
-              },
-              ...(showAdvisor
-                ? [{ key: 'advisor', label: 'Advisor', inline: true, value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }]
-                : []),
-              {
-                key: 'course',
-                label: 'Course',
-                inline: !showAdvisor,
-                value: course,
-                options: courses.map((c) => ({ value: c, label: c })),
-                onChange: (value) => setParams({ course: value })
-              },
+              ...(showAdvisor ? [{ key: 'advisor', label: 'Advisor', value: advisor, options: advisors, onChange: (value) => setParams({ advisor: value }) }] : []),
+              { key: 'course', label: 'Course', value: course, options: courses.map((c) => ({ value: c, label: c })), onChange: (value) => setParams({ course: value }) },
               { key: 'from', label: 'Submitted from', type: 'date', value: from, chip: () => dayLabel(from), onChange: (value) => setParams({ from: value }) },
               { key: 'to', label: 'Submitted to', type: 'date', value: to, chip: () => dayLabel(to), onChange: (value) => setParams({ to: value }) }
             ]}
+            views={{
+              label: 'Show',
+              value: status,
+              options: [{ value: '', label: 'All', count: filtered.length }, ...STATUSES.map((x) => ({ value: x, label: x, count: filtered.filter((r) => r.status === x).length }))],
+              onChange: (value) => setParams({ status: value })
+            }}
             onClearAll={clearAll}
           />
           {reversed && (
@@ -217,90 +221,106 @@ export default function SlotChangeRequestsList({ showAdvisor = false, emptyText,
           )}
 
           <div className="rescap scr-cap" aria-live="polite">
-            <b>
-              {view.status === 'refreshing'
-                ? 'Loading…'
-                : paged.pages > 1
-                  ? `${paged.from}–${paged.to} of ${shown.length} requests`
-                  : `${shown.length} of ${view.rows.length} ${view.rows.length === 1 ? 'request' : 'requests'}`}
-            </b>
+            <b>{view.status === 'refreshing' ? 'Loading…' : `${shown.length} of ${view.rows.length} ${view.rows.length === 1 ? 'request' : 'requests'}`}</b>
             {pendingCount > 0 && <span className="scr-pend">{pendingCount} pending</span>}
             <span className="sp" />
-            <Pager paged={paged} />
             <button type="button" className="btn sm" onClick={retry} disabled={view.status === 'refreshing'}>
               <i className="ic ic-clock" aria-hidden="true" />
               Refresh
             </button>
           </div>
 
-          <div className={`tbl scr-tbl ${showAdvisor ? 'adv' : ''}`.trim()}>
-            {shown.length > 0 && (
-              <div className="th scr-grid" aria-hidden="true">
-                <span>Student</span>
-                <span>Course · current slot</span>
-                {!showAdvisor && <span>Student&apos;s note</span>}
-                {showAdvisor && <span>Advisor</span>}
-                <span>Submitted</span>
-                <span>Status</span>
-                <span />
-              </div>
-            )}
-            {paged.rows.map((r) => {
-              const moved = outcome(r);
-              const slot = r.currentSlot;
-              const note = String(r.preferenceNote || '').trim();
-              return (
-                <Link
-                  key={r.id}
-                  className="tr scr-grid scr-row"
-                  to={encodeURIComponent(r.id)}
-                  aria-label={`Open the request from ${r.student?.fullName || 'this student'}`}
-                >
-                  <span>
+          <SortTable
+            label="Slot-change requests"
+            className="scr-st"
+            sort={sort}
+            onSort={changeSort}
+            rows={pageRows}
+            getRowKey={(r) => r.id}
+            getRowHref={(r) => encodeURIComponent(r.id)}
+            getRowLabel={(r) => `Open the request from ${r.student?.fullName || 'this student'}`}
+            emptyTitle="No matches"
+            emptyMessage="No slot-change request matches these filters. Clear a filter to see more."
+            columns={[
+              {
+                key: 'student',
+                header: 'Student',
+                width: 'minmax(0, 1fr)',
+                sortKey: 'student',
+                render: (r) => (
+                  <>
                     <span className="nm">{r.student?.fullName || 'Unknown student'}</span>
                     <span className="sub">{r.student?.studentId || ''}</span>
-                  </span>
-                  <span>
-                    {[r.course?.courseCode, slot?.type].filter(Boolean).join(' · ') || 'Course not found'}
-                    <span className="sub">
-                      {slot ? [slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ') : 'Slot no longer offered'}
-                    </span>
-                  </span>
-                  {!showAdvisor &&
-                    (note ? (
-                      <span className="scr-note" title={note}>
-                        {note}
-                      </span>
-                    ) : (
-                      <span className="scr-note mut">No note</span>
-                    ))}
-                  {showAdvisor && <span>{r.advisor?.fullName || 'No advisor'}</span>}
-                  <span className="scr-upd">
+                  </>
+                )
+              },
+              {
+                key: 'course',
+                header: 'Course · current slot',
+                width: 'minmax(0, 1fr)',
+                sortKey: 'course',
+                render: (r) => {
+                  const slot = r.currentSlot;
+                  return (
+                    <>
+                      {[r.course?.courseCode, slot?.type].filter(Boolean).join(' · ') || 'Course not found'}
+                      <span className="sub">{slot ? [slotName(slot), slotWhen(slot).replace(/–.*$/, '')].filter(Boolean).join(' · ') : 'Slot no longer offered'}</span>
+                    </>
+                  );
+                }
+              },
+              showAdvisor
+                ? { key: 'advisor', header: 'Advisor', width: 'minmax(0, 0.8fr)', sortKey: 'advisor', render: (r) => r.advisor?.fullName || 'No advisor' }
+                : {
+                    key: 'note',
+                    header: 'Student’s note',
+                    width: 'minmax(0, 1.3fr)',
+                    sortKey: 'note',
+                    render: (r) => {
+                      const note = String(r.preferenceNote || '').trim();
+                      return note ? (
+                        <span className="scr-note" title={note}>
+                          {note}
+                        </span>
+                      ) : (
+                        <span className="scr-note mut">No note</span>
+                      );
+                    }
+                  },
+              {
+                key: 'submitted',
+                header: 'Submitted',
+                width: '110px',
+                sortKey: 'submitted',
+                render: (r) => (
+                  <>
                     {dayMonth(r.submittedAt)}
                     <span className="sub">{r.submittedAt ? formatTime(r.submittedAt) : ''}</span>
-                  </span>
-                  <span className="scr-stc">
-                    <span className={`chip ${TONE[r.status] || 'plain'}`}>{r.status}</span>
-                    {moved && <span className="scr-nx">{moved}</span>}
-                  </span>
-                  <span className="go" aria-hidden="true">
-                    <i className="ic ic-up" />
-                  </span>
-                </Link>
-              );
-            })}
-            {shown.length === 0 && (
-              <Empty
-                action={
-                  <button type="button" className="btn sm" onClick={clearAll}>
-                    Clear all
-                  </button>
+                  </>
+                )
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                width: 'minmax(0, 1fr)',
+                sortKey: 'status',
+                render: (r) => {
+                  const moved = outcome(r);
+                  return (
+                    <span className="scr-stc">
+                      <span className={`chip ${TONE[r.status] || 'plain'}`}>{r.status}</span>
+                      {moved && <span className="scr-nx">{moved}</span>}
+                    </span>
+                  );
                 }
-              >
-                No slot-change request matches these filters.
-              </Empty>
-            )}
-          </div>
+              }
+            ]}
+          />
+          {pager.total > 0 && (
+            <div className="lp-foot">
+              <ListPager pager={pager} />
+            </div>
+          )}
         </>
       )}
     </section>

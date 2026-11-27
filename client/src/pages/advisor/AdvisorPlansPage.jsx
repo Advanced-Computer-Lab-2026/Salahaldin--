@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
+import { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import { Empty } from '../../components/paper/NextBox.jsx';
 import PlansTabs, { usePlansCounts } from '../../components/requests/PlansTabs.jsx';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
@@ -72,14 +74,27 @@ export default function AdvisorPlansPage() {
       { replace: true }
     );
 
-  const shown = useMemo(() => {
+  const [sort, setSort] = useState({ sortBy: 'submitted', sortDir: 'desc' });
+  const changeSort = (key) =>
+    setSort((cur) => (cur.sortBy === key ? { sortBy: key, sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' } : { sortBy: key, sortDir: key === 'submitted' ? 'desc' : 'asc' }));
+  const searched = useMemo(() => {
     const wanted = compact(search);
-    return view.rows.filter((plan) => {
-      if (state && stateOf(plan) !== state) return false;
-      if (wanted && ![plan.student?.fullName, plan.student?.studentId].some((value) => compact(value).includes(wanted))) return false;
-      return true;
-    });
-  }, [view.rows, search, state]);
+    return view.rows.filter((plan) => !wanted || [plan.student?.fullName, plan.student?.studentId].some((value) => compact(value).includes(wanted)));
+  }, [view.rows, search]);
+  // A status view, sort by any column, then pages (the admin lists' parts).
+  const shown = useMemo(() => {
+    const pick = {
+      student: (p) => (p.student?.fullName || '').toLowerCase(),
+      plan: (p) => p.totalHours ?? 0,
+      submitted: (p) => when(p),
+      status: (p) => STATES.indexOf(stateOf(p))
+    }[sort.sortBy];
+    const factor = sort.sortDir === 'asc' ? 1 : -1;
+    return searched
+      .filter((plan) => !state || stateOf(plan) === state)
+      .sort((a, b) => (pick(a) > pick(b) ? factor : pick(a) < pick(b) ? -factor : 0));
+  }, [searched, state, sort]);
+  const { pageRows, pager } = usePagedRows(shown, { id: 'advisorPlans', resetKey: JSON.stringify([search, state, sort]) });
 
   const ready = view.status === 'ready' || view.status === 'refreshing';
   const clearAll = () => set({ search: '', status: '' });
@@ -89,6 +104,7 @@ export default function AdvisorPlansPage() {
       key: 'student',
       header: 'Student',
       width: 'minmax(0, 1fr)',
+      sortKey: 'student',
       render: (p) => (
         <span className="agp-who">
           <span className="nm">{p.student?.fullName || 'Student not found'}</span>
@@ -100,6 +116,7 @@ export default function AdvisorPlansPage() {
       key: 'plan',
       header: 'Plan',
       width: 'minmax(0, 1fr)',
+      sortKey: 'plan',
       render: (p) => (
         <span className="agp-who">
           <span>{planText(p)}</span>
@@ -111,12 +128,14 @@ export default function AdvisorPlansPage() {
       key: 'submitted',
       header: 'Submitted',
       width: '120px',
+      sortKey: 'submitted',
       render: (p) => <span className="agp-day">{p.submittedAt ? formatDate(p.submittedAt) : '—'}</span>
     },
     {
       key: 'status',
       header: 'Status · next step',
       width: 'minmax(0, 1.5fr)',
+      sortKey: 'status',
       render: (p) => {
         const next = nextStep(p);
         return (
@@ -143,7 +162,7 @@ export default function AdvisorPlansPage() {
         tabs={<PlansTabs current="plans" counts={counts} />}
       />
 
-      <section className="win" aria-label="Your graduation plans">
+      <section className="win s3" aria-label="Your graduation plans">
         {view.status === 'loading' && (
           <div className="win-b agp-wait" role="status">
             <p className="px">
@@ -176,24 +195,19 @@ export default function AdvisorPlansPage() {
         )}
         {ready && view.rows.length > 0 && (
           <>
-            <FilterBar
-              id="advisor-plans"
+            <DefsToolbar
               search={{
                 label: 'Search by student ID or name',
                 placeholder: 'Student ID (50-11111) or name',
                 value: search,
                 onChange: (value) => set({ search: value })
               }}
-              filters={[
-                {
-                  key: 'status',
-                  label: 'Status',
-                  inline: true,
-                  value: state,
-                  options: STATES.map((x) => ({ value: x, label: x })),
-                  onChange: (value) => set({ status: value })
-                }
-              ]}
+              views={{
+                label: 'Show',
+                value: state,
+                options: [{ value: '', label: 'All', count: searched.length }, ...STATES.map((x) => ({ value: x, label: x, count: searched.filter((p) => stateOf(p) === x).length }))],
+                onChange: (value) => set({ status: value })
+              }}
               onClearAll={clearAll}
             />
             <ResultCaption
@@ -203,16 +217,23 @@ export default function AdvisorPlansPage() {
               loading={view.status === 'refreshing'}
               extra="Private drafts you haven't submitted are on each student's Graduation tab"
             />
-            <DataTable
+            <SortTable
               label="Your graduation plans"
               className="agp-table"
               columns={columns}
-              rows={shown}
+              rows={pageRows}
+              sort={sort}
+              onSort={changeSort}
               getRowHref={(p) => `/advisor/students/${p.student?.id}/graduation`}
               getRowLabel={(p) => `Open ${p.student?.fullName || 'the student'}'s graduation plan`}
               emptyTitle="No plan matches"
               emptyMessage="Clear a filter to see more plans."
             />
+            {pager.total > 0 && (
+              <div className="lp-foot">
+                <ListPager pager={pager} />
+              </div>
+            )}
           </>
         )}
       </section>

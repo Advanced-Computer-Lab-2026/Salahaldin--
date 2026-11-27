@@ -243,7 +243,7 @@ export default function FinancialRecordsPage() {
       )}
 
       {list.status !== 'error' && list.status !== 'unavailable' && (
-        <section className="win" aria-label="Extra-hours financial records">
+        <section className="win s3" aria-label="Extra-hours financial records">
           <DefsToolbar
             search={{
               label: 'Search by student ID, request ID or reference',

@@ -9,6 +9,7 @@ import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import RecordTabs from '../../components/RecordTabs.jsx';
 import Fold from '../../components/paper/Fold.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
+import WeekPlanner, { ChoicesSummary } from '../../components/paper/WeekPlanner.jsx';
 import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import BuilderHours from './BuilderHours.jsx';
 import MandatoryWindow, { useMandatory } from './BuilderMandatory.jsx';
@@ -24,9 +25,11 @@ import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { getRoleKey } from '../../config/navigation.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
+import { preferencesApi } from '../../services/preferencesApi.js';
+import { daysOffText, groupText, plannerOf, timesText, toForm } from '../../utils/preferences.js';
 import { EDITABLE, PROCESSABLE, keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 import { termName } from '../../utils/academicTerms.js';
-import { formatRelative, formatTime } from '../../utils/formatDate.js';
+import { formatDateTime, formatRelative, formatTime } from '../../utils/formatDate.js';
 import { dayMonth } from '../../utils/swap.js';
 import { PERIODS } from '../../utils/offerings.js';
 import { ScheduleChip } from '../../components/RecordHead.jsx';
@@ -103,6 +106,59 @@ function toSessions(courses) {
   );
 }
 
+// The student's preferences, beside the slot table on step 3 (folded to a slim tab until opened).
+function PreferencesPanel({ prefs, name, termLabel, onRetry, onHide }) {
+  const form = prefs.data ? toForm(prefs.data) : null;
+  const planner = form ? plannerOf(form) : null;
+  const when =
+    prefs.status === 'ready'
+      ? prefs.data.updatedAt
+        ? `Last updated ${formatDateTime(prefs.data.updatedAt)}`
+        : 'Submitted'
+      : prefs.status === 'none'
+        ? 'None submitted'
+        : prefs.status === 'loading'
+          ? 'Loading…'
+          : 'Not loaded';
+  return (
+    <section id="preferences" className="sbx-panel" aria-label={`${name}'s preferences`}>
+      <div className="sbx-hd">
+        <b>
+          {name}'s preferences
+          <span className="sbx-when">{when}</span>
+        </b>
+        <button type="button" className="tg" aria-expanded="true" onClick={onHide}>
+          × Hide
+        </button>
+      </div>
+      <div className="sbx-bdy">
+        {prefs.status === 'loading' && <Loading text="Loading the preferences" />}
+        {prefs.status === 'error' && <Failure title="Could not load the preferences" message={prefs.error} onRetry={onRetry} />}
+        {prefs.status === 'none' && (
+          <p className="sbx-m0">
+            {name} has not submitted preferences{termLabel ? ` for ${termLabel}` : ''}. The draft can still be built.
+          </p>
+        )}
+        {prefs.status === 'ready' && form && (
+          <>
+            <WeekPlanner small term={termLabel} days={planner.days} periods={planner.periods} label={`${name}'s week`} />
+            <ChoicesSummary
+              small
+              label={`${name}'s choices`}
+              rows={[
+                ['Times', timesText(form)],
+                ['Groups', form.preferredGroups.length ? form.preferredGroups.map(groupText).join(', then ') : 'No preference'],
+                ['Days off', daysOffText(form.desiredDaysOff)],
+                ['Note', form.note.trim() || 'No note']
+              ]}
+            />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function ScheduleBuilderPage() {
   const { user } = useAuth();
   const { studentId } = useParams();
@@ -174,6 +230,27 @@ export default function ScheduleBuilderPage() {
 
   const termId = draft.data?.termId || currentTerm?._id || '';
   const termLabel = draft.data?.term ? termName(draft.data.term) : currentTerm ? termName(currentTerm) : '';
+  const [prefs, setPrefs] = useState({ status: 'loading', data: null, error: '' });
+  const [prefsKey, setPrefsKey] = useState(0);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!termId) return undefined;
+    const controller = new AbortController();
+    setPrefs({ status: 'loading', data: null, error: '' });
+    preferencesApi
+      .get(studentId, termId, { signal: controller.signal })
+      .then((data) => {
+        const found = data?.preferences || null;
+        setPrefs({ status: found ? 'ready' : 'none', data: found, error: '' });
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        if (err.status === 404) setPrefs({ status: 'none', data: null, error: '' });
+        else setPrefs({ status: 'error', data: null, error: err.message });
+      });
+    return () => controller.abort();
+  }, [studentId, termId, prefsKey]);
 
   const student = profile.data;
   const isAdvising = student?.role === 'AdvisingStudent';
@@ -245,13 +322,15 @@ export default function ScheduleBuilderPage() {
         ? `The schedule is ${data.status}, so slots can't be changed here.`
         : '';
 
-  const draftChanged = (next, message) => {
+  const draftChanged = (next, message, keepOpen = false) => {
     setDraft({ status: 'ready', data: next, error: '' });
     setSavedAt(next.updatedAt || new Date().toISOString());
     setChangeKey((key) => key + 1);
-    setOpen('');
+    if (!keepOpen) setOpen('');
     setToast(message);
   };
+  // Adding mandatory or eligible courses keeps the window open, so several can be added in a row.
+  const draftChangedStay = (next, message) => draftChanged(next, message, true);
 
   const create = async () => {
     if (busy || !canCreate) return;
@@ -454,6 +533,41 @@ export default function ScheduleBuilderPage() {
     </>
   );
 
+  // The student's preferences, folded to a tab beside the slot table (step 3) and the timetable view.
+  const prefsAside = (
+    <aside className="col sbx-side" aria-label={`${name}'s preferences`}>
+      {prefsOpen ? (
+        <PreferencesPanel
+          prefs={prefs}
+          name={name}
+          termLabel={termLabel}
+          onRetry={() => setPrefsKey((key) => key + 1)}
+          onHide={() => setPrefsOpen(false)}
+        />
+      ) : (
+        <>
+          <button type="button" className="sbx-pbar alone" onClick={() => setPrefsOpen(true)}>
+            <i className="ic ic-list" aria-hidden="true" />
+            <span>{name}'s preferences</span>
+            <b>+ Show</b>
+          </button>
+          <div className="sbx-vrail" role="group" aria-label="Hidden panels">
+            <button
+              type="button"
+              className="sbx-vtab"
+              onClick={() => setPrefsOpen(true)}
+              aria-label={`Show ${name}'s preferences`}
+              title={`Show ${name}'s preferences`}
+            >
+              <i className="ic ic-list" aria-hidden="true" />
+              <span>Prefs</span>
+            </button>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+
   const steps = [
     {
       title: 'Mandatory courses',
@@ -566,16 +680,19 @@ export default function ScheduleBuilderPage() {
             : 'every course has its lecture, tutorial and lab',
       right: null,
       body: (
-        <BuilderCourses
-          mode="slots"
-          label="Lecture, tutorial and lab of every course in the draft"
-          courses={allCourses}
-          types={types}
-          canChange={editable && canEdit}
-          busy={busy}
-          onSlots={setSlotsFor}
-          empty="No course in the draft yet. Pick slots once the courses are chosen."
-        />
+        <div className={`sbx-split ${prefsOpen ? '' : 'rail'}`.trim()}>
+          <BuilderCourses
+            mode="slots"
+            label="Lecture, tutorial and lab of every course in the draft"
+            courses={allCourses}
+            types={types}
+            canChange={editable && canEdit}
+            busy={busy}
+            onSlots={setSlotsFor}
+            empty="No course in the draft yet. Pick slots once the courses are chosen."
+          />
+          {prefsAside}
+        </div>
       )
     },
     ...(editable
@@ -882,10 +999,15 @@ export default function ScheduleBuilderPage() {
                         {stepHead}
                         {view === 'list' ? (
                           current.body
-                        ) : sessions.length ? (
-                          <WeeklyCalendar compact label={`${name}'s draft, ${termLabel}`} sessions={sessions} />
                         ) : (
-                          <div className="emp3">No lecture, tutorial or lab is chosen yet.</div>
+                          <div className={`sbx-split ${prefsOpen ? '' : 'rail'}`.trim()}>
+                            {sessions.length ? (
+                              <WeeklyCalendar compact label={`${name}'s draft, ${termLabel}`} sessions={sessions} />
+                            ) : (
+                              <div className="emp3">No lecture, tutorial or lab is chosen yet.</div>
+                            )}
+                            {prefsAside}
+                          </div>
                         )}
                         {checkBlock}
                       </section>
@@ -962,7 +1084,7 @@ export default function ScheduleBuilderPage() {
           name={name}
           canChange={canChange}
           onClose={() => setOpen('')}
-          onChanged={draftChanged}
+          onChanged={draftChangedStay}
         />
       )}
 
@@ -977,7 +1099,7 @@ export default function ScheduleBuilderPage() {
           remaining={hours ? hours.remaining : null}
           allowed={hours ? hours.allowed + hours.extra : null}
           refreshKey={changeKey}
-          onChanged={draftChanged}
+          onChanged={draftChangedStay}
           onClose={() => setOpen('')}
           requestTo={roleKey === 'advisor' && isMine ? `/advisor/students/${studentId}/extra-hours/new` : null}
         />

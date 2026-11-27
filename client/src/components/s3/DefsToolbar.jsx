@@ -1,6 +1,7 @@
 import ListToolbar from './ListToolbar.jsx';
 import { optionText } from '../ui/Dropdown.jsx';
 import './s3.css';
+import './lists.css';
 
 /*
  * The section 3 list toolbar (🔍 · Filter · quick views · chips) for lists that describe their filters

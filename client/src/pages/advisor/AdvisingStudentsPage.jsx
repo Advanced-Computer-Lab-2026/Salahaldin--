@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
-import DataTable from '../../components/ui/DataTable.jsx';
-import FilterBar, { QuickViews, ResultCaption } from '../../components/ui/FilterBar.jsx';
+import SortTable from '../../components/s3/SortTable.jsx';
+import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
+import { ResultCaption } from '../../components/ui/FilterBar.jsx';
 import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import StatusCell from '../../components/status/StatusCell.jsx';
 import Floppy from '../../components/ui/Floppy.jsx';
@@ -20,6 +21,7 @@ import './AdvisingStudentsPage.css';
 
 const SORTERS = {
   fullName: (student) => (student.fullName || '').toLowerCase(),
+  major: (student) => `${student.major || '~'} ${String(student.currentSemester ?? 99).padStart(2, '0')}`,
   advisor: (student) => (student.assignedAdvisor?.fullName || '').toLowerCase(),
   advisingReason: (student) => (student.advisingReason || '').toLowerCase(),
   workflowStatus: (student) => statusOrder(student.workflowStatus),
@@ -190,16 +192,26 @@ export default function AdvisingStudentsPage() {
     () => [
       {
         key: 'student',
-        header: 'Student · major',
-        width: 'minmax(0, 1.5fr)',
+        header: 'Student',
+        width: 'minmax(0, 1.2fr)',
         sortKey: 'fullName',
         render: (student) => (
-          <span className="as-who">
+          <>
             <span className="nm">{student.fullName}</span>
-            <span className="sub">
-              {[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}
-            </span>
-          </span>
+            <span className="sub">{student.studentId}</span>
+          </>
+        )
+      },
+      {
+        key: 'major',
+        header: 'Major',
+        width: '120px',
+        sortKey: 'major',
+        render: (student) => (
+          <>
+            {student.major || '—'}
+            {student.currentSemester ? <span className="sub">Semester {student.currentSemester}</span> : null}
+          </>
         )
       },
       {
@@ -267,27 +279,19 @@ export default function AdvisingStudentsPage() {
 
   return (
     <Shell path={['ADVISOR', 'ADVISING_STUDENTS']} showBack={false} help="Open any row to see that student. My students shows only the ones assigned to you.">
-      <PageHead
-        title="Advising students"
-        actions={
-          hasStudents && (
-            <QuickViews {...quick} only="seg" />
-          )
-        }
-      />
+      <PageHead title="Advising students" />
 
       <Window
         label="Advising students"
         bodyClassName={null}
-        className="as-win"
+        className="as-win s3"
         footer={
           showTable && sortedStudents.length > 0 ? <ListPager pager={pager} /> : null
         }
       >
         {hasStudents && (
           <>
-            <FilterBar
-              id="advising-students"
+            <DefsToolbar
               search={{
                 label: 'Search by student ID, full name or GUC email',
                 placeholder: 'Search by student ID, full name or GUC email',
@@ -297,7 +301,6 @@ export default function AdvisingStudentsPage() {
               filters={filterDefs}
               views={quick}
               onClearAll={clearFilters}
-              compact
             />
             {advisors.status === 'error' && <p className="help as-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}
             {showTable && (
@@ -306,7 +309,6 @@ export default function AdvisingStudentsPage() {
                 shown={sortedStudents.length}
                 total={total}
                 noun="advising students"
-                extra={pager.pageCount > 1 ? `Page ${pager.page} of ${pager.pageCount}` : null}
               />
             )}
           </>
@@ -367,7 +369,7 @@ export default function AdvisingStudentsPage() {
         )}
 
         {showTable && (
-          <DataTable
+          <SortTable
             label="Advising students"
             className="as-table"
             columns={columns}

@@ -1,0 +1,23 @@
+/*
+ * The list standard (admin and advisor lists): DefsToolbar / ListToolbar, a plain count line, SortTable, ListPager.
+ * The older ResultCaption (.rescap) is drawn like the section 3 caption (.cap): no dashed rule, no gap above the table.
+ */
+.s3 .rescap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--paper);
+  font-size: 20px;
+}
+
+.s3 .rescap b {
+  font: inherit;
+  text-transform: none;
+}
+
+.s3 .rescap .mut {
+  font-size: 18px;
+}
