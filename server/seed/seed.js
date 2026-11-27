@@ -928,7 +928,15 @@ wallet(S.S8, "Debit", total(s8Items), s8Paid._id, at("2026-09-24T09:20:00Z"));
 // S9 — one rejected request, and last term's deferred charge that was cancelled (req 102).
 extra({ student: S.S9._id, requestedBy: A.A5._id, courses: asked([["DMET 914", "New"]]), eligibilityChecks: checks(24, 28, true), itemizedCost: [], coordinatorDecision: "Rejected", responseNote: "The student's schedule is already complete for graduation.", respondedBy: COORDINATOR._id, respondedAt: at("2026-09-19T10:00:00Z"), createdAt: at("2026-09-18T10:00:00Z") });
 const s9OldItems = [["DMET 911", "New"]];
-const s9Old = extra({ student: S.S9._id, requestedBy: A.A5._id, courses: asked(s9OldItems), eligibilityChecks: checks(24, 28, true), itemizedCost: itemize(s9OldItems), totalCost: total(s9OldItems), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Cancelled", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-16T10:00:00Z"), createdAt: at("2026-02-12T10:00:00Z") });
+// Its full status history (req 95), as the app records each step: what happened, who, when, and the statuses after it.
+const s9OldEvents = [
+  { action: "Submitted", actor: A.A5._id, at: at("2026-02-12T10:00:00Z"), coordinatorDecision: "Pending" },
+  { action: "Approved", actor: COORDINATOR._id, at: at("2026-02-16T10:00:00Z"), coordinatorDecision: "Approved", settlementStatus: "Awaiting Payment Choice", note: "Approved." },
+  { action: "Payment choice confirmed", actor: S.S9._id, at: at("2026-02-17T09:55:00Z"), coordinatorDecision: "Approved", settlementStatus: "Awaiting Payment Choice", settlementOption: "Next Installment" },
+  { action: "Charge deferred", actor: S.S9._id, at: at("2026-02-17T10:00:00Z"), coordinatorDecision: "Approved", settlementStatus: "Deferred to Next Installment", settlementOption: "Next Installment" },
+  { action: "Deferred charge cancelled", actor: COORDINATOR._id, at: at("2026-03-02T10:00:00Z"), coordinatorDecision: "Approved", settlementStatus: "Cancelled", settlementOption: "Next Installment" },
+];
+const s9Old = extra({ student: S.S9._id, requestedBy: A.A5._id, courses: asked(s9OldItems), eligibilityChecks: checks(24, 28, true), itemizedCost: itemize(s9OldItems), totalCost: total(s9OldItems), coordinatorDecision: "Approved", settlementOption: "Next Installment", settlementStatus: "Cancelled", responseNote: "Approved.", respondedBy: COORDINATOR._id, respondedAt: at("2026-02-16T10:00:00Z"), createdAt: at("2026-02-12T10:00:00Z"), events: s9OldEvents });
 settle({ request: s9Old._id, student: S.S9._id, method: "Deferred", amount: total(s9OldItems), deferredChargeReference: "DEF-2026-0007", installmentLabel: "Winter 2026 installment", status: "Cancelled", reversedBy: COORDINATOR._id, reversedAt: at("2026-03-02T10:00:00Z"), createdAt: at("2026-02-17T10:00:00Z") });
 
 // S3 — withdrawn by the advisor before a decision (req 96).
