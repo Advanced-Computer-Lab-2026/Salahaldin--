@@ -15,11 +15,6 @@ const REASON_MAX = 1000;
 const idOf = (value) => (value && typeof value === 'object' ? String(value.id ?? value._id ?? '') : value ? String(value) : '');
 const stamp = (value) => (value ? `${dayMonth(value)}, ${formatTime(value)}` : '');
 const newest = (rows) => [...rows].sort((a, b) => Date.parse(b.submittedAt || b.createdAt || 0) - Date.parse(a.submittedAt || a.createdAt || 0));
-const courseCodes = (request) =>
-  (request.courses || [])
-    .map((c) => c.course?.courseCode || c.courseCode)
-    .filter(Boolean)
-    .join(', ');
 
 export function useProcessBlockers(studentId, enabled, reloadKey) {
   const [state, setState] = useState({ status: 'idle', slot: [], extra: [], errors: {} });
@@ -67,129 +62,23 @@ export function blockerText(blockers, name) {
   return '';
 }
 
-export function BeforeProcessing({ draft, blockers, name, slotPath, extraPath }) {
+// One short line above the schedule: what still stops "Process schedule", with a link to the request that settles it.
+export function ProcessNote({ blockers, name, slotPath, extraPath }) {
+  const reason = blockerText(blockers, name);
+  if (!reason) return null;
   const slot = blockers.pendingSlots[0];
-  const waiting = blockers.waiting[0];
-  const unpaid = blockers.unpaid[0];
-  const failed = unpaid && /fail/i.test(unpaid.settlementStatus || '');
-  const loading = blockers.status !== 'ready';
-  const rows = [
-    {
-      key: 'rev',
-      ok: true,
-      title: `${name} has reviewed this version`,
-      text: draft.readyForReviewAt
-        ? `Marked ready for ${name}'s review on ${stamp(draft.readyForReviewAt)}.`
-        : `Marked ready for ${name}'s review. The server checks it again when you process.`
-    },
-    {
-      key: 'slot',
-      ok: !slot,
-      later: loading || Boolean(blockers.errors.slot),
-      title: slot
-        ? `${blockers.pendingSlots.length} slot-change ${blockers.pendingSlots.length === 1 ? 'request is' : 'requests are'} pending`
-        : 'No slot-change request is pending',
-      text: slot
-        ? `${name} asked to change the ${slot.course?.courseCode || ''} ${String(slot.currentSlot?.type || 'slot').toLowerCase()} on ${dayMonth(slot.submittedAt)}. Answer it first.`
-        : blockers.errors.slot
-          ? `Could not check: ${blockers.errors.slot} The server checks it again when you process.`
-          : loading
-            ? 'Checking…'
-            : `All of ${name}'s requests are answered.`,
-      go: slot ? { label: 'Answer it →', to: slotPath(slot.id) } : null
-    },
-    {
-      key: 'ext',
-      ok: !waiting,
-      later: loading || Boolean(blockers.errors.extra),
-      title: waiting ? 'An extra-hours request waits for the coordinator' : 'No extra-hours request waits for the coordinator',
-      text: waiting
-        ? `Sent on ${dayMonth(waiting.createdAt || waiting.submittedAt)}${courseCodes(waiting) ? ` for ${courseCodes(waiting)}` : ''}. Processing waits for the decision.`
-        : blockers.errors.extra
-          ? `Could not check: ${blockers.errors.extra} The server checks it again when you process.`
-          : loading
-            ? 'Checking…'
-            : 'Nothing to decide.',
-      go: waiting ? { label: 'See the request →', to: extraPath(idOf(waiting)) } : null
-    },
-    {
-      key: 'pay',
-      ok: !unpaid,
-      later: loading || Boolean(blockers.errors.extra),
-      title: unpaid
-        ? failed
-          ? `${name}'s payment for the extra hours did not go through`
-          : `${name} hasn't chosen how to pay for the extra hours`
-        : 'Approved extra hours are paid or deferred',
-      text: unpaid
-        ? failed
-          ? `The payment failed. ${name} must pay again or defer it.`
-          : `The coordinator approved them${unpaid.respondedAt ? ` on ${dayMonth(unpaid.respondedAt)}` : ''}. ${name} must pay now or add them to the next installment.`
-        : loading
-          ? 'Checking…'
-          : 'Nothing is waiting for a payment.',
-      go: unpaid ? { label: 'See the request →', to: extraPath(idOf(unpaid)) } : null
-    },
-    {
-      key: 'val',
-      later: true,
-      title: 'No blocking validation issues',
-      text: 'Checked again when you process. If something changed since the review, the reason is shown and nothing is processed.'
-    }
-  ];
-
-  const [showRest, setShowRest] = useState(false);
-  const classOf = (row) => {
-    const bad = !row.later && row.ok === false;
-    return bad ? 'no' : row.later && row.ok !== false ? 'later' : row.ok === false ? 'no' : '';
-  };
-  const blocking = rows.filter((row) => classOf(row) === 'no');
-  const rest = rows.filter((row) => classOf(row) !== 'no');
-  const passedCount = rest.filter((row) => classOf(row) === '').length;
-  const renderRow = (row) => {
-    const cls = classOf(row);
-    return (
-      <div key={row.key} className={`sbx-ckr ${cls}`.trim()} role="listitem">
-        <span className="sbx-ckm" aria-hidden="true">
-          {cls === 'no' ? '✕' : cls === 'later' ? '…' : '✓'}
-        </span>
-        <span>
-          <b>{row.title}</b>
-          <span className="sub">{row.text}</span>
-        </span>
-        {row.go && cls === 'no' ? (
-          <Link className="btn sm" to={row.go.to}>
-            {row.go.label}
-          </Link>
-        ) : (
-          <span />
-        )}
-      </div>
-    );
-  };
-
+  const extra = blockers.waiting[0] || blockers.unpaid[0];
+  const to = slot ? slotPath(slot.id) : extra ? extraPath(idOf(extra)) : null;
   return (
-    <div className="sbx-chk" role="list" aria-label="Before processing">
-      {/* Only what blocks is listed; checks that passed or run at processing sit behind one line. */}
-      {blocking.map(renderRow)}
-      {rest.length > 0 && (
-        <div className="sbx-ckr sbx-ckrest" role="listitem">
-          <span className="sbx-ckm" aria-hidden="true">
-            ✓
-          </span>
-          <span>
-            <b>
-              {blocking.length ? `${rest.length} more ${rest.length === 1 ? 'check' : 'checks'}` : `All ${rest.length} checks`}
-              {passedCount === rest.length ? ' passed' : ` · ${passedCount} passed, ${rest.length - passedCount} checked when you process`}
-            </b>
-          </span>
-          <button type="button" className="btn sm" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
-            {showRest ? 'Hide' : 'Show'}
-          </button>
-        </div>
+    <p className="row wrap sbx-pnote" role="status">
+      <i className="ic ic-warn" aria-hidden="true" />
+      <span>
+        <b>Can't process yet:</b> {reason}
+      </span>
+      {to && (
+        <Link to={to}>{slot ? 'Answer it →' : 'See the request →'}</Link>
       )}
-      {showRest && rest.map(renderRow)}
-    </div>
+    </p>
   );
 }
 
