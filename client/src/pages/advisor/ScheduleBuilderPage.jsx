@@ -302,6 +302,8 @@ export default function ScheduleBuilderPage() {
       : mandatoryDone === false
         ? `Add ${joinCodes(offeredLeftOut.map((course) => course.code))} to the draft first: it is mandatory.`
         : '';
+  // Shown next to Next only for a pending removal: a missing mandatory course is already named at the top of step 1.
+  const step1Note = pendingCodes.length > 0 ? step1Why : '';
   const removable = mandatory.candidates.filter((course) => !(course.id in pendingRemoval));
   const canRequestRemoval = roleKey === 'advisor' && isMine && mandatory.ready && removable.length > 0;
   const removalWhy =
@@ -1017,9 +1019,9 @@ export default function ScheduleBuilderPage() {
                             Back
                           </button>
                           {editable && savedAt && <span className="mut">Saved {formatRelative(savedAt).replace(/^Today, /, 'today at ')}</span>}
-                          {at === 0 && step1Why && (
+                          {at === 0 && step1Note && (
                             <span className="sbx-step1-why">
-                              <ReasonBox id="step1-why">{step1Why}</ReasonBox>
+                              <ReasonBox id="step1-why">{step1Note}</ReasonBox>
                             </span>
                           )}
                           <span className="sp" />
@@ -1040,7 +1042,7 @@ export default function ScheduleBuilderPage() {
                               className="btn pri"
                               onClick={() => goStep(at + 2)}
                               disabled={at === 0 && Boolean(step1Why)}
-                              aria-describedby={at === 0 && step1Why ? 'step1-why' : undefined}
+                              aria-describedby={at === 0 && step1Note ? 'step1-why' : undefined}
                               aria-label={`Next: step ${at + 2}, ${steps[at + 1].title}`}
                             >
                               Next
