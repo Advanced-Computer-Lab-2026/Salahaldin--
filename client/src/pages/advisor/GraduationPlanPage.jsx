@@ -475,7 +475,8 @@ export default function GraduationPlanPage() {
         title={student.fullName || 'Graduation'}
         chip={recordHead.chip}
         box={
-          load.status === 'ready' ? (
+          // When the plan can't be made yet, the tab body already says why: no second alert in the head.
+          load.status === 'ready' && !(tooEarly && !showTree && !notMine && !readOnly) ? (
             <NextBox warn={Boolean(nextStep.warn)} turn={nextStep.turn !== false}>
               {nextStep.warn || nextStep.turn === false ? nextStep.text : ` ${nextStep.text}`}
             </NextBox>

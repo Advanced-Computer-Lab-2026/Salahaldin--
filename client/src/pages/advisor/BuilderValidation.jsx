@@ -30,12 +30,16 @@ export function checkLights(result) {
   return lights;
 }
 
-const lineOf = (issue) => (issue.course && issue.course !== 'Whole schedule' ? `${issue.course}: ${issue.message}` : issue.message);
+// The course code goes first, unless the server's message already starts with it ("DMET 703 is missing…").
+const lineOf = (issue) =>
+  issue.course && issue.course !== 'Whole schedule' && !String(issue.message || '').startsWith(issue.course)
+    ? `${issue.course}: ${issue.message}`
+    : issue.message;
 
-export default function BuilderValidation({ studentId, termId, refreshKey, onLoaded, onHide }) {
+export default function BuilderValidation({ studentId, termId, refreshKey, onLoaded }) {
   const [view, setView] = useState({ status: 'loading', data: null, error: '', checkedAt: null });
   const [retryKey, setRetryKey] = useState(0);
-  const [picked, setPicked] = useState(null);
+  const [showPassed, setShowPassed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,20 +61,11 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
   const result = view.data;
   const refreshing = view.status === 'refreshing';
   const lights = checkLights(result);
-  const failing = lights.filter((light) => light.tone === 'red').length;
-  const current = lights.find((light) => light.name === picked) || lights.find((light) => light.tone === 'red') || lights.find((light) => light.tone === 'amb') || lights[0];
-  const title = !result ? 'Problems' : result.blocking > 0 ? `${plural(result.blocking, 'problem blocks', 'problems block')} "Mark ready"` : 'Nothing blocks "Mark ready"';
+  // Only checks that need reading are listed, already open; the ones that passed fold into one line.
+  const shown = lights.filter((light) => light.tone !== 'ok');
+  const passed = lights.filter((light) => light.tone === 'ok');
   return (
-    <section className="sbx-panel sbx-probs" aria-label="Problems">
-      <div className="sbx-hd">
-        <b>{title}</b>
-        {onHide && (
-          <button type="button" className="tg" aria-expanded="true" onClick={onHide}>
-            × Hide
-          </button>
-        )}
-      </div>
-      <div className="sbx-bdy">
+    <section className="sbx-check" aria-label="Checks before Mark ready">
       {view.status === 'loading' && (
         <p className="px sb-wait" role="status">
           Checking the draft
@@ -94,39 +89,34 @@ export default function BuilderValidation({ studentId, termId, refreshKey, onLoa
         </div>
       )}
       {result && view.status !== 'error' && (
-        <div className="sb-pf" aria-busy={refreshing}>
-          <div className="sb-pf-top">
-            <span>{`${failing} of ${lights.length} checks failing`}</span>
-            <span className="mut">Pick a light to read it</span>
-          </div>
-          <div className="sb-pf-grid" role="group" aria-label="Checks">
-            {lights.map((light) => (
-              <button
-                key={light.name}
-                type="button"
-                className={`sb-pf-l ${light.tone}`}
-                aria-pressed={current?.name === light.name}
-                title={`${light.name}: ${light.tone === 'red' ? 'blocks Mark ready' : light.tone === 'amb' ? 'note, does not block' : 'passed'}`}
-                onClick={() => setPicked(light.name)}
-              >
+        <div className="col sbx-ck" aria-busy={refreshing}>
+          {shown.map((light) => (
+            <div key={light.name} className={`sbx-ckl ${light.tone}`}>
+              <span className="sbx-ckl-h">
                 <span className="led" aria-hidden="true" />
-                <span>{light.name}</span>
+                <b>{light.name}</b>
+                <span className="mut">{light.tone === 'red' ? 'blocks Mark ready' : 'does not block'}</span>
+              </span>
+              {light.items.map((issue) => (
+                <span key={issue.key} className="sbx-ckl-i">
+                  {lineOf(issue)}
+                </span>
+              ))}
+            </div>
+          ))}
+          {passed.length > 0 && (
+            <div className="sbx-ckp">
+              <span className="sbx-ckp-l">
+                ✓ {shown.length ? `${plural(passed.length, 'more check', 'more checks')} passed` : `All ${passed.length} checks passed`}
+                {showPassed && <span className="mut">: {passed.map((light) => light.name).join(', ')}</span>}
+              </span>
+              <button type="button" className="sbx-ckp-t" aria-expanded={showPassed} onClick={() => setShowPassed((v) => !v)}>
+                {showPassed ? 'Hide' : 'Show'}
               </button>
-            ))}
-          </div>
-          {current && (
-            <div className="sb-pf-msg" aria-live="polite">
-              <b>
-                {current.name === 'Notes' && current.tone === 'amb'
-                  ? 'Notes'
-                  : `${current.name} · ${current.tone === 'red' ? 'blocks Mark ready' : current.tone === 'amb' ? 'note' : 'passed'}`}
-              </b>
-              {current.items.length > 0 ? current.items.map((issue) => <span key={issue.key}>{lineOf(issue)}</span>) : <span>Nothing to fix here.</span>}
             </div>
           )}
         </div>
       )}
-      </div>
     </section>
   );
 }
