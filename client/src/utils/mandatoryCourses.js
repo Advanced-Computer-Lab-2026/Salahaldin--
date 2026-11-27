@@ -51,9 +51,28 @@ export function normalizeMandatoryCourses(data) {
       ...course,
       key: String(removal._id ?? removal.id ?? course.id ?? index),
       approvedOn: removal.respondedAt || null,
-      note: removal.responseNote || ''
+      note: removal.responseNote || '',
+      by: removal.respondedBy?.fullName || ''
     };
   });
+
+  // The coordinator's answer on each decided removal request, newest first: approved (the course is no longer
+  // mandatory) or rejected (it stays mandatory). The schedule builder shows these in step 1.
+  const decided = [
+    ...removals.map((removal) => ({ key: `a-${removal.key}`, code: removal.code, name: removal.name, status: 'Approved', on: removal.approvedOn, by: removal.by, note: removal.note })),
+    ...(Array.isArray(data?.rejectedRemovals) ? data.rejectedRemovals : []).map((request, index) => {
+      const course = toCourse(request.course);
+      return {
+        key: `r-${request._id ?? index}`,
+        code: course.code,
+        name: course.name,
+        status: 'Rejected',
+        on: request.respondedAt || null,
+        by: request.respondedBy?.fullName || '',
+        note: request.responseNote || ''
+      };
+    })
+  ].sort((a, b) => (Date.parse(b.on) || 0) - (Date.parse(a.on) || 0));
 
   const pending = {};
   (Array.isArray(data?.pendingRemovals) ? data.pendingRemovals : []).forEach((request) => {
@@ -64,6 +83,7 @@ export function normalizeMandatoryCourses(data) {
   return {
     candidates,
     removals,
+    decided,
     pending,
     failedCount: candidates.filter((course) => course.reasons.some((reason) => reason.text === 'Failed')).length,
     hours: candidates.reduce((sum, course) => sum + (course.hours || 0), 0)

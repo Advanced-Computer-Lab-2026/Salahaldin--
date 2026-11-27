@@ -29,6 +29,7 @@ import { daysOffText, groupText, plannerOf, timesText, toForm } from '../../util
 import { EDITABLE, PROCESSABLE, keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 import { termName } from '../../utils/academicTerms.js';
 import { formatDateTime, formatRelative, formatTime } from '../../utils/formatDate.js';
+import { statusChipClass } from '../../utils/statusChips.js';
 import { dayMonth } from '../../utils/swap.js';
 import { PERIODS } from '../../utils/offerings.js';
 import { ScheduleChip } from '../../components/RecordHead.jsx';
@@ -285,6 +286,22 @@ export default function ScheduleBuilderPage() {
   const offeredLeftOut = mandatory.candidates.filter((course) => mandatory.offered.has(course.id) && !mandatoryCourses.some((c) => c.id === course.id));
   const mandatoryDone = mandatory.ready ? offeredLeftOut.length === 0 : null;
   const pendingRemoval = { ...mandatory.pending, ...sentNow };
+  // Each new read of the server's list already holds the requests sent from here (and any decision on them).
+  useEffect(() => {
+    if (mandatory.status === 'ready') setSentNow({});
+  }, [mandatory.pending]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Step 1 must be settled before step 2: a mandatory course whose removal waits for a coordinator can't be planned
+  // around yet (approved: it leaves the draft; rejected: it stays and needs its slots), and every offered mandatory
+  // course must be in the draft.
+  const pendingCodes = mandatory.candidates.filter((course) => course.id in pendingRemoval).map((course) => course.code);
+  const joinCodes = (codes) => codes.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const step1Why = !editable
+    ? ''
+    : pendingCodes.length > 0
+      ? `Waiting for the coordinator to decide on removing ${joinCodes(pendingCodes)}.`
+      : mandatoryDone === false
+        ? `Add ${joinCodes(offeredLeftOut.map((course) => course.code))} to the draft first: it is mandatory.`
+        : '';
   const removable = mandatory.candidates.filter((course) => !(course.id in pendingRemoval));
   const canRequestRemoval = roleKey === 'advisor' && isMine && mandatory.ready && removable.length > 0;
   const removalWhy =
@@ -294,9 +311,7 @@ export default function ScheduleBuilderPage() {
         ? `Only ${name}'s assigned advisor can request a removal.`
         : mandatory.ready && mandatory.candidates.length === 0
           ? `${name} has no mandatory course.`
-          : mandatory.ready && removable.length === 0
-            ? 'Every mandatory course already has a pending request.'
-            : '';
+          : '';
   const reasonOf = (course) => {
     const found = mandatory.candidates.find((c) => c.id === course.id);
     return found ? found.reasons.map((reason) => reason.text.toLowerCase()).join(', ') : course.type === 'Huma' ? 'humanities' : '';
@@ -428,6 +443,7 @@ export default function ScheduleBuilderPage() {
   const removalSent = (course, created) => {
     setOpen('');
     setSentNow((current) => ({ ...current, [course.id]: created?.createdAt || new Date().toISOString() }));
+    setChangeKey((key) => key + 1);
     setToast(`Removal request for ${course.code} was sent. It stays mandatory until a coordinator approves it.`);
   };
 
@@ -560,7 +576,7 @@ export default function ScheduleBuilderPage() {
   const steps = [
     {
       title: 'Mandatory courses',
-      done: mandatoryDone === true && mandatoryCourses.length > 0,
+      done: mandatoryDone === true && mandatoryCourses.length > 0 && pendingCodes.length === 0,
       summary: [plural(mandatoryCourses.length, 'course', 'courses'), `${mandatoryHours} h`, 'failed and unattended courses go first'].join(' · '),
       right: editable && (
         <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setOpen('mandatory')} disabled={!mandatory.ready || Boolean(busy)}>
@@ -592,6 +608,22 @@ export default function ScheduleBuilderPage() {
               mandatory.ready && mandatory.candidates.length === 0 ? `${name} has no failed or unattended course.` : 'No mandatory course is in the draft yet.'
             }
           />
+          {(mandatory.decided || []).length > 0 && (
+            <ul className="sbx-rmres" aria-label="Decided removal requests">
+              {mandatory.decided.map((d) => (
+                <li key={d.key}>
+                  <span className={statusChipClass(d.status)}>{d.status === 'Approved' ? 'Removal approved' : 'Removal rejected'}</span>
+                  <span>
+                    <b>{d.code}</b>
+                    {d.status === 'Approved' ? ' is no longer mandatory' : ' stays mandatory'}
+                    {d.by ? ` · ${d.by}` : ''}
+                    {d.on ? ` · ${formatDateTime(d.on)}` : ''}
+                    {d.note ? <span className="mut"> · “{d.note}”</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {roleKey === 'advisor' && (
             <div className="row sbx-rm">
               <span className="mut">A mandatory course can only leave the draft if the coordinator approves a removal.</span>
@@ -985,6 +1017,11 @@ export default function ScheduleBuilderPage() {
                             Back
                           </button>
                           {editable && savedAt && <span className="mut">Saved {formatRelative(savedAt).replace(/^Today, /, 'today at ')}</span>}
+                          {at === 0 && step1Why && (
+                            <span className="sbx-step1-why">
+                              <ReasonBox id="step1-why">{step1Why}</ReasonBox>
+                            </span>
+                          )}
                           <span className="sp" />
                           {editable && !readOnly && (
                             <button type="button" className="btn" onClick={save} disabled={!canEdit || Boolean(busy)}>
@@ -1002,6 +1039,8 @@ export default function ScheduleBuilderPage() {
                               type="button"
                               className="btn pri"
                               onClick={() => goStep(at + 2)}
+                              disabled={at === 0 && Boolean(step1Why)}
+                              aria-describedby={at === 0 && step1Why ? 'step1-why' : undefined}
                               aria-label={`Next: step ${at + 2}, ${steps[at + 1].title}`}
                             >
                               Next

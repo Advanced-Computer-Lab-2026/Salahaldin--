@@ -87,8 +87,9 @@ async function getMandatoryCourseCandidates(req, res) {
   // Confirmed rule: an approved student/course removal applies across all terms.
   // This endpoint never approves a request, modifies a schedule, or expires a removal.
   const approvedRemovals = await MandatoryCourseRemovalRequest.find({ student: student._id, status: "Approved" })
-    .select("course status respondedAt responseNote")
+    .select("course status respondedAt responseNote respondedBy")
     .populate({ path: "course", model: Course, select: AcademicRecordsService.COURSE_FIELDS })
+    .populate({ path: "respondedBy", model: User, select: "fullName" })
     .sort({ respondedAt: 1, _id: 1 }).lean();
   if (approvedRemovals.some((removal) => !removal.course?._id)) {
     fail(409, "An approved mandatory-course removal references a missing course");
@@ -98,8 +99,23 @@ async function getMandatoryCourseCandidates(req, res) {
   // req 64: removal requests still waiting for a coordinator, so the page can mark those courses "Removal pending".
   const pendingRemovals = await MandatoryCourseRemovalRequest.find({ student: student._id, status: "Pending" })
     .select("course reason createdAt").sort({ createdAt: 1, _id: 1 }).lean();
+  // req 69: the latest rejected request of each course that is still mandatory and has nothing newer waiting, so the
+  // schedule builder can show the Advisor the result (an approved one is in approvedRemovals).
+  const waiting = new Set(pendingRemovals.map((request) => String(request.course)));
+  const rejected = await MandatoryCourseRemovalRequest.find({ student: student._id, status: "Rejected" })
+    .select("course status respondedAt responseNote respondedBy")
+    .populate({ path: "course", model: Course, select: AcademicRecordsService.COURSE_FIELDS })
+    .populate({ path: "respondedBy", model: User, select: "fullName" })
+    .sort({ respondedAt: -1, _id: -1 }).lean();
+  const seen = new Set();
+  const rejectedRemovals = rejected.filter((request) => {
+    const id = String(request.course?._id || "");
+    if (!id || seen.has(id) || waiting.has(id) || removedIds.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
   // TODO: awaiting task 63 — course-selection owner consumes this candidate list.
-  res.json({ success: true, data: { studentId: student._id, candidates, approvedRemovals, pendingRemovals }, error: null });
+  res.json({ success: true, data: { studentId: student._id, candidates, approvedRemovals, pendingRemovals, rejectedRemovals }, error: null });
 }
 
 module.exports = {
