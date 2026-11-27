@@ -1,0 +1,62 @@
+/* Step-by-step forms: one head per step and a Back / Next footer (StepHead.jsx). */
+.step-ph {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed var(--ink);
+}
+
+.step-pl {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+}
+
+.step-of {
+  font: 400 11px/1 var(--px);
+  text-transform: uppercase;
+}
+
+.step-pt {
+  margin: 0;
+  font: 400 14px/1.4 var(--px);
+  text-transform: uppercase;
+}
+
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 10px;
+  border: 3px solid var(--ink);
+  background: var(--amber);
+  font: 400 11px/1 var(--px);
+  vertical-align: middle;
+}
+
+.step-sum {
+  font-size: 19px;
+  color: var(--muted);
+}
+
+.step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 3px solid var(--ink);
+}
+
+.step-nav .sp {
+  flex: 1;
+}
+
+.step-flip {
+  transform: scaleX(-1);
+}

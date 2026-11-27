@@ -16,7 +16,7 @@ export default function AlertsPage() {
       help="Mark a notification read once you have seen it. The bell at the top shows how many are left."
     >
       <div className="s3">
-        <PageHead title="Alerts" subtitle={unread ? `Your notifications, newest first. ${unread} unread.` : 'Your notifications, newest first.'} />
+        <PageHead title="Alerts" subtitle="Your notifications, newest first." />
         <AlertsPanel />
       </div>
     </Shell>

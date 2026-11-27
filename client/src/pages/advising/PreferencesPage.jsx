@@ -29,6 +29,7 @@ import {
   toForm,
 } from "../../utils/preferences.js";
 import "./PreferencesPage.css";
+import StepHead from '../../components/ui/StepHead.jsx';
 
 /*
  * My preferences (req 57). One preference per student per term (the server keeps one record).
@@ -355,18 +356,7 @@ function Builder({
         {...unsaved.formProps}
       >
         <div className="win-b col prefs-build-b">
-          <div className="prefs-ph">
-            <span className="prefs-of">
-              Step {step + 1} of {STEPS.length}
-            </span>
-            <h2 className="prefs-pt" id="prefs-step-title">
-              <span className="prefs-num" aria-hidden="true">
-                {step + 1}
-              </span>
-              {STEPS[step]}
-            </h2>
-            <span className="prefs-sum">{stepSummary}</span>
-          </div>
+          <StepHead at={step} total={STEPS.length} title={STEPS[step]} summary={stepSummary} titleId="prefs-step-title" />
 
           {step === 0 && (
             <div className="col prefs-step">
@@ -575,7 +565,7 @@ function Builder({
             </span>
           )}
 
-          <div className="row prefs-nav">
+          <div className="step-nav">
             <button
               type="button"
               className="btn"
@@ -595,7 +585,7 @@ function Builder({
                 aria-label={`Next: step ${step + 2}, ${STEPS[step + 1]}`}
               >
                 Next
-                <i className="ic ic-left prefs-flip" aria-hidden="true" />
+                <i className="ic ic-left step-flip" aria-hidden="true" />
               </button>
             ) : (
               <button

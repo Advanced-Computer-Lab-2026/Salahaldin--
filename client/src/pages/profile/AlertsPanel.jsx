@@ -5,6 +5,7 @@ import ListToolbar from '../../components/s3/ListToolbar.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import useFitRows from '../../components/s3/useFitRows.js';
 import '../../components/s3/s3.css';
+import './AlertsPanel.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { notificationsApi } from '../../services/notificationsApi.js';
@@ -26,7 +27,6 @@ export default function AlertsPanel() {
   const [q, setQ] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
-  const [why, setWhy] = useState('');
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -66,14 +66,9 @@ export default function AlertsPanel() {
     }
   };
 
-  /* Never greyed out: with nothing unread, pressing it says so. */
+  /* Shown in the toolbar only while something is unread. */
   const markAllRead = async () => {
-    if (busyId) return;
-    if (list.status !== 'ready' || unreadCount === 0) {
-      setWhy(notifications.length ? 'Everything is already read.' : 'There is nothing to mark yet.');
-      return;
-    }
-    setWhy('');
+    if (busyId || unreadCount === 0) return;
     setBusyId('all');
     setError('');
     try {
@@ -89,7 +84,12 @@ export default function AlertsPanel() {
     }
   };
 
+  // The whole row is the action: it opens the alert's page (and marks it read), or just marks it read.
   const open = (n) => {
+    if (!n.to) {
+      if (!n.isRead) markRead(n);
+      return;
+    }
     if (!n.isRead) notificationsApi.markRead(n._id).then(notifyNotificationsChanged, () => {});
     navigate(n.to);
   };
@@ -148,42 +148,53 @@ export default function AlertsPanel() {
     body = (
       <div className="tbl tt al">
         <div className="th" role="row">
-          <span>Status</span>
           <span>Notification</span>
           <span>Received</span>
           <span />
         </div>
         <div className="tt-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Notifications, scrolls">
-          {shown.map((n) => (
-            <div className={`tr${n.isRead ? ' al-read' : ''}`} key={n._id}>
-              <div className="c-st">
-                <span className={`chip ${n.isRead ? '' : 'amber'}`.trim()}>{n.isRead ? 'Read' : 'Unread'}</span>
-              </div>
-              <div className="tt-nm">
-                <b>{n.message}</b>
-                <span>
-                  {n.label} · {CATEGORIES[n.category]}
-                </span>
-              </div>
-              <div className="tt-dl c-wh">
-                <span className="tt-k">Received</span>
-                <span title={formatDateTime(n.createdAt)}>{formatRelative(n.createdAt)}</span>
-              </div>
-              <div className="c-do">
-                {n.to && (
-                  <button type="button" className="btn sm" onClick={() => open(n)} aria-label={`Open: ${n.message}`}>
-                    Open
-                  </button>
+          {shown.map((n) => {
+            const clickable = Boolean(n.to) || !n.isRead;
+            const label = n.to ? `Open: ${n.message}` : `Mark as read: ${n.message}`;
+            const inner = (
+              <>
+                <div className="tt-nm">
+                  <b>
+                    {!n.isRead && <span className="al-dot" aria-label="Unread" />}
+                    {n.message}
+                  </b>
+                  {n.label && <span>{n.label}</span>}
+                </div>
+                <div className="tt-dl c-wh">
+                  <span className="tt-k">Received</span>
+                  <span title={formatDateTime(n.createdAt)}>{formatRelative(n.createdAt)}</span>
+                </div>
+                {n.to ? (
+                  <span className="gobox" aria-hidden="true">
+                    ›
+                  </span>
+                ) : (
+                  <span />
                 )}
-                {!n.isRead && (
-                  <button type="button" className="btn sm" onClick={() => markRead(n)} aria-label={`Mark as read: ${n.message}`}>
-                    <i className="ic ic-check" aria-hidden="true" />
-                    {busyId === n._id ? 'Saving' : 'Mark read'}
-                  </button>
-                )}
+              </>
+            );
+            return clickable ? (
+              <button
+                type="button"
+                key={n._id}
+                className={`tr al-row${n.isRead ? ' al-read' : ''}`}
+                onClick={() => open(n)}
+                aria-label={label}
+                disabled={busyId === n._id}
+              >
+                {inner}
+              </button>
+            ) : (
+              <div className="tr al-read" key={n._id}>
+                {inner}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -191,12 +202,7 @@ export default function AlertsPanel() {
 
   return (
     <>
-      <section className="win" aria-labelledby="al-title">
-        <div className="win-t wt">
-          <span className="t" id="al-title">
-            Notifications
-          </span>
-        </div>
+      <section className="win" aria-label="Notifications">
         {list.status !== 'error' && (
           <>
             <ListToolbar
@@ -233,14 +239,15 @@ export default function AlertsPanel() {
                 setQ('');
                 setCategory('');
               }}
+              right={
+                list.status === 'ready' && unreadCount > 0 ? (
+                  <button type="button" className="btn sm al-all" onClick={markAllRead} disabled={busyId === 'all'}>
+                    <i className="ic ic-check" aria-hidden="true" />
+                    {busyId === 'all' ? 'Saving…' : 'Mark all as read'}
+                  </button>
+                ) : null
+              }
             />
-            {list.status === 'ready' && notifications.length > 0 && (
-              <div className="cap" aria-live="polite">
-                <span>
-                  {shown.length} of {notifications.length} notifications
-                </span>
-              </div>
-            )}
           </>
         )}
         {error && (
@@ -251,22 +258,6 @@ export default function AlertsPanel() {
         )}
         {body}
       </section>
-
-      {list.status === 'ready' && (
-        <div className="formbar">
-          <span className="sp" />
-          {why && (
-            <span className="why" id="al-why" role="status">
-              <i className="ic ic-warn" aria-hidden="true" />
-              {why}
-            </span>
-          )}
-          <button type="button" className="btn pri" onClick={markAllRead} aria-describedby={why ? 'al-why' : undefined}>
-            <i className="ic ic-check" aria-hidden="true" />
-            {busyId === 'all' ? 'Saving…' : 'Mark all as read'}
-          </button>
-        </div>
-      )}
 
       <Toast message={toast} onClose={closeToast} />
     </>

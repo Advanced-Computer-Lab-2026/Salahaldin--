@@ -1,8 +1,3 @@
-/*
- * Section 3 (Admin and shared pages) UI kit. Every rule is scoped under .s3 so nothing here
- * reaches pages from other sections. Pages wrap their content in <div className="s3">.
- * Built from the accepted CAMPUS/OS preview; theme.css tokens only, theme.css itself is not changed.
- */
 .s3 body{background:var(--desk)}
 .s3 .app.solo{min-height:100%;height:auto;grid-template-rows:auto 1fr}
 .s3 .floppy-btn{flex:none;background:none;border:0;padding:0;cursor:pointer;line-height:0;transition:transform .15s ease-out}
@@ -11,10 +6,21 @@
 .s3 .floppy-btn:active{transform:translateY(3px)}
 .s3 .floppy-btn:active svg{filter:drop-shadow(2px 2px 0 var(--ink))}
 .s3 .bubble.side.pop{animation:pop .25s ease-out both}
+.s3 .auth-pet{position:relative;display:inline-block;flex:none;line-height:0}
+.s3 .floppy-btn.petting{cursor:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' shape-rendering='crispEdges'><path d='M8 6h4V2h4v2h4v4h4v16h-2v4H10v-4H8v-2H6v-2H4V14h4z' fill='%23f4ebd3' stroke='%231b1a2e' stroke-width='2'/><path d='M12 8v8M16 6v10M20 8v8' stroke='%231b1a2e' stroke-width='2'/></svg>") 14 4,pointer}
+.s3 .auth-heart{position:absolute;left:50%;top:35%;width:28px;height:24px;background:var(--tomato);-webkit-mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6'><path d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/></svg>") center/contain no-repeat;mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6'><path d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/></svg>") center/contain no-repeat;pointer-events:none;animation:auth-heart-up 1.1s ease-out var(--hd) both}
+.s3 .auth-heart.h1{--hz:-40px;--hx:-70px;--hd:0s}
+.s3 .auth-heart.h2{--hz:-95px;--hx:-30px;--hd:.08s}
+.s3 .auth-heart.h3{--hz:-60px;--hx:10px;--hd:.16s}
+.s3 .auth-heart.h4{--hz:-110px;--hx:45px;--hd:.04s}
+.s3 .auth-heart.h5{--hz:-30px;--hx:80px;--hd:.12s}
+@keyframes auth-heart-up{0%{opacity:0;transform:translate(-50%,0) scale(.5)}15%{opacity:1;transform:translate(-50%,-12px) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--hx)),var(--hy,-160px)) scale(1)}}
+@keyframes auth-heart-fade{0%{opacity:0;transform:translate(calc(-50% + var(--hx)),calc(var(--hz) * var(--hk,1)))}20%,60%{opacity:1;transform:translate(calc(-50% + var(--hx)),calc(var(--hz) * var(--hk,1)))}100%{opacity:0;transform:translate(calc(-50% + var(--hx)),calc(var(--hz) * var(--hk,1)))}}
+@media (prefers-reduced-motion:reduce){.s3 .auth-heart{animation:auth-heart-fade 1.4s ease-out var(--hd) both !important}}
 .s3 .auth-form .row{flex-wrap:nowrap}
 .s3 .auth-form .row input{flex:1;min-width:0}
 .s3 .auth-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px,38%);min-height:0;padding:0}
-.s3 .auth-brand{display:flex;flex-direction:column;justify-content:center;gap:28px;padding:48px max(32px,5vw);min-width:0}
+.s3 .auth-brand{display:flex;flex-direction:column;justify-content:center;gap:28px;padding:48px max(32px,5vw);min-width:0;overflow:clip}
 .s3 .auth-panel{background:var(--paper);border-left:3px solid var(--ink);display:flex;align-items:center;justify-content:center;padding:48px 40px;min-width:0}
 .s3 .auth-form{width:100%;max-width:440px;display:flex;flex-direction:column;gap:18px}
 .s3 .auth-form .h1{font-size:22px}
@@ -430,6 +436,7 @@
 .s3 .auth-panel{border-left:0;border-top:3px solid var(--ink);padding:28px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px));order:-1}
 .s3 .auth-brand{padding:28px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px));gap:20px}
 .s3 .auth-hello svg{width:96px;height:96px}
+.s3 .auth-heart{--hy:-64px;--hk:.45;top:50%;width:21px;height:18px}
 .s3 .auth-headline{font-size:20px}
 .s3 .bubble.side{font-size:20px}
 }
@@ -442,7 +449,6 @@
 .s3 .auth-form .steps .st{font-size:17px}
 }
 
-/* sign-in pages: the whole app root carries .s3 */
 .app.solo.s3{min-height:100vh;grid-template-rows:auto 1fr}
 .s3 .floppy-btn{flex:none;background:none;border:0;padding:0;cursor:pointer;line-height:0;transition:transform .15s ease-out}
 .s3 .floppy-btn svg{filter:drop-shadow(6px 6px 0 var(--ink));transition:filter .1s}
@@ -454,9 +460,7 @@
 .s3 .s3-dp{position:relative}
 .s3 .s3-dp .dpop{top:calc(100% + 8px);right:-3px}
 .s3 .s3-confirm p{margin:0}
-/* page wrapper inside the shell: keeps the shell's main gap and the sticky page head */
 div.s3:not(.app){display:contents}
-/* offering slots: number box, +session and remove, and the extra line (group / attending) */
 .s3 .oe-sh.s3x,.s3 .oe-sr.s3x{grid-template-columns:118px minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) 70px 46px 92px}
 .s3 .oe-sh.s3x.nw,.s3 .oe-sr.s3x.nw{grid-template-columns:118px minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) 70px 92px}
 .s3 .oe-k{display:flex;align-items:center;gap:6px}
@@ -473,22 +477,18 @@ div.s3:not(.app){display:contents}
   .s3 .oe-sr.s3x,.s3 .oe-sr.s3x.nw{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .s3 .oe-acts{grid-column:1/-1;justify-content:flex-start}
 }
-/* copy past term, step 2: no tick column (the server copies every offering) */
 .s3 .tt.cpt{--cols:minmax(0,1.4fr) minmax(0,1fr) 240px}
 .s3 .tt.cpt .cp-r{cursor:default}
 .s3 .tt.cpt .cp-r.off{opacity:.7}
 @media (max-width:600px){.s3 .tt.cpt .tr{grid-template-columns:minmax(0,1fr);grid-template-areas:none}}
-/* profile (boards 28 / 24): display choices stack as one list */
 .s3 .prof-modes{display:flex;flex-direction:column;gap:10px}
 .s3 .prof-modes .radio{width:100%;text-align:left}
 .s3 .prof-acts{align-items:center;gap:10px}
-/* alerts (board 24b) */
 .s3 .tt.al{--cols:110px minmax(0,1fr) 150px 210px}
 .s3 .tt.al .tt-nm b{font:400 18px/1.35 var(--tx);text-transform:none}
 .s3 .tt.al .al-read .tt-nm b{color:var(--muted)}
 .s3 .tt.al .c-do{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 @media (max-width:600px){.s3 .tt.al .tr{grid-template-columns:minmax(0,1fr);grid-template-areas:none}.s3 .tt.al .c-do{justify-content:flex-start}}
-/* system pages (board N8) */
 .app.solo.s3 .sys-main{display:flex;align-items:center;justify-content:center;padding:32px 16px}
 .s3 .sys-win{width:100%;max-width:560px}
 .s3 .sys-b{display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 24px;text-align:center}
