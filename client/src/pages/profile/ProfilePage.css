@@ -12,6 +12,11 @@
   gap: 16px 20px;
 }
 
+.prof-pro .prof-modes {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
 .prof-acts {
   gap: 10px;
   align-items: center;

@@ -77,14 +77,21 @@ function CourseCell({ course, tag }) {
   );
 }
 
-const hoursColumn = { key: 'hours', header: 'Hours', width: '90px', render: (course) => course.hours ?? '—' };
+const hoursColumn = { key: 'hours', header: 'Hours', width: 'minmax(0, 0.5fr)', align: 'center', render: (course) => course.hours ?? '—' };
 
 const COLUMNS = {
   completed: [
     { key: 'course', header: 'Course', width: 'minmax(0, 1.6fr)', sortKey: 'code', render: (course) => <CourseCell course={course} /> },
     hoursColumn,
-    { key: 'taken', header: 'Taken', width: '200px', sortKey: 'taken' },
-    { key: 'grade', header: 'Grade', width: '110px', sortKey: 'grade', render: (course) => <span className="history-grade">{course.grade || '—'}</span> }
+    { key: 'taken', header: 'Taken', width: 'minmax(0, 0.9fr)', align: 'center', sortKey: 'taken' },
+    {
+      key: 'grade',
+      header: 'Grade',
+      width: 'minmax(0, 0.6fr)',
+      align: 'center',
+      sortKey: 'grade',
+      render: (course) => <span className="history-grade">{course.grade || '—'}</span>
+    }
   ],
   current: [
     { key: 'course', header: 'Course', width: 'minmax(0, 1.6fr)', sortKey: 'code', render: (course) => <CourseCell course={course} /> },
@@ -162,7 +169,7 @@ export const STAFF_COLUMNS = {
     {
       key: 'course',
       header: 'Course',
-      width: 'minmax(0, 1fr)',
+      width: 'minmax(0, 1.6fr)',
       render: (course) => (
         <span className="col history-course">
           <span>
@@ -173,11 +180,12 @@ export const STAFF_COLUMNS = {
         </span>
       )
     },
-    { ...hoursColumn, width: '64px' },
+    hoursColumn,
     {
       key: 'prerequisites',
       header: 'Prerequisites',
-      width: '140px',
+      width: 'minmax(0, 1fr)',
+      align: 'center',
       render: (course) =>
         course.prerequisites.length === 0 ? (
           <span className="mut">None</span>
@@ -197,7 +205,8 @@ export const STAFF_COLUMNS = {
     {
       key: 'seasons',
       header: 'Offered',
-      width: '110px',
+      width: 'minmax(0, 0.8fr)',
+      align: 'center',
       render: (course) => (course.seasons.length ? course.seasons.join(' · ') : <span className="mut">Not set</span>)
     }
   ]
@@ -292,9 +301,7 @@ export default function AcademicHistoryPage() {
     ? [student?.major, student?.advisor?.fullName ? `Advisor: ${student.advisor.fullName}` : null]
         .filter(Boolean)
         .join(' · ') || 'Your completed, current and remaining courses'
-    : recordHead.student
-      ? recordHead.facts
-      : undefined;
+    : undefined;
 
   return (
     <Shell path={crumbs} backTo={isStudent ? (openedDirectly ? viewer.backTo : undefined) : viewer.backTo} help={viewer.tip}>
@@ -329,10 +336,12 @@ export default function AcademicHistoryPage() {
           />
         )}
         {!isStudent && isLoading && (
-          <p className="px history-wait" role="status">
-            Loading the academic history
-            <span className="cur" />
-          </p>
+          <section className="win history-load" aria-label="Academic history">
+            <p className="px" role="status">
+              Loading the academic history
+              <span className="cur" />
+            </p>
+          </section>
         )}
         {isStudent && (
           <>

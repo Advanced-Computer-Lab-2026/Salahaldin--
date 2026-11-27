@@ -50,7 +50,10 @@ const TABLE_COLUMNS = [
     header: 'Workflow status · blocking step',
     width: 'minmax(0,1.8fr)',
     render: (s) => {
-      const text = workflowNext({ blockingStep: s.blockingStep, workflowStatus: s.workflowStatus, advisorName: s.assignedAdvisor?.fullName });
+      const text =
+        !s.blockingStep || s.blockingStep === 'None'
+          ? ''
+          : workflowNext({ blockingStep: s.blockingStep, workflowStatus: s.workflowStatus, advisorName: s.assignedAdvisor?.fullName });
       const mine = text.startsWith(TURN);
       return nextCell(s.workflowStatus, mine ? text.slice(TURN.length) : text, mine);
     }
@@ -226,10 +229,7 @@ export default function StudentsDirectoryPage() {
   const isLoading = list.status === 'loading';
 
   return (
-    <Shell
-      path={[roleSegment, 'PEOPLE', 'STUDENTS']}
-      help="Search or filter the list, then pick a student to see their details."
-    >
+    <Shell path={[roleSegment, 'PEOPLE', 'STUDENTS']} help="Search or filter the list, then pick a student to see their details.">
       <PageHead title="People" tabs={<PeopleTabs />} />
 
       {list.status === 'error' && (
@@ -258,13 +258,12 @@ export default function StudentsDirectoryPage() {
           id="students"
           search={{
             label: 'Search by student ID, full name or GUC email',
-            placeholder: 'Search by student ID, full name or GUC email',
+            placeholder: 'Student ID, name or GUC email',
             value: filters.search,
             onChange: (value) => setFilter('search', value)
           }}
           filters={filterDefs}
           onClearAll={clearFilters}
-          matchText={list.status === 'ready' ? `${total} ${total === 1 ? 'student matches' : 'students match'}` : null}
         />
         {!options && <p className="help students-opts">The filter lists could not be loaded. Reload the page to try again.</p>}
         <ResultCaption
@@ -272,8 +271,8 @@ export default function StudentsDirectoryPage() {
           shown={total}
           total={all ?? total}
           always
-          noun={(all ?? total) === 1 ? 'student' : 'students'}
-          extra={list.status === 'ready' && totalPages > 1 ? `Page ${list.data.page} of ${totalPages}` : null}
+          noun={(totalPages > 1 ? total : (all ?? total)) === 1 ? 'student' : 'students'}
+          extra={list.status === 'ready' && all != null && all !== total ? `${all} in all` : null}
         />
         {list.status === 'ready' && students.length === 0 && hasFilters ? (
           <NoMatch onClearAll={clearFilters} text="No student matches these filters." />

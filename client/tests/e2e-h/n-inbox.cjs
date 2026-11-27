@@ -248,15 +248,14 @@ async function run() {
     await main(page).locator('.tab', { hasText: 'Course removals' }).waitFor();
     await seen(page, '3 of 3 requests');
     expect(
-      JSON.stringify(await heads(page)) === JSON.stringify(['Student', 'Course', 'Requested by · reason', 'Submitted', 'Status · next step']),
+      JSON.stringify(await heads(page)) === JSON.stringify(['Student', 'Course', 'Requested by · reason', 'Submitted', 'Status']),
       `heads ${await heads(page)}`
     );
     const names = await rowNames(page);
     expect(names[names.length - 2] === 'Omar Khaled' || names.includes('Omar Khaled'), 'rows');
     const firstRow = await main(page).locator('.tbl .tr').first().textContent();
-    expect(/Farah Hesham/.test(firstRow) && /Your turn:/.test(firstRow), `pending first: ${firstRow}`);
-    await seen(page, 'Done. The course stays mandatory.');
-    expect((await main(page).locator('.review-nx b.yt').count()) === 2, 'two Your turn marks');
+    expect(/Farah Hesham/.test(firstRow) && /Pending/.test(firstRow), `pending first: ${firstRow}`);
+    expect((await main(page).locator('.review-nx').count()) === 0, 'status chip only, no next-step line');
     expect((await main(page).locator('.win-f').count()) === 0, 'no Updated/Refresh footer');
     await notSeen(page, 'Newest first');
   });
@@ -270,36 +269,31 @@ async function run() {
     expect(/submitted=7/.test(page.url()), 'kept in the URL');
   });
 
-  await one('12 extra-hours list: courses · hours with cost, decision · settlement', inbox, '/coordinator/inbox/extra-hours', async (page) => {
+  await one('12 extra-hours list: courses · hours with cost, status chip only', inbox, '/coordinator/inbox/extra-hours', async (page) => {
     await seen(page, '2 of 2 requests');
     expect(
-      JSON.stringify(await heads(page)) === JSON.stringify(['Student', 'Courses · hours', 'Requested by', 'Submitted', 'Decision · settlement']),
+      JSON.stringify(await heads(page)) === JSON.stringify(['Student', 'Courses · hours', 'Requested by', 'Submitted', 'Status']),
       `heads ${await heads(page)}`
     );
     await seen(page, '6 hours · 11,500 EGP');
-    await seen(page, 'approve or reject these hours and their cost.');
-    await seen(page, 'Approved · added to the next installment.');
+    await seen(page, 'Deferred to Next Installment');
+    expect((await main(page).locator('.review-nx').count()) === 0, 'no next-step line');
     await main(page).locator('button.dd', { hasText: 'Coordinator decision: Any' }).waitFor();
   });
 
-  await one('N4 exit-exam list: caption with order, no reason column', inbox, '/coordinator/inbox/exit-exams', async (page) => {
+  await one('N4 exit-exam list: count caption without a sort note, no reason column', inbox, '/coordinator/inbox/exit-exams', async (page) => {
     await seen(page, '2 of 2 requests');
-    await seen(page, 'Pending first, then newest');
-    expect(
-      JSON.stringify(await heads(page)) === JSON.stringify(['Student', 'Course', 'Requested by', 'Submitted', 'Status · next step']),
-      `heads ${await heads(page)}`
-    );
-    await seen(page, 'The plan can use an exit exam.');
+    expect((await page.getByText('Pending first, then newest').count()) === 0, 'no sort note');
+    expect(JSON.stringify(await heads(page)) === JSON.stringify(['Student', 'Course', 'Requested by', 'Submitted', 'Status']), `heads ${await heads(page)}`);
     await notSeen(page, 'Why it cannot be placed');
   });
 
   await one('N3 plans list: plan as terms + exit exam, hours and last term, advisor email', inbox, '/coordinator/inbox/plans', async (page) => {
     await seen(page, '3 of 3 submitted plans');
-    await seen(page, 'Waiting first, then newest · drafts stay private to their advisor');
+    expect((await page.getByText(/then newest/).count()) === 0, 'no sort note');
     await seen(page, '3 terms + exit exam');
     await seen(page, '32 hours · ends Summer 2027');
     await seen(page, 'karim.fawzy@guc.edu.eg');
-    await seen(page, 'The student can see it.');
     const firstRow = await main(page).locator('.tbl .tr').first().textContent();
     expect(/Farah Hesham/.test(firstRow), `waiting first: ${firstRow}`);
   });
@@ -338,10 +332,7 @@ async function run() {
     async (page, mock) => {
       await seen(page, 'Farah Hesham · 51-10606 · from Karim Fawzy');
       const titles = await foldTitles(page);
-      expect(
-        JSON.stringify(titles) === JSON.stringify(['Courses and cost', 'Eligibility checks · saved when sent', 'Settlement', 'Status history']),
-        `folds ${titles}`
-      );
+      expect(JSON.stringify(titles) === JSON.stringify(['Courses and cost', 'Eligibility checks · saved when sent', 'Status history']), `folds ${titles}`);
       await seen(page, 'All 3 checks passed');
       await seen(page, '11,500 EGP');
       await main(page).getByRole('button', { name: 'Collapse all' }).waitFor();
@@ -358,18 +349,20 @@ async function run() {
   );
 
   await one(
-    'N4 exit-exam pending: head buttons, request and student folds, confirm window with What happens',
+    'N4 exit-exam pending: head buttons and Student details link, request fold only, confirm window with What happens',
     inbox,
     '/coordinator/inbox/exit-exams/e1',
     async (page, mock) => {
       await seen(page, 'Farah Hesham · 51-10606 · from Karim Fawzy');
       await seen(page, "Farah's only remaining failed course");
-      await seen(page, 'Winter 2024: F · Winter 2025: FA · offered in Winter only');
+      await seen(page, 'Winter 2024: F · Winter 2025: FA');
+      await notSeen(page, 'offered in Winter only');
       await seen(page, "Why it can't be placed · Karim Fawzy");
       await seen(page, 'Spring 2027 · not offered');
-      await seen(page, 'DMET 7 · 142 hours · unattended courses');
       expect((await main(page).locator('.dq-split').count()) === 0, 'no split before a decision');
-      expect((await main(page).locator('.idc').count()) === 0, 'student fold starts closed');
+      expect((await main(page).locator('.idc').count()) === 0, 'no student card');
+      expect(JSON.stringify(await foldTitles(page)) === JSON.stringify(['The request']), 'request fold only');
+      await page.locator('.ph').getByRole('link', { name: 'Student details →' }).waitFor();
       await page.locator('.ph').getByRole('button', { name: 'Approve…' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByText('Approve the exit exam for CSEN 702?').waitFor();
@@ -383,30 +376,20 @@ async function run() {
     }
   );
 
-  await one(
-    'N4 exit-exam decided: receipt with number, note, alert line; ID card only inside the Student fold',
-    inbox,
-    '/coordinator/inbox/exit-exams/e2c30e1',
-    async (page) => {
-      await page.locator('.ph .nextbox', { hasText: "Approved. Farah's plan can use an exit exam for CSEN 702." }).waitFor();
-      await seen(page, 'No. 2C30E1');
-      await seen(page, 'Karim Fawzy and Farah got an alert with this decision.');
-      expect((await main(page).locator('.idc').count()) === 0, 'no ID card until the fold opens');
-      await main(page)
-        .getByRole('button', { name: /^Student/ })
-        .click();
-      await seen(page, 'Good standing');
-    }
-  );
+  await one('N4 exit-exam decided: receipt with number, note, alert line; no student card', inbox, '/coordinator/inbox/exit-exams/e2c30e1', async (page) => {
+    await page.locator('.ph .nextbox', { hasText: "Approved. Farah's plan can use an exit exam for CSEN 702." }).waitFor();
+    await seen(page, 'No. 2C30E1');
+    await seen(page, 'Karim Fawzy and Farah got an alert with this decision.');
+    expect((await main(page).locator('.idc').count()) === 0, 'no student card');
+    await page.locator('.ph').getByRole('link', { name: 'Student details →' }).waitFor();
+  });
 
-  await one('N3 plan submitted: tree, Checks and Student folds, Accept window', inbox, '/coordinator/inbox/plans/g1', async (page, mock) => {
+  await one('N3 plan submitted: tree beside open Checks, no student card, Accept window', inbox, '/coordinator/inbox/plans/g1', async (page, mock) => {
     await seen(page, '3 terms and 1 exit exam · 32 hours · ends Summer 2027');
     await seen(page, '14 of 28 h · 3 courses');
     await seen(page, 'All 4 pass');
     expect((await main(page).locator('.steps, .facts').count()) === 0, 'no step tracker or totals row');
-    await main(page)
-      .getByRole('button', { name: /^Checks/ })
-      .click();
+    expect(JSON.stringify(await foldTitles(page)) === JSON.stringify(['The plan', 'Checks']), 'plan and checks only');
     await seen(page, 'Every remaining course is placed (CSEN 702 by its approved exit exam)');
     await seen(page, "Every term is within Farah's 28-hour limit");
     await page.locator('.ph').getByRole('button', { name: 'Accept…' }).click();
@@ -425,9 +408,6 @@ async function run() {
     async (page) => {
       await seen(page, '1 check fails');
       expect(await page.locator('.ph').getByRole('button', { name: 'Accept…' }).isDisabled(), 'Accept off');
-      await main(page)
-        .getByRole('button', { name: /^Checks/ })
-        .click();
       await seen(page, 'DMET 701 is only offered in Winter, not Spring.');
     }
   );
@@ -436,8 +416,10 @@ async function run() {
     await page.locator('.ph .nextbox', { hasText: 'Accepted. Farah can see the plan.' }).waitFor();
     await seen(page, 'Accepted · Farah can see it');
     const titles = await foldTitles(page);
-    expect(JSON.stringify(titles) === JSON.stringify(['The plan', 'Student']), `folds ${titles}`);
+    expect(JSON.stringify(titles) === JSON.stringify(['The plan']), `folds ${titles}`);
   });
 }
 
-run().then(finish);
+if (require.main === module) run().then(finish);
+
+module.exports = { inbox };

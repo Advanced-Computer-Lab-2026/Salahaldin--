@@ -60,7 +60,7 @@ const COLUMNS = [
   {
     key: 'option',
     header: 'Settlement · reference',
-    width: 'minmax(0,1.2fr)',
+    width: 'minmax(0,1.5fr)',
     render: (r) => (
       <>
         {settlementText(r)}

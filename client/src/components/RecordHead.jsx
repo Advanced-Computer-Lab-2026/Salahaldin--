@@ -11,31 +11,6 @@ export function ScheduleChip({ status }) {
   return <span className={statusChipClass(status)}>{LABEL[status] || status}</span>;
 }
 
-export function RecordFacts({ student, advisorName }) {
-  if (!student) return null;
-  const advisor = advisorName ?? student.assignedAdvisor?.fullName ?? student.advisor?.fullName;
-  return (
-    <span className="rh-kv">
-      <span>
-        <span className="k">Student ID</span>
-        <span className="v">{student.studentId || '—'}</span>
-      </span>
-      <span>
-        <span className="k">Major · semester</span>
-        <span className="v">{[student.major || 'No major yet', student.currentSemester].filter((x) => x != null && x !== '').join(' · ')}</span>
-      </span>
-      <span>
-        <span className="k">Advisor</span>
-        <span className="v">{advisor || 'No advisor yet'}</span>
-      </span>
-      <span>
-        <span className="k">Advising reason</span>
-        <span className="v">{student.advisingReason || 'Not recorded'}</span>
-      </span>
-    </span>
-  );
-}
-
 export function useRecordHead(studentId, enabled = true) {
   const [head, setHead] = useState({ student: null, status: '' });
 
@@ -58,7 +33,6 @@ export function useRecordHead(studentId, enabled = true) {
 
   return {
     student: head.student,
-    chip: <ScheduleChip status={head.status} />,
-    facts: <RecordFacts student={head.student} />
+    chip: <ScheduleChip status={head.status} />
   };
 }

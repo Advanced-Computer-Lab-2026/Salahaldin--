@@ -196,7 +196,9 @@ export default function AdvisingStudentsPage() {
         render: (student) => (
           <span className="as-who">
             <span className="nm">{student.fullName}</span>
-            <span className="sub">{[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}</span>
+            <span className="sub">
+              {[student.studentId, student.major, student.currentSemester ? `Semester ${student.currentSemester}` : null].filter(Boolean).join(' · ')}
+            </span>
           </span>
         )
       },
@@ -295,7 +297,6 @@ export default function AdvisingStudentsPage() {
               filters={filterDefs}
               views={quick}
               onClearAll={clearFilters}
-              matchText={matchesLoading ? 'Loading…' : `${visibleStudents.length} ${visibleStudents.length === 1 ? 'student matches' : 'students match'}`}
               compact
             />
             {advisors.status === 'error' && <p className="help as-opts">The advisor list could not be loaded. Reload the page to pick another advisor.</p>}

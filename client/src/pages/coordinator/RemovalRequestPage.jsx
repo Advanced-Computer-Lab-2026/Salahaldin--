@@ -174,7 +174,7 @@ export default function RemovalRequestPage() {
                 {student?.id && (
                   <div className="row rrq-links">
                     <Link className="btn sm" to={`/coordinator/people/${student.id}`}>
-                      Advising details →
+                      Student details →
                     </Link>
                     <Link className="btn sm" to={`/coordinator/people/${student.id}/records`}>
                       Academic history →

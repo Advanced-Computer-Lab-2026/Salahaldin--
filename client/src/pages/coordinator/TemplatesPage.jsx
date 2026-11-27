@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { usePaged } from '../../components/ui/Pager.jsx';
 import Dropdown from '../../components/ui/Dropdown.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { termsApi } from '../../services/offeringsApi.js';
@@ -47,9 +48,9 @@ const TABLE_COLUMNS = [
         .filter(Boolean)
         .join(', ') || '—'
   },
-  { key: 'hours', header: 'Credit hours', width: '100px', align: 'right', render: (t) => t.totalCreditHours ?? '—' },
-  { key: 'students', header: 'Students', width: '90px', align: 'right', render: (t) => t.assignedStudents ?? 0 },
-  { key: 'updated', header: 'Updated', width: '90px', render: (t) => (t.updatedAt ? formatDay(t.updatedAt) : '—') },
+  { key: 'hours', header: 'Credit hours', width: '110px', align: 'center', render: (t) => t.totalCreditHours ?? '—' },
+  { key: 'students', header: 'Students', width: '100px', align: 'center', render: (t) => t.assignedStudents ?? 0 },
+  { key: 'updated', header: 'Updated', width: '100px', align: 'center', render: (t) => (t.updatedAt ? formatDay(t.updatedAt) : '—') },
   {
     key: 'act',
     header: '',
@@ -96,7 +97,7 @@ export default function TemplatesPage() {
   const [terms, setTerms] = useState({ status: 'loading', data: [], error: '' });
   const [list, setList] = useState({ status: 'idle', data: [], error: '' });
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-    const [reloadKey, setReloadKey] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,8 +107,6 @@ export default function TemplatesPage() {
       .then((data) => {
         const sorted = sortTerms(data || []);
         setTerms({ status: 'ready', data: sorted, error: '' });
-        const fallback = defaultTerm(sorted);
-        if (fallback && !sorted.some((t) => t._id === termId)) setSearchParams({ term: fallback._id }, { replace: true });
       })
       .catch((err) => {
         if (err.name === 'AbortError') return;
@@ -115,6 +114,12 @@ export default function TemplatesPage() {
       });
     return () => controller.abort();
   }, [reloadKey]);
+
+  useEffect(() => {
+    if (terms.status !== 'ready' || terms.data.some((t) => t._id === termId)) return;
+    const fallback = defaultTerm(terms.data);
+    if (fallback) setSearchParams({ term: fallback._id }, { replace: true });
+  }, [terms, termId, setSearchParams]);
 
   useEffect(() => {
     if (!termId) {
@@ -148,6 +153,7 @@ export default function TemplatesPage() {
         .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0) || byGroup(a, b)),
     [templates, filters]
   );
+  const paged = usePaged(shown, undefined, shown.length);
 
   const hasFilters = Boolean(filters.major || filters.semester);
   const currentTerm = terms.data.find((t) => t._id === termId);
@@ -178,7 +184,14 @@ export default function TemplatesPage() {
           id="templates"
           hideable={false}
           filters={[
-            { key: 'major', label: 'Major', inline: true, value: filters.major, options: MAJORS.map((m) => ({ value: m, label: m })), onChange: (value) => setFilter('major', value) },
+            {
+              key: 'major',
+              label: 'Major',
+              inline: true,
+              value: filters.major,
+              options: MAJORS.map((m) => ({ value: m, label: m })),
+              onChange: (value) => setFilter('major', value)
+            },
             {
               key: 'semester',
               label: 'Semester',
@@ -208,6 +221,7 @@ export default function TemplatesPage() {
             loading={isLoading}
             shown={shown.length}
             total={templates.length}
+            paged={paged}
             always
             noun={`${templates.length === 1 ? 'template' : 'templates'}${currentTerm ? ` · ${termLabel(currentTerm)}` : ''}`}
           />
@@ -221,7 +235,7 @@ export default function TemplatesPage() {
             label="Schedule templates"
             className="templates-table tpl-table"
             columns={TABLE_COLUMNS}
-            rows={shown}
+            rows={paged.rows}
             getRowKey={(t) => t._id}
             selectedKey={createdId}
             loading={isLoading}
