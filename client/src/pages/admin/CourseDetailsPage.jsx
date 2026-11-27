@@ -5,7 +5,9 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import Confirm from '../../components/s3/Confirm.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
+import { Section } from '../../components/paper/Fold.jsx';
 import '../../components/s3/s3.css';
+import './CourseDetailsPage.css';
 import { coursesApi } from '../../services/coursesApi.js';
 import { formatDate } from '../../utils/formatDate.js';
 import { TYPE_STYLE, readCatalogueView, requiredBy, saveCatalogueView } from '../../utils/courses.js';
@@ -92,7 +94,6 @@ export default function CourseDetailsPage() {
   const dependents = data ? requiredBy(data._id, catalogue.data) : [];
   const prereqs = data?.prerequisites || [];
 
-  /* The delete button is never greyed out: pressing it explains why it can't go ahead. */
   const askDelete = () => {
     if (dependents.length > 0) {
       setWhy(
@@ -132,12 +133,44 @@ export default function CourseDetailsPage() {
   const type = data?.courseType;
 
   return (
-    <Shell path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'COURSE_DETAILS']} backTo={listPath} help="Open a prerequisite to see that course. Edit or delete this course at the bottom.">
+    <Shell
+      path={['ADMINISTRATOR', 'COURSE_CATALOGUE', 'COURSE_DETAILS']}
+      backTo={listPath}
+      help="Open a prerequisite to see that course. Edit or delete this course from the top of the page."
+    >
       <div className="s3">
         <PageHead
           title={data?.courseCode || 'Course details'}
           chip={type ? <span className={`chip ${TYPE_STYLE[type]?.chip || ''}`.trim()}>{type}</span> : undefined}
           subtitle={data ? data.courseName : undefined}
+          actions={
+            data && (
+              <>
+                <button
+                  ref={deleteRef}
+                  type="button"
+                  className="btn out-dan"
+                  onClick={askDelete}
+                  aria-haspopup="dialog"
+                  aria-describedby={why ? 'cd-why' : undefined}
+                >
+                  <i className="ic ic-x" aria-hidden="true" />
+                  Delete course…
+                </button>
+                <Link className="btn pri" to={`/admin/courses/${data._id}/edit`}>
+                  Edit course →
+                </Link>
+              </>
+            )
+          }
+          box={
+            why ? (
+              <span className="why bad" id="cd-why" role="alert">
+                <i className="ic ic-warn" aria-hidden="true" />
+                {why}
+              </span>
+            ) : undefined
+          }
         />
 
         {course.status === 'error' && (
@@ -166,24 +199,13 @@ export default function CourseDetailsPage() {
 
         {course.status === 'ready' && data && (
           <>
-            <section className="win">
-              <div className="win-t wt">
-                <span className="t">Course details</span>
-              </div>
-              <dl className="cd-facts">
-                <div>
+            <section className="win cd-win" aria-label={`${data.courseCode} details`}>
+              <Section level="h2" title="Course details">
+                <dl className="dl cd-dl">
                   <dt>Credit hours</dt>
                   <dd>{data.creditHours ?? '—'}</dd>
-                </div>
-                <div>
-                  <dt>Type</dt>
-                  <dd>{TYPE_STYLE[type]?.label || type || '—'}</dd>
-                </div>
-                <div>
                   <dt>Semester</dt>
                   <dd>{data.recommendedSemester ? `Semester ${data.recommendedSemester}` : '—'}</dd>
-                </div>
-                <div>
                   <dt>Faculty / major</dt>
                   <dd className="cd-chips">
                     {data.facultyMajor?.length
@@ -194,70 +216,45 @@ export default function CourseDetailsPage() {
                         ))
                       : '—'}
                   </dd>
-                </div>
-                <div>
                   <dt>Offered in</dt>
                   <dd className="cd-chips">
                     {data.offeringSeason?.length
-                      ? data.offeringSeason.map((s) => (
-                          <span key={s} className="chip">
-                            {s}
+                      ? data.offeringSeason.map((x) => (
+                          <span key={x} className="chip">
+                            {x}
                           </span>
                         ))
                       : '—'}
                   </dd>
-                </div>
-                <div>
                   <dt>In the catalogue since</dt>
                   <dd>
                     {data.createdAt ? formatDate(data.createdAt) : '—'}
                     {data.updatedAt ? ` · updated ${formatDate(data.updatedAt)}` : ''}
                   </dd>
-                </div>
-              </dl>
-            </section>
+                </dl>
+              </Section>
 
-            <section className="win">
-              <div className="win-t wt">
-                <span className="t">Prerequisites</span>
-              </div>
-              <div className="cd-pre">
-                <div>
-                  <h2>Requires · {prereqs.length}</h2>
-                  <p>Students must pass these first.</p>
-                  {prereqs.length ? <CourseRows courses={prereqs} /> : <p className="cd-none">None. Any student can take it.</p>}
+              <Section level="h2" title="Prerequisites">
+                <div className="cd-pre">
+                  <div>
+                    <h3 className="cd-h">Requires{prereqs.length > 0 && ` · ${prereqs.length}`}</h3>
+                    <p className="cd-sub">Students must pass these first.</p>
+                    {prereqs.length ? <CourseRows courses={prereqs} /> : <p className="cd-none">None. Any student can take it.</p>}
+                  </div>
+                  <div>
+                    <h3 className="cd-h">Required by{catalogueReady && dependents.length > 0 && ` · ${dependents.length}`}</h3>
+                    <p className="cd-sub">These courses list {data.courseCode} as a prerequisite.</p>
+                    {!catalogueReady ? (
+                      <p className="cd-none">{catalogue.status === 'error' ? 'Could not be checked.' : 'Checking…'}</p>
+                    ) : dependents.length ? (
+                      <CourseRows courses={dependents} />
+                    ) : (
+                      <p className="cd-none">No course needs it.</p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <h2>Required by · {catalogueReady ? dependents.length : '…'}</h2>
-                  <p>These courses list {data.courseCode} as a prerequisite.</p>
-                  {!catalogueReady ? (
-                    <p className="cd-none">{catalogue.status === 'error' ? 'Could not be checked.' : 'Checking…'}</p>
-                  ) : dependents.length ? (
-                    <CourseRows courses={dependents} />
-                  ) : (
-                    <p className="cd-none">No course needs it.</p>
-                  )}
-                </div>
-              </div>
+              </Section>
             </section>
-
-            <div className="formbar">
-              <button ref={deleteRef} type="button" className="btn out-dan" onClick={askDelete} aria-describedby={why ? 'cd-why' : undefined}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Delete course…
-              </button>
-              {why && (
-                <span className="why bad" id="cd-why" role="alert">
-                  <i className="ic ic-warn" aria-hidden="true" />
-                  {why}
-                </span>
-              )}
-              <span className="sp" />
-              <button type="button" className="btn pri" onClick={() => navigate(`/admin/courses/${data._id}/edit`)}>
-                <i className="ic ic-file" aria-hidden="true" />
-                Edit course
-              </button>
-            </div>
           </>
         )}
 

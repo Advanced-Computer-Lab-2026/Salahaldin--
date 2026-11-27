@@ -12,9 +12,8 @@ import { COURSE_TYPES, MAJORS, SEASONS, SEMESTERS, TYPE_STYLE, readCatalogueView
 import { SUBJECTS, fuzzyMatch, subjectName, subjectOf } from '../../utils/s3search.js';
 
 const FILTER_KEYS = ['search', 'type', 'major', 'semester', 'season', 'subj'];
-const SORTS = ['code', 'hours', 'type', 'majors', 'sem', 'season', 'prereqs'];
+const SORTS = ['code', 'type', 'hours', 'sem'];
 
-const codeList = (courses = []) => courses.map((c) => c.courseCode).join(', ');
 const byCode = (a, b) => String(a.courseCode).localeCompare(String(b.courseCode), 'en', { numeric: true });
 
 export default function CoursesPage() {
@@ -103,9 +102,6 @@ export default function CoursesPage() {
       if (sortBy === 'code') v = byCode(a, b);
       else if (sortBy === 'hours') v = (a.creditHours ?? 0) - (b.creditHours ?? 0);
       else if (sortBy === 'type') v = text(a.courseType).localeCompare(text(b.courseType)) || byCode(a, b);
-      else if (sortBy === 'majors') v = text(a.facultyMajor?.join(' ')).localeCompare(text(b.facultyMajor?.join(' '))) || byCode(a, b);
-      else if (sortBy === 'season') v = text(a.offeringSeason?.join(' ')).localeCompare(text(b.offeringSeason?.join(' '))) || byCode(a, b);
-      else if (sortBy === 'prereqs') v = (a.prerequisites?.length ?? 0) - (b.prerequisites?.length ?? 0) || byCode(a, b);
       else v = (a.recommendedSemester ?? 0) - (b.recommendedSemester ?? 0) || byCode(a, b);
       return asc ? v : -v;
     });
@@ -271,12 +267,9 @@ export default function CoursesPage() {
                 <div className="tbl tt cc">
                   <div className="th" role="row">
                     <span>{sortBtn('code', 'Course')}</span>
-                    <span>{sortBtn('hours', 'Hours')}</span>
                     <span>{sortBtn('type', 'Type')}</span>
-                    <span>{sortBtn('majors', 'Majors')}</span>
+                    <span>{sortBtn('hours', 'Hours')}</span>
                     <span>{sortBtn('sem', 'Semester')}</span>
-                    <span>{sortBtn('season', 'Offered in')}</span>
-                    <span>{sortBtn('prereqs', 'Prerequisites')}</span>
                     <span />
                   </div>
                   <div className="tt-body">
@@ -292,28 +285,16 @@ export default function CoursesPage() {
                           <b>{c.courseCode}</b>
                           <span>{c.courseName}</span>
                         </div>
+                        <div className="c-ty">
+                          <span className={`chip ${TYPE_STYLE[c.courseType]?.chip || ''}`.trim()}>{c.courseType || 'No type'}</span>
+                        </div>
                         <div className="tt-dl c-hr">
                           <span className="tt-k">Hours</span>
                           {c.creditHours ?? '—'}
                         </div>
-                        <div className="c-ty">
-                          <span className={`chip ${TYPE_STYLE[c.courseType]?.chip || ''}`.trim()}>{c.courseType || 'No type'}</span>
-                        </div>
-                        <div className="tt-dl c-mj">
-                          <span className="tt-k">Majors</span>
-                          {c.facultyMajor?.length ? c.facultyMajor.join(' · ') : '—'}
-                        </div>
                         <div className="tt-dl c-sm">
                           <span className="tt-k">Semester</span>
                           {c.recommendedSemester ?? '—'}
-                        </div>
-                        <div className="tt-dl c-of">
-                          <span className="tt-k">Offered in</span>
-                          {c.offeringSeason?.length ? c.offeringSeason.join(' · ') : '—'}
-                        </div>
-                        <div className="tt-dl c-pr">
-                          <span className="tt-k">Prerequisites</span>
-                          {c.prerequisites?.length ? codeList(c.prerequisites) : <span>None</span>}
                         </div>
                         <span className="gobox" aria-hidden="true">
                           ›
