@@ -1,14 +1,15 @@
-/*
- * Section 3 copy of Floppy with moods (rules board, rule 5): asleep = nothing here, worried = error,
- * happy = done. Eyes and mouth sit a pixel row apart. The shared components/ui/Floppy.jsx is not changed
- * (see docs/UI_REVOLUTION_SECTION3_CONFLICTS.md, row 9).
- */
 const FACES = {
   happy: <path fill="#1B1A2E" d="M5 10h1v2H5zM10 10h1v2h-1zM5 13h1v1H5zM10 13h1v1h-1zM6 14h4v1H6z" />,
   asleep: (
     <>
       <path fill="#1B1A2E" d="M4 11h2v1H4zM10 11h2v1h-2zM7 14h2v1H7z" />
       <path fill="#1B1A2E" d="M12 6h2v1h-1v1h1v1h-2V8h1V7h-1z" />
+    </>
+  ),
+  blush: (
+    <>
+      <path fill="#1B1A2E" d="M4 11h1v1H4zM5 10h1v1H5zM6 11h1v1H6zM9 11h1v1H9zM10 10h1v1h-1zM11 11h1v1h-1zM6 13h1v1H6zM9 13h1v1H9zM7 14h2v1H7z" />
+      <path fill="#C2391A" fillOpacity=".55" d="M3 12h2v1H3zM11 12h2v1h-2z" />
     </>
   ),
   worried: (
@@ -32,7 +33,6 @@ export default function FloppyFace({ mood = 'happy', size = 64 }) {
   );
 }
 
-/* Empty / no-match / load-error block with Floppy's mood. */
 export function S3State({ mood = 'asleep', children, action }) {
   return (
     <div className="nomatch" role={mood === 'worried' ? 'alert' : 'status'}>
