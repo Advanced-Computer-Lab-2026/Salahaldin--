@@ -1422,3 +1422,27 @@
   bottom: -4px;
   right: -3px;
 }
+
+/* Step 1: the coordinator's answer on each decided removal request */
+.sbx-rmres {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 19px;
+}
+
+.sbx-rmres li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The reason step 1 is locked: in the footer, between Back and Save draft */
+.sbx-step1-why {
+  margin-left: 12px;
+  min-width: 0;
+}

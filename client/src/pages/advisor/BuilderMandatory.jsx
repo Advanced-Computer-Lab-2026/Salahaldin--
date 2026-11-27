@@ -9,7 +9,7 @@ import { keepTerm, normalizeDraft } from '../../utils/draftSchedule.js';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 
 const sameSet = (a, b) => a.size === b.size && [...a].every((id) => b.has(id));
-const EMPTY = { status: 'loading', candidates: [], offered: new Set(), pending: {}, failedCount: 0, error: '' };
+const EMPTY = { status: 'loading', candidates: [], offered: new Set(), pending: {}, decided: [], failedCount: 0, error: '' };
 
 export function useMandatory(studentId, termId, refreshKey, enabled = true) {
   const [view, setView] = useState(EMPTY);
@@ -31,7 +31,7 @@ export function useMandatory(studentId, termId, refreshKey, enabled = true) {
         );
         const data = normalizeMandatoryCourses(mandatory);
         const candidates = data.candidates.sort((a, b) => Number(offered.has(b.id)) - Number(offered.has(a.id)) || a.code.localeCompare(b.code));
-        setView({ status: 'ready', candidates, offered, pending: data.pending, failedCount: data.failedCount, error: '' });
+        setView({ status: 'ready', candidates, offered, pending: data.pending, decided: data.decided, failedCount: data.failedCount, error: '' });
       })
       .catch((err) => {
         if (err.name !== 'AbortError') setView({ ...EMPTY, status: 'error', error: err.message });
