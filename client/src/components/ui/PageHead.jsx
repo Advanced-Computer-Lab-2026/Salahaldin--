@@ -47,15 +47,23 @@ function SectionHead({ title, actions, chip, box, section }) {
   return (
     <>
       <div className={`fhr rec-shd ${open ? 'open' : 'shut'}`}>
-        <button type="button" className="fh" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
-          <span className="fbx" aria-hidden="true">
-            {open ? '−' : '+'}
-          </span>
+        {toggle ? (
+          <button type="button" className="fh" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+            <span className="fbx" aria-hidden="true">
+              {open ? '−' : '+'}
+            </span>
+            <span className="ftx">
+              <h2>{title}</h2>
+              {summary && <span className="fsum">{summary}</span>}
+            </span>
+          </button>
+        ) : (
+          // a section that cannot fold (RecordSection alwaysOpen): just its title
           <span className="ftx">
             <h2>{title}</h2>
             {summary && <span className="fsum">{summary}</span>}
           </span>
-        </button>
+        )}
         {chip && <span className="ph-chip">{chip}</span>}
         {open && actions && <div className="rec-acts">{actions}</div>}
       </div>

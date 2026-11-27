@@ -31,7 +31,8 @@ function placementNote(code, placement) {
 
 // courseId (inside the graduation plan): only that course's exit exam; null means no course was put in the plan's
 // Exit exam folder, so none is needed. Left out, the page covers the student's eligible course as before.
-export default function ExitExamPage({ courseId } = {}) {
+// onSent: told after a request is sent, so the graduation plan around it can update its submit rule.
+export default function ExitExamPage({ courseId, onSent } = {}) {
   const scoped = courseId !== undefined;
   const { studentId } = useParams();
   const location = useLocation();
@@ -77,6 +78,7 @@ export default function ExitExamPage({ courseId } = {}) {
       setConfirming(false);
       setToast(`Exit-exam request for ${course.courseCode} sent. The coordinators were told.`);
       setReloadKey((key) => key + 1);
+      onSent?.();
     } catch (err) {
       setServerError(cleanMessage(err.message));
       if (err.status === 409 || err.status === 400) setReloadKey((key) => key + 1);
