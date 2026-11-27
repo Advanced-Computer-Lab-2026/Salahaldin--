@@ -93,17 +93,3 @@ export function cutLineCell(main, sub) {
     </>
   );
 }
-
-export function nextCell(status, next, mine) {
-  return (
-    <span className="review-stc">
-      {statusCell(status)}
-      {next && (
-        <span className="review-nx">
-          {mine && <b className="yt">Your turn:</b>}
-          {mine ? ` ${next}` : next}
-        </span>
-      )}
-    </span>
-  );
-}

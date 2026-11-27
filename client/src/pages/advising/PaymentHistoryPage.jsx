@@ -18,15 +18,6 @@ import './PaymentHistoryPage.css';
 
 const METHODS = { Wallet: 'From my wallet', Gateway: 'By card (payment gateway)', Deferred: 'Added to an installment' };
 
-const MEANING = {
-  Pending: 'The payment is still going through.',
-  Paid: 'Paid. The hours are on your schedule.',
-  Deferred: 'Due with your installment. Nothing charged yet.',
-  Failed: 'Not charged. You can try again from the request.',
-  Cancelled: 'Taken off your installment by the Coordinator.',
-  Refunded: 'Returned to your wallet by the Coordinator.'
-};
-
 const COLUMNS = [
   { key: 'date', header: 'Date', width: '180px', render: (r) => (r.createdAt ? formatDateTime(r.createdAt) : '—') },
   {
@@ -73,15 +64,7 @@ const COLUMNS = [
     key: 'status',
     header: 'Status',
     width: 'minmax(0,1.3fr)',
-    render: (r) => (
-      <>
-        <span className={statusChipClass(r.status)}>{r.status}</span>
-        <span className="sub">
-          {MEANING[r.status] || ''}
-          {r.reversedAt ? ` ${formatDateTime(r.reversedAt)}.` : ''}
-        </span>
-      </>
-    )
+    render: (r) => <span className={statusChipClass(r.status)}>{r.status}</span>
   }
 ];
 

@@ -12,8 +12,6 @@ import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDate } from '../../utils/formatDate.js';
-import { firstName } from '../../utils/statusSentence.js';
-import '../../components/status/StatusCell.css';
 import './AdvisorPlansPage.css';
 
 const STATES = ['Submitted', 'Returned', 'Accepted'];
@@ -24,13 +22,6 @@ const compact = (text) =>
     .replace(/[\s-]+/g, '')
     .toLowerCase();
 const when = (plan) => Date.parse(plan.submittedAt || plan.respondedAt || plan.updatedAt) || 0;
-
-function nextStep(plan) {
-  const state = stateOf(plan);
-  if (state === 'Returned') return { mine: true, text: "fix it with the coordinator's note and submit again." };
-  if (state === 'Submitted') return { mine: false, text: 'Waiting for a coordinator.' };
-  return { mine: false, text: `${firstName(plan.student?.fullName) || 'The student'} can see it.` };
-}
 
 function planText(plan) {
   const terms = plan.terms?.length || 0;
@@ -133,20 +124,10 @@ export default function AdvisorPlansPage() {
     },
     {
       key: 'status',
-      header: 'Status · next step',
+      header: 'Status',
       width: 'minmax(0, 1.5fr)',
       sortKey: 'status',
-      render: (p) => {
-        const next = nextStep(p);
-        return (
-          <span className="stc">
-            <span className={statusChipClass(stateOf(p))}>{stateOf(p)}</span>
-            <span className="stc-nx">
-              {next.mine && <b>Your turn:</b>} {next.text}
-            </span>
-          </span>
-        );
-      }
+      render: (p) => <span className={statusChipClass(stateOf(p))}>{stateOf(p)}</span>
     }
   ];
 

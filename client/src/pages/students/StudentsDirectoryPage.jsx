@@ -9,14 +9,12 @@ import { NoMatch, ResultCaption } from '../../components/ui/FilterBar.jsx';
 import DefsToolbar from '../../components/s3/DefsToolbar.jsx';
 import ListPager, { readPageSize, savePageSize, serverPager } from '../../components/ui/ListPager.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
-import { dayCell, nextCell } from '../../components/requests/requestCells.jsx';
-import { workflowNext } from '../../utils/workflowNext.js';
+import { dayCell, statusCell } from '../../components/requests/requestCells.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { readListView, saveListView } from '../../utils/listView.js';
 import '../../components/requests/ReviewList.css';
 import './StudentsDirectoryPage.css';
 
-const TURN = 'Your turn: ';
 const START = { studentType: 'AdvisingStudent' };
 const STUDENTS_VIEW_KEY = 'usms:students-directory-view';
 
@@ -51,17 +49,10 @@ const TABLE_COLUMNS = [
   { key: 'advisor', header: 'Assigned advisor', width: '140px', sortKey: 'advisor', render: (s) => s.assignedAdvisor?.fullName || '—' },
   {
     key: 'workflowStatus',
-    header: 'Workflow status · blocking step',
+    header: 'Workflow status',
     width: 'minmax(0,1.8fr)',
     sortKey: 'workflowStatus',
-    render: (s) => {
-      const text =
-        !s.blockingStep || s.blockingStep === 'None'
-          ? ''
-          : workflowNext({ blockingStep: s.blockingStep, workflowStatus: s.workflowStatus, advisorName: s.assignedAdvisor?.fullName });
-      const mine = text.startsWith(TURN);
-      return nextCell(s.workflowStatus, mine ? text.slice(TURN.length) : text, mine);
-    }
+    render: (s) => statusCell(s.workflowStatus)
   },
   { key: 'lastUpdate', header: 'Last update', width: '110px', sortKey: 'lastUpdate', render: (s) => dayCell(s.lastUpdate) }
 ];

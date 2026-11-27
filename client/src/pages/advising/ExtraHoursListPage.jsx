@@ -21,15 +21,6 @@ const notBuiltYet = (err) => err?.status === 501 || err?.status === 404 || err?.
 const waiting = (r) => !r.status || r.status === 'Awaiting Payment Choice' || r.status === 'Failed';
 const time = (r) => Date.parse(r.respondedAt || r.submittedAt) || 0;
 
-function nextText(r) {
-  if (r.status === 'Failed') return 'Your turn: the payment didn’t go through. Try again or add it to your next installment.';
-  if (waiting(r)) return 'Your turn: pay now or add it to your next installment.';
-  if (r.status === 'Paid') return r.paidAt ? `Paid on ${formatDate(r.paidAt)}.` : 'Paid.';
-  if (r.status === 'Deferred to Next Installment') return 'Added to your next installment.';
-  if (r.status === 'Refunded') return 'Refunded to your wallet.';
-  return '';
-}
-
 const COLUMNS = [
   {
     key: 'courses',
@@ -49,14 +40,9 @@ const COLUMNS = [
   { key: 'approved', header: 'Approved', width: '110px', render: (r) => (r.respondedAt ? formatDate(r.respondedAt) : '—') },
   {
     key: 'status',
-    header: 'Settlement · next step',
+    header: 'Settlement',
     width: 'minmax(0, 1.6fr)',
-    render: (r) => (
-      <span className="col ehp-stc">
-        <span className={`${statusChipClass(r.status || 'Awaiting Payment Choice')} ehp-chip`}>{r.status || 'Awaiting Payment Choice'}</span>
-        <span className="sub">{nextText(r)}</span>
-      </span>
-    )
+    render: (r) => <span className={`${statusChipClass(r.status || 'Awaiting Payment Choice')} ehp-chip`}>{r.status || 'Awaiting Payment Choice'}</span>
   }
 ].map((c) => ({ ...c, sortKey: c.key }));
 

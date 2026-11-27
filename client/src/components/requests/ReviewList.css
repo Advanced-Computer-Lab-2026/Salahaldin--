@@ -55,26 +55,6 @@
   }
 }
 
-.review-stc {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
-.review-nx {
-  font-size: 19px;
-  line-height: 1.25;
-}
-
-.review-nx b.yt {
-  font-weight: 400;
-  background: var(--ink);
-  color: var(--amber);
-  padding: 1px 6px;
-}
-
 .ph.tabbed + .review-list,
 .ph.tabbed + .ehi-page {
   margin-top: -23px;

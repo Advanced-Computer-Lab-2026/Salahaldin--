@@ -116,17 +116,12 @@ export default function PlansRequestsPage() {
     },
     {
       key: 'state',
-      header: 'Status · what happens next',
+      header: 'Status',
       width: 'minmax(0, 1.7fr)',
       sortKey: 'state',
       render: (r) => {
-        const state = extraHoursState(r);
-        return (
-          <span className="prq-state">
-            <span className={statusChipClass(state.label)}>{state.label}</span>
-            <span className="prq-next">{state.text}</span>
-          </span>
-        );
+        const { label } = extraHoursState(r);
+        return <span className={statusChipClass(label)}>{label}</span>;
       }
     },
     {
