@@ -539,7 +539,6 @@
   }
 }
 
-
 .sbx-m0 {
   margin: 0;
 }
@@ -728,12 +727,10 @@
   align-items: start;
 }
 
-/* step 1 and 2 tables: course, hours, actions (slots are picked in step 3) */
 .sbx-ct.sbx-cc {
   grid-template-columns: minmax(0, 1fr) 54px 150px !important;
 }
 
-/* step 3 table: course, its lecture/tutorial/lab, slot picker */
 .sbx-ct.sbx-cs {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 150px !important;
 }
@@ -742,7 +739,6 @@
   align-items: center;
 }
 
-/* numbered step badge in the fold titles */
 .sbx-step {
   display: inline-grid;
   place-items: center;
@@ -761,7 +757,6 @@
   color: #fff;
 }
 
-/* the builder as a form: one step page, then Back / Next */
 .sbx-anchor {
   scroll-margin-top: 12px;
 }
@@ -774,6 +769,7 @@
 .sbx-ph {
   align-items: flex-start;
   flex-wrap: wrap;
+  padding-top: 14px;
   padding-bottom: 10px;
   border-bottom: 2px dashed var(--ink);
 }
@@ -793,7 +789,7 @@
 }
 
 .sbx-of {
-  font: 400 11px/1 var(--px);
+  font: 400 11px/1.5 var(--px);
   text-transform: uppercase;
   color: var(--ink);
 }
@@ -1100,7 +1096,6 @@
   font-weight: 400;
 }
 
-/* .srchw grows to 300px for toolbars; in the modal's column that turned into 300px of empty height */
 .sbx-srch {
   display: flex;
   flex: none;
@@ -1137,7 +1132,6 @@
   .sbx-side {
     order: -1;
   }
-
 }
 
 @media (max-width: 600px) {

@@ -6,7 +6,8 @@ import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { QuickViews } from '../../components/ui/FilterBar.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import Fold from '../../components/paper/Fold.jsx';
+import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
+import Pager, { FOLD_PAGE_SIZE, rangeText, usePaged } from '../../components/ui/Pager.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import { pendingWorkApi } from '../../services/pendingWorkApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
@@ -32,10 +33,9 @@ const REQUESTS = [
 const CARD_ORDER = ['Mandatory Course Removal', 'Extra Hours', 'Slot Change', 'Exit Exam', 'Graduation Plan'];
 const requestName = (type) => REQUESTS.find((r) => r.type === type)?.group || type;
 
-const FILTER_KEYS = ['search', 'status', 'advisor', 'blocking', 'studentType', 'from', 'to'];
+const FILTER_KEYS = ['search', 'status', 'blocking', 'from', 'to'];
 const NO_ADVISOR = 'none';
 const NOTHING_BLOCKS = 'None';
-const SHOW = 5;
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const yours = (s) => s.blockingStep.startsWith('Coordinator');
@@ -99,8 +99,8 @@ const COLUMNS = [
 ];
 
 function Group({ group, navigate, grouping }) {
-  const [all, setAll] = useState(false);
-  const rows = all ? group.rows : group.rows.slice(0, SHOW);
+  const paged = usePaged(group.rows, FOLD_PAGE_SIZE, group.rows.length);
+  const rows = paged.rows;
   return (
     <div className="sect pw-group">
       <Fold
@@ -118,13 +118,10 @@ function Group({ group, navigate, grouping }) {
           onRowClick={(s) => navigate(`/coordinator/people/${s.id}`)}
           getRowLabel={(s) => `Open ${s.fullName}`}
         />
-        {group.rows.length > SHOW && (
-          <button type="button" className="disc pw-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-            <span className="bx" aria-hidden="true">
-              {all ? '−' : '+'}
-            </span>
-            {all ? 'Show fewer' : `Show all ${group.rows.length}`}
-          </button>
+        {paged.pages > 1 && (
+          <div className="pager-foot">
+            <Pager paged={paged} label={`${group.heading} pages`} range={rangeText(paged, 'students')} />
+          </div>
         )}
       </Fold>
     </div>
@@ -202,11 +199,7 @@ export default function PendingWorkPage() {
     return [...map.values()].sort((a, b) => a.fullName.localeCompare(b.fullName));
   }, [students]);
 
-  const statusOptions = useMemo(() => {
-    if (!data) return [];
-    if (filters.studentType) return data.statuses[filters.studentType];
-    return [...new Set([...data.statuses.Advising, ...data.statuses.Normal])];
-  }, [data, filters.studentType]);
+  const statusOptions = useMemo(() => (data ? [...new Set([...data.statuses.Advising, ...data.statuses.Normal])] : []), [data]);
 
   const blockingOptions = useMemo(() => {
     const steps = [...new Set(students.map((s) => s.blockingStep).filter((b) => b && b !== NOTHING_BLOCKS))].sort();
@@ -223,11 +216,8 @@ export default function PendingWorkPage() {
         !(s.studentId || '').replace(/-/g, '').includes(compact)
       )
         return false;
-      if (filters.studentType && s.studentType !== filters.studentType) return false;
       if (filters.status && s.workflowStatus !== filters.status) return false;
       if (filters.blocking && s.blockingStep !== filters.blocking) return false;
-      if (filters.advisor === NO_ADVISOR && (s.studentType !== 'Advising' || s.assignedAdvisor)) return false;
-      if (filters.advisor && filters.advisor !== NO_ADVISOR && String(s.assignedAdvisor?.id) !== filters.advisor) return false;
       if (!dateError && filters.from && day(s.lastUpdate) < filters.from) return false;
       if (!dateError && filters.to && day(s.lastUpdate) > filters.to) return false;
       return true;
@@ -284,7 +274,6 @@ export default function PendingWorkPage() {
       ? formatTime(data.generatedAt)
       : formatDateTime(data.generatedAt)
     : '';
-  const subtitle = [data?.academicTerm?.label, 'every student, worked out from what was done', updated && `updated ${updated}`].filter(Boolean).join(' · ');
 
   return (
     <Shell
@@ -294,12 +283,15 @@ export default function PendingWorkPage() {
     >
       <PageHead
         title="Pending work"
-        subtitle={subtitle}
+        subtitle={data?.academicTerm?.label}
         actions={
-          <button type="button" className="btn" onClick={() => load({ keep: true, message: 'Pending work updated.' })} disabled={!ready || refreshing}>
-            <i className="ic ic-clock" aria-hidden="true" />
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          <>
+            {updated && <span className="pw-upd">Updated {updated}</span>}
+            <button type="button" className="btn" onClick={() => load({ keep: true, message: 'Pending work updated.' })} disabled={!ready || refreshing}>
+              <i className="ic ic-clock" aria-hidden="true" />
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </>
         }
         box={
           ready ? (
@@ -358,17 +350,14 @@ export default function PendingWorkPage() {
         <Window label="Pending work" bodyClassName={null}>
           <div className="sect">
             {cards.length > 0 ? (
-              <div className="pw-wq">
-                <span className="pw-wq-l">Waiting on you</span>
-                <div className="pw-wqs" role="group" aria-label="Requests waiting on you">
-                  {cards.map((c) => (
-                    <Link key={c.type} className="pw-wqc" to={c.to}>
-                      <small>{c.card}</small>
-                      <b>{c.n}</b>
-                      <span className="pw-go">Open →</span>
-                    </Link>
-                  ))}
-                </div>
+              <div className="pw-wqs" role="group" aria-label="Requests waiting on you">
+                {cards.map((c) => (
+                  <Link key={c.type} className="pw-wqc" to={c.to} aria-label={`${c.card}: ${c.n} waiting. Open`}>
+                    <small>{c.card}</small>
+                    <b>{c.n}</b>
+                    <span className="pw-go">Open →</span>
+                  </Link>
+                ))}
               </div>
             ) : (
               <div className="why info">
@@ -391,23 +380,12 @@ export default function PendingWorkPage() {
                 onChange: (v) => setParam('status', v)
               },
               {
-                key: 'advisor',
-                label: 'Advisor',
+                key: 'blocking',
+                label: 'Blocking step',
                 inline: true,
-                value: filters.advisor,
-                options: [...advisors.map((a) => ({ value: String(a.id), label: a.fullName })), { value: NO_ADVISOR, label: 'No advisor' }],
-                onChange: (v) => setParam('advisor', v)
-              },
-              { key: 'blocking', label: 'Blocking step', value: filters.blocking, options: blockingOptions, onChange: (v) => setParam('blocking', v) },
-              {
-                key: 'studentType',
-                label: 'Student type',
-                value: filters.studentType,
-                options: [
-                  { value: 'Advising', label: 'Advising' },
-                  { value: 'Normal', label: 'Normal' }
-                ],
-                onChange: (v) => setParams({ studentType: v, status: '' })
+                value: filters.blocking,
+                options: blockingOptions,
+                onChange: (v) => setParam('blocking', v)
               },
               {
                 key: 'from',
@@ -436,6 +414,7 @@ export default function PendingWorkPage() {
                 ? plural(students.length, 'student', 'students')
                 : `${visible.length} of ${plural(students.length, 'student', 'students')}`}
             </b>
+            <FoldAll bar={false} min={2} />
           </div>
 
           {groups.map((group) => (

@@ -4,10 +4,8 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import ReviewList from '../../components/requests/ReviewList.jsx';
 import InboxTabs, { useInboxCounts } from '../../components/requests/InboxTabs.jsx';
-import { dayCell, nextCell, studentCell, twoLineCell } from '../../components/requests/requestCells.jsx';
+import { dayCell, statusCell, studentCell, twoLineCell } from '../../components/requests/requestCells.jsx';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
-
-const NEXT = { Submitted: 'accept or reject, with a note.', Accepted: 'The student can see it.' };
 
 export function planSummary(plan) {
   const terms = plan.terms || [];
@@ -22,7 +20,7 @@ const COLUMNS = [
   { key: 'plan', header: 'Plan', width: 'minmax(0, 1.3fr)', render: planSummary },
   { key: 'advisor', header: 'Advisor', width: 'minmax(0, 1.2fr)', render: (p) => twoLineCell(p.advisor?.fullName || 'Unknown advisor', p.advisor?.gucEmail) },
   { key: 'submitted', header: 'Submitted', width: '110px', render: (p) => dayCell(p.submittedAt) },
-  { key: 'status', header: 'Status · next step', width: 'minmax(0, 1.1fr)', render: (p) => nextCell(p.status, NEXT[p.status], p.status === 'Submitted') }
+  { key: 'status', header: 'Status', width: 'minmax(0, 0.8fr)', render: (p) => statusCell(p.status) }
 ];
 
 export default function PlansInboxPage() {
@@ -49,8 +47,7 @@ export default function PlansInboxPage() {
         showAdvisorFilter
         filterOrder={['status', 'advisor', 'range']}
         pendingStatus="Submitted"
-        searchPlaceholder="Student ID, or the advisor's name or GUC email"
-        caption="Waiting first, then newest · drafts stay private to their advisor"
+        searchPlaceholder="Student ID, advisor name or email"
         columns={COLUMNS}
         onOpen={(p) => navigate(`/coordinator/inbox/plans/${p.id}`)}
         getRowLabel={(p) => `Open the graduation plan of ${p.student?.fullName}`}

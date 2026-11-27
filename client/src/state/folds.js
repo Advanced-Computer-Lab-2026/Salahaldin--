@@ -2,6 +2,14 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 const FOLDS_KEY = 'campusos-folds';
 const MODE_KEY = 'campusos-foldmode';
+let scope = '';
+const foldsKey = () => FOLDS_KEY + scope;
+const modeKey = () => MODE_KEY + scope;
+
+export function setFoldScope(role) {
+  const next = role ? `:${role}` : '';
+  scope = next;
+}
 export const FOLD_MODES = ['remember', 'open', 'closed'];
 
 const listeners = new Set();
@@ -27,7 +35,7 @@ function writeJson(key, value) {
 
 export function readFoldMode() {
   try {
-    const mode = localStorage.getItem(MODE_KEY);
+    const mode = localStorage.getItem(modeKey());
     return FOLD_MODES.includes(mode) ? mode : 'remember';
   } catch {
     return 'remember';
@@ -36,7 +44,7 @@ export function readFoldMode() {
 
 export function saveFoldMode(mode) {
   try {
-    localStorage.setItem(MODE_KEY, mode);
+    localStorage.setItem(modeKey(), mode);
   } catch {
     return;
   }
@@ -45,14 +53,14 @@ export function saveFoldMode(mode) {
 
 export function resetRememberedFolds() {
   try {
-    localStorage.removeItem(FOLDS_KEY);
+    localStorage.removeItem(foldsKey());
   } catch {
     return;
   }
 }
 
 export function rememberedFoldCount() {
-  const saved = readJson(FOLDS_KEY, {});
+  const saved = readJson(foldsKey(), {});
   return saved && typeof saved === 'object' ? Object.keys(saved).length : 0;
 }
 
@@ -60,14 +68,14 @@ function initialOpen(id, fallback) {
   const mode = readFoldMode();
   if (mode === 'open') return true;
   if (mode === 'closed') return false;
-  const saved = readJson(FOLDS_KEY, {});
+  const saved = readJson(foldsKey(), {});
   return typeof saved?.[id] === 'boolean' ? saved[id] : fallback;
 }
 
 function persist(id, open) {
   if (readFoldMode() !== 'remember') return;
-  const saved = readJson(FOLDS_KEY, {});
-  writeJson(FOLDS_KEY, { ...(saved && typeof saved === 'object' ? saved : {}), [id]: open });
+  const saved = readJson(foldsKey(), {});
+  writeJson(foldsKey(), { ...(saved && typeof saved === 'object' ? saved : {}), [id]: open });
 }
 
 function emit() {
@@ -120,5 +128,9 @@ export function useFold(id, fallback = true) {
 }
 
 export function useFoldPage() {
-  return useSyncExternalStore(subscribe, () => snapshot, () => snapshot);
+  return useSyncExternalStore(
+    subscribe,
+    () => snapshot,
+    () => snapshot
+  );
 }

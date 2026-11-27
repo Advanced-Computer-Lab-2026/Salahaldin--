@@ -6,7 +6,7 @@
   position: relative;
 }
 
-.tpl-table .tr:hover {
+.tpl-table .tr:hover:not(:has(.tpl-act:hover)) {
   background: var(--paper-2);
   box-shadow: inset 5px 0 0 var(--ink);
 }
@@ -22,7 +22,7 @@
   inset: 0;
 }
 
-.tpl-table .tr:hover .tpl-stretch {
+.tpl-table .tr:hover:not(:has(.tpl-act:hover)) .tpl-stretch {
   text-decoration: underline;
   text-underline-offset: 4px;
 }

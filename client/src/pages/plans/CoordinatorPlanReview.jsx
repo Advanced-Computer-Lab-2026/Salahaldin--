@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
@@ -7,13 +7,14 @@ import NextBox from '../../components/paper/NextBox.jsx';
 import FolderTree from '../../components/paper/FolderTree.jsx';
 import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
-import { ConfirmWindow, DecidedPane, Split, StudentFold, firstName } from '../../components/requests/Decide.jsx';
+import { ConfirmWindow, DecidedPane, Split, firstName } from '../../components/requests/Decide.jsx';
 import { LoadError, LoadingWindow } from '../../components/requests/RequestParts.jsx';
 import { graduationPlansApi } from '../../services/graduationPlansApi.js';
 import { studentsApi } from '../../services/studentsApi.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { formatDay, formatTime } from '../../utils/formatDate.js';
+import './CoordinatorPlanReview.css';
 
 const BACK = '/coordinator/inbox/plans';
 const when = (value) => (value ? `${formatDay(value)}, ${formatTime(value)}` : '—');
@@ -144,8 +145,10 @@ export default function CoordinatorPlanReview() {
       />
     </Fold>
   );
-  const studentFold = plan && (
-    <StudentFold foldId={decided ? 'plan.done.stu' : 'plan.c.stu'} student={plan.student} summary={summary} advisorName={plan.advisor?.fullName} />
+  const studentLink = studentId && (
+    <Link className="btn" to={`/coordinator/people/${studentId}`}>
+      Student details →
+    </Link>
   );
 
   return (
@@ -168,6 +171,7 @@ export default function CoordinatorPlanReview() {
         actions={
           submitted ? (
             <>
+              {studentLink}
               {failing > 0 && (
                 <span className="why" id="plan-accept-why">
                   <i className="ic ic-warn" aria-hidden="true" />
@@ -188,7 +192,9 @@ export default function CoordinatorPlanReview() {
                 Accept…
               </button>
             </>
-          ) : undefined
+          ) : (
+            studentLink || undefined
+          )
         }
         box={
           plan &&
@@ -218,21 +224,15 @@ export default function CoordinatorPlanReview() {
       {view.status === 'ready' && submitted && (
         <>
           <FoldAll />
-          <section className="win dq-win" aria-label="The plan">
+          <section className="win dq-win cpr-two" aria-label="The plan">
             {planFold}
-            <Fold
-              id="plan.c.checks"
-              defaultOpen={false}
-              title="Checks"
-              summary={failing ? `${plural(failing, 'check fails', 'checks fail')}` : `All ${checks.length} pass`}
-            >
+            <Fold id="plan.c.checks" title="Checks" summary={failing ? `${plural(failing, 'check fails', 'checks fail')}` : `All ${checks.length} pass`}>
               <WhatHappens
                 title="Checked by the system · again when you accept"
                 items={checks}
                 footnote={`Accepting confirms ${first} can finish within one year.`}
               />
             </Fold>
-            {studentFold}
           </section>
         </>
       )}
@@ -241,7 +241,6 @@ export default function CoordinatorPlanReview() {
         <Split decided>
           <section className="win" aria-label="The plan">
             {planFold}
-            {studentFold}
           </section>
           <DecidedPane
             receipt={{

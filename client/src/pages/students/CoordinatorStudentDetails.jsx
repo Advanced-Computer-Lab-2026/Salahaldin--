@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
 import IdCard, { initialsOf } from '../../components/paper/IdCard.jsx';
 import Rolodex from '../../components/paper/Rolodex.jsx';
-import Fold, { FoldAll } from '../../components/paper/Fold.jsx';
+import Fold from '../../components/paper/Fold.jsx';
 import RecordTabs from '../../components/RecordTabs.jsx';
+import ChangeAdvisorModal from '../../components/ChangeAdvisorModal.jsx';
+import AdvisingSummary from '../advisor/AdvisingSummary.jsx';
+import MandatoryCandidates from '../advisor/MandatoryCandidates.jsx';
+import Toast from '../../components/ui/Toast.jsx';
 import { studentsApi } from '../../services/studentsApi.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDate, formatDay, formatTime } from '../../utils/formatDate.js';
@@ -69,7 +73,7 @@ function Track({ advising, status }) {
   );
 }
 
-export default function CoordinatorStudentDetails() {
+export default function CoordinatorStudentDetails({ section = 'overview' }) {
   const { studentId } = useParams();
   const [detail, setDetail] = useState({ status: 'loading', data: null, error: '', code: null });
   const [load, setLoad] = useState(null);
@@ -92,6 +96,11 @@ export default function CoordinatorStudentDetails() {
   }, [studentId, reloadKey]);
 
   const student = detail.data;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+  const changing = searchParams.get('advisor') === '1' && student?.role === 'AdvisingStudent';
+  const closeChange = () => setSearchParams({}, { replace: true });
   const advisorId = student?.assignedAdvisor?.id;
   useEffect(() => {
     setLoad(null);
@@ -105,8 +114,15 @@ export default function CoordinatorStudentDetails() {
   }, [advisorId]);
 
   const advising = student?.role === 'AdvisingStudent';
+  const progress = section === 'progress' && advising;
+  const firstName = student?.fullName?.split(' ')[0] || 'the student';
   const next = student
-    ? workflowNext({ blockingStep: student.blockingStep, workflowStatus: student.workflowStatus, advisorName: student.assignedAdvisor?.fullName, studentName: student.fullName })
+    ? workflowNext({
+        blockingStep: student.blockingStep,
+        workflowStatus: student.workflowStatus,
+        advisorName: student.assignedAdvisor?.fullName,
+        studentName: student.fullName
+      })
     : '';
   const mine = next.startsWith(TURN);
   const block = student ? blocking(student.blockingStep) : null;
@@ -114,27 +130,54 @@ export default function CoordinatorStudentDetails() {
   const gpa = student?.gpa != null && Number.isFinite(Number(student.gpa)) ? Number(student.gpa).toFixed(2) : null;
   const current = (student?.advisorHistory || []).find((entry) => !entry.unassignedAt && entry.advisor?.id === advisorId);
 
+  const workflow = student && (
+    <Fold
+      id="csd.workflow"
+      level="h2"
+      title={`Scheduling workflow${student.academicTerm ? ` · ${student.academicTerm}` : ''}`}
+      summary={[sentence(student.workflowStatus), waitingOn(student.blockingStep)].filter(Boolean).join(' · ')}
+    >
+      <Track advising={advising} status={student.workflowStatus} />
+      <div className="csd-wl">
+        <div className="csd-blk" role="status">
+          <i className={`ic ${block ? 'ic-warn' : 'ic-check'}`} aria-hidden="true" />
+          <span>
+            <span className="k">Blocking step</span>
+            {block ? (
+              <>
+                {block[0] && <b>{block[0]}</b>} {block[1]}
+              </>
+            ) : (
+              'None'
+            )}
+          </span>
+        </div>
+        <span className="csd-up">
+          <span className="k">Last update</span>
+          {student.lastUpdate ? when(student.lastUpdate) : 'No activity yet'}
+        </span>
+      </div>
+    </Fold>
+  );
+
   return (
-    <Shell path={['COORDINATOR', 'PEOPLE', student?.fullName || 'STUDENT_DETAILS']} backTo={BASE} help="Open Advising details for the draft and requests. Change advisor keeps everything else about the student.">
+    <Shell
+      path={['COORDINATOR', 'PEOPLE', student?.fullName || 'STUDENT_DETAILS']}
+      backTo={BASE}
+      help="Change advisor keeps everything else about the student. Mandatory courses are selected before any other course in the schedule."
+    >
       <PageHead
         title={student?.fullName || 'Student details'}
         chip={student && <span className="chip blue">{student.studentType} student</span>}
-        actions={
-          student && (
-            <>
-              {advising && (
-                <Link className="btn" to={`${BASE}/${student.id}/records#schedule-history`}>
-                  <i className="ic ic-clock" aria-hidden="true" />
-                  Schedule history →
-                </Link>
-              )}
-              <Link className="btn pri" to={advising ? `${BASE}/${student.id}/advising` : `${BASE}/${student.id}/schedule`}>
-                {advising ? 'Advising details →' : 'Schedule →'}
-              </Link>
-            </>
-          )
+        subtitle={
+          student
+            ? student.isActive
+              ? 'Account active'
+              : 'Account deactivated'
+            : detail.status === 'error'
+              ? 'This student could not be opened.'
+              : 'Loading the student…'
         }
-        subtitle={student ? (student.isActive ? 'Account active' : 'Account deactivated') : detail.status === 'error' ? 'This student could not be opened.' : 'Loading the student…'}
         box={
           student &&
           (mine ? (
@@ -146,7 +189,7 @@ export default function CoordinatorStudentDetails() {
           ))
         }
       />
-      <RecordTabs studentId={studentId} current="overview" isAdvising={advising} student={student} failedStatus={detail.code} hidden>
+      <RecordTabs studentId={studentId} current={progress ? 'progress' : 'overview'} isAdvising={advising} student={student} failedStatus={detail.code}>
         {detail.status === 'error' && (
           <div className="alert" role="alert">
             <i className="ic ic-warn lg" aria-hidden="true" />
@@ -172,103 +215,109 @@ export default function CoordinatorStudentDetails() {
           </p>
         )}
 
-        {student && (
+        {student && progress && (
+          <section className="win csd-win" aria-label="Progress">
+            {workflow}
+            <MandatoryCandidates studentId={student.id} first={firstName} canEdit canPick onSaved={setToast} />
+          </section>
+        )}
+
+        {student && !progress && (
           <>
-            <FoldAll />
             <section className="win csd-win" aria-label="Student details">
-              <Fold
-                id="csd.profile"
-                level="h2"
-                title="Profile"
-                summary={[[student.major, student.currentSemester].filter((v) => v != null).join(' '), standing && standing.toLowerCase(), gpa && `GPA ${gpa}`]
-                  .filter(Boolean)
-                  .join(' · ')}
-              >
-                <IdCard
-                  wide
-                  name={student.fullName}
-                  initials={initialsOf(student.fullName)}
-                  role={`${student.studentType} student`}
-                  rows={[
-                    ['ID', student.studentId || '—'],
-                    ['Faculty', student.faculty || '—'],
-                    ['Major', [student.major || 'No major', student.currentSemester != null && `Semester ${student.currentSemester}`].filter(Boolean).join(' · ')],
-                    ['Standing', [standing || '—', gpa && `GPA ${gpa}`, student.completedHours != null && `${student.completedHours} h`].filter(Boolean).join(' · ')],
-                    ['Email', student.gucEmail]
-                  ]}
-                />
-              </Fold>
-
-              <Fold
-                id="csd.workflow"
-                level="h2"
-                title={`Scheduling workflow${student.academicTerm ? ` · ${student.academicTerm}` : ''}`}
-                summary={[sentence(student.workflowStatus), waitingOn(student.blockingStep)].filter(Boolean).join(' · ')}
-              >
-                <Track advising={advising} status={student.workflowStatus} />
-                <div className="csd-wl">
-                  <div className="csd-blk" role="status">
-                    <i className={`ic ${block ? 'ic-warn' : 'ic-check'}`} aria-hidden="true" />
-                    <span>
-                      <span className="k">Blocking step</span>
-                      {block ? (
-                        <>
-                          {block[0] && <b>{block[0]}</b>} {block[1]}
-                        </>
-                      ) : (
-                        'None'
-                      )}
-                    </span>
-                  </div>
-                  <span className="csd-up">
-                    <span className="k">Last update</span>
-                    {student.lastUpdate ? when(student.lastUpdate) : 'No activity yet'}
-                  </span>
-                </div>
-              </Fold>
-
-              {advising && (
-                <Fold
-                  id="csd.advising"
-                  level="h2"
-                  title="Advising"
-                  summary={[student.assignedAdvisor?.fullName || 'No advisor yet', student.advisingReason && student.advisingReason.toLowerCase()].filter(Boolean).join(' · ')}
-                  right={
-                    <Link className="btn sm" to={`${BASE}/${student.id}/advisor`}>
-                      {student.assignedAdvisor ? 'Change advisor →' : 'Assign advisor →'}
-                    </Link>
-                  }
-                >
-                  <div className="csd-advb">
-                    <Rolodex
-                      label="Advisor"
-                      empty="No advisor is assigned yet."
-                      cards={
-                        student.assignedAdvisor
-                          ? [
-                              {
-                                tab: 'Advisor',
-                                title: student.assignedAdvisor.fullName,
-                                lines: [student.assignedAdvisor.gucEmail],
-                                when: [current?.assignedAt && `Since ${formatDate(current.assignedAt)}`, load != null && `${load} ${load === 1 ? 'student' : 'students'}`]
-                                  .filter(Boolean)
-                                  .join(' · ')
-                              }
-                            ]
-                          : []
-                      }
+              <div className="csd-top">
+                <div className="csd-col">
+                  <Fold
+                    id="csd.profile"
+                    level="h2"
+                    title="Profile"
+                    summary={[
+                      [student.major, student.currentSemester].filter((v) => v != null).join(' '),
+                      standing && standing.toLowerCase(),
+                      gpa && `GPA ${gpa}`
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  >
+                    <IdCard
+                      wide
+                      name={student.fullName}
+                      initials={initialsOf(student.fullName)}
+                      role={`${student.studentType} student`}
+                      rows={[
+                        ['ID', student.studentId || '—'],
+                        ['Faculty', student.faculty || '—'],
+                        [
+                          'Major',
+                          [student.major || 'No major', student.currentSemester != null && `Semester ${student.currentSemester}`].filter(Boolean).join(' · ')
+                        ],
+                        [
+                          'Standing',
+                          [standing || '—', gpa && `GPA ${gpa}`, student.completedHours != null && `${student.completedHours} h`].filter(Boolean).join(' · ')
+                        ],
+                        ['Email', student.gucEmail]
+                      ]}
                     />
-                    <div className="csd-rsn">
-                      <span className="cf-k">Advising reason</span>
-                      <span className="csd-rv">{student.advisingReason || 'Not recorded'}</span>
+                  </Fold>
+                </div>
+                {advising && (
+                  <Fold
+                    id="csd.advising"
+                    level="h2"
+                    title="Advising"
+                    summary={[student.assignedAdvisor?.fullName || 'No advisor yet', student.advisingReason && student.advisingReason.toLowerCase()]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    right={
+                      <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setSearchParams({ advisor: '1' })}>
+                        {student.assignedAdvisor ? 'Change advisor…' : 'Assign advisor…'}
+                      </button>
+                    }
+                  >
+                    <div className="csd-advb">
+                      <Rolodex
+                        label="Advisor"
+                        empty="No advisor is assigned yet."
+                        cards={
+                          student.assignedAdvisor
+                            ? [
+                                {
+                                  tab: 'Advisor',
+                                  title: student.assignedAdvisor.fullName,
+                                  lines: [student.assignedAdvisor.gucEmail],
+                                  when: [
+                                    current?.assignedAt && `Since ${formatDate(current.assignedAt)}`,
+                                    load != null && `${load} ${load === 1 ? 'student' : 'students'}`
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                                }
+                              ]
+                            : []
+                        }
+                      />
+                      <AdvisingSummary bare studentId={student.id} firstName={firstName} />
                     </div>
-                  </div>
-                </Fold>
-              )}
+                  </Fold>
+                )}
+                {!advising && workflow}
+              </div>
             </section>
           </>
         )}
       </RecordTabs>
+      {changing && (
+        <ChangeAdvisorModal
+          student={student}
+          onClose={closeChange}
+          onChanged={(updated, message) => {
+            setDetail((prev) => ({ ...prev, data: { ...prev.data, ...updated } }));
+            closeChange();
+            setToast(message);
+          }}
+        />
+      )}
+      <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
 }

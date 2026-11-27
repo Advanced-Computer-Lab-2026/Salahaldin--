@@ -191,10 +191,6 @@
   color: var(--paper);
 }
 
-.dq-stug {
-  padding-top: 4px;
-}
-
 .dq-split .idc.sm .idc-f {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

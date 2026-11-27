@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { usePaged } from '../../components/ui/Pager.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
 import ActivityHistoryTable from '../../components/ActivityHistoryTable.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
@@ -179,6 +180,7 @@ export function ExportHistoryButton({ h }) {
 }
 
 export function ScheduleHistoryWindow({ h }) {
+  const paged = usePaged(h.entries, undefined, h.entries.length);
   return (
     <>
       {h.exportError && (
@@ -261,10 +263,11 @@ export function ScheduleHistoryWindow({ h }) {
               total={h.total ?? undefined}
               always={h.total != null}
               noun={h.entries.length === 1 && h.total == null ? 'entry' : 'entries'}
+              paged={paged}
             />
           )}
           <ActivityHistoryTable
-            entries={h.entries}
+            entries={paged.rows}
             showStudent={!h.isStudentView}
             loading={h.history.status === 'loading' && !h.dateError}
             emptyTitle={h.dateError ? 'Check the dates' : h.filtered ? 'No matches' : 'No history yet'}

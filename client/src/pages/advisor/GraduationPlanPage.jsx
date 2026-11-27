@@ -474,7 +474,6 @@ export default function GraduationPlanPage() {
       <PageHead
         title={student.fullName || 'Graduation'}
         chip={recordHead.chip}
-        subtitle={recordHead.student ? recordHead.facts : undefined}
         box={
           load.status === 'ready' ? (
             <NextBox warn={Boolean(nextStep.warn)} turn={nextStep.turn !== false}>

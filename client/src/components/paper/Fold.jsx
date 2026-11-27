@@ -23,6 +23,24 @@ function FoldView({ title, summary, open, onToggle, right, level = 'h3', childre
   );
 }
 
+export function Section({ title, summary, right, level = 'h3', children }) {
+  const Heading = level;
+  return (
+    <div className="fsec">
+      <div className="fhr open">
+        <div className="fh fix">
+          <span className="ftx">
+            <Heading>{title}</Heading>
+            {summary && <span className="fsum">{summary}</span>}
+          </span>
+        </div>
+        {right && <span className="fright">{right}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function RememberedFold({ id, defaultOpen = true, ...props }) {
   const [open, toggle] = useFold(id, defaultOpen);
   return <FoldView {...props} open={open} onToggle={toggle} />;

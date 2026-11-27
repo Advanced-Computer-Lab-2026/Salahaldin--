@@ -25,7 +25,7 @@
 
 .scr-tbl.adv .th.scr-grid,
 .scr-tbl.adv .tr.scr-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 100px minmax(0, 1.4fr) 44px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1fr) 110px minmax(0, 1fr) 44px;
 }
 
 .scr-tbl {
@@ -67,13 +67,6 @@
 .scr-nx {
   font-size: 19px;
   line-height: 1.15;
-}
-
-.scr-nx b {
-  font-weight: 400;
-  background: var(--ink);
-  color: var(--amber);
-  padding: 1px 5px;
 }
 
 @media (max-width: 900px) {

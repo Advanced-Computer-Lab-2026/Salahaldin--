@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import FilterBar, { ResultCaption } from '../../components/ui/FilterBar.jsx';
+import { usePaged } from '../../components/ui/Pager.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import Toast from '../../components/ui/Toast.jsx';
@@ -59,7 +60,7 @@ const COLUMNS = [
   {
     key: 'option',
     header: 'Settlement · reference',
-    width: 'minmax(0,1.2fr)',
+    width: 'minmax(0,1.5fr)',
     render: (r) => (
       <>
         {settlementText(r)}
@@ -151,6 +152,7 @@ export default function FinancialRecordsPage() {
   }, [reloadKey]);
 
   const records = dateError ? [] : list.data;
+  const paged = usePaged(records, undefined, records.length);
   const ready = list.status === 'ready' && !dateError;
 
   const [exporting, setExporting] = useState(false);
@@ -287,12 +289,12 @@ export default function FinancialRecordsPage() {
               </div>
             </div>
           )}
-          {ready && <ResultCaption shown={records.length} total={total ?? undefined} always={total != null} noun="records" />}
+          {ready && <ResultCaption shown={records.length} total={total ?? undefined} always={total != null} noun="records" paged={paged} />}
           <DataTable
             label="Extra-hours financial records"
             className="fin-table"
             columns={COLUMNS}
-            rows={records}
+            rows={paged.rows}
             getRowKey={(r) => r.id}
             getRowHref={openTo}
             getRowLabel={(r) => `Open the ${formatMoney(r.amount)} record of ${r.student?.fullName || 'a student'} from ${formatDate(r.createdAt)}`}

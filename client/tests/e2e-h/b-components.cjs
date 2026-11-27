@@ -161,7 +161,7 @@ async function run() {
       expect((await group.getByRole('radio', { name: /Remember my choices/ }).getAttribute('aria-checked')) === 'true', 'remember is the default');
       await group.getByRole('radio', { name: /Always expanded/ }).click();
       await seen(page, 'Sections: always expanded.');
-      expect((await page.evaluate(() => localStorage.getItem('campusos-foldmode'))) === 'open', 'mode saved');
+      expect((await page.evaluate(() => localStorage.getItem('campusos-foldmode:Advisor'))) === 'open', 'mode saved');
       await page.goto(`${BASE}/advisor/students/st1/schedule`);
       await coursesFold(page).waitFor();
       expect((await coursesFold(page).getAttribute('aria-expanded')) === 'true', 'expanded mode opens it');
@@ -221,7 +221,7 @@ async function run() {
   );
 
   await one(
-    'S6 FilterBar: More filters panel, chip removes, Hide filters is remembered',
+    'S6 FilterBar: More filters opens in the same row and the button turns into Close; Hide filters keeps the search',
     () => directory(),
     '/coordinator/people',
     async (page) => {
@@ -229,19 +229,25 @@ async function run() {
       await page.getByRole('button', { name: 'Clear all' }).click();
       await page.locator('.rescap', { hasText: /^3 of 3 students/ }).waitFor();
       await page.getByRole('button', { name: /^More filters/ }).click();
-      const panel = page.locator('.fpanel');
-      await panel.waitFor();
+      expect((await page.locator('.fpanel, .fpanel-c').count()) === 0, 'no separate filters box');
+      const close = page.getByRole('button', { name: 'Close more filters' });
+      await close.waitFor();
+      expect((await page.locator('.fb .fb-more').count()) > 0, 'extra filters sit in the bar');
       await pick(page, 'Major', 'IET');
       await page.locator('.rescap', { hasText: /^1 of 3/ }).waitFor();
+      await close.click();
       await page.getByRole('button', { name: /^More filters \(1\)/ }).waitFor();
+      expect((await page.locator('.fb .fb-more').count()) === 0, 'extra filters closed');
       await page.getByRole('button', { name: 'Remove Major: IET' }).click();
       await page.locator('.rescap', { hasText: /^3 of 3 students/ }).waitFor();
       await pick(page, 'Student type', 'Advising');
       await page.getByRole('button', { name: 'Hide filters' }).click();
       await page.getByRole('button', { name: /Show filters \(1 active\)/ }).waitFor();
+      expect(await page.getByRole('searchbox').first().isVisible(), 'search stays when filters are hidden');
       await page.reload();
       await page.getByRole('button', { name: /Show filters/ }).waitFor();
-      expect((await page.locator('.fb[role="search"]').isVisible()) === false, 'hidden after reload');
+      expect(await page.getByRole('searchbox').first().isVisible(), 'search stays after reload');
+      expect((await page.getByRole('button', { name: /^More filters/ }).count()) === 0, 'filters hidden after reload');
     }
   );
 

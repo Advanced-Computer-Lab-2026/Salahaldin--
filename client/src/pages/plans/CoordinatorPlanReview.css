@@ -1,0 +1,22 @@
+.cpr-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: start;
+}
+
+.dq-win.cpr-two > .fsec + .fsec {
+  margin-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 1100px) {
+  .cpr-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dq-win.cpr-two > .fsec + .fsec {
+    margin-top: 14px;
+    border-top: 3px solid var(--ink);
+  }
+}
