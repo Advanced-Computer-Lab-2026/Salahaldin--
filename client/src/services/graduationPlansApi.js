@@ -20,6 +20,10 @@ function toQuery(params = {}) {
  * GET /api/graduationPlans/draft/:studentId               (req 104, Advisor)
  *   -> the signed-in Advisor's own Draft plan for the student, or null when there is none.
  *
+ * GET /api/graduationPlans/status/:studentId              (req 103-107, Advisor, Coordinator)
+ *   -> { current: { _id, status: "Submitted" | "Accepted", createdBy, submittedAt, respondedAt } | null, ownDraftId,
+ *        returned, isAssignedAdvisor, canCreate, reason }: where the student's plan stands.
+ *
  * PATCH /api/graduationPlans/:id                          (req 104, Advisor who created it)
  *   body: { courseAssignments, exitExamCourse? } - the whole plan again; an omitted exitExamCourse clears it.
  *   -> 200 with the updated plan. 409 once the plan is no longer a draft.
@@ -55,6 +59,7 @@ function toQuery(params = {}) {
 export const graduationPlansApi = {
   create: (body, options) => api.post('/graduationPlans', body, options),
   draftFor: (studentId, options) => api.get(`/graduationPlans/draft/${studentId}`, options),
+  status: (studentId, options) => api.get(`/graduationPlans/status/${studentId}`, options),
   update: (id, body, options) => api.patch(`/graduationPlans/${id}`, body, options),
   remove: (id, options) => api.delete(`/graduationPlans/${id}`, options),
   submit: (id, options) => api.post(`/graduationPlans/${id}/submit`, undefined, options),

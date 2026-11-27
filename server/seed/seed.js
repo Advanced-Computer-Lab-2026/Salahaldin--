@@ -48,7 +48,8 @@
  *   - Credit hours = the curriculum sheet's "Total Hours" column. The sheet's
  *     "0" for DMET 502 in semester 5 is a typo; its semester-7 row says 6.
  *   - Odd recommended semesters are offered in Winter, even ones in Spring;
- *     English/German in every season; electives in Winter and Spring.
+ *     English/German in every season; electives in Winter and Spring. First- and
+ *     second-year maths, physics and programming (SUMMER_CODES) are also offered in Summer.
  *   - Course codes use capitals with one space (CHEMp 102 -> "CHEMP 102"),
  *     matching what POST /api/courses (req 18) stores.
  *   - DMET 502 is one course shared by both majors. Its recommendedSemester is 5
@@ -206,10 +207,16 @@ const CURRICULUM = [
 
 const LANGUAGE_CODES = ["AS 102", "SM 101", "RPW 401", "CPS 402", "DE 101", "DE 202", "DE 303", "DE 404"];
 
+// First- and second-year maths, physics and programming are also taught in Summer, where students most often retake
+// or catch up on them. None of these is still remaining for a semester-9 student, so the graduation-plan and
+// exit-exam test cases (Tamer Hossam, Hassan Wael, Salma Yasser, Sherif Nagy, Omar Galal, Rana Sami) are unchanged.
+const SUMMER_CODES = ["MATH 103", "MATH 203", "MATH 301", "MATH 401", "PHYS 101", "PHYS 202", "CSEN 102", "CSEN 202"];
+
 function seasonsFor(code, semester, type) {
   if (LANGUAGE_CODES.includes(code)) return ["Winter", "Spring", "Summer"];
   if (type === "Elective") return ["Winter", "Spring"];
-  return semester % 2 === 1 ? ["Winter"] : ["Spring"];
+  const main = semester % 2 === 1 ? "Winter" : "Spring";
+  return SUMMER_CODES.includes(code) ? [main, "Summer"] : [main];
 }
 
 // How many separate weekly sessions a declared hour count means: GUC pairs contact hours into
@@ -308,7 +315,11 @@ const ADVISING = [
   // req 108: eligible for an exit exam. Karim Fawzy's student, close to graduating, with exactly ONE remaining
   // failed course: CSEN 603 (Spring only, no prerequisites, so failing it blocks nothing else). No exit-exam request
   // and no schedule yet, so Karim can request one from the student's Exit exam tab.
-  { key: "S11", studentId: "50-11111", fullName: "Tamer Hossam", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Transfer", advisor: "A2", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
+  // He transferred in, and his transfer credits did not cover two semester-6 Spring courses, so he never took them
+  // (notTaken): CSEN 602 Operating Systems (4 h) and MNGT 601 Introduction to Management (2 h). Both are Spring-only and
+  // nothing depends on them. With the semester-10 courses (18 h) they fill Spring 2027's 24 h, so CSEN 603 (Spring
+  // only) fits in no upcoming term and his graduation plan needs an exit exam for it (req 107-108).
+  { key: "S11", studentId: "50-11111", fullName: "Tamer Hossam", major: "CS", sem: 9, gpa: 2.6, standing: "Good Academic Standing", reason: "Transfer", advisor: "A2", active: true, fails: { "CSEN 603": "F>F" }, notTaken: ["CSEN 602", "MNGT 601"], status: "Not Started" },
   // req 60: the bachelor project. Both are eligible (req 59: every course of semesters 1-6 and every English course
   // passed) and have an editable Winter 2026 Draft of two core courses, so the project fits the limits (at most four
   // courses with it: two core, two humanities). Tarek Adel's students (Nour Hassan must keep no extra-hours requests, req 84).
@@ -793,7 +804,8 @@ nSched("N11").status = "Swap Withdrawn";
 const GRADES = [["A+", 0.7], ["A", 1.0], ["A-", 1.3], ["B+", 1.7], ["B", 2.0], ["B-", 2.3], ["C+", 2.7], ["C", 3.0], ["C-", 3.3], ["D+", 3.7], ["D", 4.0]];
 const transcriptEntries = [];
 
-function addTranscript(student, sem, major, gpa, fails) {
+// notTaken: courses the student never took (not in the transcript at all), e.g. ones a transfer did not cover.
+function addTranscript(student, sem, major, gpa, fails, notTaken = []) {
   const passed = new Set();
   const pool = GRADES.filter(([, v]) => Math.abs(v - gpa) <= 0.7);
   let i = 0;
@@ -805,6 +817,7 @@ function addTranscript(student, sem, major, gpa, fails) {
     for (const c of coursesFor(major, k)) {
       // A course whose prerequisites aren't passed yet can't have been taken: it stays "remaining".
       if (!c.prerequisites.every((p) => [...passed].some((code) => course(code)._id.equals(p)))) continue;
+      if (notTaken.includes(c.courseCode)) continue;
       const outcome = fails[c.courseCode];
       const entry = (s, grade, ok) => transcriptEntries.push({ _id: oid(), student: student._id, course: c._id, academicYear, season: s, grade, passed: ok });
       if (!outcome) {
@@ -834,7 +847,7 @@ function addTranscript(student, sem, major, gpa, fails) {
   return passed;
 }
 
-for (const s of ADVISING) addTranscript(advising[s.key], s.sem, s.major, s.gpa, s.fails);
+for (const s of ADVISING) addTranscript(advising[s.key], s.sem, s.major, s.gpa, s.fails, s.notTaken);
 for (const n of Object.values(normal)) addTranscript(n, n.currentSemester, n.major, n.gpa, {});
 
 // =============================================================================
@@ -1140,6 +1153,13 @@ history.push(...[
   { student: S.S26._id, action: "Processed", scheduleVersion: 0, performedBy: A.A9._id, date: at("2026-02-26T11:30:00Z") },
 ].map((h) => ({ _id: oid(), createdAt: h.date, updatedAt: h.date, ...h })));
 
+// req 121: the Coordinator's advising-deadline reminder, worded and counted exactly as DeadlineReminderService
+// does it: every active Advising Student with an assigned Advisor whose Winter 2026 schedule is not Processed is open.
+const openSchedules = ADVISING.filter(
+  (s) => s.active !== false && advising[s.key].assignedAdvisor && advisingSchedules[s.key]?.status !== "Processed"
+).length;
+const deadlineText = TERMS.W26.advisingDeadline.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 // --- In-app notifications (req 5, 117-121). `type` names are suggestions for NotificationService.
 const notify = (user, type, message, isRead, date) => ({ _id: oid(), recipient: user._id, type, message, isRead, createdAt: at(date), updatedAt: at(date) });
 const notifications = [
@@ -1181,6 +1201,8 @@ const notifications = [
   notify(S.S23, "ExtraHoursDecision", `Your extra-hours request was approved (EGP ${total(demoItems)}). Choose how to pay.`, true, "2026-11-17T12:30:00Z"),
   notify(S.S23, "PaymentFailed", "Your card payment did not go through. You can try again.", false, "2026-11-18T19:40:00Z"),
   notify(S.S26, "ExitExamDecision", "Your exit-exam request for CSEN 603 was rejected.", false, "2026-11-12T10:00:00Z"),
+  // req 121: the Coordinator's deadline reminder (the Alerts page opens the People list from it).
+  notify(COORDINATOR, "DeadlineReminder", `The advising deadline is ${deadlineText}. Assigned schedules still open: ${openSchedules}.`, false, "2026-11-27T08:00:00Z"),
   notify(normal.N03, "SwapRequestAvailable", "A whole-schedule swap request matching your group is open.", false, "2026-11-20T10:00:00Z"),
 ];
 

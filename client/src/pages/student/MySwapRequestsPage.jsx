@@ -123,7 +123,7 @@ function WantedWeek({ wanted }) {
 
   return (
     <div className="msr-want">
-      <button type="button" className="msr-tog" aria-expanded={open} aria-controls="msr-want-week" onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="btn sm" aria-expanded={open} aria-controls="msr-want-week" onClick={() => setOpen((v) => !v)}>
         <span aria-hidden="true">{open ? '▾' : '▸'}</span> {open ? 'Hide' : 'Show'} {label}
       </button>
       {open && (

@@ -44,6 +44,7 @@ const TYPES = Object.freeze({
   SLOT_CHANGE_SUBMITTED: "SlotChangeSubmitted",
   SLOT_CHANGE_WITHDRAWN: "SlotChangeWithdrawn",
   EXTRA_HOURS_REQUEST_REJECTED: "ExtraHoursRequestRejected", // req 87: the Coordinator rejected the Advisor's request
+  EXIT_EXAM_REQUEST_DECIDED: "ExitExamRequestDecided", // req 109: the Coordinator approved or rejected the Advisor's exit-exam request
 
   // Coordinators (req 120)
   GRADUATION_PLAN_SUBMITTED: "GraduationPlanSubmitted",
@@ -177,6 +178,13 @@ function notifyExitExamDecision(student, courseCode, approved) {
 
 // --- Req 119: Advisors ---
 
+// req 109: the Advisor who sent an exit-exam request learns the Coordinator's decision, with the note.
+function notifyExitExamRequestDecided(advisor, studentName, courseCode, approved, note) {
+  const decision = approved ? "approved" : "rejected";
+  const tail = note ? `: ${note}` : ".";
+  return notify(advisor, TYPES.EXIT_EXAM_REQUEST_DECIDED, `Your exit-exam request for ${studentName} (${courseCode}) was ${decision}${tail}`);
+}
+
 function notifyAdvisorAssigned(advisor, studentName) {
   return notify(advisor, TYPES.ADVISOR_ASSIGNED, `${studentName} is now one of your advising students.`);
 }
@@ -270,6 +278,7 @@ module.exports = {
   notifyRefund,
   notifyGraduationPlanDecision,
   notifyExitExamDecision,
+  notifyExitExamRequestDecided,
   notifyAdvisorAssigned,
   notifySlotChangeSubmitted,
   notifySlotChangeWithdrawn,

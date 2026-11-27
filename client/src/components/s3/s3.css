@@ -245,8 +245,6 @@
 .s3 .oe-tab .ic{width:16px;height:16px}
 .s3 .oe-dot{color:var(--tomato);font-size:20px;line-height:1}
 .s3 .oe-panel .tf-sec{border-bottom:0}
-.s3 .ppl-tabs{display:flex;gap:0;border-bottom:3px solid var(--ink);padding-left:4px}
-.s3 .ppl-tabs .oe-tab{text-decoration:none}
 .s3 .tt.sf{--cols:minmax(0,1.5fr) 176px minmax(0,1fr) 140px 150px}
 .s3 .tt.sf .tr{cursor:default}
 .s3 .tt.sf .tr:hover{background:var(--paper-3)}

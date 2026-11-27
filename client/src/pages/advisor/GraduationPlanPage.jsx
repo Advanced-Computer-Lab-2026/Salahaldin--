@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
@@ -57,8 +57,12 @@ const sameAssignments = (a, b) => {
   return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
 };
 
-export default function GraduationPlanPage() {
+// The Graduation tab shows where the plan stands; `edit` (…/graduation/edit) is the page with the steps.
+export default function GraduationPlanPage({ edit = false }) {
   const { studentId } = useParams();
+  const navigate = useNavigate();
+  const viewPath = `/advisor/students/${studentId}/graduation`;
+  const editPath = `${viewPath}/edit`;
   const { user } = useAuth();
   const recordHead = useRecordHead(studentId);
   const [load, setLoad] = useState({ status: 'loading', history: null, summary: null, terms: [], exitExams: [], dropped: 0, error: '' });
@@ -77,9 +81,6 @@ export default function GraduationPlanPage() {
   const [serverError, setServerError] = useState('');
   const [draft, setDraft] = useState(null);
   const [savedAssignments, setSavedAssignments] = useState({});
-  const [started, setStarted] = useState(false);
-  // A saved draft opens as an overview; Edit draft goes through the steps again.
-  const [editing, setEditing] = useState(false);
   const [gpStep, setGpStep] = useState(1);
   const [exitPick, setExitPick] = useState('');
   const stepTop = useRef(null);
@@ -105,29 +106,38 @@ export default function GraduationPlanPage() {
       academicTermsApi.list({ signal }),
       exitExamsApi.eligibility(studentId, { signal }),
       graduationPlansApi.draftFor(studentId, { signal }),
-      // draftFor only returns a Draft: once the plan is submitted, open it read-only instead of showing "no plan".
+      // The student's Submitted or Accepted plan, so reopening the page shows it read-only (not "no plan").
       graduationPlansApi
-        .list({ status: 'Submitted' }, { signal })
-        .then((data) => {
-          const row = (data?.plans || []).find((p) => String(p.student?.id) === String(studentId));
-          return row ? graduationPlansApi.detail(row.id, { signal }) : null;
-        })
+        .status(studentId, { signal })
+        .then((status) =>
+          status?.current
+            ? graduationPlansApi
+                .detail(status.current._id, { signal })
+                .catch((err) => (err.name === 'AbortError' ? Promise.reject(err) : null))
+                .then((detail) => ({ ...status.current, ...(detail || {}) }))
+            : null
+        )
         .catch((err) => (err.name === 'AbortError' ? Promise.reject(err) : null))
     ])
-      .then(([history, summary, profile, terms, exitExam, savedDraft, sent]) => {
+      .then(([history, summary, profile, terms, exitExam, savedDraft, livePlan]) => {
         const normalized = normalizeHistory(history);
         const planTerms = Array.isArray(terms) ? terms : [];
         const termIds = new Set(nextTerms(planTerms).map((t) => String(t._id)));
         const courseIds = new Set(normalized.remaining.filter((c) => c.type !== 'Elective').map((c) => c.id));
         const kept = {};
         let dropped = 0;
-        const sentAssignments = (sent?.byTerm || []).flatMap((t) => t.courses.map((c) => ({ course: c.id, academicTerm: t.academicTerm.id })));
-        (savedDraft ? savedDraft.courseAssignments || [] : sentAssignments).forEach((a) => {
-          if (courseIds.has(String(a.course)) && termIds.has(String(a.academicTerm))) kept[String(a.course)] = String(a.academicTerm);
-          else dropped += 1;
-        });
-        setDraft(savedDraft || null);
-        setSubmittedPlan(!savedDraft && sent ? sent : null);
+        if (livePlan) {
+          // A submitted or accepted plan wins over any draft: show what was submitted, read-only.
+          (livePlan.byTerm || []).forEach((t) => (t.courses || []).forEach((c) => (kept[String(c.id)] = String(t.academicTerm.id))));
+        } else {
+          (savedDraft?.courseAssignments || []).forEach((a) => {
+            if (courseIds.has(String(a.course)) && termIds.has(String(a.academicTerm))) kept[String(a.course)] = String(a.academicTerm);
+            else dropped += 1;
+          });
+        }
+        setSubmittedPlan(livePlan || null);
+        setLockedByExisting('');
+        setDraft(livePlan ? null : savedDraft || null);
         setAssignments(kept);
         setSavedAssignments(kept);
         setLoad({
@@ -170,8 +180,10 @@ export default function GraduationPlanPage() {
     [load.exitExams, remaining]
   );
   const exitExamCourseId = approvedExitExam?.course?.id || null;
-  const exitCourseId = load.exitCourseId || null;
   const pendingExitCourseId = load.exitExams.find((r) => r.status === 'Pending')?.course?.id || null;
+  // The course that can use an exit exam: the eligible one, or the one whose request is waiting (the server then says
+  // "not eligible" only because a second request can't be sent, so the Exit exam folder must stay).
+  const exitCourseId = load.exitCourseId || (remaining.some((c) => c.id === pendingExitCourseId) ? pendingExitCourseId : null);
   useEffect(() => {
     if (pendingExitCourseId && remaining.some((c) => c.id === pendingExitCourseId)) setExitPick(pendingExitCourseId);
   }, [pendingExitCourseId, remaining]);
@@ -228,7 +240,9 @@ export default function GraduationPlanPage() {
             ? unplaced.length > 0
               ? `Place ${unplacedCodes} in a term before you submit.`
               : pickedExit
-                ? `${exitStepCode} needs an approved exit exam before you submit.`
+                ? load.exitExams.some((r) => r.status === 'Pending' && r.course?.id === pickedExit)
+                  ? `${exitStepCode}'s exit exam is waiting for a coordinator. You can submit the plan once it is approved.`
+                  : `Request ${exitStepCode}'s exit exam above. You can submit the plan once it is approved.`
                 : toFinish[0] || 'The plan is not complete yet. Only a complete plan can be submitted.'
             : '';
 
@@ -238,9 +252,10 @@ export default function GraduationPlanPage() {
   const advisorName = assigned?.fullName || '';
   const notMine = Boolean(assigned?.id && myId && assigned.id !== myId);
   const returned = Boolean(draft && !readOnly && draft.responseNote && (draft.returnedByCoordinator || draft.respondedAt));
-  const showTree = Boolean(draft) || started || readOnly;
-  const overview = showTree && (readOnly || (Boolean(draft) && !started && !editing));
-  const canEditDraft = overview && !readOnly && !notMine;
+  const showTree = (edit && !notMine && !tooEarly) || readOnly;
+  const draftView = Boolean(draft) && !showTree;
+  // Outside the edit page, a saved draft or a submitted plan shows as an overview: the plan and its checks, folded.
+  const overview = !edit && (draftView || readOnly);
   const startWhy = notMine ? `Only ${first}'s assigned advisor can start a plan.` : blockedReason;
   const plannedHours = remaining.filter((c) => c.id === exitExamCourseId || assignments[c.id]).reduce((sum, c) => sum + (c.hours || 0), 0);
   const offeredText = (c) => (c.seasons.length ? `offered in ${c.seasons.join(', ')}` : 'any season');
@@ -267,7 +282,7 @@ export default function GraduationPlanPage() {
               key: 'exit',
               name: 'Exit exam',
               kind: 'exit',
-              meta: 'needs an approved exit exam · step 3',
+              meta: pickedExit && pickedExit === pendingExitCourseId ? 'waiting for a coordinator · step 3' : 'needs an approved exit exam · step 3',
               target: true,
               movable: true,
               courses: remaining.filter((c) => c.id === pickedExit).map(toFile)
@@ -277,14 +292,17 @@ export default function GraduationPlanPage() {
   ];
   const savedText = draft && !readOnly && draft.updatedAt ? `Saved ${formatDateTime(draft.updatedAt)}` : '';
   const usedTerms = terms.filter((t) => (totals[t._id] || 0) > 0).length;
-  const planSummary = !showTree
+  const planSummary = !showTree && !draft
     ? 'No plan yet'
     : [
         plural(usedTerms, 'term planned', 'terms planned'),
         unplacedCount > 0 ? `${plural(unplacedCount, 'course', 'courses')} not placed` : 'every course placed'
       ].join(' · ');
+  const accepted = submittedPlan?.status === 'Accepted';
   const planChip = readOnly
-    ? { cls: 'chip amber', text: 'Submitted' }
+    ? accepted
+      ? { cls: 'chip green', text: 'Accepted' }
+      : { cls: 'chip amber', text: 'Submitted' }
     : returned
       ? { cls: 'chip red', text: 'Returned' }
       : draft
@@ -314,20 +332,49 @@ export default function GraduationPlanPage() {
   const pendingExit = load.exitExams.some((r) => r.status === 'Pending');
   const oneLeft = unplaced.length === 1 ? unplaced[0] : '';
   const wantsExitExam = location.hash === '#exit-exam';
+
+  // The exit-exam requests decide whether the plan can be submitted: read them again after one is sent, and each
+  // time step 3 opens (a coordinator may have decided in the meantime), without touching the unsaved plan.
+  const refreshExitExams = useCallback(() => {
+    exitExamsApi
+      .eligibility(studentId)
+      .then((exitExam) =>
+        setLoad((prev) => ({
+          ...prev,
+          exitExams: Array.isArray(exitExam?.requests) ? exitExam.requests : [],
+          exitEligible: Boolean(exitExam?.eligible),
+          exitCourseId: exitExam?.eligible ? exitExam.failedCourses?.[0]?.id || null : null
+        }))
+      )
+      .catch(() => {});
+  }, [studentId]);
+  useEffect(() => {
+    if (gpStep === 3 && load.status === 'ready') refreshExitExams();
+  }, [gpStep]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!wantsExitExam || load.status !== 'ready' || tooEarly) return;
-    setStarted(true);
+    if (!edit) {
+      navigate(`${editPath}#exit-exam`, { replace: true });
+      return;
+    }
     setGpStep(3);
     requestAnimationFrame(() => document.getElementById('exit-exam')?.scrollIntoView({ block: 'start' }));
-  }, [wantsExitExam, load.status, tooEarly]);
+  }, [wantsExitExam, load.status, tooEarly, edit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The steps are only for the student's assigned advisor, and only from semester 9: anyone else goes back to the tab.
+  useEffect(() => {
+    if (edit && load.status === 'ready' && (notMine || tooEarly)) navigate(viewPath, { replace: true });
+  }, [edit, load.status, notMine, tooEarly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextStep = notMine
     ? { warn: true, text: `Only ${first}'s assigned advisor${advisorName ? `, ${advisorName},` : ''} can make ${first}'s plan or request an exit exam.` }
-    : readOnly
+    : accepted
+      ? { turn: false, text: `A coordinator accepted the plan. ${first} can see it.` }
+      : readOnly
       ? { turn: false, text: "Waiting for a coordinator's decision. The plan is read-only." }
-      : blockedReason && !showTree
+      : blockedReason && !showTree && !draft
         ? { warn: true, text: blockedReason }
-        : !showTree
+        : !showTree && !draft
           ? { text: `make ${first}'s graduation plan.` }
           : returned
             ? { text: "fix the plan with the coordinator's note and submit it again." }
@@ -369,7 +416,6 @@ export default function GraduationPlanPage() {
 
   const startOver = () => {
     setDraft(null);
-    setStarted(false);
     setAssignments({});
     setSavedAssignments({});
     setTriedSave(false);
@@ -465,15 +511,166 @@ export default function GraduationPlanPage() {
     });
   };
 
+  const wizard = showTree && (
+    <div className="col gp-wiz">
+      <div ref={stepTop} className="gp-anchor" />
+      <div className="gp-ph">
+        <span className="gp-of">
+          Step {gpStep} of {GP_STEPS.length}
+        </span>
+        <h3 className="gp-st">
+          <span className="gp-n" aria-hidden="true">
+            {gpStep}
+          </span>
+          {GP_STEPS[gpStep - 1]}
+        </h3>
+        <span className="mut gp-sum">
+          {gpStep === 1
+            ? `${plannedHours} of ${remainingHours} hours placed · move each course into a term`
+            : gpStep === 2
+              ? checks.every((c) => c.k !== 'n')
+                ? 'every check passes'
+                : `${plural(checks.filter((c) => c.k === 'n').length, 'check fails', 'checks fail')}`
+              : exitStepCourseId
+                ? `for ${exitStepCode}, the course in the Exit exam folder`
+                : 'no course is in the Exit exam folder, so no exit exam is needed'}
+        </span>
+      </div>
+
+      {gpStep === 1 && (
+        <FolderTree
+          path={`C:\\${(first || 'STUDENT').toUpperCase()}\\GRADUATION PLAN`}
+          label={`${first}'s graduation plan`}
+          folders={folders}
+          editable={!readOnly && !notMine}
+          onMove={(course, key) => {
+            if (key === 'exit') {
+              setExitPick(course.id);
+              assign(course.id, '');
+              return;
+            }
+            if (course.id === pickedExit) setExitPick('');
+            assign(course.id, key === 'missing' ? '' : key);
+          }}
+          canMoveTo={(course, folder) => folder.kind !== 'exit' || course.id === exitCourseId}
+          totalText={`${plannedHours} of ${remainingHours} hours placed`}
+          fieldId={(course) => courseField(course.id)}
+          errorOf={(course) => errors[courseField(course.id)]}
+        />
+      )}
+
+      {gpStep === 2 && (
+        <div className="ckl gp-checks" role="list" aria-label="Checks before you submit">
+          <div className="ckl-h">Checks before you submit</div>
+          {checks.map((c) => (
+            <div key={c.t} className="ck2" role="listitem">
+              <i className={c.k} aria-hidden="true">
+                {c.k === 'y' ? '✓' : c.k === 'n' ? '✕' : '–'}
+              </i>
+              <span>
+                <span className="gp-sr">{c.k === 'y' ? 'Passed: ' : c.k === 'n' ? 'Not passed: ' : 'Not checked: '}</span>
+                {c.t}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {gpStep === 3 && (
+        <div id="exit-exam" className="gp-exit">
+          <RecordSection title="Exit exam" id="gp-exit-exam" alwaysOpen>
+            <ExitExamPage courseId={exitStepCourseId} onSent={refreshExitExams} />
+          </RecordSection>
+        </div>
+      )}
+
+      <div className="row wrap gp-foot">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => (gpStep === 1 ? (edit ? unsaved.guard(() => navigate(viewPath)) : undefined) : goStep(gpStep - 1))}
+          disabled={gpStep === 1 && !edit}
+          aria-label={gpStep > 1 ? `Back to step ${gpStep - 1}, ${GP_STEPS[gpStep - 2]}` : 'Back to the Graduation tab'}
+        >
+          <i className="ic ic-left" aria-hidden="true" />
+          Back
+        </button>
+        {edit && gpStep === GP_STEPS.length && (
+          <button type="button" className="btn" onClick={() => unsaved.guard(() => navigate(viewPath))}>
+            Back to Graduation tab
+          </button>
+        )}
+        {draft && !readOnly && !notMine && (
+          <button
+            type="button"
+            className="btn out-dan"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setDeleteError('');
+              setConfirmDelete(true);
+            }}
+            disabled={saving}
+          >
+            Delete plan…
+          </button>
+        )}
+        <span className="sp" />
+        {!readOnly && !notMine && (
+          <>
+            <span className="mut" aria-live="polite">
+              {draft ? (isClean ? 'Saved' : 'Not saved yet') : 'Not saved yet'}
+            </span>
+            <button type="button" className="btn" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
+              {saving ? 'Saving…' : 'Save plan'}
+            </button>
+          </>
+        )}
+        {gpStep < GP_STEPS.length ? (
+          <button
+            type="button"
+            className="btn pri"
+            onClick={() => goStep(gpStep + 1)}
+            aria-label={`Next: step ${gpStep + 1}, ${GP_STEPS[gpStep]}`}
+          >
+            Next
+            <i className="ic ic-left gp-flip" aria-hidden="true" />
+          </button>
+        ) : (
+          !readOnly &&
+          !notMine && (
+            <button
+              type="button"
+              className="btn pri"
+              aria-haspopup="dialog"
+              aria-describedby={submitBlockedReason ? 'gp-submit-why' : undefined}
+              onClick={() => {
+                setSubmitError('');
+                setConfirmSubmit(true);
+              }}
+              disabled={Boolean(submitBlockedReason) || saving}
+            >
+              Submit to coordinator…
+            </button>
+          )
+        )}
+      </div>
+      {gpStep === GP_STEPS.length && !readOnly && !notMine && submitBlockedReason && (
+        <div className="gp-why">
+          <ReasonBox id="gp-submit-why">{submitBlockedReason}</ReasonBox>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <Shell
       path={['ADVISOR', 'ADVISING_STUDENTS', student.fullName || 'GRADUATION']}
-      backTo="/advisor/students"
+      backTo={edit ? viewPath : '/advisor/students'}
       onBack={unsaved.guard}
       help={
         readOnly
-          ? 'This plan is submitted. It stays read-only while it waits for the Coordinator’s decision.'
-          : 'Move every remaining course into a term, save, then submit the plan. Until you submit it, the plan is a private draft only you can see.'
+          ? 'Submitted. It stays read-only until the coordinator decides.'
+          : 'Put every remaining course in a term, save, then submit. Until then only you can see it.'
       }
     >
       <PageHead
@@ -487,6 +684,41 @@ export default function GraduationPlanPage() {
           ) : undefined
         }
       />
+      {edit ? (
+        <div className="col gp-plan gp-edit" {...unsaved.formProps}>
+          {load.status === 'error' && <ErrorAlert title="Could not load the plan data" message={load.error} onRetry={() => setReloadKey((k) => k + 1)} />}
+          {load.status === 'loading' && (
+            <Window title="Graduation plan" icon="grad">
+              <p className="px" role="status">
+                Loading
+                <span className="cur" />
+              </p>
+            </Window>
+          )}
+          {load.status === 'ready' && showTree && (
+            <>
+              <ErrorSummary ref={summaryRef} fieldErrors={[]} messages={[serverError].flat()} />
+              {load.dropped > 0 && (
+                <div className="alert warn" role="status">
+                  <i className="ic ic-warn lg" aria-hidden="true" />
+                  <div>
+                    {load.dropped === 1 ? 'One course' : `${load.dropped} courses`} in the saved draft no longer fit. Choose a term for{' '}
+                    {load.dropped === 1 ? 'it' : 'them'} again.
+                  </div>
+                </div>
+              )}
+              {returned && (
+                <Slip tone="rep" head={`Returned by the coordinator${draft.respondedAt ? ` · ${formatDateTime(draft.respondedAt)}` : ''}`}>
+                  {draft.responseNote}
+                </Slip>
+              )}
+              <Window title={`${first}'s graduation plan${savedText ? ` · ${savedText.toLowerCase()}` : ''}`} icon="grad">
+                {wizard}
+              </Window>
+            </>
+          )}
+        </div>
+      ) : (
       <RecordTabs studentId={studentId} current="graduation" isAdvising student={student.fullName ? student : null} failedStatus={load.code}>
         {load.status === 'error' && <ErrorAlert title="Could not load the plan data" message={load.error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
@@ -524,34 +756,9 @@ export default function GraduationPlanPage() {
               level="h2"
               title={`Graduation plan · ${planChip.text.toLowerCase()}`}
               summary={planSummary}
-              right={
-                savedText || canEditDraft ? (
-                  <span className="row gp-g12">
-                    {savedText && <span className="mut gp-saved">{savedText}</span>}
-                    {canEditDraft && (
-                      <button
-                        type="button"
-                        className="btn pri sm"
-                        onClick={() => {
-                          setEditing(true);
-                          setGpStep(1);
-                        }}
-                      >
-                        Edit draft
-                      </button>
-                    )}
-                  </span>
-                ) : undefined
-              }
+              right={savedText ? <span className="mut gp-saved">{savedText}</span> : undefined}
             >
               <div className="col gp-body">
-                {notMine && (
-                  <ReasonBox>
-                    Only {first}'s assigned advisor
-                    {advisorName ? `, ${advisorName},` : ''} can make or change {first}'s graduation plan.
-                  </ReasonBox>
-                )}
-
                 {terms.length === 0 && (
                   <ReasonBox>There is no upcoming Winter, Spring or Summer term yet. An administrator creates them under Academic terms.</ReasonBox>
                 )}
@@ -565,11 +772,18 @@ export default function GraduationPlanPage() {
 
                 {submittedPlan && (
                   <div className="row wrap gp-meta">
-                    <Stamp status="Submitted" />
-                    <span>
-                      Submitted to a coordinator
-                      {submittedPlan.submittedAt ? ` on ${formatDateTime(submittedPlan.submittedAt)}` : ''}. It stays read-only until a coordinator decides.
-                    </span>
+                    <Stamp status={accepted ? 'Accepted' : 'Submitted'} />
+                    {accepted ? (
+                      <span>
+                        Accepted by a coordinator
+                        {submittedPlan.respondedAt ? ` on ${formatDateTime(submittedPlan.respondedAt)}` : ''}. {first} can see it. It is read-only.
+                      </span>
+                    ) : (
+                      <span>
+                        Submitted to a coordinator
+                        {submittedPlan.submittedAt ? ` on ${formatDateTime(submittedPlan.submittedAt)}` : ''}. It stays read-only until a coordinator decides.
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -584,23 +798,37 @@ export default function GraduationPlanPage() {
                     {blockedReason}
                   </EmptyState>
                 )}
-                {!showTree && !tooEarly && (
+                {draftView && (
                   <EmptyState
                     className="gp-none"
-                    title={`${first} has no graduation plan yet`}
+                    title={returned ? 'Draft returned by the coordinator' : 'Private draft'}
                     action={
                       <button
                         type="button"
                         className="btn pri"
-                        onClick={() => {
-                          setStarted(true);
-                          setGpStep(1);
-                        }}
-                        disabled={Boolean(startWhy)}
-                        aria-describedby={startWhy ? 'gp-start-why' : undefined}
+                        onClick={() => navigate(editPath)}
+                      >
+                        Edit draft
+                      </button>
+                    }
+                  >
+                    {returned ? "Fix it with the coordinator's note, then submit it again." : 'Only you can see it until you submit it to a coordinator.'}
+                  </EmptyState>
+                )}
+                {!showTree && !draft && !tooEarly && (
+                  <EmptyState
+                    className="gp-none"
+                    title={`${first} has no graduation plan yet`}
+                    action={
+                      !startWhy && (
+                      <button
+                        type="button"
+                        className="btn pri"
+                        onClick={() => navigate(editPath)}
                       >
                         Create graduation plan
                       </button>
+                      )
                     }
                   >
                     {remaining.length > 0 && terms.length > 0
@@ -608,7 +836,6 @@ export default function GraduationPlanPage() {
                       : blockedReason}
                   </EmptyState>
                 )}
-                {!showTree && !tooEarly && startWhy && <ReasonBox id="gp-start-why">{startWhy}</ReasonBox>}
 
                 {overview && (
                   <div className="col gp-over">
@@ -643,155 +870,7 @@ export default function GraduationPlanPage() {
                   </div>
                 )}
 
-                {showTree && !overview && (
-                  <div className="col gp-wiz">
-                    <div ref={stepTop} className="gp-anchor" />
-                    <div className="gp-ph">
-                      <span className="gp-of">
-                        Step {gpStep} of {GP_STEPS.length}
-                      </span>
-                      <h3 className="gp-st">
-                        <span className="gp-n" aria-hidden="true">
-                          {gpStep}
-                        </span>
-                        {GP_STEPS[gpStep - 1]}
-                      </h3>
-                      <span className="mut gp-sum">
-                        {gpStep === 1
-                          ? `${plannedHours} of ${remainingHours} hours placed · move each course into a term`
-                          : gpStep === 2
-                            ? checks.every((c) => c.k !== 'n')
-                              ? 'every check passes'
-                              : `${plural(checks.filter((c) => c.k === 'n').length, 'check fails', 'checks fail')}`
-                            : exitStepCourseId
-                              ? `for ${exitStepCode}, the course in the Exit exam folder`
-                              : 'no course is in the Exit exam folder, so no exit exam is needed'}
-                      </span>
-                    </div>
-
-                    {gpStep === 1 && (
-                      <FolderTree
-                        path={`C:\\${(first || 'STUDENT').toUpperCase()}\\GRADUATION PLAN`}
-                        label={`${first}'s graduation plan`}
-                        folders={folders}
-                        editable={!readOnly && !notMine}
-                        onMove={(course, key) => {
-                          if (key === 'exit') {
-                            setExitPick(course.id);
-                            assign(course.id, '');
-                            return;
-                          }
-                          if (course.id === pickedExit) setExitPick('');
-                          assign(course.id, key === 'missing' ? '' : key);
-                        }}
-                        canMoveTo={(course, folder) => folder.kind !== 'exit' || course.id === exitCourseId}
-                        totalText={`${plannedHours} of ${remainingHours} hours placed`}
-                        fieldId={(course) => courseField(course.id)}
-                        errorOf={(course) => errors[courseField(course.id)]}
-                      />
-                    )}
-
-                    {gpStep === 2 && (
-                      <div className="ckl gp-checks" role="list" aria-label="Checks before you submit">
-                        <div className="ckl-h">Checks before you submit</div>
-                        {checks.map((c) => (
-                          <div key={c.t} className="ck2" role="listitem">
-                            <i className={c.k} aria-hidden="true">
-                              {c.k === 'y' ? '✓' : c.k === 'n' ? '✕' : '–'}
-                            </i>
-                            <span>
-                              <span className="gp-sr">{c.k === 'y' ? 'Passed: ' : c.k === 'n' ? 'Not passed: ' : 'Not checked: '}</span>
-                              {c.t}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {gpStep === 3 && (
-                      <div id="exit-exam" className="gp-exit">
-                        <RecordSection title="Exit exam" id="gp-exit-exam">
-                          <ExitExamPage courseId={exitStepCourseId} />
-                        </RecordSection>
-                      </div>
-                    )}
-
-                    <div className="row wrap gp-foot">
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => goStep(gpStep - 1)}
-                        disabled={gpStep === 1}
-                        aria-label={gpStep > 1 ? `Back to step ${gpStep - 1}, ${GP_STEPS[gpStep - 2]}` : 'Back'}
-                      >
-                        <i className="ic ic-left" aria-hidden="true" />
-                        Back
-                      </button>
-                      {draft && !readOnly && !notMine && (
-                        <button
-                          type="button"
-                          className="btn out-dan"
-                          aria-haspopup="dialog"
-                          onClick={() => {
-                            setDeleteError('');
-                            setConfirmDelete(true);
-                          }}
-                          disabled={saving}
-                        >
-                          Delete plan…
-                        </button>
-                      )}
-                      <span className="sp" />
-                      {!readOnly && !notMine && (
-                        <>
-                          <span className="mut" aria-live="polite">
-                            {draft ? (isClean ? 'Saved' : 'Not saved yet') : 'Not saved yet'}
-                          </span>
-                          <button type="button" className="btn" onClick={save} disabled={saving || Boolean(blockedReason) || Boolean(draft && isClean)}>
-                            {saving ? 'Saving…' : 'Save plan'}
-                          </button>
-                        </>
-                      )}
-                      {gpStep < GP_STEPS.length ? (
-                        <button
-                          type="button"
-                          className="btn pri"
-                          onClick={() => goStep(gpStep + 1)}
-                          aria-label={`Next: step ${gpStep + 1}, ${GP_STEPS[gpStep]}`}
-                        >
-                          Next
-                          <i className="ic ic-left gp-flip" aria-hidden="true" />
-                        </button>
-                      ) : (
-                        !readOnly &&
-                        !notMine &&
-                        !pickedExit && (
-                          <button
-                            type="button"
-                            className="btn pri"
-                            aria-haspopup="dialog"
-                            aria-describedby={submitBlockedReason ? 'gp-submit-why' : undefined}
-                            onClick={() => {
-                              setSubmitError('');
-                              setConfirmSubmit(true);
-                            }}
-                            disabled={Boolean(submitBlockedReason) || saving}
-                          >
-                            Submit to coordinator…
-                          </button>
-                        )
-                      )}
-                    </div>
-                    {gpStep === GP_STEPS.length && !readOnly && !notMine && pickedExit && (
-                      <p className="mut gp-later">Submit the plan once {exitStepCode}&apos;s exit exam is approved.</p>
-                    )}
-                    {gpStep === GP_STEPS.length && !readOnly && !notMine && !pickedExit && submitBlockedReason && (
-                      <div className="gp-why">
-                        <ReasonBox id="gp-submit-why">{submitBlockedReason}</ReasonBox>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {!edit && !overview && wizard}
               </div>
             </Fold>
           </div>
@@ -863,6 +942,7 @@ export default function GraduationPlanPage() {
 
         <Toast message={toast} onClose={closeToast} />
       </RecordTabs>
+      )}
     </Shell>
   );
 }

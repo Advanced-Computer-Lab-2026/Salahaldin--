@@ -59,8 +59,11 @@ export function RecordRedirect({ base, to = '', hash = '' }) {
   return <Navigate replace to={`${base}/${studentId}${to}${location.search}${location.hash || hash}`} />;
 }
 
-export function RecordSection({ title, id, summary, defaultOpen = true, children }) {
-  const [open, toggle] = useFold(`record.${id}`, defaultOpen);
+// alwaysOpen: a section that is a step of a form (the graduation plan's Exit exam step) never folds shut.
+export function RecordSection({ title, id, summary, defaultOpen = true, alwaysOpen = false, children }) {
+  const [folded, foldToggle] = useFold(`record.${id}`, defaultOpen);
+  const open = alwaysOpen || folded;
+  const toggle = alwaysOpen ? undefined : foldToggle;
   const bodyId = useId();
   return (
     <RecordSectionContext.Provider value={{ title, summary, open, toggle, bodyId }}>

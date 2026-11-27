@@ -217,10 +217,9 @@ export default function ExtraHoursPaymentPage() {
       : stage === 'refunded' || stage === 'cancelled'
         ? { text: 'Taken off your schedule', tone: '' }
         : { text: 'Not yet: added after you settle', tone: '' };
-  // After the choice (N6): the receipt or the explanation says it all.
   const settled = stage === 'paid' || stage === 'deferred' || stage === 'refunded' || stage === 'cancelled';
   const historyToggle = (
-    <button type="button" className="ehp-tg" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+    <button type="button" className="btn sm" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
       {showHistory ? 'Hide status history' : 'Show status history'}
     </button>
   );
@@ -242,18 +241,20 @@ export default function ExtraHoursPaymentPage() {
         subtitle={
           request && settled
             ? `Asked for by ${request.advisor?.fullName || 'your advisor'}, your advisor`
-            : request
-            ? [
-                courses || 'No courses',
-                plural(request.hours, 'hour', 'hours'),
-                request.total != null ? formatMoney(request.total) : null,
-                request.respondedAt ? `approved ${formatDate(request.respondedAt)} by ${request.respondedBy?.fullName || 'the coordinator'}` : null,
-                `asked for by ${request.advisor?.fullName || 'your advisor'}`,
-                hoursState.text
-              ]
-                .filter(Boolean)
-                .join(' · ') + (stage === 'choose' ? ' · nothing is charged until you confirm' : '')
-            : 'An extra-hours request the coordinator approved for you'
+            : request && stage === 'retry'
+              ? courses || 'No courses'
+              : request
+                ? [
+                    courses || 'No courses',
+                    plural(request.hours, 'hour', 'hours'),
+                    request.total != null ? formatMoney(request.total) : null,
+                    request.respondedAt ? `approved ${formatDate(request.respondedAt)} by ${request.respondedBy?.fullName || 'the coordinator'}` : null,
+                    `asked for by ${request.advisor?.fullName || 'your advisor'}`,
+                    hoursState.text
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') + (stage === 'choose' ? ' · nothing is charged until you confirm' : '')
+                : 'An extra-hours request the coordinator approved for you'
         }
         box={
           request ? (
@@ -621,8 +622,8 @@ export default function ExtraHoursPaymentPage() {
           {settled ? (
             showHistory && <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
           ) : (
-            <aside className="ehp-pane">
-              <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} />
+            <aside className="win ehp-pane">
+              <ExtraHoursStatusHistory requestId={requestId} refreshKey={reloadKey} compact />
             </aside>
           )}
         </div>

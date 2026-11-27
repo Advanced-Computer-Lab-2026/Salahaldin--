@@ -381,6 +381,14 @@ export default function App() {
           </RequireRole>
         }
       />
+      <Route
+        path="/advisor/students/:studentId/graduation/edit"
+        element={
+          <RequireRole roles={['advisor']}>
+            <GraduationPlanPage edit />
+          </RequireRole>
+        }
+      />
       <Route path="/advisor/students/:studentId/graduation-plan" element={<RecordRedirect base="/advisor/students" to="/graduation" />} />
       <Route path="/advisor/students/:studentId/exit-exam" element={<RecordRedirect base="/advisor/students" to="/graduation" hash="#exit-exam" />} />
       <Route

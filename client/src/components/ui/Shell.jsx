@@ -1,7 +1,18 @@
 import { Fragment, createContext, useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../state/AuthContext.jsx';
-import { MENUS, RECORD_PATH, ROLE_LABELS, activeSub, crumbLabel, crumbTarget, getHomePath, getRoleKey, itemActive } from '../../config/navigation.js';
+import {
+  MENUS,
+  RECORD_PATH,
+  ROLE_LABELS,
+  activeSub,
+  crumbLabel,
+  crumbTarget,
+  getHomePath,
+  getRoleKey,
+  isMenuPage,
+  itemActive
+} from '../../config/navigation.js';
 import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { useMenuCounts } from '../../state/MenuCounts.jsx';
@@ -12,6 +23,7 @@ import { useRecordSection } from '../../state/recordSection.js';
 
 const OPEN_KEY = 'campusos-menu-open';
 const PHONE = '(max-width: 860px)';
+const TIP_MS = 12000;
 
 const ShellContext = createContext({ back: null });
 
@@ -49,14 +61,29 @@ function Count({ n, label }) {
   );
 }
 
-function Breadcrumb({ roleKey, path }) {
-  const [full, setFull] = useState(false);
+const visited = new Map();
+
+function crumbParts(roleKey, path) {
   const home = getHomePath(roleKey);
-  const parts = path.map((segment, index) => {
+  return path.map((segment, index) => {
     if (segment && typeof segment === 'object') return segment;
     if (index === 0) return { label: String(segment).replace(/_/g, ' ').toUpperCase(), to: home };
     return { label: crumbLabel(roleKey, segment), to: crumbTarget(roleKey, segment) };
   });
+}
+
+function parentOf(roleKey, path, pathname) {
+  const folders = crumbParts(roleKey, path).slice(0, -1);
+  for (let i = folders.length - 1; i >= 0; i -= 1) {
+    const to = folders[i].to;
+    if (to && to.split(/[?#]/)[0] !== pathname) return to;
+  }
+  return null;
+}
+
+function Breadcrumb({ roleKey, path }) {
+  const [full, setFull] = useState(false);
+  const parts = crumbParts(roleKey, path);
   const last = parts[parts.length - 1];
   const folders = parts.slice(0, -1);
   return (
@@ -176,7 +203,12 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
   const railed = railPref && !phone;
   const [drawer, setDrawer] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [openedDirectly] = useState(location.key === 'default');
+  const [helpHeld, setHelpHeld] = useState(false);
+
+  useEffect(() => {
+    const idx = window.history.state?.idx;
+    if (typeof idx === 'number') visited.set(idx, location.pathname + location.search);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     setDrawer(false);
@@ -189,6 +221,12 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
     const timer = setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 60);
     return () => clearTimeout(timer);
   }, [location.hash, location.pathname]);
+
+  useEffect(() => {
+    if (!helpOpen || helpHeld) return undefined;
+    const timer = setTimeout(() => setHelpOpen(false), TIP_MS);
+    return () => clearTimeout(timer);
+  }, [helpOpen, helpHeld]);
 
   useEffect(() => {
     if (!drawer) return undefined;
@@ -215,9 +253,15 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
   };
 
   const isHome = location.pathname === getHomePath(roleKey);
-  const canGoBack = Boolean(backTo) || !openedDirectly;
-  const goBack = () => (backTo ? navigate(backTo) : navigate(-1));
-  const back = showBack && !isHome && canGoBack ? () => (onBack ? onBack(goBack) : goBack()) : null;
+  const parent = backTo || parentOf(roleKey, path, location.pathname);
+  const topLevel = !backTo && isMenuPage(roleKey, location.pathname);
+  const goBack = () => {
+    const idx = window.history.state?.idx;
+    const previous = typeof idx === 'number' ? visited.get(idx - 1) : null;
+    if (previous && previous.split('?')[0] === parent.split(/[?#]/)[0]) navigate(-1);
+    else navigate(parent);
+  };
+  const back = showBack && !isHome && !topLevel && parent ? () => (onBack ? onBack(goBack) : goBack()) : null;
   const bellLabel = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications';
 
   return (
@@ -276,10 +320,24 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
                 <span className="lb">Ask Floppy about this page</span>
               </button>
               {helpOpen && (
-                <div className="flop-tip" role="note">
+                <div
+                  className="flop-tip"
+                  role="note"
+                  onMouseEnter={() => setHelpHeld(true)}
+                  onMouseLeave={() => setHelpHeld(false)}
+                  onFocus={() => setHelpHeld(true)}
+                  onBlur={() => setHelpHeld(false)}
+                >
                   <b>Floppy&apos;s tip</b>
                   <span>{help}</span>
-                  <button type="button" className="btn sm" onClick={() => setHelpOpen(false)}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      setHelpHeld(false);
+                    }}
+                  >
                     Got it
                   </button>
                 </div>

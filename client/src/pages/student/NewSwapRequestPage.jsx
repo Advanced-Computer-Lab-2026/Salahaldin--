@@ -123,7 +123,7 @@ export default function NewSwapRequestPage() {
       path={['NORMAL_STUDENT', 'GROUP_SWAP', 'NEW_SWAP_REQUEST']}
       backTo={openedDirectly ? SWAP_GROUPS : undefined}
       onBack={leave}
-      help="Pick every group you would be happy in: the first student from any of them who accepts gets your group. You can withdraw the request from My swap requests."
+      help="Pick every group you’d accept. The first student from any of them to accept gets your group."
     >
       <PageHead title="New swap request" subtitle={headSub(data)} />
 
