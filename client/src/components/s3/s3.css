@@ -508,3 +508,14 @@ div.s3:not(.app){display:contents}
 .s3 .tt.al .al-read .tt-nm b{color:var(--muted)}
 .s3 .tt.al .c-do{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 @media (max-width:600px){.s3 .tt.al .tr{grid-template-columns:minmax(0,1fr);grid-template-areas:none}.s3 .tt.al .c-do{justify-content:flex-start}}
+/* system pages (board N8) */
+.app.solo.s3 .sys-main{display:flex;align-items:center;justify-content:center;padding:32px 16px}
+.s3 .sys-win{width:100%;max-width:560px}
+.s3 .sys-b{display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 24px;text-align:center}
+.s3 .sys-h{font:400 14px/1.5 var(--px);text-transform:uppercase;margin:0}
+.s3 .sys-p{margin:0;font-size:21px;max-width:44ch}
+.s3 .sys-acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+@media (max-width:600px){
+  .s3 .oe-tabs{padding:10px 12px 0}
+  .s3 .oe-tab{flex:1 1 100%;margin-right:0;justify-content:space-between}
+}

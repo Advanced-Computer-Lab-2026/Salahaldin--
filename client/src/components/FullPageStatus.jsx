@@ -1,28 +1,35 @@
-import Floppy from './ui/Floppy.jsx';
+import FloppyFace from './s3/FloppyFace.jsx';
+import './s3/s3.css';
 
-export default function FullPageStatus({ title, message, loading = false, action }) {
+/* Board N8: system pages (loading, can't reach the server, not found, wrong role) in the section 3 style.
+   mood: Floppy's face. Defaults: loading → asleep, otherwise worried. */
+export default function FullPageStatus({ title, message, loading = false, action, mood, label = 'System' }) {
+  const face = mood || (loading ? 'asleep' : 'worried');
   return (
-    <div className="app solo">
+    <div className="app solo s3">
       <header className="menubar">
         <div className="logo">
           <span className="lg" />
           CAMPUS/OS
         </div>
+        <div className="term">GUC · WINTER 2026</div>
       </header>
-      <main className="main u-ai-center u-jc-center u-p-24">
-        <section className="win u-w-560max" role={loading ? 'status' : undefined}>
-          <div className="win-b col u-gap-16 u-ai-center u-ta-center u-p-28">
-            <Floppy size={96} />
-            <b className="px u-fs-13">
+      <main className="sys-main">
+        <section className="win sys-win" role={loading ? 'status' : undefined} aria-labelledby="sys-title">
+          <div className="win-t wt">
+            <span className="t">{label}</span>
+          </div>
+          <div className="sys-b">
+            <FloppyFace mood={face} size={96} />
+            <h1 className="sys-h" id="sys-title">
               {title}
-              {loading && <span className="cur u-ml-8" />}
-            </b>
-            {message && <span>{message}</span>}
-            {action}
+              {loading && '…'}
+            </h1>
+            {message && <p className="sys-p">{message}</p>}
+            {action && <div className="sys-acts">{action}</div>}
           </div>
         </section>
       </main>
-      <footer className="keybar" />
     </div>
   );
 }

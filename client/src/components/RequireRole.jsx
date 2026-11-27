@@ -1,11 +1,12 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../state/AuthContext.jsx';
-import { getHomePath, getRoleKey } from '../config/navigation.js';
+import { ROLE_LABELS, getHomePath, getRoleKey } from '../config/navigation.js';
 import FullPageStatus from './FullPageStatus.jsx';
 
 export default function RequireRole({ roles, children }) {
   const { user, status, refresh } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   if (status === 'loading') {
     return <FullPageStatus loading title="Loading" message="Checking your session." />;
@@ -32,7 +33,20 @@ export default function RequireRole({ roles, children }) {
 
   const roleKey = getRoleKey(user);
   if (roles && !roles.includes(roleKey)) {
-    return <Navigate to={getHomePath(roleKey)} replace />;
+    // Board N8: say why instead of silently jumping to the home page.
+    return (
+      <FullPageStatus
+        label="No access"
+        title="This page isn’t for your role"
+        message={`You are signed in as ${ROLE_LABELS[roleKey] || 'a user'}, and this page belongs to another role. Nothing was changed.`}
+        action={
+          <button type="button" className="btn pri" onClick={() => navigate(getHomePath(roleKey), { replace: true })}>
+            <i className="ic ic-home" aria-hidden="true" />
+            Go to my home page
+          </button>
+        }
+      />
+    );
   }
 
   return children;
