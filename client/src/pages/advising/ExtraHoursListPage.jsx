@@ -178,7 +178,6 @@ export default function ExtraHoursListPage() {
               rows={pageRows}
               getRowKey={(r) => r.id}
               getRowHref={(r) => `/advising/extra-hours/${r.id}`}
-              emptyFloppy
               emptyTitle={view.rows.length ? 'No matches' : 'No approved extra hours'}
               emptyMessage={
                 view.rows.length

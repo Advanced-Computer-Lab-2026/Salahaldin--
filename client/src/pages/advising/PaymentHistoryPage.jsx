@@ -217,7 +217,6 @@ export default function PaymentHistoryPage() {
             rows={pageRows}
             getRowKey={(r) => r.id}
             loading={list.status === 'loading'}
-            emptyFloppy
             emptyTitle={records.length ? 'No matches' : 'No payments yet'}
             emptyMessage={records.length ? 'No payment matches these filters. Clear a filter to see more.' : 'When you pay for approved extra hours or add them to an installment, it shows here.'}
             emptyAction={

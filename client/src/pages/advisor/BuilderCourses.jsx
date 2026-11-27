@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { SHORT_DAY } from '../../utils/swap.js';
 import { PERIODS } from '../../utils/offerings.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 
 const TYPES = ['Lecture', 'Tutorial', 'Lab'];
 
@@ -9,7 +10,10 @@ export function useOfferingTypes(studentId, termId, courses) {
   const [types, setTypes] = useState({});
   const asked = useRef(new Set());
   const alive = useRef(true);
-  const ids = courses.map((c) => c.id).filter(Boolean).join(',');
+  const ids = courses
+    .map((c) => c.id)
+    .filter(Boolean)
+    .join(',');
 
   useEffect(() => {
     alive.current = true;
@@ -72,9 +76,6 @@ export function notChosen(courses, types) {
   return Object.entries(counts).map(([type, n]) => `${n} ${type.toLowerCase()}${n === 1 ? '' : 's'} not chosen`);
 }
 
-// mode: 'all' (course, hours, slots, actions), 'courses' (course, hours and Remove… only; slots are picked in a
-// later step) or 'slots' (course and its lecture/tutorial/lab with the slot picker, no hours or Remove…).
-// lead: an optional first row that isn't a course (the bachelor project), drawn with the same grid.
 export default function BuilderCourses({ courses, types, label, reasonOf, canChange, busy, onSlots, onRemove, empty, mode = 'all', lead }) {
   const showHours = mode !== 'slots';
   const showSlots = mode !== 'courses';
@@ -109,31 +110,29 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
             </span>
             {showHours && <span className="num">{course.hours ?? '—'}</span>}
             {showSlots && (
-            <span className="sbx-slots">
-              {Array.isArray(offered) || Object.keys(course.parts || {}).length > 0 ? (
-                // Only the parts this course has: none for a part it doesn't offer, one line per chosen session
-                // (two tutorials show twice), and "not chosen" for an offered part with no slot yet.
-                partsShown(course, offered).flatMap((type) => {
-                  const chosen = (course.sessions || []).filter((s) => s.type === type);
-                  const list = chosen.length ? chosen : course.parts?.[type] ? [course.parts[type]] : [];
-                  return list.length
-                    ? list.map((part, i) => (
-                        <span key={`${type}-${part.slotId || i}`} className="sbx-sl">
-                          <b>{type}</b>
-                          <span>{slotText(part)}</span>
-                        </span>
-                      ))
-                    : [
-                        <span key={type} className="sbx-sl">
-                          <b>{type}</b>
-                          <span className="miss">not chosen</span>
-                        </span>
-                      ];
-                })
-              ) : (
-                <span className="mut">Loading slots…</span>
-              )}
-            </span>
+              <span className="sbx-slots">
+                {Array.isArray(offered) || Object.keys(course.parts || {}).length > 0 ? (
+                  partsShown(course, offered).flatMap((type) => {
+                    const chosen = (course.sessions || []).filter((s) => s.type === type);
+                    const list = chosen.length ? chosen : course.parts?.[type] ? [course.parts[type]] : [];
+                    return list.length
+                      ? list.map((part, i) => (
+                          <span key={`${type}-${part.slotId || i}`} className="sbx-sl">
+                            <b>{type}</b>
+                            <span>{slotText(part)}</span>
+                          </span>
+                        ))
+                      : [
+                          <span key={type} className="sbx-sl">
+                            <b>{type}</b>
+                            <span className="miss">not chosen</span>
+                          </span>
+                        ];
+                  })
+                ) : (
+                  <span className="mut">Loading slots…</span>
+                )}
+              </span>
             )}
             <span className="sbx-act">
               {showSlots && (
@@ -142,7 +141,14 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
                 </button>
               )}
               {canChange && onRemove && (
-                <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => onRemove(course)} disabled={Boolean(busy)} aria-label={`Remove ${course.code} from the draft…`}>
+                <button
+                  type="button"
+                  className="btn sm out-dan"
+                  aria-haspopup="dialog"
+                  onClick={() => onRemove(course)}
+                  disabled={Boolean(busy)}
+                  aria-label={`Remove ${course.code} from the draft…`}
+                >
                   Remove…
                 </button>
               )}
@@ -150,7 +156,7 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
           </div>
         );
       })}
-      {courses.length === 0 && !lead && <div className="emp3">{empty}</div>}
+      {courses.length === 0 && !lead && <EmptyState>{empty}</EmptyState>}
     </div>
   );
 }

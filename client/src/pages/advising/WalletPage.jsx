@@ -339,7 +339,6 @@ export default function WalletPage() {
             rows={pageRows}
             getRowKey={(entry) => entry.key}
             loading={wallet.status === "loading"}
-            emptyFloppy
             emptyTitle={searching ? "No matches" : EMPTY[tab][0]}
             emptyMessage={
               searching

@@ -14,6 +14,7 @@ import { pendingWorkApi } from '../../services/pendingWorkApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { formatDateTime, formatDay, formatRelative, formatTime } from '../../utils/formatDate.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './PendingWorkPage.css';
 
 const PICK_LABEL = { type: 'Student type', request: 'Request type', advisor: 'Advisor' };
@@ -66,7 +67,13 @@ const COLUMNS = [
     sortKey: 'advisor',
     render: (s) => (s.studentType !== 'Advising' ? <span className="mut">—</span> : s.assignedAdvisor?.fullName || <span className="pw-noadv">No advisor</span>)
   },
-  { key: 'status', header: 'Workflow status', width: '340px', sortKey: 'status', render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span> },
+  {
+    key: 'status',
+    header: 'Workflow status',
+    width: '340px',
+    sortKey: 'status',
+    render: (s) => <span className={statusChipClass(s.workflowStatus)}>{s.workflowStatus}</span>
+  },
   {
     key: 'blocking',
     header: 'Blocking step',
@@ -102,7 +109,6 @@ const COLUMNS = [
   }
 ];
 
-// What each column sorts by.
 const PICK = {
   student: (s) => (s.fullName || '').toLowerCase(),
   advisor: (s) => (s.studentType !== 'Advising' ? '~~' : (s.assignedAdvisor?.fullName || '~').toLowerCase()),
@@ -114,7 +120,6 @@ const PICK = {
 const day = (value) => (value ? String(value).slice(0, 10) : '');
 const NO_FILTERS = { status: '', blocking: '', from: '', to: '' };
 
-// The picked group, with its own search, filters, sort and pages (the list standard).
 function Group({ group, groups, grouping, onPick, navigate }) {
   const [q, setQ] = useState('');
   const [f, setF] = useState(NO_FILTERS);
@@ -130,7 +135,12 @@ function Group({ group, groups, grouping, onPick, navigate }) {
     const compact = text.replace(/-/g, '');
     const badDates = f.from && f.to && f.from > f.to;
     const rows = group.rows.filter((s) => {
-      if (text && ![s.fullName, s.gucEmail, s.studentId].some((v) => (v || '').toLowerCase().includes(text)) && !(s.studentId || '').replace(/-/g, '').includes(compact)) return false;
+      if (
+        text &&
+        ![s.fullName, s.gucEmail, s.studentId].some((v) => (v || '').toLowerCase().includes(text)) &&
+        !(s.studentId || '').replace(/-/g, '').includes(compact)
+      )
+        return false;
       if (f.status && s.workflowStatus !== f.status) return false;
       if (f.blocking && s.blockingStep !== f.blocking) return false;
       if (!badDates && f.from && day(s.lastUpdate) < f.from) return false;
@@ -252,7 +262,6 @@ export default function PendingWorkPage() {
     if (!data) return [];
     const summary = (rows, extra = '') => {
       const blocked = rows.filter((s) => s.isBlocked).length;
-      // the picker already shows how many students; this only says what is blocked
       return `${blocked ? `${blocked} blocked` : 'Nothing blocked'}${extra}`;
     };
     let list;
@@ -370,11 +379,7 @@ export default function PendingWorkPage() {
             />
           )}
 
-          {groups.length === 0 && (
-            <div className="emp3">
-              <span>No students yet.</span>
-            </div>
-          )}
+          {groups.length === 0 && <EmptyState title="No students yet">No advising students are in this term yet, so there is no pending work.</EmptyState>}
         </Window>
       )}
 

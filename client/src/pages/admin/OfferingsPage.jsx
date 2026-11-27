@@ -154,7 +154,6 @@ export default function OfferingsPage() {
     else update({ subjects: f.subjects.filter((s) => s !== key.slice(5)) });
   };
 
-  /* ticks */
   const visibleTicked = offerings.filter((o) => ticked.has(o._id));
   const allOn = shown.length > 0 && shown.every((o) => ticked.has(o._id));
   const toggleTick = (id) => {
@@ -240,7 +239,7 @@ export default function OfferingsPage() {
       </S3State>
     );
   } else if (terms.status === 'ready' && terms.data.length === 0) {
-    body = <S3State mood="asleep">No terms exist yet. Create one under Academic terms first.</S3State>;
+    body = <S3State title="No terms yet">Create one under Academic terms first.</S3State>;
   } else if (loading) {
     body = (
       <p className="cap" role="status">
@@ -250,7 +249,7 @@ export default function OfferingsPage() {
   } else if (offerings.length === 0) {
     body = (
       <S3State
-        mood="asleep"
+        title="No offerings yet"
         action={
           <button type="button" className="btn" onClick={() => navigate(`/admin/offerings/copy?term=${termId}`)}>
             Copy from a past term
@@ -263,7 +262,7 @@ export default function OfferingsPage() {
   } else if (rows.length === 0) {
     body = (
       <S3State
-        mood="asleep"
+        title="No matches"
         action={
           <button type="button" className="btn" onClick={() => update(EMPTY)}>
             Clear all
@@ -356,7 +355,10 @@ export default function OfferingsPage() {
   }
 
   return (
-    <Shell path={['ADMINISTRATOR', 'OFFERINGS']} help="Pick a term, then open an offering to see all its lecture, tutorial and lab slots. Tick offerings to publish or unpublish them.">
+    <Shell
+      path={['ADMINISTRATOR', 'OFFERINGS']}
+      help="Pick a term, then open an offering to see all its lecture, tutorial and lab slots. Tick offerings to publish or unpublish them."
+    >
       <div className="s3">
         <PageHead
           title="Course offerings"

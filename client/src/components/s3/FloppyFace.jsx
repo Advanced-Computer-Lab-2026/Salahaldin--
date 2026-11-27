@@ -1,3 +1,5 @@
+import '../ui/EmptyState.css';
+
 const FACES = {
   happy: <path fill="#1B1A2E" d="M5 10h1v2H5zM10 10h1v2h-1zM5 13h1v1H5zM10 13h1v1h-1zM6 14h4v1H6z" />,
   asleep: (
@@ -33,12 +35,16 @@ export default function FloppyFace({ mood = 'happy', size = 64 }) {
   );
 }
 
-export function S3State({ mood = 'asleep', children, action }) {
+export function S3State({ mood = 'happy', title, children, action }) {
+  const face = mood === 'worried' ? 'worried' : 'happy';
   return (
-    <div className="nomatch" role={mood === 'worried' ? 'alert' : 'status'}>
-      <FloppyFace mood={mood} size={64} />
-      <span>{children}</span>
-      {action}
+    <div className="es" role={face === 'worried' ? 'alert' : 'status'}>
+      <FloppyFace mood={face} size={40} />
+      <div className="es-t">
+        {title && <b className="px">{title}</b>}
+        {children && <span>{children}</span>}
+      </div>
+      {action && <div className="es-a">{action}</div>}
     </div>
   );
 }

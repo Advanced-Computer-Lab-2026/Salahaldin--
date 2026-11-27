@@ -178,16 +178,16 @@ export default function RegisteredCoursePage() {
 
       {missing && (
         <section className="win" aria-label="Course details">
-          <div className="empty rc-in">
-            <b className="px">Course not found</b>
-            <br />
+          <EmptyState
+            title="Course not found"
+            action={
+              <Link className="btn" to={schedulePath}>
+                Back to the schedule
+              </Link>
+            }
+          >
             This course is not on {isSelf ? 'your' : 'this student’s'} schedule this term.
-          </div>
-          <div className="rc-in">
-            <Link className="btn" to={schedulePath}>
-              Back to the schedule
-            </Link>
-          </div>
+          </EmptyState>
         </section>
       )}
 

@@ -1,3 +1,5 @@
+import EmptyState from '../ui/EmptyState.jsx';
+
 export default function NextBox({ children, warn = false, turn = true, icon }) {
   return (
     <div className={`nextbox ${warn ? 'why' : ''}`.trim()} role={warn ? 'note' : undefined}>
@@ -10,12 +12,10 @@ export default function NextBox({ children, warn = false, turn = true, icon }) {
   );
 }
 
-export function Empty({ children, action }) {
+export function Empty({ title, children, action }) {
   return (
-    <div className="emp3">
-      <i className="ic ic-file lg" aria-hidden="true" />
-      <span className="u-f-1">{children}</span>
-      {action}
-    </div>
+    <EmptyState title={title} action={action}>
+      {children}
+    </EmptyState>
   );
 }

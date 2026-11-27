@@ -31,7 +31,6 @@ export default function DataTable({
   loading = false,
   emptyTitle = 'No matches',
   emptyMessage = 'Try clearing a filter.',
-  emptyFloppy = false,
   emptyAction = null,
   className = ''
 }) {
@@ -138,18 +137,10 @@ export default function DataTable({
         </div>
       )}
 
-      {!loading && rows.length === 0 && emptyFloppy && (
+      {!loading && rows.length === 0 && (
         <EmptyState title={emptyTitle} action={emptyAction}>
           {emptyMessage}
         </EmptyState>
-      )}
-
-      {!loading && rows.length === 0 && !emptyFloppy && (
-        <div className="empty">
-          <b className="px">{emptyTitle}</b>
-          <br />
-          {emptyMessage}
-        </div>
       )}
     </div>
   );

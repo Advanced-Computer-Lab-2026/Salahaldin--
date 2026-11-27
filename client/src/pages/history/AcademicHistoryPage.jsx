@@ -618,7 +618,6 @@ export default function AcademicHistoryPage() {
                     rows={pageRows}
                     getRowKey={(course) => course.key}
                     loading={isLoading}
-                    emptyFloppy
                     emptyTitle={filtered ? "No matches" : EMPTY_TEXT[tab][0]}
                     emptyMessage={
                       filtered

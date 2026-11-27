@@ -6,19 +6,12 @@ import { useUnreadNotifications } from '../../state/useUnreadNotifications.js';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { useMenuCounts } from '../../state/MenuCounts.jsx';
 import { useRecentStudents } from '../../state/RecentStudents.jsx';
-import { daysLeftText, daysUntil, termName } from '../../utils/academicTerms.js';
-import { formatDate } from '../../utils/formatDate.js';
+import { termName } from '../../utils/academicTerms.js';
 import Floppy from './Floppy.jsx';
 import { useRecordSection } from '../../state/recordSection.js';
 
 const OPEN_KEY = 'campusos-menu-open';
 const PHONE = '(max-width: 860px)';
-
-const DEADLINES = {
-  advisor: { key: 'advisingDeadline', label: 'Advising deadline' },
-  coordinator: { key: 'advisingDeadline', label: 'Advising deadline' },
-  administrator: { key: 'teachingStart', label: 'Teaching starts' }
-};
 
 const ShellContext = createContext({ back: null });
 
@@ -53,22 +46,6 @@ function Count({ n, label }) {
     <span className="n am" title={label ? `${n} ${label}` : undefined}>
       {n}
     </span>
-  );
-}
-
-function DeadlineCard({ term, roleKey }) {
-  const rule = DEADLINES[roleKey];
-  const date = term && rule ? term[rule.key] : null;
-  const days = daysUntil(date);
-  if (days == null || days < 0) return null;
-  return (
-    <div className="termc">
-      <span className="k">
-        {termName(term)} · {rule.label}
-      </span>
-      <b>{formatDate(date).replace(/\s\d{4}$/, '')}</b>
-      <span className="left">{daysLeftText(days)}</span>
-    </div>
   );
 }
 
@@ -292,7 +269,6 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
             </div>
             <Menu roleKey={roleKey} counts={counts} railed={railed} />
           </nav>
-          <DeadlineCard term={currentTerm} roleKey={roleKey} />
           {help && (
             <div className="flopw">
               <button type="button" className="flop" aria-expanded={helpOpen} onClick={() => setHelpOpen((open) => !open)}>

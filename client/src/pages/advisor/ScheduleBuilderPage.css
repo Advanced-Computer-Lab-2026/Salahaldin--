@@ -98,18 +98,6 @@
   align-items: center;
 }
 
-.sb-empty {
-  gap: 16px;
-  align-items: flex-start;
-  padding: 8px 0;
-}
-
-.sb-create {
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
 .sb-table .tr {
   align-items: start;
   padding-top: 14px;
@@ -1271,7 +1259,6 @@
   }
 }
 
-/* Credit hours as a head fact, styled like Student ID / Major: "20 [bar] 26 · 6 left" on one line. */
 .sbx-hv {
   display: flex;
   align-items: center;
@@ -1305,12 +1292,10 @@
   grid-template-rows: 1fr;
 }
 
-/* No side panel any more (preferences were removed from this tab). */
 .sbx-split.solo {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Step 4 checks: one frame; failing checks and notes open with their lines, passed ones on one line. */
 .sbx-check {
   border: 3px solid var(--ink);
   background: var(--paper-3);
@@ -1390,7 +1375,6 @@
   outline-offset: 2px;
 }
 
-/* Right side of the step head: the step's own button, then Steps / Timetable. */
 .sbx-phr {
   gap: 10px;
   align-items: center;
@@ -1398,7 +1382,6 @@
   margin-left: auto;
 }
 
-/* What still stops processing: one small line above the schedule */
 .sbx-pnote {
   gap: 8px;
   align-items: center;

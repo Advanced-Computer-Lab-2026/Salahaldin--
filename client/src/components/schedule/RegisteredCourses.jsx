@@ -6,7 +6,6 @@ import { slotSummary, termLabel } from '../../utils/offerings.js';
 import { hoursLabel } from '../../utils/courses.js';
 import './RegisteredCourses.css';
 
-// studentView: the student's own My schedule. Mandatory shows as a chip by the name, the total sits in the section title.
 export default function RegisteredCourses({ schedule, isAdvising, coursePath, bare = false, studentView = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -66,7 +65,6 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath, ba
       onRowClick={openCourse}
       getRowLabel={rowLabel}
       selectedKey={last ? lastOpened : undefined}
-      emptyFloppy
       emptyTitle="No courses"
       emptyMessage="This schedule has no courses this term."
     />
@@ -110,7 +108,6 @@ export default function RegisteredCourses({ schedule, isAdvising, coursePath, ba
         onRowClick={openCourse}
         getRowLabel={rowLabel}
         selectedKey={last ? lastOpened : undefined}
-        emptyFloppy
         emptyTitle="No courses"
         emptyMessage="This schedule has no courses this term."
       />

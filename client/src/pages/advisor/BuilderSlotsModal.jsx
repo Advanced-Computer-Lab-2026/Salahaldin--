@@ -4,6 +4,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { SHORT_DAY, dayMonth } from '../../utils/swap.js';
+import EmptyState from '../../components/ui/EmptyState.jsx';
 import './BuilderSlotsModal.css';
 
 const TYPES = ['Lecture', 'Tutorial', 'Lab'];
@@ -38,7 +39,12 @@ function slotError(err, type, groupNumber, name, removing) {
     return { title: `${title(type, groupNumber)} filled up a moment ago`, text: 'Nothing was changed. The groups below are up to date.', reload: true };
   }
   if (err.status === 409 && /changed while|reload the draft|capacity changed/i.test(message)) {
-    return { title: 'The draft changed meanwhile', text: `Someone else edited ${name}'s draft. It was reloaded; check it and try again.`, reload: true, draft: true };
+    return {
+      title: 'The draft changed meanwhile',
+      text: `Someone else edited ${name}'s draft. It was reloaded; check it and try again.`,
+      reload: true,
+      draft: true
+    };
   }
   return { title: removing ? `Could not remove the ${lc}` : `Could not save the ${lc}`, text: cleanMessage(message), reload: err.status === 409 };
 }
@@ -134,14 +140,14 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
     const note = needLecture
       ? { text: 'Assign the lecture first: tutorials and labs come from its lecture group.', info: false }
       : pendingHere
-          ? {
-              text: `${name} asked to change this ${lc}${pendingHere.submittedAt ? ` (${dayMonth(pendingHere.submittedAt)})` : ''}. Answer the request first; until then it can't be changed or removed here.`,
-              info: false,
-              link: true
-            }
-          : type !== 'Lecture' && lecture
-            ? { text: `Showing the ${lc}s of Lecture ${lecture.groupNumber} only.`, info: true }
-            : null;
+        ? {
+            text: `${name} asked to change this ${lc}${pendingHere.submittedAt ? ` (${dayMonth(pendingHere.submittedAt)})` : ''}. Answer the request first; until then it can't be changed or removed here.`,
+            info: false,
+            link: true
+          }
+        : type !== 'Lecture' && lecture
+          ? { text: `Showing the ${lc}s of Lecture ${lecture.groupNumber} only.`, info: true }
+          : null;
 
     return (
       <div key={type} className={`bsm-sec ${needLecture || locked ? 'off' : ''} ${isOpen ? '' : 'shut'}`.trim()}>
@@ -186,7 +192,12 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
                   className="btn sm dan"
                   disabled={busy === type}
                   onClick={() =>
-                    send(type, { action: 'remove', slotId: mine.sessions?.[0]?.slotId }, `${title(type, mine.groupNumber)} removed. Its seat was given back.`, true)
+                    send(
+                      type,
+                      { action: 'remove', slotId: mine.sessions?.[0]?.slotId },
+                      `${title(type, mine.groupNumber)} removed. Its seat was given back.`,
+                      true
+                    )
                   }
                 >
                   {busy === type ? 'Removing…' : `Remove ${lc}`}
@@ -295,9 +306,7 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
 
   return (
     <Modal title={`Slots for ${course.code}${course.name ? ` · ${course.name}` : ''}`} icon="cal" onClose={onClose} busy={Boolean(busy)} className="bsm-wide">
-      <span className="bsm-intro">
-        {locked ? lockedText : 'Pick a group, then assign it. Tutorials and labs come from the lecture group you choose.'}
-      </span>
+      <span className="bsm-intro">{locked ? lockedText : 'Pick a group, then assign it. Tutorials and labs come from the lecture group you choose.'}</span>
       {view.status === 'loading' && (
         <p className="px" role="status">
           Loading
@@ -319,10 +328,7 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
         </div>
       )}
       {view.status === 'ready' && types.length === 0 && (
-        <div className="emp3">
-          <i className="ic ic-file lg" aria-hidden="true" />
-          <span>This course has no lecture, tutorial or lab groups open to {name} this term.</span>
-        </div>
+        <EmptyState title="No groups open">This course has no lecture, tutorial or lab groups open to {name} this term.</EmptyState>
       )}
       {view.status === 'ready' && sections}
       <div className="row mdl-f">

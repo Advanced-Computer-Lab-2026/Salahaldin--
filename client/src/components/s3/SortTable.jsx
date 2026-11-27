@@ -4,11 +4,6 @@ import './s3.css';
 import './SortTable.css';
 import './lists.css';
 
-/*
- * The section 3 table (the admin lists' look: .tbl.tt, sort buttons with an arrow, a › box on rows that open),
- * with DataTable's props so a DataTable can be swapped for it. Must sit inside a `.s3` element.
- * columns: [{ key, header, width, sortKey, render, align }]; sort: { sortBy, sortDir }; onSort(sortKey).
- */
 export default function SortTable({
   label,
   columns,
@@ -25,7 +20,6 @@ export default function SortTable({
   loading = false,
   emptyTitle = 'No matches',
   emptyMessage = 'Try clearing a filter.',
-  emptyFloppy = false,
   emptyAction = null,
   className = ''
 }) {
@@ -34,7 +28,12 @@ export default function SortTable({
   const align = (c) => (c.align === 'right' ? 'st-r' : c.align === 'center' ? 'st-c' : undefined);
 
   const head = (c) => {
-    if (!c.sortKey || !onSort) return <span key={c.key} className={align(c)}>{c.header}</span>;
+    if (!c.sortKey || !onSort)
+      return (
+        <span key={c.key} className={align(c)}>
+          {c.header}
+        </span>
+      );
     const on = sort?.sortBy === c.sortKey;
     const asc = sort?.sortDir !== 'desc';
     return (
@@ -95,7 +94,6 @@ export default function SortTable({
             );
           }
           if (onRowPick) {
-            // A row with its own buttons inside: clicking anywhere else on it opens it.
             const pick = (event) => {
               if (!event.target.closest('a, button, input, label, select, textarea')) onRowPick(row);
             };
@@ -123,16 +121,10 @@ export default function SortTable({
           );
         })}
       </div>
-      {!loading && rows.length === 0 && emptyFloppy && (
+      {!loading && rows.length === 0 && (
         <EmptyState title={emptyTitle} action={emptyAction}>
           {emptyMessage}
         </EmptyState>
-      )}
-      {!loading && rows.length === 0 && !emptyFloppy && (
-        <div className="st-empty">
-          <b>{emptyTitle}</b>
-          <span>{emptyMessage}</span>
-        </div>
       )}
     </div>
   );

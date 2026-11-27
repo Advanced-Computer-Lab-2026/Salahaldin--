@@ -79,7 +79,6 @@
 .s3 .tt .tt-dl span.op{color:var(--green)}
 .s3 .gobox{width:32px;height:32px;border:3px solid var(--ink);background:var(--paper-3);display:inline-flex;align-items:center;justify-content:center;font:400 12px/1 var(--px);justify-self:end}
 .s3 .tt .tt-dl .tt-k{display:none}
-.s3 .nomatch{display:flex;flex-direction:column;align-items:center;gap:12px;padding:32px 16px;text-align:center;font-size:20px}
 .s3 .more{display:flex;justify-content:center;padding:12px;border-top:2px solid rgba(27,26,46,.18)}
 .s3 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .s3 .ic-filter{--m:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 2h14v2h-1v1h-1v1h-1v1h-1v1H9v6H7v-2H6V8H5V7H4V6H3V5H2V4H1z'/></svg>")}
@@ -500,10 +499,6 @@ div.s3:not(.app){display:contents}
   .s3 .oe-tab{flex:1 1 100%;margin-right:0;justify-content:space-between}
 }
 
-/*
- * Petting gif over Floppy. Lined up on the blue body: in the gif it spans x 35–99 and ends at y 98 (of 112);
- * Floppy's blue body is 1/16–15/16 of 180 px. Scale 157.5 / 65 = 2.4231 → gif 271.4 px, left −73.6, top −71.1.
- */
 .s3 .floppy-btn{position:relative}
 .s3 .floppy-btn .auth-petgif{position:absolute;left:-73.6px;top:-71.1px;width:271.4px;height:271.4px;max-width:none;image-rendering:pixelated;pointer-events:none}
 .s3 .floppy-btn.patted svg{visibility:hidden}

@@ -12,11 +12,6 @@
   align-items: center;
 }
 
-.review-empty-action {
-  display: block;
-  margin-top: 12px;
-}
-
 .review-table {
   border-width: 0;
 }
@@ -80,7 +75,6 @@
   padding: 1px 6px;
 }
 
-/* The list sits under the inbox tabs like a window directly after a tabbed head (theme: .ph.tabbed + .win). */
 .ph.tabbed + .review-list,
 .ph.tabbed + .ehi-page {
   margin-top: -23px;
