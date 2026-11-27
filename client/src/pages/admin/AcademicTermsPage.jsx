@@ -14,7 +14,6 @@ import { fuzzyMatch } from '../../utils/s3search.js';
 import { SEASONS, daysUntil, termName, termStatus } from '../../utils/academicTerms.js';
 
 const STATUSES = ['Current', 'Upcoming', 'Ended'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const shortDate = (value) => formatDate(value).split(' ').slice(0, 2).join(' ');
 
@@ -35,39 +34,6 @@ function DeadlineCell({ date, label, className }) {
   );
 }
 
-function nextDeadline(terms) {
-  let best = null;
-  terms.forEach((t) => {
-    [
-      ['advisingDeadline', 'Advising deadline'],
-      ['normalSwapDeadline', 'Swap deadline']
-    ].forEach(([key, label]) => {
-      const n = daysUntil(t[key]);
-      if (n == null || n < 0) return;
-      if (best && n === best.n && best.term === t && best.label !== label) best = { ...best, label: 'Advising and swap deadlines' };
-      else if (!best || n < best.n) best = { term: t, n, label, date: t[key] };
-    });
-  });
-  return best;
-}
-
-function NextBox({ next }) {
-  if (!next) return null;
-  const parts = formatDate(next.date).split(' ');
-  return (
-    <div className="nd">
-      <span className="stamp" aria-hidden="true">
-        <span className="m">{parts[1] || MONTHS[0]}</span>
-        <span className="d">{parts[0]}</span>
-      </span>
-      <span>
-        <b>Next: {next.label}</b>
-        <br />
-        {termName(next.term)} · {formatDate(next.date)} · {next.n === 0 ? 'today' : `in ${next.n} days`}
-      </span>
-    </div>
-  );
-}
 
 export default function AcademicTermsPage() {
   const location = useLocation();
@@ -165,7 +131,6 @@ export default function AcademicTermsPage() {
               New term
             </button>
           }
-          box={<NextBox next={nextDeadline(terms)} />}
         />
 
         <section className="win" aria-labelledby="tl-title">
