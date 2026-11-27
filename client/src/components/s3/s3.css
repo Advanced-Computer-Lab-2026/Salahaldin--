@@ -499,3 +499,11 @@ div.s3:not(.app){display:contents}
   .s3 .oe-tabs{padding:10px 12px 0}
   .s3 .oe-tab{flex:1 1 100%;margin-right:0;justify-content:space-between}
 }
+
+/*
+ * Petting gif over Floppy. Lined up on the blue body: in the gif it spans x 35–99 and ends at y 98 (of 112);
+ * Floppy's blue body is 1/16–15/16 of 180 px. Scale 157.5 / 65 = 2.4231 → gif 271.4 px, left −73.6, top −71.1.
+ */
+.s3 .floppy-btn{position:relative}
+.s3 .floppy-btn .auth-petgif{position:absolute;left:-73.6px;top:-71.1px;width:271.4px;height:271.4px;max-width:none;image-rendering:pixelated;pointer-events:none}
+.s3 .floppy-btn.patted svg{visibility:hidden}
