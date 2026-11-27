@@ -241,18 +241,20 @@ export default function ExtraHoursPaymentPage() {
         subtitle={
           request && settled
             ? `Asked for by ${request.advisor?.fullName || 'your advisor'}, your advisor`
-            : request
-              ? [
-                  courses || 'No courses',
-                  plural(request.hours, 'hour', 'hours'),
-                  request.total != null ? formatMoney(request.total) : null,
-                  request.respondedAt ? `approved ${formatDate(request.respondedAt)} by ${request.respondedBy?.fullName || 'the coordinator'}` : null,
-                  `asked for by ${request.advisor?.fullName || 'your advisor'}`,
-                  hoursState.text
-                ]
-                  .filter(Boolean)
-                  .join(' · ') + (stage === 'choose' ? ' · nothing is charged until you confirm' : '')
-              : 'An extra-hours request the coordinator approved for you'
+            : request && stage === 'retry'
+              ? courses || 'No courses'
+              : request
+                ? [
+                    courses || 'No courses',
+                    plural(request.hours, 'hour', 'hours'),
+                    request.total != null ? formatMoney(request.total) : null,
+                    request.respondedAt ? `approved ${formatDate(request.respondedAt)} by ${request.respondedBy?.fullName || 'the coordinator'}` : null,
+                    `asked for by ${request.advisor?.fullName || 'your advisor'}`,
+                    hoursState.text
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') + (stage === 'choose' ? ' · nothing is charged until you confirm' : '')
+                : 'An extra-hours request the coordinator approved for you'
         }
         box={
           request ? (
