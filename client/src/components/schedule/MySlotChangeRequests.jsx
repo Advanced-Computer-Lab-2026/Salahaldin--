@@ -131,14 +131,7 @@ export default function MySlotChangeRequests({ isFinal, deadline, onToast, onPen
           )}
 
           {state.status === 'ready' && all.length === 0 && (
-            <EmptyState
-              title="No slot changes"
-              action={
-                <a className="btn" href="#registered-courses">
-                  Registered courses
-                </a>
-              }
-            >
+            <EmptyState title="No slot changes">
               To ask for a change, open a course in Registered courses.
             </EmptyState>
           )}
