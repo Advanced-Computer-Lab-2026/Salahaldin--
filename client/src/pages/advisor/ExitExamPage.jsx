@@ -160,9 +160,6 @@ export default function ExitExamPage({ courseId, onSent } = {}) {
                   )}
                 </div>
               </div>
-              {latest.status === 'Approved' && (
-                <p className="ee-note">{first}&apos;s graduation plan can use an exit exam for {latest.course?.courseCode || 'the course'}, so it needs no term.</p>
-              )}
               {latest.status === 'Rejected' && (
                 <p className="ee-note">{latest.course?.courseCode || 'The course'} must be placed in a term before you submit the graduation plan.</p>
               )}
@@ -215,7 +212,8 @@ export default function ExitExamPage({ courseId, onSent } = {}) {
             </>
           )}
 
-          {!data.eligible && !(latest && latest.status === 'Pending') && (
+          {/* Once a request is waiting or approved, its receipt says it all: no "why not eligible" reason or course list. */}
+          {!data.eligible && !(latest && (latest.status === 'Pending' || latest.status === 'Approved')) && (
             <>
               {String(data.reason || '').trim() && <ReasonBox>{cleanMessage(data.reason)}</ReasonBox>}
               {data.failedCourses.length === 0 && !String(data.reason || '').trim() && (

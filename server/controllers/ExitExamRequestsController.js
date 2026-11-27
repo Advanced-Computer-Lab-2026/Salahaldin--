@@ -193,7 +193,7 @@ async function getRequest(req, res) {
 //   Rejected: nothing in the plan may use an exit exam; the Advisor must place the course in a valid term before
 //             submitting (checkPlan refuses a plan whose exit exam has no Approved request). The Advisor may send a
 //             new request later (only a Pending or Approved request blocks one, req 108).
-// The student is notified (req 117).
+// The student (req 117) and the Advisor who sent the request are notified.
 async function decideRequest(req, res) {
   const { decision, responseNote } = Review.readDecision(req.body, DECISIONS);
   const decided = await Review.decideOnce(
@@ -206,6 +206,16 @@ async function decideRequest(req, res) {
   const request = await populateRequest(ExitExamRequest.findById(decided._id)).lean();
   if (request.student?._id) {
     await NotificationService.notifyExitExamDecision(request.student._id, request.course?.courseCode || "your course", decision === "Approved"); // req 117
+  }
+  // The Advisor who sent the request is told too, so they know whether the graduation plan can use the exit exam.
+  if (request.requestedBy?._id) {
+    await NotificationService.notifyExitExamRequestDecided(
+      request.requestedBy._id,
+      request.student?.fullName || "your student",
+      request.course?.courseCode || "the course",
+      decision === "Approved",
+      responseNote
+    );
   }
   res.json({ success: true, data: requestRow(request), error: null });
 }

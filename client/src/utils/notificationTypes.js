@@ -58,6 +58,8 @@ const TYPES = {
   SlotChangeWithdrawn: { label: 'Slot-change request withdrawn', category: 'slot', to: () => '/advisor/plans/slot-changes' },
   // req 87: the Coordinator rejected an extra-hours request the Advisor sent; Plans & requests lists it.
   ExtraHoursRequestRejected: { label: 'Extra-hours request rejected', category: 'money', to: () => '/advisor/plans' },
+  // req 109: the Coordinator decided an exit-exam request the Advisor sent; it is on the student's Graduation tab.
+  ExitExamRequestDecided: { label: 'Exit-exam request decided', category: 'exam', to: () => '/advisor/students?advisor=me' },
 
   // Coordinators (req 120): work waiting for their decision. The Requests inbox lists the removal requests and has
   // its own Extra hours tab. There is no Coordinator page yet for submitted graduation plans (req 111), exit-exam
