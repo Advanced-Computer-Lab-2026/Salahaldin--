@@ -7,6 +7,8 @@ export default function ListToolbar({
   onQuery,
   filterCount = 0,
   panel,
+  panelMore,
+  moreActive = 0,
   views,
   view,
   onView,
@@ -20,6 +22,7 @@ export default function ListToolbar({
   const uid = useId();
   const [searchOpen, setSearchOpen] = useState(Boolean(query));
   const [panelOpen, setPanelOpen] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const inputRef = useRef(null);
   const searchBtnRef = useRef(null);
   const filterBtnRef = useRef(null);
@@ -73,7 +76,10 @@ export default function ListToolbar({
               className="btn"
               aria-expanded={panelOpen}
               aria-controls={`${uid}-panel`}
-              onClick={() => setPanelOpen((o) => !o)}
+              onClick={() => {
+                setPanelOpen((o) => !o);
+                setShowMore(false);
+              }}
             >
               <i className="ic ic-filter" aria-hidden="true" />
               Filter
@@ -114,16 +120,19 @@ export default function ListToolbar({
       {panel && panelOpen && (
         <div className="fpan" id={`${uid}-panel`}>
           {panel}
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setPanelOpen(false);
-              filterBtnRef.current?.focus();
-            }}
-          >
-            Done
-          </button>
+          {panelMore && showMore && (
+            <div className="fpan-more" id={`${uid}-more`}>
+              {panelMore}
+            </div>
+          )}
+          {panelMore && (
+            <div className="fpan-acts">
+              <button type="button" className="btn" aria-expanded={showMore} aria-controls={`${uid}-more`} onClick={() => setShowMore((m) => !m)}>
+                {showMore ? 'Fewer filters' : 'More filters'}
+                {!showMore && moreActive > 0 && <span aria-label={`${moreActive} set`}> ({moreActive})</span>}
+              </button>
+            </div>
+          )}
         </div>
       )}
       {chips.length > 0 && (
