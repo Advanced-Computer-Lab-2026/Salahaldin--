@@ -10,7 +10,6 @@ import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import RangeFields from '../../components/ui/RangeFields.jsx';
 import HistoryTabs from '../../components/HistoryTabs.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import { saveFile } from '../../utils/saveFile.js';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { RECORD_STATUSES, SETTLEMENT_OPTIONS, financialRecordsApi } from '../../services/financialRecordsApi.js';
@@ -21,6 +20,7 @@ import { FINANCE_VIEWERS, recordTo, settlementText, shortId, STATUS_TEXT, STATUS
 import { rangeDays, rangeFilter, readDay, readRange, todayInCairo } from '../../utils/dateRange.js';
 import { describeRange } from './ActivityHistoryPage.jsx';
 import './FinancialRecordsPage.css';
+import PdfMenu from '../../components/ui/PdfMenu.jsx';
 
 const STUDENT_ID = /^\d{2}-\d{4,5}$/;
 const REQUEST_ID = /^[0-9a-f]{24}$/i;
@@ -169,27 +169,12 @@ export default function FinancialRecordsPage() {
   const { pageRows, pager } = usePagedRows(records, { id: 'financialRecords', resetKey: queryKey + JSON.stringify(sort) });
   const ready = list.status === 'ready' && !dateError;
 
-  const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
   useEffect(() => setExportError(''), [queryKey]);
   const exportBlocked = !ready ? '' : records.length === 0 ? 'No records are shown' : text.trim() !== search ? 'Wait for the search to finish' : '';
-  const canExport = ready && !exportBlocked && !exporting;
-
-  const exportPdf = async () => {
-    setExporting(true);
-    setExportError('');
-    try {
-      const blob = await financialRecordsApi.exportPdf(query);
-      saveFile(blob, `extra-hours-financial-records-${todayInCairo()}.pdf`);
-      setToast(`${records.length} ${records.length === 1 ? 'record' : 'records'} exported as a PDF.`);
-    } catch (err) {
-      setExportError(cleanMessage(err.message));
-    } finally {
-      setExporting(false);
-    }
-  };
+  const canExport = ready && !exportBlocked;
 
   const openTo = (r) => ({ pathname: recordTo(viewer.base, r.id), search: params.toString() ? `?list=${encodeURIComponent(params.toString())}` : '' });
 
@@ -211,10 +196,16 @@ export default function FinancialRecordsPage() {
                   {exportBlocked}
                 </span>
               )}
-              <button type="button" className="btn" onClick={exportPdf} disabled={!canExport} aria-describedby={exportBlocked ? 'fin-export-why' : undefined}>
-                <i className="ic ic-down" aria-hidden="true" />
-                {exporting ? 'Preparing PDF…' : ready ? `Export ${records.length} shown (PDF)` : 'Export (PDF)'}
-              </button>
+              <PdfMenu
+                disabled={!canExport}
+                describedBy={exportBlocked ? 'fin-export-why' : undefined}
+                title={ready ? `${records.length} shown` : undefined}
+                fetchPdf={() => financialRecordsApi.exportPdf(query)}
+                fileName={`extra-hours-financial-records-${todayInCairo()}.pdf`}
+                onStart={() => setExportError('')}
+                onMessage={(text) => setToast(`${records.length} ${records.length === 1 ? 'record' : 'records'}: ${text}`)}
+                onError={setExportError}
+              />
             </span>
           )
         }

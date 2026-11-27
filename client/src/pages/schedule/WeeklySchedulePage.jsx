@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -19,10 +19,10 @@ import { overviewApi } from '../../services/overviewApi.js';
 import { statusChipClass } from '../../utils/statusChips.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { DAYS, termLabel } from '../../utils/offerings.js';
-import { saveFile } from '../../utils/saveFile.js';
 import { STAFF, useStudentSchedule } from './useStudentSchedule.js';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import './WeeklySchedulePage.css';
+import PdfMenu from '../../components/ui/PdfMenu.jsx';
 
 const HIDDEN_FROM_STUDENT = ['Not Started', 'Draft', 'Reopened'];
 const REVIEW = ['Ready for Student Review', 'Change Request Pending'];
@@ -67,44 +67,6 @@ function useSelfAdvisor(enabled) {
   return advisor;
 }
 
-function PdfMenu({ busy, onDownload, onPrint }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (event) => {
-      if (event.type === 'keydown' ? event.key === 'Escape' : !ref.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
-  const pick = (fn) => {
-    setOpen(false);
-    fn();
-  };
-  return (
-    <div className="ws-pdf" ref={ref}>
-      <button type="button" className="btn" aria-haspopup="menu" aria-expanded={open} disabled={busy !== ''} onClick={() => setOpen((v) => !v)}>
-        {busy === 'download' ? 'Preparing PDF…' : busy === 'print' ? 'Opening…' : 'PDF ▾'}
-      </button>
-      {open && (
-        <div className="ws-pdf-m" role="menu">
-          <button type="button" role="menuitem" onClick={() => pick(onDownload)}>
-            Download
-          </button>
-          <button type="button" role="menuitem" onClick={() => pick(onPrint)}>
-            Print
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function WeeklySchedulePage() {
   const { user } = useAuth();
   const { studentId: paramId } = useParams();
@@ -138,38 +100,6 @@ export default function WeeklySchedulePage() {
     : 'schedule.pdf';
 
   const fetchPdf = () => schedulesApi.downloadPdf(isAdvising ? 'advising' : 'normal', studentId, data.academicTerm._id);
-
-  const downloadPdf = async () => {
-    setPdf({ busy: 'download', error: '' });
-    try {
-      saveFile(await fetchPdf(), fileName);
-      setPdf({ busy: '', error: '' });
-      setToast(`Your ${term} schedule was downloaded as a PDF.`);
-    } catch (err) {
-      setPdf({ busy: '', error: cleanMessage(err.message) });
-    }
-  };
-
-  const printPdf = async () => {
-    const tab = window.open('', '_blank');
-    setPdf({ busy: 'print', error: '' });
-    try {
-      const blob = await fetchPdf();
-      if (tab) {
-        const url = URL.createObjectURL(blob);
-        tab.location.href = url;
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        setToast('Your schedule opened in a new tab. Use its Print button.');
-      } else {
-        saveFile(blob, fileName);
-        setToast('The new tab was blocked, so the PDF was downloaded instead. Open it to print.');
-      }
-      setPdf({ busy: '', error: '' });
-    } catch (err) {
-      tab?.close();
-      setPdf({ busy: '', error: cleanMessage(err.message) });
-    }
-  };
 
   if (withBuilder) return <ScheduleBuilderPage />;
 
@@ -212,7 +142,13 @@ export default function WeeklySchedulePage() {
 
   const actions = canExport ? (
     <>
-      <PdfMenu busy={pdf.busy} onDownload={downloadPdf} onPrint={printPdf} />
+      <PdfMenu
+        fetchPdf={fetchPdf}
+        fileName={fileName}
+        onStart={() => setPdf({ busy: '', error: '' })}
+        onMessage={(text) => setToast(`${term} schedule: ${text}`)}
+        onError={(error) => setPdf({ busy: '', error })}
+      />
       <CalendarButton cal={cal} />
     </>
   ) : null;
