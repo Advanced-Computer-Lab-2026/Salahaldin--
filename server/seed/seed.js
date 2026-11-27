@@ -489,10 +489,31 @@ const cellOf = (slot) => DAYS.indexOf(slot.day) * PERIODS.length + PERIODS.findI
 const offerings = {}; // termKey -> courseCode -> offering doc
 let roomCounter = 0;
 
+// Tutorial/lab groups 1-3 belong to lecture group 1 and groups 4-6 to lecture group 2: a lecture group is the
+// set of tutorials that attend its lectures together. Groups 1, 2 and 4, 5 are CS study groups; 3 and 6 DMET.
+const LECTURE_OF = (group) => (group <= 3 ? 1 : 2);
+
+// A course two majors take in different semesters (DMET 502, Computer Graphics: DMET in semester 5, CS in
+// semester 7) is left out of the semester blocks and placed afterwards in times that are free for every study
+// group that takes it: CS 7 groups 1, 2, 4, 5 and DMET 5 groups 3 and 6.
+const SHARED_COURSES = {
+  "DMET 502": [
+    { major: "CS", semester: 7, groups: [1, 2, 4, 5] },
+    { major: "DMET", semester: 5, groups: [3, 6] },
+  ],
+};
+
+const newSlot = (type, groupNumber, cell, lectureGroup) => {
+  roomCounter += 1;
+  const room = type === "Lecture" ? `H${(roomCounter % 18) + 1}` : type === "Lab" ? `C6.${200 + (roomCounter % 30)} (Lab)` : `C7.${100 + (roomCounter % 40)}`;
+  const link = lectureGroup ? { lectureGroup } : {};
+  return { _id: oid(), type, groupNumber, ...link, ...cellTime(cell), room, maxCapacity: CAPACITY[type], assignedCount: 0, remainingCapacity: CAPACITY[type] };
+};
+
 function buildOfferings(termKey, season) {
   offerings[termKey] = {};
   const cohorts = new Map(); // semester or "E" -> courses
-  for (const c of Object.values(courses).filter((x) => x.offeringSeason.includes(season))) {
+  for (const c of Object.values(courses).filter((x) => x.offeringSeason.includes(season) && !SHARED_COURSES[x.courseCode])) {
     const key = c.courseType === "Elective" ? "E" : c.recommendedSemester;
     if (!cohorts.has(key)) cohorts.set(key, []);
     cohorts.get(key).push(c);
@@ -513,21 +534,22 @@ function buildOfferings(termKey, season) {
     if (lectureCourses.length + items.length > CELLS) throw new Error(`Too many slots for cohort ${key}`);
 
     const slotsByCode = new Map(list.map((c) => [c.courseCode, []]));
-    const addSlot = (code, type, groupNumber, cell) => {
-      roomCounter += 1;
-      const room = type === "Lecture" ? `H${(roomCounter % 18) + 1}` : type === "Lab" ? `C6.${200 + (roomCounter % 30)} (Lab)` : `C7.${100 + (roomCounter % 40)}`;
-      // Every tutorial and lab group of a course with lectures belongs to lecture group 1 (the seeded templates
-      // use group 1's lectures). Courses without lectures (English, German, lab-only) have no groups to belong to.
-      const hasLectures = lectureCourses.some((c) => c.courseCode === code);
-      const link = type === "Lecture" || !hasLectures ? {} : { lectureGroup: 1 };
-      slotsByCode.get(code).push({ _id: oid(), type, groupNumber, ...link, ...cellTime(cell), room, maxCapacity: CAPACITY[type], assignedCount: 0, remainingCapacity: CAPACITY[type] });
-    };
+    // Courses without lectures (English, German, lab-only) have no lecture group for their tutorials to belong to.
+    const hasLectures = (code) => lectureCourses.some((c) => c.courseCode === code);
+    const addSlot = (code, type, groupNumber, cell) =>
+      slotsByCode.get(code).push(newSlot(type, groupNumber, cell, type !== "Lecture" && hasLectures(code) ? LECTURE_OF(groupNumber) : null));
     lectureCourses.forEach((c, j) => {
       addSlot(c.courseCode, "Lecture", 1, base + j);
       addSlot(c.courseCode, "Lecture", 2, base + j + 15);
     });
+    // Groups 1-3 sit right after lecture group 1's lectures; groups 4-6 copy that layout half a week later,
+    // right after lecture group 2's lectures, so each lecture group's tutorials fit around its own lectures.
     for (let g = 1; g <= groups; g += 1) {
-      items.forEach((item, m) => addSlot(item.code, item.type, g, base + lectureCourses.length + ((m + g - 1) % items.length)));
+      items.forEach((item, m) => {
+        const cell = base + lectureCourses.length + ((m + g - 1) % items.length);
+        addSlot(item.code, item.type, g, cell);
+        addSlot(item.code, item.type, g + groups, cell + 15);
+      });
     }
 
     list.forEach((c, i) => {
@@ -546,7 +568,61 @@ function buildOfferings(termKey, season) {
       };
     });
   }
+
+  for (const [code, takers] of Object.entries(SHARED_COURSES)) {
+    const c = Object.values(courses).find((x) => x.courseCode === code);
+    if (!c || !c.offeringSeason.includes(season)) continue;
+    const forWhom = takers.map(({ major, semester }) => ({ major, semester }));
+    // The cells each study group that takes it already uses: its lecture group's lectures and its own tutorials/labs.
+    const busy = new Map(); // group -> Set of cells
+    for (const { major, semester, groups } of takers) {
+      const others = coursesFor(major, semester).filter((x) => x.courseCode !== code && offerings[termKey][x.courseCode]);
+      for (const g of groups) {
+        const cells = busy.get(g) || new Set();
+        for (const x of others) {
+          offerings[termKey][x.courseCode].slots
+            .filter((s) => (s.type === "Lecture" ? s.groupNumber === LECTURE_OF(g) : s.groupNumber === g))
+            .forEach((s) => cells.add(cellOf(s)));
+        }
+        busy.set(g, cells);
+      }
+    }
+    const allGroups = [...busy.keys()].sort((a, b) => a - b);
+    const freeCells = (taken, count) => {
+      const found = [];
+      for (let cell = 0; cell < CELLS && found.length < count; cell += 1) if (!taken.has(cell)) found.push(cell);
+      if (found.length < count) throw new Error(`No free time for ${code}; adjust SHARED_COURSES in seed.js`);
+      return found;
+    };
+    const slots = [];
+    const lectureCells = {};
+    for (const lecture of [1, 2]) {
+      // A lecture must be free for every study group attending it.
+      const taken = new Set(allGroups.filter((g) => LECTURE_OF(g) === lecture).flatMap((g) => [...busy.get(g)]));
+      lectureCells[lecture] = freeCells(taken, sessionsFor(c.hours[0]));
+      lectureCells[lecture].forEach((cell) => slots.push(Object.assign(newSlot("Lecture", lecture, cell, null), { eligibleGroups: forWhom })));
+    }
+    for (const g of allGroups) {
+      const taken = new Set([...busy.get(g), ...lectureCells[LECTURE_OF(g)]]);
+      const need = [
+        ...Array(sessionsFor(c.hours[1])).fill("Tutorial"),
+        ...Array(sessionsFor(c.hours[2])).fill("Lab"),
+      ];
+      freeCells(taken, need.length).forEach((cell, k) => slots.push(newSlot(need[k], g, cell, LECTURE_OF(g))));
+    }
+    offerings[termKey][code] = {
+      _id: oid(),
+      course: c._id,
+      academicTerm: TERMS[termKey]._id,
+      instructors: [INSTRUCTORS[0]],
+      eligibleGroups: forWhom,
+      publicationStatus: "Published",
+      slots,
+      code, // helper only, removed before insert
+    };
+  }
 }
+
 buildOfferings("S26", "Spring");
 buildOfferings("W26", "Winter");
 // req 27: one unpublished Winter 2026 offering (can't be scheduled until published).
@@ -560,9 +636,12 @@ const slotOf = (offering, type, groupNumber) => {
 };
 const ref = (slot) => ({ slotId: slot._id, type: slot.type });
 
-// The slots a study group takes in one course: lecture group 1 + its own tutorial and lab.
+// The slots a study group takes in one course: its own tutorial and lab + the lecture group they belong to
+// (group 1, except a split course's other part, e.g. DMET 502's DMET tutorial 3 belongs to lecture group 2).
 function groupSlots(offering, group) {
-  return offering.slots.filter((s) => (s.type === "Lecture" && s.groupNumber === 1) || (s.type !== "Lecture" && s.groupNumber === group));
+  const own = offering.slots.filter((s) => s.type !== "Lecture" && s.groupNumber === group);
+  const lecture = own.find((s) => s.lectureGroup != null)?.lectureGroup ?? 1;
+  return offering.slots.filter((s) => (s.type === "Lecture" && s.groupNumber === lecture) || (s.type !== "Lecture" && s.groupNumber === group));
 }
 
 // Every way to take one offering: one lecture group x one tutorial/lab group.

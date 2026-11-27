@@ -5,6 +5,7 @@ import FullPageStatus from './components/FullPageStatus.jsx';
 import RequireRole from './components/RequireRole.jsx';
 import TemplatesPage from './pages/coordinator/TemplatesPage.jsx';
 import NewTemplatePage from './pages/coordinator/NewTemplatePage.jsx';
+import TemplateViewPage from './pages/coordinator/TemplateViewPage.jsx';
 import AssignStudentsPage from './pages/coordinator/AssignStudentsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
@@ -403,6 +404,14 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <NewTemplatePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/templates/:templateId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <TemplateViewPage />
           </RequireRole>
         }
       />

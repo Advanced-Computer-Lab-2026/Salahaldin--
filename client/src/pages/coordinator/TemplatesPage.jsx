@@ -29,7 +29,7 @@ const TABLE_COLUMNS = [
     width: 'minmax(0,.9fr)',
     render: (t) => (
       <>
-        <Link className="tpl-stretch" to={`/coordinator/templates/${t._id}/edit`} aria-label={`Edit ${shortName(t)}`}>
+        <Link className="tpl-stretch" to={`/coordinator/templates/${t._id}`} aria-label={`Open ${shortName(t)}`}>
           {shortName(t)}
         </Link>
         <span className="sub">
