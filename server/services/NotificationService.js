@@ -25,6 +25,10 @@ const TYPES = Object.freeze({
   SWAP_EXPIRED: "SwapExpired",
   SWAP_WITHDRAWN: "SwapWithdrawn",
 
+  // Students (Sprint 3: friends)
+  FRIEND_REQUEST_RECEIVED: "FriendRequestReceived",
+  FRIEND_REQUEST_ACCEPTED: "FriendRequestAccepted",
+
   // Advising students (req 117)
   SCHEDULE_READY_FOR_REVIEW: "ScheduleReadyForReview",
   SCHEDULE_PROCESSED: "ScheduleProcessed",
@@ -110,6 +114,16 @@ function notifySwapExpired(student) {
 
 function notifySwapWithdrawn(student) {
   return notify(student, TYPES.SWAP_WITHDRAWN, "Your swap request was withdrawn.");
+}
+
+// --- Sprint 3: friends between students. A decline, a cancelled request and a removed friend send nothing.
+
+function notifyFriendRequestReceived(recipient, requesterName) {
+  return notify(recipient, TYPES.FRIEND_REQUEST_RECEIVED, `${requesterName} sent you a friend request.`);
+}
+
+function notifyFriendRequestAccepted(requester, recipientName) {
+  return notify(requester, TYPES.FRIEND_REQUEST_ACCEPTED, `${recipientName} accepted your friend request.`);
 }
 
 // --- Req 117: Advising Students ---
@@ -266,6 +280,8 @@ module.exports = {
   notifySwapCompleted,
   notifySwapExpired,
   notifySwapWithdrawn,
+  notifyFriendRequestReceived,
+  notifyFriendRequestAccepted,
   notifyScheduleReadyForReview,
   notifyScheduleProcessed,
   notifyScheduleReopened,

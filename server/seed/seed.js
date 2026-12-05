@@ -93,12 +93,13 @@ const SchedulingPreference = require("../models/SchedulingPreference");
 const CalendarIntegration = require("../models/CalendarIntegration");
 const Notification = require("../models/Notification");
 const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
+const Friendship = require("../models/Friendship");
 
 const ALL_MODELS = [
   User, AcademicTerm, Course, CourseOffering, StandardScheduleTemplate, NormalStudentSchedule,
   AdvisingStudentSchedule, SwapRequest, SlotChangeRequest, MandatoryCourseRemovalRequest,
   ExtraHoursRequest, ExtraHoursSettlement, WalletTransaction, GraduationPlan, ExitExamRequest,
-  TranscriptEntry, SchedulingPreference, CalendarIntegration, Notification, ScheduleActivityHistory,
+  TranscriptEntry, SchedulingPreference, CalendarIntegration, Notification, ScheduleActivityHistory, Friendship,
 ];
 
 // Every seeded account uses this password (stored in plaintext on purpose — HANDOVER Decision 4).
@@ -1328,6 +1329,24 @@ async function seed() {
   await GraduationPlan.insertMany(graduationPlans);
   await ScheduleActivityHistory.insertMany(history);
   await Notification.insertMany(notifications);
+  // Sprint 3: friends between students. Malak Tarek (the main Normal Student demo account) has two friends, two
+  // requests to answer (accept one, decline the other) and one she sent (to cancel). Two Advising Students are friends
+  // and one has a request waiting. Mostafa Gamal, Habiba Essam, Karim Ashraf and Nour Ehab have none: the Postman
+  // folder "friends" uses them and leaves them as it found them.
+  const friendship = (from, to, status, date) => ({
+    requester: from._id, recipient: to._id, pairKey: Friendship.pairKeyOf(from._id, to._id), status,
+    ...(status === "Accepted" ? { acceptedAt: at(date) } : {}), createdAt: at(date), updatedAt: at(date),
+  });
+  await Friendship.insertMany([
+    friendship(normal.N04, normal.N07, "Accepted", "2026-10-02T10:00:00Z"), // Malak Tarek - Adam Fady
+    friendship(normal.N09, normal.N04, "Accepted", "2026-10-05T12:00:00Z"), // Yara Nabil - Malak Tarek
+    friendship(normal.N06, normal.N08, "Accepted", "2026-09-20T09:00:00Z"), // Jana Walid - Lina Sherif
+    friendship(normal.N05, normal.N04, "Pending", "2026-12-01T10:00:00Z"), // Ziad Khaled -> Malak Tarek (to accept)
+    friendship(normal.N10, normal.N04, "Pending", "2026-12-02T15:30:00Z"), // Hamza Samy -> Malak Tarek (to decline)
+    friendship(normal.N04, normal.N11, "Pending", "2026-12-03T11:00:00Z"), // Malak Tarek -> Rana Amr (to cancel)
+    friendship(advising.S3, advising.S4, "Accepted", "2026-10-10T10:00:00Z"), // Ahmed Samir - Nada Khaled
+    friendship(advising.S6, advising.S3, "Pending", "2026-12-02T09:00:00Z"), // Farah Hesham -> Ahmed Samir
+  ]);
   await buildDemoPlans();
   // CalendarIntegration stays empty: it needs real Google OAuth tokens (req 116).
 
