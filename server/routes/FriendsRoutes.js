@@ -23,5 +23,6 @@ router.delete("/requests/:id", authorize(...STUDENTS), controller.cancelRequest)
 router.delete("/:id", authorize(...STUDENTS), controller.removeFriend); // Remove a friend.
 router.get("/:userId/schedule", authorize(...STUDENTS), controller.getFriendSchedule); // A friend's whole weekly timetable.
 router.get("/:userId/compare", authorize(...STUDENTS), controller.compareSchedules); // My timetable and a friend's side by side, with what we share.
+router.post("/:userId/join-group", authorize("NormalStudent"), controller.joinFriendGroup); // One-click swap request into my friend's group.
 
 module.exports = router;

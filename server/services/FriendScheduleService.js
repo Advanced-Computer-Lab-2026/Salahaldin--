@@ -15,8 +15,10 @@ const mongoose = require("mongoose");
 const Friendship = require("../models/Friendship");
 const User = require("../models/User");
 const AcademicTerm = require("../models/AcademicTerm");
+const NormalStudentSchedule = require("../models/NormalStudentSchedule");
 const ScheduleViewService = require("./ScheduleViewService");
 const WorkflowStatusService = require("./WorkflowStatusService");
+const SwapRequestService = require("./SwapRequestService");
 
 function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
@@ -49,7 +51,7 @@ async function readTerm(academicTermId) {
     return current;
   }
   if (typeof academicTermId !== "string" || !mongoose.isObjectIdOrHexString(academicTermId)) throw httpError(400, "Invalid academicTermId");
-  const term = await AcademicTerm.findById(academicTermId).select("year season termStart").lean();
+  const term = await AcademicTerm.findById(academicTermId).select("year season termStart normalSwapDeadline").lean();
   if (!term) throw httpError(404, "Academic term not found");
   return term;
 }
@@ -120,4 +122,54 @@ function compare(mine, theirs) {
   return { classes, courses, freePeriods, daysOffTogether };
 }
 
-module.exports = { readFriend, readTerm, timetableOf, compare, NO_SCHEDULE, PERIODS };
+/**
+ * Joining a friend's group (Sprint 3): whether `me` can ask to swap into `friend`'s group in `term`, by the very same
+ * rules as any swap request (SwapRequestService.check, req 35): the swap deadline, exactly the same courses (so an
+ * eligible group), not their own group, and no other active swap request. Normal Students only (Advising Students
+ * have no groups); null when either is not one, or the friend has no group in that term.
+ * -> { groupNumber, available, requested, reason, requestId }
+ *    available: the one-click request can be made now. requested: my open swap request already asks for this group
+ *    (requestId is its id, to see or withdraw it, req 38-39). reason: why not, else null.
+ */
+async function joinOffer(me, friend, term) {
+  if (me.role !== "NormalStudent" || friend.role !== "NormalStudent") return null;
+  const scheduleOf = (student) => NormalStudentSchedule.findOne({ student: student._id, academicTerm: term._id })
+    .select("groupNumber courses.course").populate("courses.course", "courseCode").lean();
+  const [theirs, mine] = await Promise.all([scheduleOf(friend), scheduleOf(me)]);
+  if (!theirs?.groupNumber) return null;
+  const groupNumber = theirs.groupNumber;
+  const offer = (fields) => ({ groupNumber, available: false, requested: false, reason: null, requestId: null, ...fields });
+  if (!mine) return offer({ reason: `You have no schedule in ${SwapRequestService.termLabel(term)}, so there is nothing to swap.` });
+  // Group numbers repeat between semesters (group 1 of semester 1 is not group 1 of semester 5), so "the same group"
+  // means the same number AND exactly the same courses; with other courses it is a group I can't swap into at all.
+  const sameCourses = SwapRequestService.sameCodes(SwapRequestService.courseCodeSet(mine), SwapRequestService.courseCodeSet(theirs));
+  if (!sameCourses) return offer({ reason: `${friend.fullName}'s group doesn't have exactly your courses, so you can't swap into it.` });
+  if (mine.groupNumber === groupNumber) return offer({ reason: `You are already in ${friend.fullName}'s group.` });
+  const { refusal, ctx } = await SwapRequestService.check(me, term, [groupNumber]);
+  if (!refusal) return offer({ available: true });
+  if (ctx?.active && (ctx.active.desiredGroupNumbers || []).includes(groupNumber)) {
+    return offer({ requested: true, requestId: ctx.active._id, reason: `Your open swap request already asks for group ${groupNumber}.` });
+  }
+  if (refusal.statusCode === 400) {
+    return offer({ reason: `${friend.fullName}'s group doesn't have exactly your courses, so you can't swap into it.` });
+  }
+  return offer({ reason: refusal.message });
+}
+
+/**
+ * The one-click request: a whole-schedule swap request into `friend`'s group, submitted through
+ * SwapRequestService.submit, so with the same rules, snapshot, schedule status and notifications as any other (req
+ * 35). Like any swap request, a student of that group completes it (req 37), the friend included.
+ * 403 not a Normal Student. 409 when it can't be offered (the reason says why). -> { request, groupNumber }
+ */
+async function joinGroup(me, friend, term) {
+  if (me.role !== "NormalStudent") throw httpError(403, "Only Normal Students swap groups.");
+  if (friend.role !== "NormalStudent") throw httpError(409, `${friend.fullName} is an Advising Student, so there is no group to join.`);
+  const offer = await joinOffer(me, friend, term);
+  if (!offer) throw httpError(409, `${friend.fullName} has no group in ${SwapRequestService.termLabel(term)}.`);
+  if (!offer.available) throw httpError(409, offer.reason);
+  const { request } = await SwapRequestService.submit(me, term, [offer.groupNumber]);
+  return { request, groupNumber: offer.groupNumber };
+}
+
+module.exports = { readFriend, readTerm, timetableOf, compare, joinOffer, joinGroup, NO_SCHEDULE, PERIODS };

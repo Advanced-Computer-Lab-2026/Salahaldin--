@@ -1344,6 +1344,10 @@ async function seed() {
     friendship(normal.N05, normal.N04, "Pending", "2026-12-01T10:00:00Z"), // Ziad Khaled -> Malak Tarek (to accept)
     friendship(normal.N10, normal.N04, "Pending", "2026-12-02T15:30:00Z"), // Hamza Samy -> Malak Tarek (to decline)
     friendship(normal.N04, normal.N11, "Pending", "2026-12-03T11:00:00Z"), // Malak Tarek -> Rana Amr (to cancel)
+    // Joining a friend's group: Ali Hassan (CS semester 1, group 1, no swap request) sees "Join Seif's group (2)" on
+    // Seif Ahmed's timetable (same courses), and why he can't join Rana Amr's (semester 5, other courses).
+    friendship(normal.N01, normal.N03, "Accepted", "2026-10-12T10:00:00Z"), // Ali Hassan - Seif Ahmed
+    friendship(normal.N11, normal.N01, "Accepted", "2026-10-15T10:00:00Z"), // Rana Amr - Ali Hassan
     friendship(advising.S3, advising.S4, "Accepted", "2026-10-10T10:00:00Z"), // Ahmed Samir - Nada Khaled
     friendship(advising.S6, advising.S3, "Pending", "2026-12-02T09:00:00Z"), // Farah Hesham -> Ahmed Samir
   ]);
