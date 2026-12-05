@@ -45,19 +45,7 @@ async function readTerm(academicTermId) {
 // Everything the swap form needs for one student and term (req 35): the schedule from the processed record (with
 // courses populated for the course-code set), its full weekly view, the eligible groups and any active request.
 // 404 when the student has no schedule in that term.
-async function swapContext(user, term) {
-  const schedule = await NormalStudentSchedule.findOne({ student: user._id, academicTerm: term._id })
-    .populate("courses.course", "courseCode")
-    .lean();
-  const label = SwapRequestService.termLabel(term);
-  if (!schedule) throw httpError(404, `You have no schedule in ${label} yet, so there is nothing to swap.`);
-  const [currentSchedule, eligible, active] = await Promise.all([
-    ScheduleViewService.getWeeklySchedule({ viewer: user, studentId: String(user._id), academicTermId: String(term._id), kind: "normal" }),
-    SwapRequestService.eligibleTemplates({ termId: term._id, schedule }),
-    SwapRequest.findOne({ requester: user._id, academicTerm: term._id, status: "Open" }).lean(),
-  ]);
-  return { schedule, currentSchedule, eligibleGroups: eligible.map((t) => t.groupNumber), active, label };
-}
+const swapContext = (user, term) => SwapRequestService.context(user, term);
 
 // GET /api/swapRequests/form — req 35 — What the swap form shows before the student submits.
 // Optional query: ?academicTermId=<id> (default: the current term).
@@ -120,44 +108,9 @@ async function createSwapRequest(req, res) {
   if (new Set(desired).size !== desired.length) throw httpError(400, "A desired group is listed more than once.");
 
   const term = await readTerm(body.academicTermId);
-  const deadline = SwapRequestService.swapDeadline(term);
-  const label = SwapRequestService.termLabel(term);
-  if (!deadline.set) throw httpError(409, `${label} has no swap deadline set, so swap requests are not open.`);
-  if (deadline.passed) throw httpError(409, `The swap deadline for ${label} (${deadline.day}) has passed.`);
-
-  const { schedule, currentSchedule, eligibleGroups, active } = await swapContext(req.user, term);
-  if (active) throw httpError(409, "You already have an active swap request. Withdraw it before submitting another.");
-  if (eligibleGroups.length === 0) throw httpError(409, "No other group has exactly your courses, so there is no group to swap with.");
-  const own = desired.filter((g) => g === schedule.groupNumber);
-  if (own.length) throw httpError(400, `Group ${own[0]} is your own group.`);
-  const notEligible = desired.filter((g) => !eligibleGroups.includes(g));
-  if (notEligible.length) {
-    throw httpError(400, `You cannot swap into group ${notEligible.join(", ")}: it does not have exactly your courses. Eligible groups: ${eligibleGroups.join(", ")}.`);
-  }
-
-  const courseCodeSet = SwapRequestService.courseCodeSet(schedule);
-  const desiredGroupNumbers = [...desired].sort((a, b) => a - b);
-  let request;
-  try {
-    await SwapRequest.init(); // makes sure the one-open-request index exists before relying on it
-    request = await SwapRequest.create({
-      requester: req.user._id,
-      academicTerm: term._id,
-      groupNumberAtSubmission: schedule.groupNumber,
-      courseCodeSet,
-      desiredGroupNumbers,
-      status: "Open",
-    });
-  } catch (error) {
-    // Two submissions at the same moment: the index lets only one be saved.
-    if (error?.code === 11000) throw httpError(409, "You already have an active swap request. Withdraw it before submitting another.");
-    throw error;
-  }
-
-  await NormalStudentSchedule.updateOne({ _id: schedule._id }, { $set: { status: "Swap Request Open" } });
-  const students = await SwapRequestService.matchingStudents({ termId: term._id, groupNumbers: desiredGroupNumbers, courseCodes: courseCodeSet, excludeStudentId: req.user._id });
-  await NotificationService.notifyMany(students, NotificationService.TYPES.SWAP_REQUEST_AVAILABLE, "A whole-schedule swap request matching your group is open."); // req 117
-
+  // The rules, the snapshot, the schedule status and the notifications live in SwapRequestService.submit, shared with
+  // joining a friend's group (Sprint 3), so both always follow the same swap rules and deadline.
+  const { request, currentSchedule } = await SwapRequestService.submit(req.user, term, desired);
   res.status(201).json({ success: true, data: { ...SwapRequestService.requestView(request, term), currentSchedule }, error: null });
 }
 

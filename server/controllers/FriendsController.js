@@ -219,7 +219,7 @@ async function removeFriend(req, res) {
 async function getFriendSchedule(req, res) {
   const friend = await FriendSchedules.readFriend(req.user, req.params.userId);
   const term = await FriendSchedules.readTerm(req.query.academicTermId);
-  const schedule = await FriendSchedules.timetableOf(friend, term);
+  const [schedule, joinGroup] = await Promise.all([FriendSchedules.timetableOf(friend, term), FriendSchedules.joinOffer(req.user, friend, term)]);
   res.json({
     success: true,
     data: {
@@ -227,7 +227,31 @@ async function getFriendSchedule(req, res) {
       academicTerm: { _id: term._id, season: term.season, year: term.year },
       schedule,
       reason: schedule ? null : `${friend.fullName} ${FriendSchedules.NO_SCHEDULE}`,
+      joinGroup, // see POST /:userId/join-group
     },
+    error: null,
+  });
+}
+
+// POST /api/friends/:userId/join-group — "Join Adam's group": a one-click whole-schedule swap request into my friend's
+// group (Sprint 3). No body, or { academicTermId } (default: the current term).
+// Normal Students only, and only by the swap rules every request follows (SwapRequestService, req 35): the term's swap
+// deadline, the friend's group has exactly my courses, it isn't my group, and I have no other active swap request.
+// The request is an ordinary one: it shows in My swap requests (req 38), can be withdrawn (req 39), and any student
+// of that group with the same courses can complete it (req 36-37). The friend gets the usual anonymous "a swap request
+// matching your group is open" alert like the rest of the group, nothing that names me.
+// Whether it can be offered (and why not) is in GET /:userId/schedule and /:userId/compare as joinGroup:
+//   null (not two Normal Students, or the friend has no group that term) or
+//   { groupNumber, available, requested, reason, requestId }.
+// 201 -> { request: the swap request (as POST /api/swapRequests answers it), groupNumber, friend }
+// 400 bad id or term id. 403 not a Normal Student. 404 not a friend. 409 it can't be offered (the message says why).
+async function joinFriendGroup(req, res) {
+  const friend = await FriendSchedules.readFriend(req.user, req.params.userId);
+  const term = await FriendSchedules.readTerm(req.body?.academicTermId);
+  const { request, groupNumber } = await FriendSchedules.joinGroup(req.user, friend, term);
+  res.status(201).json({
+    success: true,
+    data: { request: require("../services/SwapRequestService").requestView(request, term), groupNumber, friend: person(friend) },
     error: null,
   });
 }
@@ -245,7 +269,11 @@ async function compareSchedules(req, res) {
   const friend = await FriendSchedules.readFriend(req.user, req.params.userId);
   const term = await FriendSchedules.readTerm(req.query.academicTermId);
   const meUser = await User.findById(req.user._id).select("fullName studentId role").lean();
-  const [mine, theirs] = await Promise.all([FriendSchedules.timetableOf(meUser, term), FriendSchedules.timetableOf(friend, term)]);
+  const [mine, theirs, joinGroup] = await Promise.all([
+    FriendSchedules.timetableOf(meUser, term),
+    FriendSchedules.timetableOf(friend, term),
+    FriendSchedules.joinOffer(meUser, friend, term),
+  ]);
   const shared = FriendSchedules.compare(mine, theirs);
   res.json({
     success: true,
@@ -255,6 +283,7 @@ async function compareSchedules(req, res) {
       mine,
       theirs,
       shared,
+      joinGroup,
       counts: {
         sharedClasses: shared.classes.length,
         sharedCourses: shared.courses.length,
@@ -269,4 +298,4 @@ async function compareSchedules(req, res) {
   });
 }
 
-module.exports = { listFriends, sendRequest, acceptRequest, declineRequest, cancelRequest, removeFriend, getFriendSchedule, compareSchedules };
+module.exports = { listFriends, sendRequest, acceptRequest, declineRequest, cancelRequest, removeFriend, getFriendSchedule, compareSchedules, joinFriendGroup };

@@ -1784,6 +1784,22 @@
     {
       "key": "ftAhmedEmail",
       "value": "ahmed.samir.test@student.guc.edu.eg"
+    },
+    {
+      "key": "fjSeifId",
+      "value": ""
+    },
+    {
+      "key": "fjRanaId",
+      "value": ""
+    },
+    {
+      "key": "fjRequestId",
+      "value": ""
+    },
+    {
+      "key": "fjEmail",
+      "value": "ali.hassan.test@student.guc.edu.eg"
     }
   ],
   "item": [
@@ -50773,6 +50789,472 @@
                     "friends",
                     "{{ftNadaId}}",
                     "schedule"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join a friend's group (Sprint 3)",
+          "description": "On a friend's timetable (or the comparison), joinGroup says whether \"Join <friend>'s group\" can be offered: Normal Students only, by the swap rules of req 35 (deadline, exactly the same courses, not their own group, no other active request). POST /api/friends/:userId/join-group submits it as an ordinary swap request (req 38-39 show and withdraw it; req 36-37 complete it). Uses Ali Hassan, Seif Ahmed and Rana Amr; the request is withdrawn at the end, so it can run again.",
+          "item": [
+            {
+              "name": "Login as Ali Hassan",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{fjEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ali Hassan (seed): CS semester 1, group 1, no swap request; friends with Seif Ahmed (group 2, the same courses) and Rana Amr (semester 5, other courses)."
+              }
+            },
+            {
+              "name": "His friends (to get their ids)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const seif = d.friends.find((x) => x.friend.fullName === 'Seif Ahmed'), rana = d.friends.find((x) => x.friend.fullName === 'Rana Amr');",
+                      "pm.test('Seif Ahmed and Rana Amr are his friends', () => { pm.expect(seif).to.be.an('object'); pm.expect(rana).to.be.an('object'); });",
+                      "pm.collectionVariables.set('fjSeifId', seif.friend._id);",
+                      "pm.collectionVariables.set('fjRanaId', rana.friend._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Seif's timetable offers \"Join Seif's group\"",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json().data.joinGroup;",
+                      "pm.test('Group 2, available (reseed if requested is true)', () => { pm.expect(j.groupNumber).to.eql(2); pm.expect(j.available).to.eql(true); pm.expect(j.requested).to.eql(false); pm.expect(j.reason).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjSeifId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjSeifId}}",
+                    "schedule"
+                  ]
+                },
+                "description": "joinGroup: { groupNumber, available, requested, reason, requestId }, or null when the two are not both Normal Students (or the friend has no group that term). Worked out with the swap rules of req 35."
+              }
+            },
+            {
+              "name": "Rana's group: other courses, not offered",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json().data.joinGroup;",
+                      "pm.test('Not available, and why', () => { pm.expect(j.available).to.eql(false); pm.expect(j.reason).to.include('exactly your courses'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjRanaId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjRanaId}}",
+                    "schedule"
+                  ]
+                },
+                "description": "Group numbers repeat between semesters: Rana's group 1 (semester 5) is not Ali's group 1."
+              }
+            },
+            {
+              "name": "Joining Rana's group -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include('exactly your courses'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjRanaId}}/join-group",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjRanaId}}",
+                    "join-group"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Join Seif's group (one click)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('An Open swap request from group 1 to group 2', () => { pm.expect(d.request.status).to.eql('Open'); pm.expect(d.request.groupNumberAtSubmission).to.eql(1); pm.expect(d.request.desiredGroupNumbers).to.eql([2]); pm.expect(d.groupNumber).to.eql(2); pm.expect(d.friend.fullName).to.eql('Seif Ahmed'); });",
+                      "pm.collectionVariables.set('fjRequestId', d.request.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjSeifId}}/join-group",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjSeifId}}",
+                    "join-group"
+                  ]
+                },
+                "description": "POST /api/friends/:userId/join-group (no body, or { academicTermId }): an ordinary whole-schedule swap request into the friend's group, by the same rules and deadline as POST /api/swapRequests."
+              }
+            },
+            {
+              "name": "Again -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says it is already asked for', () => pm.expect(pm.response.json().error).to.include('already asks for group 2'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjSeifId}}/join-group",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjSeifId}}",
+                    "join-group"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "The comparison shows it as requested",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const j = pm.response.json().data.joinGroup;",
+                      "pm.test('Requested, with the request id', () => { pm.expect(j.requested).to.eql(true); pm.expect(j.available).to.eql(false); pm.expect(j.requestId).to.eql(pm.collectionVariables.get('fjRequestId')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjSeifId}}/compare",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjSeifId}}",
+                    "compare"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "It is in My swap requests (req 38)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Listed, Open', () => { const r = pm.response.json().data.requests.find((x) => x.id === pm.collectionVariables.get('fjRequestId')); pm.expect(r, 'listed').to.be.an('object'); pm.expect(r.status).to.eql('Open'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/mine",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "mine"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Bad id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/nope/join-group",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "nope",
+                    "join-group"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Withdraw it (req 39, clean-up)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/swapRequests/{{fjRequestId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "swapRequests",
+                    "{{fjRequestId}}"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Offered again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Available again', () => pm.expect(pm.response.json().data.joinGroup.available).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjSeifId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjSeifId}}",
+                    "schedule"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as an advising student",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisingEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ahmed Samir: Advising Students have no groups to join."
+              }
+            },
+            {
+              "name": "Advising student -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{fjSeifId}}/join-group",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{fjSeifId}}",
+                    "join-group"
                   ]
                 },
                 "description": ""

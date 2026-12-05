@@ -113,4 +113,90 @@ async function expireOverdue({ requester } = {}) {
   return expired;
 }
 
-module.exports = { courseCodeSet, sameCodes, eligibleTemplates, matchingStudents, swapDeadline, termLabel, requestView, expireOverdue };
+function httpError(statusCode, message) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+/**
+ * Everything a swap request is checked against for one Normal Student and term (req 35): their schedule (courses
+ * populated, for the course-code set), its full weekly view, the eligible groups and their active (Open) request.
+ * 404 when the student has no schedule in that term.
+ */
+async function context(user, term) {
+  const ScheduleViewService = require("./ScheduleViewService");
+  const schedule = await NormalStudentSchedule.findOne({ student: user._id, academicTerm: term._id })
+    .populate("courses.course", "courseCode")
+    .lean();
+  const label = termLabel(term);
+  if (!schedule) throw httpError(404, `You have no schedule in ${label} yet, so there is nothing to swap.`);
+  const [currentSchedule, eligible, active] = await Promise.all([
+    ScheduleViewService.getWeeklySchedule({ viewer: user, studentId: String(user._id), academicTermId: String(term._id), kind: "normal" }),
+    eligibleTemplates({ termId: term._id, schedule }),
+    SwapRequest.findOne({ requester: user._id, academicTerm: term._id, status: "Open" }).lean(),
+  ]);
+  return { schedule, currentSchedule, eligibleGroups: eligible.map((t) => t.groupNumber), active, label };
+}
+
+/**
+ * Why `user` may not ask to swap into `desired` (group numbers) in `term` right now, as { statusCode, message }, or
+ * null when they may. The rules of req 35, in order: the swap deadline is set and has not passed, they have a
+ * schedule, no active request, at least one eligible group, and every desired group is eligible and not their own.
+ * Returns the context too, so the caller need not read it again.
+ */
+async function check(user, term, desired) {
+  const deadline = swapDeadline(term);
+  const label = termLabel(term);
+  if (!deadline.set) return { refusal: { statusCode: 409, message: `${label} has no swap deadline set, so swap requests are not open.` } };
+  if (deadline.passed) return { refusal: { statusCode: 409, message: `The swap deadline for ${label} (${deadline.day}) has passed.` } };
+  const ctx = await context(user, term);
+  const { schedule, eligibleGroups, active } = ctx;
+  let refusal = null;
+  if (active) refusal = { statusCode: 409, message: "You already have an active swap request. Withdraw it before submitting another." };
+  else if (eligibleGroups.length === 0) refusal = { statusCode: 409, message: "No other group has exactly your courses, so there is no group to swap with." };
+  else {
+    const own = desired.filter((g) => g === schedule.groupNumber);
+    const notEligible = desired.filter((g) => !eligibleGroups.includes(g));
+    if (own.length) refusal = { statusCode: 400, message: `Group ${own[0]} is your own group.` };
+    else if (notEligible.length) {
+      refusal = { statusCode: 400, message: `You cannot swap into group ${notEligible.join(", ")}: it does not have exactly your courses. Eligible groups: ${eligibleGroups.join(", ")}.` };
+    }
+  }
+  return { refusal, ctx };
+}
+
+/**
+ * Submit a whole-schedule swap request for `user` into any of `desired` (group numbers, already validated as whole
+ * numbers from 1, no repeats) in `term` (req 35). Checks the rules (check above; throws its refusal), stores the
+ * snapshot of their group and course codes, marks their schedule "Swap Request Open" and notifies the students of the
+ * desired groups who could complete it (req 117). Used by POST /api/swapRequests and by joining a friend's group.
+ * Returns { request, currentSchedule }.
+ */
+async function submit(user, term, desired) {
+  const { refusal, ctx } = await check(user, term, desired);
+  if (refusal) throw httpError(refusal.statusCode, refusal.message);
+  const { schedule, currentSchedule } = ctx;
+  const codes = courseCodeSet(schedule);
+  const desiredGroupNumbers = [...desired].sort((a, b) => a - b);
+  let request;
+  try {
+    await SwapRequest.init(); // makes sure the one-open-request index exists before relying on it
+    request = await SwapRequest.create({
+      requester: user._id,
+      academicTerm: term._id,
+      groupNumberAtSubmission: schedule.groupNumber,
+      courseCodeSet: codes,
+      desiredGroupNumbers,
+      status: "Open",
+    });
+  } catch (error) {
+    // Two submissions at the same moment: the index lets only one be saved.
+    if (error?.code === 11000) throw httpError(409, "You already have an active swap request. Withdraw it before submitting another.");
+    throw error;
+  }
+  await NormalStudentSchedule.updateOne({ _id: schedule._id }, { $set: { status: "Swap Request Open" } });
+  const students = await matchingStudents({ termId: term._id, groupNumbers: desiredGroupNumbers, courseCodes: codes, excludeStudentId: user._id });
+  await NotificationService.notifyMany(students, NotificationService.TYPES.SWAP_REQUEST_AVAILABLE, "A whole-schedule swap request matching your group is open."); // req 117
+  return { request, currentSchedule };
+}
+
+module.exports = { courseCodeSet, sameCodes, eligibleTemplates, matchingStudents, swapDeadline, termLabel, requestView, expireOverdue, context, check, submit };
