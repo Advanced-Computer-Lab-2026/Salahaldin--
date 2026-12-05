@@ -19,6 +19,8 @@ import { useMenuCounts } from '../../state/MenuCounts.jsx';
 import { useRecentStudents } from '../../state/RecentStudents.jsx';
 import { termName } from '../../utils/academicTerms.js';
 import Floppy from './Floppy.jsx';
+import FriendsMenu from '../friends/FriendsMenu.jsx';
+import { FRIEND_ROLES } from '../../utils/friends.js';
 import { useRecordSection } from '../../state/recordSection.js';
 
 const OPEN_KEY = 'campusos-menu-open';
@@ -287,6 +289,7 @@ function ShellFrame({ path = [], showBack = true, backTo, onBack, help, children
           </div>
           {termLabel && <div className="term">{termLabel}</div>}
           <Breadcrumb key={location.pathname} roleKey={roleKey} path={path} />
+          {FRIEND_ROLES.includes(roleKey) && <FriendsMenu count={counts.friendRequests || 0} />}
           <Link className="icon-btn" to="/alerts" aria-label={bellLabel}>
             <i className="ic ic-bell" aria-hidden="true" />
             {unread > 0 && <span className="bd">{unread}</span>}
