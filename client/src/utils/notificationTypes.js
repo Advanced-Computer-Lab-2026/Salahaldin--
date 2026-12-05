@@ -19,6 +19,7 @@ export const CATEGORIES = {
   students: 'Advising students',
   reminders: 'Deadline reminders',
   requests: 'Requests',
+  friends: 'Friends',
   other: 'Other'
 };
 
@@ -31,6 +32,10 @@ const TYPES = {
   SwapCompleted: { label: 'Swap completed', category: 'swap', to: () => '/student/swap' },
   SwapExpired: { label: 'Swap expired', category: 'swap', to: () => '/student/swap' },
   SwapWithdrawn: { label: 'Swap withdrawn', category: 'swap', to: () => '/student/swap' },
+
+  // Both student roles (Sprint 3): a friend request received, and one I sent that was accepted.
+  FriendRequestReceived: { label: 'Friend request', category: 'friends', to: () => '/friends' },
+  FriendRequestAccepted: { label: 'Friend request accepted', category: 'friends', to: () => '/friends' },
 
   // Advising students: the schedule through review, processing and reopening.
   ScheduleReadyForReview: { label: 'Schedule ready for review', category: 'schedule', to: mySchedule },
