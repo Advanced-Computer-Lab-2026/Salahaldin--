@@ -1,0 +1,125 @@
+/* A friend's page: their timetable, and compare with mine. Layout only; colours come from theme.css. */
+.fp-state {
+  min-height: 200px;
+  justify-content: center;
+  align-items: center;
+}
+
+.fp-loading {
+  margin: 0;
+  font-size: 13px;
+}
+
+.fp-alert-t {
+  gap: 8px;
+}
+
+.fp-wb {
+  padding: 0;
+}
+
+.fp-wb .tbl {
+  border: 0;
+}
+
+.fp-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.fp-total b {
+  font: 400 11px/1.3 var(--px);
+  text-transform: uppercase;
+}
+
+.fp-cmp {
+  display: flex;
+  flex-direction: column;
+}
+
+.fp-cap {
+  flex-wrap: wrap;
+}
+
+.fp-counts {
+  font-size: 20px;
+  margin-left: auto;
+}
+
+.fp-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 19px;
+  border-bottom: 2px dashed var(--ink);
+}
+
+.fp-split.split2 {
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+  border: 0;
+  box-shadow: none;
+}
+
+.fp-pane {
+  gap: 10px;
+}
+
+.fp-pane-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fp-pane-h h2 {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.fp-es.es {
+  margin: 0;
+}
+
+.fp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.fp-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.fp-p {
+  white-space: nowrap;
+}
+
+@media (max-width: 1500px) {
+  .fp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .fp-split.split2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fp-split .pane + .sash + .pane {
+    border-top: 3px solid var(--ink);
+  }
+
+  .fp-counts {
+    margin-left: 0;
+  }
+}

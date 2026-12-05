@@ -81,6 +81,21 @@
   color: var(--muted);
 }
 
+/* A shared class (friends' compare view): thick ink border and a SHARED tag, so colour is not the only sign. */
+.wk.wkt > span.sh {
+  box-shadow: inset 0 0 0 4px var(--ink);
+}
+
+.wk-sh {
+  align-self: flex-start;
+  padding: 2px 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 8px/1.3 var(--px);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .wk-out {
   margin: 8px 0 0;
 }

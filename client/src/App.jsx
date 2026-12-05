@@ -43,6 +43,7 @@ import NewSwapRequestPage from './pages/student/NewSwapRequestPage.jsx';
 import MySwapRequestsPage from './pages/student/MySwapRequestsPage.jsx';
 import RequestsToAcceptPage from './pages/student/RequestsToAcceptPage.jsx';
 import FriendsPage from './pages/friends/FriendsPage.jsx';
+import FriendPage from './pages/friends/FriendPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
@@ -527,6 +528,14 @@ export default function App() {
         element={
           <RequireRole roles={['normalStudent', 'advisingStudent']}>
             <FriendsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/friends/:userId"
+        element={
+          <RequireRole roles={['normalStudent', 'advisingStudent']}>
+            <FriendPage />
           </RequireRole>
         }
       />
