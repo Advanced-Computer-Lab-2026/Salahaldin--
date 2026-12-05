@@ -21,5 +21,7 @@ router.post("/requests/:id/accept", authorize(...STUDENTS), controller.acceptReq
 router.post("/requests/:id/decline", authorize(...STUDENTS), controller.declineRequest); // Decline a request I received.
 router.delete("/requests/:id", authorize(...STUDENTS), controller.cancelRequest); // Cancel a request I sent.
 router.delete("/:id", authorize(...STUDENTS), controller.removeFriend); // Remove a friend.
+router.get("/:userId/schedule", authorize(...STUDENTS), controller.getFriendSchedule); // A friend's whole weekly timetable.
+router.get("/:userId/compare", authorize(...STUDENTS), controller.compareSchedules); // My timetable and a friend's side by side, with what we share.
 
 module.exports = router;

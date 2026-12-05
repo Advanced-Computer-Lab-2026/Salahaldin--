@@ -20,6 +20,7 @@ const mongoose = require("mongoose");
 const Friendship = require("../models/Friendship");
 const User = require("../models/User");
 const NotificationService = require("../services/NotificationService");
+const FriendSchedules = require("../services/FriendScheduleService");
 
 function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
@@ -206,4 +207,66 @@ async function removeFriend(req, res) {
   res.json({ success: true, data: { removed: gone._id }, error: null });
 }
 
-module.exports = { listFriends, sendRequest, acceptRequest, declineRequest, cancelRequest, removeFriend };
+// GET /api/friends/:userId/schedule — a friend's whole weekly timetable (Sprint 3: friends' timetables).
+// :userId is the friend's user id (row.friend._id from GET /api/friends). Optional ?academicTermId (default: the
+// current term). The friend's timetable is exactly what they see of their own: an Advising Student's draft that is
+// still hidden from them is not shown. Only the timetable is shared (FriendScheduleService).
+// 200 -> { friend: { _id, fullName, studentId, major, currentSemester }, academicTerm: { _id, season, year },
+//          schedule: { student, groupNumber, isFinal, courses: [{ course: { _id, courseCode, courseName, creditHours },
+//          slots: [{ slotId, type, groupNumber, day, startTime, endTime, room }] }], totalCreditHours, weekly } | null,
+//          reason: null | why there is no schedule }
+// 400 bad id or term id, or my own id. 404 not a friend (or unknown, pending, deactivated: all the same), or no such term.
+async function getFriendSchedule(req, res) {
+  const friend = await FriendSchedules.readFriend(req.user, req.params.userId);
+  const term = await FriendSchedules.readTerm(req.query.academicTermId);
+  const schedule = await FriendSchedules.timetableOf(friend, term);
+  res.json({
+    success: true,
+    data: {
+      friend: person(friend),
+      academicTerm: { _id: term._id, season: term.season, year: term.year },
+      schedule,
+      reason: schedule ? null : `${friend.fullName} ${FriendSchedules.NO_SCHEDULE}`,
+    },
+    error: null,
+  });
+}
+
+// GET /api/friends/:userId/compare — my timetable and a friend's, side by side, with what we share.
+// Optional ?academicTermId (default: the current term); both timetables are of that term.
+// 200 -> { academicTerm, friend, mine: schedule | null, theirs: schedule | null,
+//          shared: { classes: [{ slotId, courseCode, courseName, type, groupNumber, day, startTime, endTime, room }],
+//                    courses: [{ course, sameGroups, sharedSessions }],
+//                    freePeriods: [{ day, periods: [{ startTime, endTime }] }], daysOffTogether: [day] },
+//          counts: { sharedClasses, sharedCourses, freePeriods }, reasons: { mine, theirs } }
+// shared.classes are the very same sessions (same slot), the ones to highlight. freePeriods are the GUC's five daily
+// slots neither of us has a session in. 400 / 404 as GET /:userId/schedule.
+async function compareSchedules(req, res) {
+  const friend = await FriendSchedules.readFriend(req.user, req.params.userId);
+  const term = await FriendSchedules.readTerm(req.query.academicTermId);
+  const meUser = await User.findById(req.user._id).select("fullName studentId role").lean();
+  const [mine, theirs] = await Promise.all([FriendSchedules.timetableOf(meUser, term), FriendSchedules.timetableOf(friend, term)]);
+  const shared = FriendSchedules.compare(mine, theirs);
+  res.json({
+    success: true,
+    data: {
+      academicTerm: { _id: term._id, season: term.season, year: term.year },
+      friend: person(friend),
+      mine,
+      theirs,
+      shared,
+      counts: {
+        sharedClasses: shared.classes.length,
+        sharedCourses: shared.courses.length,
+        freePeriods: shared.freePeriods.reduce((n, d) => n + d.periods.length, 0),
+      },
+      reasons: {
+        mine: mine ? null : `You ${FriendSchedules.NO_SCHEDULE.replace("has", "have")}`,
+        theirs: theirs ? null : `${friend.fullName} ${FriendSchedules.NO_SCHEDULE}`,
+      },
+    },
+    error: null,
+  });
+}
+
+module.exports = { listFriends, sendRequest, acceptRequest, declineRequest, cancelRequest, removeFriend, getFriendSchedule, compareSchedules };

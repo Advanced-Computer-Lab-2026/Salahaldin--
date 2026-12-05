@@ -1760,6 +1760,30 @@
     {
       "key": "frDEmail",
       "value": "nour.ehab.test@student.guc.edu.eg"
+    },
+    {
+      "key": "ftAdamId",
+      "value": ""
+    },
+    {
+      "key": "ftRanaId",
+      "value": ""
+    },
+    {
+      "key": "ftNadaId",
+      "value": ""
+    },
+    {
+      "key": "ftSpringTermId",
+      "value": ""
+    },
+    {
+      "key": "ftUnknownId",
+      "value": "0123456789abcdef01234567"
+    },
+    {
+      "key": "ftAhmedEmail",
+      "value": "ahmed.samir.test@student.guc.edu.eg"
     }
   ],
   "item": [
@@ -50218,6 +50242,537 @@
                   ],
                   "path": [
                     "friends"
+                  ]
+                },
+                "description": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "Friends' timetables (Sprint 3)",
+          "description": "A student sees a friend's whole weekly timetable (GET /api/friends/:userId/schedule) and compares it with their own (GET /api/friends/:userId/compare): shared classes to highlight, shared courses, free periods in common. Friends only: anyone else answers 404. What a friend sees is exactly what that student sees of their own, and only the timetable (no mandatory flags, statuses, GPA). Read-only on the seed.",
+          "item": [
+            {
+              "name": "Login as Malak Tarek",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Malak Tarek (seed): friends with Adam Fady (CS semester 3, group 2) and Yara Nabil; her request to Rana Amr is still pending."
+              }
+            },
+            {
+              "name": "Her friends (to get their ids)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "const adam = d.friends.find((x) => x.friend.fullName === 'Adam Fady');",
+                      "pm.test('Adam Fady is her friend (reseed if not)', () => pm.expect(adam).to.be.an('object'));",
+                      "pm.collectionVariables.set('ftAdamId', adam.friend._id);",
+                      "const rana = d.outgoing.find((x) => x.friend.fullName === 'Rana Amr');",
+                      "if (rana) pm.collectionVariables.set('ftRanaId', rana.friend._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Adam's whole timetable",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('His courses, sessions and group', () => { pm.expect(d.friend.fullName).to.eql('Adam Fady'); pm.expect(d.schedule.courses.length).to.be.above(0); pm.expect(d.schedule.groupNumber).to.be.a('number'); pm.expect(d.schedule.weekly).to.be.an('object'); pm.expect(d.reason).to.eql(null); });",
+                      "pm.test('Each session has its day, time and room', () => d.schedule.courses.forEach((c) => c.slots.forEach((s) => ['slotId', 'type', 'day', 'startTime', 'endTime', 'room'].forEach((k) => pm.expect(s).to.have.property(k)))));",
+                      "pm.test('Only the timetable is shared', () => pm.expect(pm.response.text()).to.not.match(/isMandatory|\"status\"|bachelorProject|readyForReviewAt|processedAt|gucEmail|gpa/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftAdamId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftAdamId}}",
+                    "schedule"
+                  ]
+                },
+                "description": "GET /api/friends/:userId/schedule (:userId = friend._id from GET /api/friends), optional ?academicTermId (default: the current term). Exactly what the friend sees of their own; only the timetable is shared."
+              }
+            },
+            {
+              "name": "Compare with Adam",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Both timetables', () => { pm.expect(d.mine.courses.length).to.be.above(0); pm.expect(d.theirs.courses.length).to.be.above(0); });",
+                      "pm.test('Shared classes: the same lectures (other groups, same lecture group)', () => { pm.expect(d.counts.sharedClasses).to.be.above(0); d.shared.classes.forEach((x) => pm.expect(x.type).to.eql('Lecture')); });",
+                      "const mine = new Set(d.mine.courses.flatMap((c) => c.slots.map((s) => s.slotId))), theirs = new Set(d.theirs.courses.flatMap((c) => c.slots.map((s) => s.slotId)));",
+                      "pm.test('Shared classes are exactly the sessions in both', () => pm.expect(d.shared.classes.map((x) => x.slotId).sort()).to.eql([...mine].filter((id) => theirs.has(id)).sort()));",
+                      "pm.test('Every course shared, none in the same groups', () => { pm.expect(d.counts.sharedCourses).to.eql(d.mine.courses.length); d.shared.courses.forEach((x) => pm.expect(x.sameGroups).to.eql(false)); });",
+                      "pm.test('Free periods for each day of the week', () => { pm.expect(d.shared.freePeriods.map((x) => x.day)).to.eql(['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday']); pm.expect(d.counts.freePeriods).to.eql(d.shared.freePeriods.reduce((n, x) => n + x.periods.length, 0)); });",
+                      "pm.test('Only the timetable is shared', () => pm.expect(pm.response.text()).to.not.match(/isMandatory|\"status\"|bachelorProject|readyForReviewAt|processedAt|gucEmail|gpa/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftAdamId}}/compare",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftAdamId}}",
+                    "compare"
+                  ]
+                },
+                "description": "GET /api/friends/:userId/compare: both timetables of the same term, shared.classes (the very same sessions, to highlight), shared.courses (sameGroups, sharedSessions), shared.freePeriods (the GUC's five daily slots neither is busy) and daysOffTogether."
+              }
+            },
+            {
+              "name": "Find Spring 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Spring' && x.year === 2026);",
+                      "pm.collectionVariables.set('ftSpringTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Compare in Spring 2026 (no timetables then)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Both empty, with why', () => { pm.expect(d.mine).to.eql(null); pm.expect(d.theirs).to.eql(null); pm.expect(d.reasons.theirs).to.include('Adam Fady'); pm.expect(d.counts.sharedClasses).to.eql(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftAdamId}}/compare?academicTermId={{ftSpringTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftAdamId}}",
+                    "compare"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{ftSpringTermId}}"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "A pending request is not a friend -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftRanaId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftRanaId}}",
+                    "schedule"
+                  ]
+                },
+                "description": "Her request to Rana Amr is still pending."
+              }
+            },
+            {
+              "name": "An unknown id -> the same 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Friend not found', () => pm.expect(pm.response.json().error).to.eql('Friend not found'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftUnknownId}}/compare",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftUnknownId}}",
+                    "compare"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "A bad id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/nope/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "nope",
+                    "schedule"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "A bad term id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftAdamId}}/schedule?academicTermId=nope",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftAdamId}}",
+                    "schedule"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "nope"
+                    }
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Login as Ahmed Samir (advising)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{ftAhmedEmail}}\",\n  \"password\": \"{{advisingPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Ahmed Samir and Nada Khaled are friends (seed)."
+              }
+            },
+            {
+              "name": "His friends (to get Nada's id)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const n = pm.response.json().data.friends.find((x) => x.friend.fullName === 'Nada Khaled');",
+                      "pm.test('Nada Khaled is his friend', () => pm.expect(n).to.be.an('object'));",
+                      "pm.collectionVariables.set('ftNadaId', n.friend._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Nada's timetable (shown to her, so to friends too)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Her courses', () => pm.expect(d.schedule.courses.length).to.be.above(0));",
+                      "pm.test('No group for an Advising Student', () => pm.expect(d.schedule.groupNumber).to.eql(null));",
+                      "pm.test('Only the timetable is shared', () => pm.expect(pm.response.text()).to.not.match(/isMandatory|\"status\"|bachelorProject|readyForReviewAt|processedAt|gucEmail|gpa/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftNadaId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftNadaId}}",
+                    "schedule"
+                  ]
+                },
+                "description": "An Advising Student's schedule is shown to friends only when it is shown to that student (never a hidden draft)."
+              }
+            },
+            {
+              "name": "Login as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{advisorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": ""
+              }
+            },
+            {
+              "name": "Advisor -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/friends/{{ftNadaId}}/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "friends",
+                    "{{ftNadaId}}",
+                    "schedule"
                   ]
                 },
                 "description": ""
