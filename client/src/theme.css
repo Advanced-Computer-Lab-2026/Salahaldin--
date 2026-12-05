@@ -183,6 +183,9 @@ a:hover {
 .ic-user {
   --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M5 1h6v6H5zM2 9h12v6H2z'/></svg>");
 }
+.ic-users {
+  --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 2h4v4H2zM0 8h7v6H0zM10 2h4v4h-4zM9 8h7v6H9z'/></svg>");
+}
 .ic-book {
   --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 2h6v12H1zM9 2h6v12H9z'/></svg>");
 }
