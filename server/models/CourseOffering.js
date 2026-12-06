@@ -16,7 +16,7 @@ const courseOfferingSchema = new Schema(
   {
     course: { type: Schema.Types.ObjectId, ref: "Course", required: true },
     academicTerm: { type: Schema.Types.ObjectId, ref: "AcademicTerm", required: true },
-    instructors: [String], // plain descriptive text — no Instructor role/login exists
+    instructors: [String], // plain text names; an Instructor account whose fullName matches teaches it (services/InstructorService.js)
     eligibleGroups: [{ major: String, semester: Number }],
     publicationStatus: { type: String, enum: ["Published", "Unpublished"], default: "Unpublished" },
     slots: [

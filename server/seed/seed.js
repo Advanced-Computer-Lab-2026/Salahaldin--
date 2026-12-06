@@ -679,6 +679,14 @@ buildOfferings("S26", "Spring");
 buildOfferings("W26", "Winter");
 spreadRoomsAndInstructors("S26");
 spreadRoomsAndInstructors("W26");
+
+// Sprint 3: an Instructor account for every instructor name the offerings use, so each can log in and see their
+// schedule, tutorial groups and students (services/InstructorService.js matches the account to offerings by name).
+// "Dr. Amr Talaat" -> amr.talaat.test@guc.edu.eg, password usms1234. The last names in INSTRUCTORS teach nothing yet,
+// which shows an instructor with an empty schedule.
+const INSTRUCTOR_ACCOUNTS = INSTRUCTORS.map((name) =>
+  staff(name, `${name.replace(/^Dr\.\s+/, "").toLowerCase().replace(/\s+/g, ".")}@guc.edu.eg`, "Instructor")
+);
 // req 27: one unpublished Winter 2026 offering (can't be scheduled until published).
 offerings.W26["CSEN 915"].publicationStatus = "Unpublished";
 
@@ -1309,7 +1317,10 @@ async function seed() {
   await mongoose.connection.db.collection("sessions").deleteMany({}); // old logins point at deleted users
   await Promise.all(ALL_MODELS.map((Model) => Model.init())); // make sure unique indexes exist
 
-  const users = [ADMIN, COORDINATOR, ...Object.values(ADVISORS), ...Object.values(advising), ...Object.values(normal)];
+  const users = [ADMIN, COORDINATOR, ...Object.values(ADVISORS), ...Object.values(advising), ...Object.values(normal), ...INSTRUCTOR_ACCOUNTS];
+  const emails = users.map((u) => u.gucEmail);
+  const repeated = emails.filter((email, i) => emails.indexOf(email) !== i);
+  if (repeated.length) throw new Error(`Two seeded accounts share an email: ${repeated.join(", ")}`);
   await User.insertMany(users.map(strip));
   await Course.insertMany(Object.values(courses).map(strip));
   await AcademicTerm.insertMany(Object.values(TERMS));
@@ -1368,6 +1379,7 @@ async function seed() {
     console.log(`  Advising ${s.key.padEnd(4)}  ${u.gucEmail.padEnd(40)} ${s.status}${u.isActive ? "" : " (deactivated)"}`);
   }
   console.log(`  Normal students: ${normal.N01.gucEmail} ... (${NORMAL.length} accounts, see NORMAL in seed.js)`);
+  console.log(`  Instructors: ${INSTRUCTOR_ACCOUNTS[0].gucEmail} (${INSTRUCTOR_ACCOUNTS[0].fullName}) ... (${INSTRUCTOR_ACCOUNTS.length} accounts, see INSTRUCTORS in seed.js)`);
   console.log(`\nReal inboxes (req 2 OTP, req 11/13 advisor emails): ${REAL_EMAILS.join(", ")}`);
 
   await disconnectDB();

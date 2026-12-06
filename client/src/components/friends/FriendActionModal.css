@@ -1,0 +1,9 @@
+/* Decline / cancel / remove friend window. Layout only; colours come from theme.css. */
+.fam-text {
+  gap: 6px;
+}
+
+.fam-actions {
+  gap: 12px;
+  align-items: center;
+}

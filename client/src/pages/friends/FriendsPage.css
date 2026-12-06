@@ -1,0 +1,127 @@
+/* Friends page: add a friend, my friends, requests received and sent. Layout only; colours come from theme.css.
+   Two rows of two: Add a friend | My friends, then Requests received | Requests sent. Each row is as tall as its
+   taller window and both windows of a row stretch to it, so there is no gap under the shorter one and the two
+   request lists always start on the same line. */
+.fr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.fr-grid > * {
+  min-width: 0;
+}
+
+/* A stretched window keeps its content at the top; its body takes the extra height. */
+.fr-grid > .win {
+  display: flex;
+  flex-direction: column;
+}
+
+.fr-grid > .win > .win-b {
+  flex: 1 1 auto;
+}
+
+.fr-add-f {
+  gap: 14px;
+}
+
+.fr-add-f .field input {
+  max-width: 420px;
+}
+
+.fr-add-a {
+  gap: 12px;
+}
+
+.fr-wb {
+  padding: 0;
+}
+
+.fr-state {
+  min-height: 160px;
+  justify-content: center;
+  align-items: center;
+}
+
+.fr-loading {
+  margin: 0;
+  font-size: 13px;
+}
+
+.fr-alert-t {
+  gap: 8px;
+}
+
+.fr-tbl.tbl {
+  border: 0;
+  box-shadow: none;
+}
+
+.fr-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) max-content;
+  align-items: center;
+  gap: 12px;
+}
+
+.fr-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fr-who .nm {
+  font-size: 22px;
+  line-height: 1.05;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.fr-who .sub {
+  color: var(--ink);
+}
+
+.fr-acts {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.fr-acts .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .fr-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* theme.css makes table rows at least 1040px wide below 1100px so wide tables scroll; these three-column tables
+     fit, and the forced width pushed the Cancel / Decline / Remove buttons out of view. */
+  .fr-tbl .th.fr-row,
+  .fr-tbl .tr.fr-row {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .fr-tbl .th.fr-row {
+    display: none;
+  }
+
+  .fr-tbl .tr.fr-row {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .fr-acts {
+    justify-content: flex-start;
+  }
+}

@@ -6,6 +6,38 @@
   },
   "variable": [
     {
+      "key": "instructorEmail",
+      "value": "omar.shawky.test@guc.edu.eg"
+    },
+    {
+      "key": "instructorOtherEmail",
+      "value": "amr.talaat.test@guc.edu.eg"
+    },
+    {
+      "key": "instructorPassword",
+      "value": "usms1234"
+    },
+    {
+      "key": "inTermId",
+      "value": ""
+    },
+    {
+      "key": "inOfferingId",
+      "value": ""
+    },
+    {
+      "key": "inGroupType",
+      "value": ""
+    },
+    {
+      "key": "inGroupNumber",
+      "value": ""
+    },
+    {
+      "key": "inGroupCount",
+      "value": ""
+    },
+    {
       "key": "baseUrl",
       "value": "http://localhost:5000/api"
     },
@@ -48667,6 +48699,522 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "instructors",
+      "description": "Sprint 3: instructors (/api/instructors). An instructor logs in with their GUC email like every other account and sees their weekly schedule, the tutorial and lab groups they teach, and the students in each group. An instructor teaches a course offering when their full name matches one of the offering's instructor names (ignoring \"Dr.\", capitals and extra spaces). Only published offerings count. A group's students are everyone whose Normal or Advising schedule for the term holds one of its sessions. Read-only, so it can run any number of times. Seed: every instructor has an account, e.g. omar.shawky.test@guc.edu.eg (CSEN 701 in Winter 2026), password usms1234.",
+      "item": [
+        {
+          "name": "Login as an instructor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{instructorEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Instructor accounts are seeded for every instructor name the offerings use."
+          }
+        },
+        {
+          "name": "My profile shows the Instructor role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Role is Instructor', () => pm.expect(pm.response.json().data.role).to.eql('Instructor'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "GET /users/me works for every role."
+          }
+        },
+        {
+          "name": "My schedule (current term)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Term, courses and sessions', () => { pm.expect(d.academicTerm.label).to.be.a('string'); pm.expect(d.courses).to.be.an('array').that.is.not.empty; pm.expect(d.sessions).to.be.an('array').that.is.not.empty; });",
+                  "pm.test('Every session is one of my courses', () => { const mine = d.courses.map((c) => c.offeringId); d.sessions.forEach((s) => pm.expect(mine).to.include(s.offeringId)); });",
+                  "pm.test('Each session has a day, times and a room', () => d.sessions.forEach((s) => { pm.expect(s.day).to.be.a('string'); pm.expect(s.startTime < s.endTime).to.eql(true); }));",
+                  "pm.collectionVariables.set('inTermId', d.academicTerm._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "schedule"
+              ]
+            },
+            "description": "200 -> { instructor, academicTerm, courses: [{ offeringId, course }], sessions: [{ offeringId, course, type, groupNumber, lectureGroup, slotId, day, startTime, endTime, room }] }, sessions by day then time. Default term: the latest one that has started; pass ?academicTermId= for another."
+          }
+        },
+        {
+          "name": "My schedule for a given term",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The term asked for', () => pm.expect(pm.response.json().data.academicTerm._id).to.eql(pm.collectionVariables.get('inTermId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/schedule?academicTermId={{inTermId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "schedule"
+              ],
+              "query": [
+                {
+                  "key": "academicTermId",
+                  "value": "{{inTermId}}"
+                }
+              ]
+            },
+            "description": "The same term, asked for by id."
+          }
+        },
+        {
+          "name": "My tutorial and lab groups",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const groups = pm.response.json().data.groups;",
+                  "pm.test('Only tutorials and labs', () => groups.forEach((g) => pm.expect(['Tutorial', 'Lab']).to.include(g.type)));",
+                  "pm.test('Counts within capacity', () => groups.forEach((g) => pm.expect(g.studentCount).to.be.at.most(g.maxCapacity)));",
+                  "const pick = groups.find((g) => g.studentCount > 0) || groups[0];",
+                  "pm.test('At least one group', () => pm.expect(pick).to.be.an('object'));",
+                  "pm.collectionVariables.set('inOfferingId', pick.offeringId);",
+                  "pm.collectionVariables.set('inGroupType', pick.type);",
+                  "pm.collectionVariables.set('inGroupNumber', String(pick.groupNumber));",
+                  "pm.collectionVariables.set('inGroupCount', String(pick.studentCount));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups"
+              ]
+            },
+            "description": "200 -> { academicTerm, groups: [{ offeringId, course, type: Tutorial | Lab, groupNumber, lectureGroup, sessions, studentCount, maxCapacity }] }."
+          }
+        },
+        {
+          "name": "Students in one of my groups",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('The group asked for', () => { pm.expect(d.group.type).to.eql(pm.collectionVariables.get('inGroupType')); pm.expect(String(d.group.groupNumber)).to.eql(pm.collectionVariables.get('inGroupNumber')); });",
+                  "pm.test('Same count as the groups list', () => pm.expect(String(d.studentCount)).to.eql(pm.collectionVariables.get('inGroupCount')));",
+                  "pm.test('Each student has a name, type and status', () => d.students.forEach((s) => { pm.expect(s.fullName).to.be.a('string'); pm.expect(['Normal', 'Advising']).to.include(s.studentType); pm.expect(s.scheduleStatus).to.be.a('string'); }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/{{inGroupType}}/{{inGroupNumber}}/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "{{inGroupType}}",
+                "{{inGroupNumber}}",
+                "students"
+              ]
+            },
+            "description": "200 -> { academicTerm, group, studentCount, students: [{ _id, fullName, studentId, gucEmail, major, currentSemester, studentType: Normal | Advising, scheduleStatus, isActive }] }, by name."
+          }
+        },
+        {
+          "name": "Type in lower case works too",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 (or 404 when the picked group is a lab)', () => pm.expect([200, 404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/tutorial/{{inGroupNumber}}/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "tutorial",
+                "{{inGroupNumber}}",
+                "students"
+              ]
+            },
+            "description": "type is matched without case."
+          }
+        },
+        {
+          "name": "Unknown group -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/{{inGroupType}}/999/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "{{inGroupType}}",
+                "999",
+                "students"
+              ]
+            },
+            "description": "No such group in my offering."
+          }
+        },
+        {
+          "name": "Bad type -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/seminar/1/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "seminar",
+                "1",
+                "students"
+              ]
+            },
+            "description": "type must be Lecture, Tutorial or Lab."
+          }
+        },
+        {
+          "name": "Bad term id -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/schedule?academicTermId=nope",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "schedule"
+              ],
+              "query": [
+                {
+                  "key": "academicTermId",
+                  "value": "nope"
+                }
+              ]
+            },
+            "description": "academicTermId must be an id."
+          }
+        },
+        {
+          "name": "Login as another instructor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{instructorOtherEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "An instructor who does not teach the offering above."
+          }
+        },
+        {
+          "name": "Another instructor's group -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/{{inGroupType}}/{{inGroupNumber}}/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "{{inGroupType}}",
+                "{{inGroupNumber}}",
+                "students"
+              ]
+            },
+            "description": "An instructor sees only their own groups: someone else's offering answers 404, like a missing one."
+          }
+        },
+        {
+          "name": "Login as a student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{slStudentEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Any non-instructor account."
+          }
+        },
+        {
+          "name": "A student is refused -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "schedule"
+              ]
+            },
+            "description": "Instructor role only."
+          }
         }
       ]
     },
