@@ -1,0 +1,34 @@
+.ins-wb {
+  gap: 12px;
+}
+
+.ins-win .win-b {
+  padding: 0;
+}
+
+.ins-state {
+  padding: 16px;
+}
+
+.ins-num {
+  white-space: nowrap;
+}
+
+.ins-head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.ins-head .icard {
+  max-width: none;
+}
+
+.ins-when {
+  display: block;
+}
+
+.ins-when + .ins-when {
+  margin-top: 4px;
+}
