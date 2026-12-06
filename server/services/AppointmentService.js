@@ -21,6 +21,14 @@ function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
 
+// A finished appointment (its end time passed, or closePastAppointments already closed it) can only be marked
+// Completed or NoShow: it can't be cancelled, rescheduled or asked to be cancelled any more.
+function assertNotOver(appointment) {
+  if (ACTIVE_STATUSES.includes(appointment.status) && (appointment.isActive === false || appointment.endAt <= new Date())) {
+    throw httpError(409, "This appointment time has already passed.");
+  }
+}
+
 function asId(value) {
   return String(value?._id ?? value);
 }
@@ -370,6 +378,7 @@ async function requestCancellation(student, appointmentId, input) {
   const appointment = await findMyAppointment(student, appointmentId);
   if (!appointment) throw httpError(404, "Appointment not found.");
   if (appointment.status !== "Approved") throw httpError(409, "A cancellation request can be sent only for an approved appointment.");
+  assertNotOver(appointment);
   const message = cleanText(input?.message, "message", 1000);
   appointment.status = "CancellationRequested";
   appointment.history.push(event("StudentRequestedCancellation", "Approved", "CancellationRequested", student._id, message));
@@ -428,6 +437,7 @@ async function cancelByHost(appointment, hostUser, message, action = "HostCancel
 async function cancelAppointmentByHost(hostUser, appointmentId, input) {
   const appointment = await findMyAppointment(hostUser, appointmentId, []);
   if (!appointment) throw httpError(404, "Appointment not found.");
+  assertNotOver(appointment);
   const message = cleanText(input?.message, "message", 1000) || "The host cancelled this appointment. Please choose another available time.";
   return cancelByHost(appointment, hostUser, message);
 }
@@ -436,6 +446,7 @@ async function rescheduleApprovedByHost(hostUser, appointmentId, input) {
   const appointment = await findMyAppointment(hostUser, appointmentId, []);
   if (!appointment) throw httpError(404, "Appointment not found.");
   if (appointment.status !== "Approved") throw httpError(409, "Only a confirmed appointment can be rescheduled by its host.");
+  assertNotOver(appointment);
   const startAt = parseStartAt(input?.startAt);
   const slot = await OfficeHoursService.findSlot(hostUser._id, startAt.toISOString());
   const message = cleanText(input?.message, "message", 1000);
@@ -536,6 +547,7 @@ async function updateOfficeLocationForHost(hostId, officeLocation) {
   const appointments = await Appointment.find({
     host: hostId,
     status: { $in: ACTIVE_STATUSES },
+    startAt: { $gt: new Date() }, // only upcoming appointments: a meeting that already happened keeps its location
     officeLocation: { $ne: officeLocation },
   }).sort({ startAt: 1 });
   const host = await User.findById(hostId).select("fullName gucEmail role").lean();
