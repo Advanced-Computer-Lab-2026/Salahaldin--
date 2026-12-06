@@ -6,7 +6,7 @@
  * AuthenticateMiddleware.js, because it reads req.user.role.
  *
  * Role values match User.role: "NormalStudent", "AdvisingStudent",
- * "Advisor", "Coordinator", "Administrator". Route files pass the roles the
+ * "Advisor", "Coordinator", "Administrator", "Instructor" (Sprint 3). Route files pass the roles the
  * Requirements sheet lists for each endpoint's req # (its "As a" column).
  *
  * Deliverable: return a middleware that checks req.user.role against
