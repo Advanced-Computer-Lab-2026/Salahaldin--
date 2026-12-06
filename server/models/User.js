@@ -1,7 +1,7 @@
 /**
  * models/User.js
  *
- * Single collection for all five roles, distinguished by `role`. No Mongoose
+ * Single collection for all six roles, distinguished by `role`. No Mongoose
  * discriminators (Decision 1) — role-specific fields stay `null` for roles
  * that don't use them. Requirements: req 1, 4, 10, 14-15, 59.
  *
@@ -12,6 +12,9 @@
  * two student types apart. There is therefore no studentType field: the
  * "student type" shown in profiles and filters (req 4, 6, 8) is derived from
  * role.
+ *
+ * Sprint 3 added a sixth role, "Instructor": a teacher who logs in to see their schedule, tutorial groups and the
+ * students in them (services/InstructorService.js). Instructors have no role-specific fields.
  *
  * Passwords and password-reset OTPs are stored in PLAINTEXT on purpose
  * (HANDOVER Decision 4) — do not add hashing.
@@ -34,7 +37,8 @@ const userSchema = new Schema(
     password: { type: String, required: true },
     role: {
       type: String,
-      enum: ["NormalStudent", "AdvisingStudent", "Advisor", "Coordinator", "Administrator"],
+      // added Sprint 3: "Instructor" — teaches course offerings (matched by name, services/InstructorService.js)
+      enum: ["NormalStudent", "AdvisingStudent", "Advisor", "Coordinator", "Administrator", "Instructor"],
       required: true,
     },
     isActive: { type: Boolean, default: true }, // req 10; only active accounts may log in (req 1)
