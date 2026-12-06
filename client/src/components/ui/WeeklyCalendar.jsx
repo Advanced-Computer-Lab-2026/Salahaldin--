@@ -98,10 +98,8 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
               }
               const clash = cell.items.length > 1 || cell.items.some((s) => s.clash);
               const tone = clash ? 'x' : KIND[cell.items[0].type] || '';
-              // Optional: a session flagged `shared` (the same class as a friend's) gets a thick border and a tag.
-              const shared = cell.items.some((s) => s.shared) ? 'sh' : '';
               return (
-                <span key={cell.key} className={`${tone} ${shared} ${place(cell.from, cell.to, row)}`.replace(/\s+/g, ' ').trim()} role="cell">
+                <span key={cell.key} className={`${tone} ${place(cell.from, cell.to, row)}`.trim()} role="cell">
                   {cell.items.map((s) => {
                     const offPeriod = !periods.some((p) => p.start === s.start && p.end === s.end);
                     return (
@@ -110,7 +108,6 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
                           {s.code}
                           {clash ? ' · Clash' : ''}
                         </b>
-                        {s.shared && <span className="wk-sh">Shared</span>}
                         {!compact && s.name && <span className="wk-n">{s.name}</span>}
                         <span className="wk-m">{[groupText(s), s.room].filter(Boolean).join(' · ')}</span>
                         {offPeriod && <span className="wk-t">{`${s.startTime}–${s.endTime}`}</span>}

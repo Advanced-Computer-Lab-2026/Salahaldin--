@@ -4,7 +4,6 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
-import Dropdown from '../../components/ui/Dropdown.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
@@ -12,22 +11,20 @@ import JoinGroup from '../../components/friends/JoinGroup.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { friendsApi } from '../../services/friendsApi.js';
-import { academicTermsApi } from '../../services/academicTermsApi.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { DAYS, PERIODS, slotSummary, sortTerms, termLabel } from '../../utils/offerings.js';
+import { DAYS, PERIODS, slotSummary, termLabel } from '../../utils/offerings.js';
 import { hoursLabel } from '../../utils/courses.js';
 import { firstName, friendLine } from '../../utils/friends.js';
 import '../../components/requests/InboxTabs.css';
 import './FriendPage.css';
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const periodName = (p) => {
   const known = PERIODS.find((x) => x.startTime === p.startTime && x.endTime === p.endTime);
   return known ? `${known.label} (${p.startTime}–${p.endTime})` : `${p.startTime}–${p.endTime}`;
 };
 
-// Every session of a timetable for WeeklyCalendar; `shared` marks the very same class (slotId) the other one has.
-function sessionsOf(timetable, sharedIds = null) {
+// Every session of a timetable for WeeklyCalendar.
+function sessionsOf(timetable) {
   return (timetable?.courses || []).flatMap((c) =>
     (c.slots || []).map((slot) => ({
       key: String(slot.slotId ?? `${c.course?.courseCode}-${slot.type}-${slot.groupNumber}-${slot.day}-${slot.startTime}`),
@@ -38,23 +35,9 @@ function sessionsOf(timetable, sharedIds = null) {
       room: slot.room,
       day: slot.day,
       startTime: slot.startTime,
-      endTime: slot.endTime,
-      shared: Boolean(sharedIds && sharedIds.has(String(slot.slotId)))
+      endTime: slot.endTime
     }))
   );
-}
-
-function useTerms() {
-  const [terms, setTerms] = useState([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    academicTermsApi
-      .list({ signal: controller.signal })
-      .then((list) => setTerms(sortTerms(Array.isArray(list) ? list : [])))
-      .catch(() => setTerms([]));
-    return () => controller.abort();
-  }, []);
-  return terms;
 }
 
 // GET /friends/:userId/schedule or /compare, whichever tab is open.
@@ -183,7 +166,7 @@ function TimetableTab({ data }) {
   );
 }
 
-function ComparePane({ title, timetable, reason, sharedIds, label }) {
+function ComparePane({ title, timetable, reason, label }) {
   return (
     <div className="pane col fp-pane">
       <div className="fp-pane-h">
@@ -191,7 +174,7 @@ function ComparePane({ title, timetable, reason, sharedIds, label }) {
         {timetable?.groupNumber != null && <span className="chip">Group {timetable.groupNumber}</span>}
       </div>
       {timetable ? (
-        <WeeklyCalendar compact label={label} sessions={sessionsOf(timetable, sharedIds)} />
+        <WeeklyCalendar compact label={label} sessions={sessionsOf(timetable)} />
       ) : (
         <EmptyState mood="asleep" title="No timetable" className="fp-es">
           {reason}
@@ -201,38 +184,25 @@ function ComparePane({ title, timetable, reason, sharedIds, label }) {
   );
 }
 
+// Compare with mine: both timetables side by side, then the courses we both take and the time we are both free.
 function CompareTab({ data }) {
   const friend = data.friend || {};
   const first = firstName(friend);
-  const shared = data.shared || { classes: [], courses: [], freePeriods: [], daysOffTogether: [] };
-  const counts = data.counts || {};
-  const sharedIds = new Set((shared.classes || []).map((c) => String(c.slotId)));
+  const shared = data.shared || { courses: [], freePeriods: [], daysOffTogether: [] };
   const term = termLabel(data.academicTerm);
   const daysOff = shared.daysOffTogether || [];
   const freeByDay = new Map((shared.freePeriods || []).map((d) => [d.day, d.periods || []]));
+  // Only the days with something free, so the card stays short.
+  const freeDays = DAYS.map((day) => ({ day, periods: freeByDay.get(day) || [], off: daysOff.includes(day) })).filter((d) => d.off || d.periods.length);
   const both = data.mine && data.theirs;
 
   return (
     <>
-      <section className="win fp-cmp" aria-labelledby="fp-cmp-h">
-        <div className="rescap fp-cap">
-          <b id="fp-cmp-h">You and {first} · {term}</b>
-          {both && (
-            <span className="fp-counts">
-              {plural(counts.sharedClasses ?? shared.classes.length, 'shared class', 'shared classes')} · {plural(counts.sharedCourses ?? shared.courses.length, 'shared course', 'shared courses')} ·{' '}
-              {plural(counts.freePeriods ?? 0, 'free period', 'free periods')} together · {plural(daysOff.length, 'day off', 'days off')} together
-            </span>
-          )}
-        </div>
-        {both && sharedIds.size > 0 && (
-          <p className="fp-key">
-            <span className="wk-sh">Shared</span> marks a class you both attend: the same course, group, day, time and room.
-          </p>
-        )}
+      <section className="win fp-cmp" aria-label={`Your timetable and ${first}'s, ${term}`}>
         <div className="split2 fp-split">
-          <ComparePane title="You" timetable={data.mine} reason={data.reasons?.mine} sharedIds={sharedIds} label={`Your weekly schedule, ${term}`} />
+          <ComparePane title="You" timetable={data.mine} reason={data.reasons?.mine} label={`Your weekly schedule, ${term}`} />
           <div className="sash" aria-hidden="true" />
-          <ComparePane title={first} timetable={data.theirs} reason={data.reasons?.theirs} sharedIds={sharedIds} label={`${friend.fullName}'s weekly schedule, ${term}`} />
+          <ComparePane title={first} timetable={data.theirs} reason={data.reasons?.theirs} label={`${friend.fullName}'s weekly schedule, ${term}`} />
         </div>
       </section>
 
@@ -243,14 +213,7 @@ function CompareTab({ data }) {
               label="Shared courses"
               columns={[
                 { key: 'code', header: 'Code', width: '120px', render: (c) => c.course?.courseCode || '—' },
-                { key: 'name', header: 'Course', width: 'minmax(0,2fr)', render: (c) => c.course?.courseName || '—' },
-                {
-                  key: 'groups',
-                  header: 'Groups',
-                  width: 'max-content',
-                  render: (c) => (c.sameGroups ? <span className="chip green">Same groups</span> : <span className="chip">Different groups</span>)
-                },
-                { key: 'n', header: 'Shared classes', width: '150px', align: 'right', render: (c) => c.sharedSessions ?? 0 }
+                { key: 'name', header: 'Course', width: 'minmax(0,1fr)', render: (c) => c.course?.courseName || '—' }
               ]}
               rows={byCode(shared.courses)}
               getRowKey={(c) => String(c.course?._id || c.course?.courseCode)}
@@ -261,17 +224,17 @@ function CompareTab({ data }) {
 
           <Window title="Free together" icon="clock" bodyClassName="win-b fp-wb">
             <DataTable
-              label="Free periods you both have"
+              label="Free time you both have"
               columns={[
                 { key: 'day', header: 'Day', width: '130px', render: (d) => d.day },
                 {
                   key: 'free',
-                  header: 'Free periods you both have',
+                  header: 'Free',
                   width: 'minmax(0,1fr)',
                   render: (d) =>
-                    daysOff.includes(d.day) ? (
+                    d.off ? (
                       <span className="chip green">Day off together</span>
-                    ) : d.periods.length ? (
+                    ) : (
                       <span className="fp-periods">
                         {d.periods.map((x) => (
                           <span key={x.startTime} className="fp-p">
@@ -279,13 +242,13 @@ function CompareTab({ data }) {
                           </span>
                         ))}
                       </span>
-                    ) : (
-                      'None'
                     )
                 }
               ]}
-              rows={DAYS.map((day) => ({ day, periods: freeByDay.get(day) || [] }))}
+              rows={freeDays}
               getRowKey={(d) => d.day}
+              emptyTitle="No free time together"
+              emptyMessage={`You and ${first} have no free period at the same time this week.`}
             />
           </Window>
         </div>
@@ -298,12 +261,12 @@ export default function FriendPage() {
   const { userId } = useParams();
   const { user } = useAuth();
   const roleKey = getRoleKey(user);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const tab = searchParams.get('view') === 'compare' ? 'compare' : 'timetable';
+  // The current term (the server's default); a link may still name another one with ?academicTermId.
   const termId = searchParams.get('academicTermId') || '';
   const [loadKey, setLoadKey] = useState(0);
   const state = useFriendData(userId, tab, termId, loadKey);
-  const terms = useTerms();
   const [toast, setToast] = useState('');
   const [sent, setSent] = useState(null);
   const closeToast = useCallback(() => setToast(''), []);
@@ -313,24 +276,12 @@ export default function FriendPage() {
     setSent(null);
   }, [userId, termId]);
 
-  const setParam = (key, value) =>
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: false }
-    );
-
   const data = state.status === 'ready' || state.status === 'refreshing' ? state.data : null;
   const [lastFriend, setLastFriend] = useState(null);
   useEffect(() => {
     if (data?.friend) setLastFriend(data.friend);
   }, [data]);
   const friend = data?.friend || (lastFriend && String(lastFriend._id) === String(userId) ? lastFriend : null);
-  const shownTermId = termId || (data?.academicTerm?._id ? String(data.academicTerm._id) : '');
   const group = tab === 'timetable' ? data?.schedule?.groupNumber : data?.theirs?.groupNumber;
   const subtitle = friend ? [friendLine(friend), group != null ? `Group ${group}` : null].filter(Boolean).join(' · ') : '';
 
@@ -341,18 +292,6 @@ export default function FriendPage() {
     reload();
   };
 
-  const termPicker =
-    terms.length > 0 && shownTermId ? (
-      <Dropdown
-        label="Term"
-        prefix
-        anyLabel={null}
-        value={shownTermId}
-        options={terms.map((t) => ({ value: String(t._id), label: termLabel(t) }))}
-        onChange={(value) => setParam('academicTermId', value)}
-      />
-    ) : null;
-
   const joinBox =
     roleKey === 'normalStudent' && data ? (
       <JoinGroup friend={data.friend} joinGroup={data.joinGroup} termId={termId} sent={sent} onSent={onSent} onRefused={reload} />
@@ -362,12 +301,11 @@ export default function FriendPage() {
     <Shell
       path={[roleKey === 'advisingStudent' ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'FRIENDS', friend?.fullName || 'FRIEND']}
       backTo="/friends"
-      help="Compare with mine shows both timetables side by side. Classes you share are marked Shared."
+      help="Compare with mine shows both timetables side by side, the courses you both take and when you are both free."
     >
       <PageHead
         title={friend?.fullName || 'Friend'}
         subtitle={subtitle || undefined}
-        actions={termPicker}
         box={joinBox}
         tabs={state.status === 'missing' ? undefined : <FriendTabs current={tab} termId={termId} />}
       />

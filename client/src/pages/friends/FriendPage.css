@@ -39,26 +39,6 @@
   flex-direction: column;
 }
 
-.fp-cap {
-  flex-wrap: wrap;
-}
-
-.fp-counts {
-  font-size: 20px;
-  margin-left: auto;
-}
-
-.fp-key {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 8px 14px;
-  font-size: 19px;
-  border-bottom: 2px dashed var(--ink);
-}
-
 .fp-split.split2 {
   grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
   border: 0;
@@ -89,9 +69,15 @@
 
 .fp-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+}
+
+/* The two cards are short tables: they fit their column, so they don't need the theme's wide-table scrolling. */
+.fp-grid .tbl .th,
+.fp-grid .tbl .tr {
+  min-width: 0;
 }
 
 .fp-periods {
@@ -104,7 +90,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 1500px) {
+@media (max-width: 1100px) {
   .fp-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -117,9 +103,5 @@
 
   .fp-split .pane + .sash + .pane {
     border-top: 3px solid var(--ink);
-  }
-
-  .fp-counts {
-    margin-left: 0;
   }
 }

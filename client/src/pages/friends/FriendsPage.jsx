@@ -217,88 +217,47 @@ export default function FriendsPage() {
     >
       <PageHead title="Friends" subtitle={subtitle} />
 
-      <div className="fr-grid">
-        <div className="col fr-col">
-          <AddFriend me={user} lists={view} onSent={onSent} />
-
-          {view.status === 'loading' && (
-            <Window title="Friend requests" icon="inbox">
-              <div className="col fr-state" role="status">
-                <p className="px fr-loading">
-                  Loading
-                  <span className="cur" />
-                </p>
-              </div>
-            </Window>
-          )}
-
-          {view.status === 'error' && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col fr-alert-t">
-                <b className="px">Could not load your friends</b>
-                <span>{view.error}</span>
-                <div>
-                  <button type="button" className="btn sm" onClick={reload}>
-                    Try again
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {ready && actionError && (
-            <div className="alert" role="alert">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col fr-alert-t">
-                <b className="px">Could not accept it</b>
-                <span>{actionError}</span>
-                <span>The lists now show the latest state.</span>
-              </div>
-            </div>
-          )}
-
-          {ready && (
-            <RequestRows
-              id="requests-received"
-              title="Requests received"
-              icon="inbox"
-              rows={view.incoming}
-              dateLabel="Received"
-              empty={{ title: 'No requests received', text: 'Friend requests other students send you show here.' }}
-              actions={(row) => {
-                const busy = accepting === String(row.id);
-                return (
-                  <>
-                    <button type="button" className="btn sm" onClick={() => accept(row)} disabled={Boolean(accepting)}>
-                      <i className="ic ic-check" aria-hidden="true" />
-                      {busy ? 'Accepting…' : 'Accept'}
-                    </button>
-                    <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => setActing({ kind: 'decline', row })} disabled={Boolean(accepting)}>
-                      Decline…
-                    </button>
-                  </>
-                );
-              }}
-            />
-          )}
-
-          {ready && (
-            <RequestRows
-              id="requests-sent"
-              title="Requests sent"
-              icon="file"
-              rows={view.outgoing}
-              dateLabel="Sent"
-              empty={{ title: 'No requests sent', text: 'Requests you send wait here until the student accepts or declines them.' }}
-              actions={(row) => (
-                <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => setActing({ kind: 'cancel', row })}>
-                  Cancel request…
-                </button>
-              )}
-            />
-          )}
+      {/* An Accept that failed: above the grid, so it is seen whichever list it came from. */}
+      {ready && actionError && (
+        <div className="alert" role="alert">
+          <i className="ic ic-warn lg" aria-hidden="true" />
+          <div className="col fr-alert-t">
+            <b className="px">Could not accept it</b>
+            <span>{actionError}</span>
+            <span>The lists now show the latest state.</span>
+          </div>
         </div>
+      )}
+
+      {/* Two rows of two: Add a friend | My friends, then Requests received | Requests sent side by side. */}
+      <div className="fr-grid">
+        <AddFriend me={user} lists={view} onSent={onSent} />
+
+        {view.status === 'loading' && (
+          <Window title="Friend requests" icon="inbox">
+            <div className="col fr-state" role="status">
+              <p className="px fr-loading">
+                Loading
+                <span className="cur" />
+              </p>
+            </div>
+          </Window>
+        )}
+
+        {view.status === 'error' && (
+          <div className="alert" role="alert">
+            <i className="ic ic-warn lg" aria-hidden="true" />
+            <div className="col fr-alert-t">
+              <b className="px">Could not load your friends</b>
+              <span>{view.error}</span>
+              <div>
+                <button type="button" className="btn sm" onClick={reload}>
+                  Try again
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {ready && (
           <Window id="my-friends" title={`My friends · ${view.friends.length}`} icon="users" bodyClassName="win-b fr-wb" className="fr-friends">
@@ -339,6 +298,47 @@ export default function FriendsPage() {
               </div>
             )}
           </Window>
+        )}
+
+        {ready && (
+          <RequestRows
+            id="requests-received"
+            title="Requests received"
+            icon="inbox"
+            rows={view.incoming}
+            dateLabel="Received"
+            empty={{ title: 'No requests received', text: 'Friend requests other students send you show here.' }}
+            actions={(row) => {
+              const busy = accepting === String(row.id);
+              return (
+                <>
+                  <button type="button" className="btn sm" onClick={() => accept(row)} disabled={Boolean(accepting)}>
+                    <i className="ic ic-check" aria-hidden="true" />
+                    {busy ? 'Accepting…' : 'Accept'}
+                  </button>
+                  <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => setActing({ kind: 'decline', row })} disabled={Boolean(accepting)}>
+                    Decline…
+                  </button>
+                </>
+              );
+            }}
+          />
+        )}
+
+        {ready && (
+          <RequestRows
+            id="requests-sent"
+            title="Requests sent"
+            icon="file"
+            rows={view.outgoing}
+            dateLabel="Sent"
+            empty={{ title: 'No requests sent', text: 'Requests you send wait here until the student accepts or declines them.' }}
+            actions={(row) => (
+              <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => setActing({ kind: 'cancel', row })}>
+                Cancel request…
+              </button>
+            )}
+          />
         )}
       </div>
 

@@ -1,6 +1,4 @@
-// Shared by the top-bar friends panel, the Friends page and a friend's page.
-
-export const FRIEND_ROLES = ['normalStudent', 'advisingStudent'];
+// Shared by the Friends page and a friend's page.
 
 export const firstName = (person) => String(person?.fullName || '').trim().split(/\s+/)[0] || 'your friend';
 
@@ -9,5 +7,3 @@ export const firstName = (person) => String(person?.fullName || '').trim().split
 export function friendLine(person) {
   return [person?.studentId, person?.major, person?.currentSemester != null ? `Semester\u00a0${person.currentSemester}` : null].filter(Boolean).join(' · ');
 }
-
-export const requestsWaiting = (n) => `${n} ${n === 1 ? 'request' : 'requests'} waiting`;
