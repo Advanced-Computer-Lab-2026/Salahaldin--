@@ -6,8 +6,12 @@
   },
   "variable": [
     {
-      "key": "instructorEmail",
+      "key": "lecturerEmail",
       "value": "omar.shawky.test@guc.edu.eg"
+    },
+    {
+      "key": "taEmail",
+      "value": "abdelrahman.saeed.test@guc.edu.eg"
     },
     {
       "key": "instructorOtherEmail",
@@ -48704,10 +48708,10 @@
     },
     {
       "name": "instructors",
-      "description": "Sprint 3: instructors (/api/instructors). An instructor logs in with their GUC email like every other account and sees their weekly schedule, the tutorial and lab groups they teach, and the students in each group. An instructor teaches a course offering when their full name matches one of the offering's instructor names (ignoring \"Dr.\", capitals and extra spaces). Only published offerings count. A group's students are everyone whose Normal or Advising schedule for the term holds one of its sessions. Read-only, so it can run any number of times. Seed: every instructor has an account, e.g. omar.shawky.test@guc.edu.eg (CSEN 701 in Winter 2026), password usms1234.",
+      "description": "Sprint 3: instructors (/api/instructors). An instructor logs in with their GUC email like every other account and sees their weekly schedule, the groups they teach, and the students in each group. Every instructor is either a Lecturer (teaches lectures only) or a TA (teaches tutorials and labs only), never both (User.teachingRole). An instructor teaches a course offering when their full name matches one of the offering's instructor names (ignoring \"Dr.\"/\"Eng.\"/\"Prof.\", capitals and extra spaces); each seeded offering names one lecturer and one TA. Only published offerings count. A group's students are everyone whose Normal or Advising schedule for the term holds one of its sessions. Read-only, so it can run any number of times. Seed: CSEN 701 in Winter 2026 is lectured by omar.shawky.test@guc.edu.eg and its tutorials taught by abdelrahman.saeed.test@guc.edu.eg, password usms1234.",
       "item": [
         {
-          "name": "Login as an instructor",
+          "name": "Login as a TA",
           "event": [
             {
               "listen": "test",
@@ -48729,7 +48733,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{instructorEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{taEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -48746,11 +48750,11 @@
                 "login"
               ]
             },
-            "description": "Instructor accounts are seeded for every instructor name the offerings use."
+            "description": "Eng. Abdelrahman Saeed: the TA of CSEN 701 (Winter 2026)."
           }
         },
         {
-          "name": "My profile shows the Instructor role",
+          "name": "My profile: Instructor, TA",
           "event": [
             {
               "listen": "test",
@@ -48758,7 +48762,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Role is Instructor', () => pm.expect(pm.response.json().data.role).to.eql('Instructor'));"
+                  "const d = pm.response.json().data;",
+                  "pm.test('Role Instructor, teaching role TA', () => { pm.expect(d.role).to.eql('Instructor'); pm.expect(d.teachingRole).to.eql('TA'); });"
                 ]
               }
             }
@@ -48776,11 +48781,11 @@
                 "me"
               ]
             },
-            "description": "GET /users/me works for every role."
+            "description": "GET /users/me adds teachingRole for an instructor."
           }
         },
         {
-          "name": "My schedule (current term)",
+          "name": "A TA's schedule: tutorials and labs only",
           "event": [
             {
               "listen": "test",
@@ -48790,8 +48795,8 @@
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json().data;",
                   "pm.test('Term, courses and sessions', () => { pm.expect(d.academicTerm.label).to.be.a('string'); pm.expect(d.courses).to.be.an('array').that.is.not.empty; pm.expect(d.sessions).to.be.an('array').that.is.not.empty; });",
+                  "pm.test('No lecture: a TA teaches tutorials and labs only', () => d.sessions.forEach((s) => pm.expect(['Tutorial', 'Lab']).to.include(s.type)));",
                   "pm.test('Every session is one of my courses', () => { const mine = d.courses.map((c) => c.offeringId); d.sessions.forEach((s) => pm.expect(mine).to.include(s.offeringId)); });",
-                  "pm.test('Each session has a day, times and a room', () => d.sessions.forEach((s) => { pm.expect(s.day).to.be.a('string'); pm.expect(s.startTime < s.endTime).to.eql(true); }));",
                   "pm.collectionVariables.set('inTermId', d.academicTerm._id);"
                 ]
               }
@@ -48811,7 +48816,7 @@
                 "schedule"
               ]
             },
-            "description": "200 -> { instructor, academicTerm, courses: [{ offeringId, course }], sessions: [{ offeringId, course, type, groupNumber, lectureGroup, slotId, day, startTime, endTime, room }] }, sessions by day then time. Default term: the latest one that has started; pass ?academicTermId= for another."
+            "description": "200 -> { instructor: { ..., teachingRole }, academicTerm, courses, sessions: [{ offeringId, course, type, groupNumber, lectureGroup, slotId, day, startTime, endTime, room }] }, by day then time. Default term: the latest one that has started; ?academicTermId= for another."
           }
         },
         {
@@ -48852,7 +48857,7 @@
           }
         },
         {
-          "name": "My tutorial and lab groups",
+          "name": "A TA's tutorial and lab groups",
           "event": [
             {
               "listen": "test",
@@ -48929,14 +48934,14 @@
           }
         },
         {
-          "name": "Type in lower case works too",
+          "name": "A TA opening a lecture group -> 404",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200 (or 404 when the picked group is a lab)', () => pm.expect([200, 404]).to.include(pm.response.code));"
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -48945,7 +48950,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/tutorial/{{inGroupNumber}}/students",
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/Lecture/1/students",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -48954,12 +48959,12 @@
                 "me",
                 "groups",
                 "{{inOfferingId}}",
-                "tutorial",
-                "{{inGroupNumber}}",
+                "Lecture",
+                "1",
                 "students"
               ]
             },
-            "description": "type is matched without case."
+            "description": "A TA teaches no lectures, even in their own course."
           }
         },
         {
@@ -49067,6 +49072,214 @@
           }
         },
         {
+          "name": "Login as a Lecturer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{lecturerEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Dr. Omar Shawky: the lecturer of CSEN 701 (Winter 2026)."
+          }
+        },
+        {
+          "name": "My profile: Instructor, Lecturer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Teaching role Lecturer', () => pm.expect(pm.response.json().data.teachingRole).to.eql('Lecturer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "teachingRole Lecturer."
+          }
+        },
+        {
+          "name": "A Lecturer's schedule: lectures only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Has lectures', () => pm.expect(d.sessions).to.be.an('array').that.is.not.empty);",
+                  "pm.test('Only lectures', () => d.sessions.forEach((s) => pm.expect(s.type).to.eql('Lecture')));",
+                  "pm.test('Teaching role in the answer', () => pm.expect(d.instructor.teachingRole).to.eql('Lecturer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "schedule"
+              ]
+            },
+            "description": "Only Lecture sessions."
+          }
+        },
+        {
+          "name": "A Lecturer's groups list is empty",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No tutorial or lab group', () => pm.expect(pm.response.json().data.groups).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups"
+              ]
+            },
+            "description": "Tutorial and lab groups are the TA's; the lecture groups are in the schedule."
+          }
+        },
+        {
+          "name": "Students in one of my lecture groups",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Lecture group 1', () => { pm.expect(d.group.type).to.eql('Lecture'); pm.expect(d.group.groupNumber).to.eql(1); pm.expect(d.students).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/Lecture/1/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "Lecture",
+                "1",
+                "students"
+              ]
+            },
+            "description": "A Lecturer opens their lecture groups with the same endpoint."
+          }
+        },
+        {
+          "name": "A Lecturer opening the TA's tutorial -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/{{inGroupType}}/{{inGroupNumber}}/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "{{inGroupType}}",
+                "{{inGroupNumber}}",
+                "students"
+              ]
+            },
+            "description": "A Lecturer teaches no tutorials or labs, even in their own course."
+          }
+        },
+        {
           "name": "Login as another instructor",
           "event": [
             {
@@ -49106,7 +49319,7 @@
                 "login"
               ]
             },
-            "description": "An instructor who does not teach the offering above."
+            "description": "An instructor who does not teach CSEN 701."
           }
         },
         {

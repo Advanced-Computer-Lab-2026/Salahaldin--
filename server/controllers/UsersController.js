@@ -115,6 +115,8 @@ async function getMyProfile(req, res) {
       fullName: user.fullName,
       gucEmail: user.gucEmail,
       role: user.role,
+      // Sprint 3: an Instructor is a Lecturer (lectures only) or a TA (tutorials and labs only)
+      ...(user.role === "Instructor" ? { teachingRole: user.teachingRole ?? null } : {}),
     },
     error: null,
   });
