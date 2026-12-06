@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 export default function ListToolbar({
   searchLabel,
@@ -20,21 +20,14 @@ export default function ListToolbar({
   right
 }) {
   const uid = useId();
-  const [searchOpen, setSearchOpen] = useState(Boolean(query));
   const [panelOpen, setPanelOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const inputRef = useRef(null);
-  const searchBtnRef = useRef(null);
   const filterBtnRef = useRef(null);
 
-  useEffect(() => {
-    if (searchOpen) inputRef.current?.focus();
-  }, [searchOpen]);
-
-  const closeSearch = () => {
+  const clearSearch = () => {
     onQuery('');
-    setSearchOpen(false);
-    setTimeout(() => searchBtnRef.current?.focus(), 0);
+    inputRef.current?.focus();
   };
 
   return (
@@ -42,33 +35,30 @@ export default function ListToolbar({
       <div className="ltb" role="search" aria-label={searchLabel}>
         <div className="ltb-l">
           {lead}
-          {searchOpen ? (
-            <div className="ltb-q">
-              <label className="vh" htmlFor={`${uid}-q`}>
-                {searchLabel}
-              </label>
-              <input
-                ref={inputRef}
-                id={`${uid}-q`}
-                type="text"
-                placeholder={placeholder}
-                autoComplete="off"
-                spellCheck="false"
-                value={query}
-                onChange={(e) => onQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') closeSearch();
-                }}
-              />
-              <button type="button" className="ltb-x" aria-label="Clear and close the search" onClick={closeSearch}>
+          <div className="ltb-q">
+            <i className="ic ic-search" aria-hidden="true" />
+            <label className="vh" htmlFor={`${uid}-q`}>
+              {searchLabel}
+            </label>
+            <input
+              ref={inputRef}
+              id={`${uid}-q`}
+              type="text"
+              placeholder={placeholder}
+              autoComplete="off"
+              spellCheck="false"
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query) clearSearch();
+              }}
+            />
+            {query && (
+              <button type="button" className="ltb-x" aria-label="Clear the search" onClick={clearSearch}>
                 <i className="ic ic-x" aria-hidden="true" />
               </button>
-            </div>
-          ) : (
-            <button ref={searchBtnRef} type="button" className="icon-btn" aria-expanded="false" aria-label={searchLabel} onClick={() => setSearchOpen(true)}>
-              <i className="ic ic-search" aria-hidden="true" />
-            </button>
-          )}
+            )}
+          </div>
           {panel && (
             <button
               ref={filterBtnRef}

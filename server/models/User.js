@@ -14,7 +14,8 @@
  * role.
  *
  * Sprint 3 added a sixth role, "Instructor": a teacher who logs in to see their schedule, tutorial groups and the
- * students in them (services/InstructorService.js). Instructors have no role-specific fields.
+ * students in them (services/InstructorService.js). An Instructor is either a Lecturer (teaches lectures only) or a
+ * TA (teaches tutorials and labs only), never both: teachingRole.
  *
  * Passwords and password-reset OTPs are stored in PLAINTEXT on purpose
  * (HANDOVER Decision 4) — do not add hashing.
@@ -79,6 +80,10 @@ const userSchema = new Schema(
     // added — req 11-12: true once a Coordinator adds this advisor, false once removed.
     // Removal never deletes the User, so their past actions stay in the activity history.
     inAdvisingSystem: Boolean,
+
+    // --- Instructor-only fields ---
+    // added Sprint 3: a Lecturer teaches only the lectures of their offerings, a TA only the tutorials and labs.
+    teachingRole: { type: String, enum: ["Lecturer", "TA"] },
   },
   { timestamps: true }
 );

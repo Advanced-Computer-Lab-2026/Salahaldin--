@@ -88,6 +88,7 @@
 .s3 .ltb .icon-btn[aria-expanded="true"],.s3 .ltb .btn[aria-expanded="true"]{background:var(--amber)}
 .s3 .ltb-q{display:flex;align-items:center;flex:1 1 320px;max-width:520px;min-width:0;border:3px solid var(--ink);background:#fff;box-shadow:3px 3px 0 var(--ink)}
 .s3 .ltb-q input{flex:1;min-width:0;border:0;box-shadow:none;outline-offset:-4px;min-height:38px}
+.s3 .ltb-q>.ic-search{flex:none;margin-left:10px}
 .s3 .ltb-x{flex:none;width:40px;align-self:stretch;display:inline-flex;align-items:center;justify-content:center;border:0;border-left:3px solid var(--ink);background:var(--paper-3);color:var(--ink);padding:0;cursor:pointer}
 .s3 .ltb-x .ic{width:16px;height:16px}
 .s3 .ltb-x:hover{background:var(--amber)}
