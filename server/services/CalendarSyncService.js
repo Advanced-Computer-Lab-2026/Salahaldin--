@@ -22,6 +22,10 @@
  *     removes them first and creates the current ones: no duplicates, and a reopened schedule is picked up.
  *   - Term dates are stored as midnight UTC of the calendar day (the team's convention), so their UTC date is the day.
  *   - A student who removed the access on Google gets "connect again" (409); the stored tokens are dropped.
+ *   - Exams (exam timetabling, step 7): syncExams adds one single event (no repeat) per exam and second-chance
+ *     midterm of a published timetable, at its session's time in Africa/Cairo, tagged usms "exam". Each exam period
+ *     keeps its own list of event ids, so syncing the Final again replaces only the Final's events. Disconnecting
+ *     removes the class events and every period's exam events.
  */
 
 const { google } = require("googleapis");
@@ -197,6 +201,50 @@ function buildEvents(data, term) {
   return { events, skipped };
 }
 
+// The Google event for one row of a student's exam list (ExamScheduleService.forStudent): { event } or { skipped }.
+// One event on that day, no recurrence.
+function buildExamEvent(row, data) {
+  const startsAt = clock(row?.startTime);
+  const endsAt = clock(row?.endTime);
+  const day = typeof row?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.date) ? row.date : null;
+  if (!day) return { skipped: "the exam has no date" };
+  if (!startsAt || !endsAt) return { skipped: "the exam has no valid start and end time" };
+  if (endsAt <= startsAt) return { skipped: "the exam ends before it starts" };
+  const code = row.course?.courseCode || "Course";
+  const name = row.course?.courseName || "";
+  const rooms = (row.rooms || []).filter(Boolean);
+  const { period = {}, academicTerm = {} } = data || {};
+  const description = [
+    `Course: ${code}${name ? ` – ${name}` : ""}`,
+    `Exam: ${row.label}`,
+    `Time: ${[row.weekday, day].filter(Boolean).join(" ")} ${startsAt}–${endsAt}`,
+    rooms.length ? `Room${rooms.length === 1 ? "" : "s"}: ${rooms.join(", ")}` : "Rooms: to be announced",
+    `${academicTerm.label || ""} ${period.kind || ""} exam timetable, version V${period.revision ?? 0}`.trim(),
+    "Added from CAMPUS/OS",
+  ].join("\n");
+  return {
+    event: {
+      summary: `${code}${name ? ` – ${name}` : ""} (${row.label})`,
+      description,
+      ...(rooms.length ? { location: rooms.join(", ") } : {}),
+      start: { dateTime: `${day}T${startsAt}:00`, timeZone: TIME_ZONE },
+      end: { dateTime: `${day}T${endsAt}:00`, timeZone: TIME_ZONE },
+      extendedProperties: { private: { usms: "exam", term: String(academicTerm._id ?? ""), period: String(period._id ?? "") } },
+    },
+  };
+}
+
+function buildExamEvents(data) {
+  const events = [];
+  const skipped = [];
+  for (const row of data?.exams || []) {
+    const built = buildExamEvent(row, data);
+    if (built.event) events.push(built.event);
+    else skipped.push({ course: row.course?.courseCode ?? null, type: row.type ?? null, reason: built.skipped });
+  }
+  return { events, skipped };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Sync, status, disconnect
 // ---------------------------------------------------------------------------------------------------------------
@@ -264,14 +312,51 @@ async function sync(integration, data, term) {
   return { eventsCreated: created.length, removed, skipped, syncedAt };
 }
 
+// Replace what the last exam sync of this period put in the student's calendar with `data`'s exams
+// (ExamScheduleService.forStudent's result). Other periods' exam events and the class events are left alone.
+// Returns { eventsCreated, removed, skipped, syncedAt, revision }.
+async function syncExams(integration, data) {
+  const { events, skipped } = buildExamEvents(data);
+  if (!events.length) throw httpError(409, "You have no exams in this timetable to add to a calendar.");
+
+  const periodId = String(data.period._id);
+  const others = (integration.syncedExamEvents || []).filter((entry) => String(entry.examPeriod) !== periodId);
+  const mine = (integration.syncedExamEvents || []).find((entry) => String(entry.examPeriod) === periodId);
+  const save = (eventIds, extra = {}) =>
+    CalendarIntegration.updateOne({ _id: integration._id }, { $set: { syncedExamEvents: [...others, { examPeriod: data.period._id, eventIds, ...extra }] } });
+
+  const { calendar } = calendarFor(integration);
+  const pending = [...(mine?.eventIds || [])];
+  const created = [];
+  let removed = 0;
+  try {
+    while (pending.length) {
+      if (await deleteEvent(calendar, pending[0])) removed += 1;
+      pending.shift();
+    }
+    for (const requestBody of events) {
+      const response = await calendar.events.insert({ calendarId: CALENDAR_ID, requestBody });
+      created.push(response.data.id);
+    }
+  } catch (error) {
+    // As in sync(): remember whatever is still in the calendar, so nothing is left behind or duplicated.
+    await save([...pending, ...created], { revision: mine?.revision, syncedAt: mine?.syncedAt }).catch(() => {});
+    throw await googleFailure(error, integration);
+  }
+  const syncedAt = new Date();
+  await save(created, { revision: data.period.revision, syncedAt });
+  return { eventsCreated: created.length, removed, skipped, syncedAt, revision: data.period.revision };
+}
+
 // What the page needs to show the connection. Never the tokens.
 function status(integration) {
-  if (!integration) return { connected: false, provider: "Google", connectedAt: null, lastSyncedAt: null };
+  if (!integration) return { connected: false, provider: "Google", connectedAt: null, lastSyncedAt: null, examSyncs: [] };
   return {
     connected: true,
     provider: integration.provider || "Google",
     connectedAt: integration.connectedAt,
     lastSyncedAt: integration.lastSyncedAt || null,
+    examSyncs: (integration.syncedExamEvents || []).map((entry) => ({ examPeriod: entry.examPeriod, revision: entry.revision ?? null, syncedAt: entry.syncedAt || null, events: (entry.eventIds || []).length })),
   };
 }
 
@@ -281,7 +366,8 @@ async function disconnect(integration) {
   let removed = 0;
   try {
     const { calendar } = calendarFor(integration);
-    removed = await removeEvents(calendar, integration.syncedEventIds || []);
+    const examEvents = (integration.syncedExamEvents || []).flatMap((entry) => entry.eventIds || []);
+    removed = await removeEvents(calendar, [...(integration.syncedEventIds || []), ...examEvents]);
   } catch (error) {
     console.error(`Could not remove calendar events while disconnecting — ${describe(error)}`);
   }
@@ -295,7 +381,7 @@ async function disconnect(integration) {
 }
 
 module.exports = {
-  SCOPE, TIME_ZONE, isConfigured, authUrl, connect, sync, status, disconnect,
+  SCOPE, TIME_ZONE, isConfigured, authUrl, connect, sync, syncExams, status, disconnect,
   // pure, exported for tests
-  buildEvent, buildEvents, firstDayOnOrAfter,
+  buildEvent, buildEvents, firstDayOnOrAfter, buildExamEvent, buildExamEvents,
 };

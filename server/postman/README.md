@@ -15,4 +15,6 @@
 - The graded README (10 marks, evaluated with Sprint 2) draws on this collection: at least 5 documented routes (*API References*) and screenshots of at least 5 passing Postman tests (*Tests*).
 - The API uses cookie sessions, so send `POST /api/auth/login` first. Postman keeps the session cookie for later requests to the same host.
 
+- Exam timetabling (Sprint 3) adds its folders to the same collection, starting with `rooms`. They need the seed's exam rooms, so run `npm run seed` after pulling. The `rooms` folder adds one room named `PM <timestamp>` per run and leaves it deactivated.
+
 TODO: agree where the Postman test screenshots for the README are stored. No folder exists for them yet.

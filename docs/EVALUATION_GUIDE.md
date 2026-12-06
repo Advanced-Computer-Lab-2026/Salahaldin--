@@ -179,14 +179,46 @@ After a decision, the student sees the plan (req 114). Omar Galal's and Rana Sam
   - performed by 6 advisors and the Coordinator, for 11 students;
   - try: filter by **Reopened**, by the date range **2026-02-01 to 2026-03-31**, search **"Dina"** or a student ID; then **export**.
 - **Financial records:** 11 records across all statuses and methods (section 7).
-- **Alerts** (req 5, 117–121): 38 notifications across students, advisors, the Coordinator and the Administrator. The Coordinator has pending-action alerts for every request type.
+- **Alerts** (req 5, 117–121): 38 notifications across students, advisors, the Coordinator and the Administrator. The Coordinator has pending-action alerts for every request type. Every student who sat the Winter 2026 midterms also has a read "midterm exam timetable is published" alert (section 10).
 
-## 10. Integrations: set these in `server/.env` before the evaluation
+## 10. Exam timetabling (Sprint 3)
+
+The seed builds the Winter 2026 exam periods with the app's own generator, so the rooms, pins and change log are what the app would write itself.
+
+| Period | Dates | State |
+|---|---|---|
+| Midterm | 7–19 Nov 2026 (over) | Generated and **Published (V1)** on 25 Oct. Students see it now |
+| Final | 16–28 Jan 2027, 25 Jan a holiday | **Generated, not published.** One clash is prepared for the demo |
+
+Exam rooms: the 28 real ones (Exam Hall 1–3, C7.01, C7.02, D1.001–D1.003, H1–H20; 3,250 seats in a session), plus **H21**, inactive.
+
+**The prepared case: Karim Nabil** (`karim.nabil.test@student.guc.edu.eg`, DMET 9, Processed schedule).
+- He is on **CSEN 913's second-chance list** ("Missed the midterm: medical excuse", added by the Coordinator).
+- The Coordinator **moved DMET 902 into CSEN 913's session** ("Instructor away on the original date", confirmed). Karim is the only student who takes both, so on that day he has two finals at once and then his second-chance midterm.
+- The Final's clash report therefore shows **1 clash** and **1 second-chance overload**, both his. Nothing else.
+
+**Walkthrough** (one Administrator, one Coordinator, one student). The exam screens are not built yet, so this runs on the API (`/api/examPeriods`, `/api/examSchedules`, `/api/calendarIntegration/exams/sync`):
+1. **Karim**: `GET /examSchedules/mine` gives his **Midterm** timetable (V1). The Final is not published yet, so it isn't offered.
+2. **Administrator** (`admin.test@guc.edu.eg`): `GET /examPeriods` → the Final. `GET /:id/clashes` names Karim. `GET /:id/timetable/download` gives the PDF: one page per exam day, footer "Not published".
+3. **Coordinator** (`coordinator.test@guc.edu.eg`): `GET /:id/exams/<CSEN 913>/options` (12 sessions fix the clash). `GET .../preview?date=&session=` for one of them: Karim's clash resolved, the second-chance midterm moving with the final. `PATCH /:id/exams/<CSEN 913>` with `{ date, session, reason }`. `GET /:id/exams/<DMET 902>/history` shows the earlier move.
+4. **Administrator**: the clash report is now empty. `POST /:id/publish`: the Final becomes **V1** (each period counts its own versions), and every student with a Final exam gets an alert.
+5. **Karim**: `GET /examSchedules/mine` now gives the Final, with CSEN 913 twice (final + second-chance midterm, same day). `GET /examSchedules/mine/download` gives the PDF. With Google set up (section 11), `POST /calendarIntegration/exams/sync` adds the exams to his calendar.
+6. **Coordinator**: move any exam again. The Final stays published, its version goes up to V2, and only that exam's students get an alert.
+
+To show the refusals:
+- move an exam into another exam's session that shares students, without `confirm: true`: 409, with the impact in the body;
+- publish the Final a second time: 409 "already published";
+- `GET /examSchedules/mine?kind=Final` before step 4: 404 "Exam timetable not published yet";
+- create a Midterm for a Summer term: 400; add a second-chance student in the Midterm: 400.
+
+*Checked on a fresh seed* (6 Dec 2026), with requests that change nothing: step 1, step 2, step 3 up to the move (options, preview, history, second-chance list) and the refusals all behave as written. The move, the publish and steps 5–6 were left for the demo, since they use up the case.
+
+## 11. Integrations: set these in `server/.env` before the evaluation
 
 | Feature | Variables | Notes |
 |---|---|---|
 | Email: OTP (req 2), advisor added/removed (req 13), probation warning (req 118) | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Use the real inboxes above to show delivery |
-| Google Calendar sync (req 116) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Sync a processed schedule, e.g. Karim Nabil's |
+| Google Calendar sync (req 116) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Sync a processed schedule, e.g. Karim Nabil's, and his published exams (section 10) |
 | Card payments, Stripe sandbox (req 91, 93) | `STRIPE_SECRET_KEY` (must start with `sk_test_`); `API_PUBLIC_URL` when the API isn't on `http://localhost:5000` | Without it, a card payment answers 503 and nothing is charged. Stripe test cards: `4242 4242 4242 4242` (succeeds), `4000 0000 0000 0002` (declined) |
 
 Without these, the server starts, but only the features that don't need them work.

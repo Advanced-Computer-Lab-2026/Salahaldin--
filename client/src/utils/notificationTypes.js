@@ -20,6 +20,7 @@ export const CATEGORIES = {
   reminders: 'Deadline reminders',
   requests: 'Requests',
   friends: 'Friends',
+  exams: 'Exams',
   other: 'Other'
 };
 
@@ -84,7 +85,13 @@ const TYPES = {
     to: (roleKey) => (roleKey === 'advisor' ? '/advisor/students?advisor=me' : roleKey === 'coordinator' ? '/coordinator/people' : null)
   },
   OfferingsMissing: { label: 'Offerings missing', category: 'other', to: () => '/admin/offerings' },
-  TermCreated: { label: 'Term created', category: 'other', to: () => '/admin/terms' }
+  TermCreated: { label: 'Term created', category: 'other', to: () => '/admin/terms' },
+
+  // Both student roles (Sprint 3: exam timetabling). No student exam page yet, so no link.
+  ExamTimetablePublished: { label: 'Exam timetable published', category: 'exams' },
+  ExamMoved: { label: 'Exam moved', category: 'exams' },
+  SecondChanceAdded: { label: 'Second-chance midterm', category: 'exams' },
+  SecondChanceRemoved: { label: 'Second-chance midterm removed', category: 'exams' }
 };
 
 // "ScheduleReadyForReview" -> "Schedule ready for review", for types not listed above.

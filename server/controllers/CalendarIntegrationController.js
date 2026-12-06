@@ -24,6 +24,7 @@ const CalendarIntegration = require("../models/CalendarIntegration");
 const ScheduleReadService = require("../services/ScheduleReadService");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
 const CalendarSyncService = require("../services/CalendarSyncService");
+const ExamScheduleService = require("../services/ExamScheduleService");
 
 const STATE_MAX_AGE_MS = 10 * 60 * 1000; // the student has ten minutes on Google's page
 const SCHEDULE_PAGE = { NormalStudent: "/student/schedule", AdvisingStudent: "/advising/schedule" };
@@ -81,7 +82,7 @@ async function googleOAuthCallback(req, res) {
 }
 
 // GET /api/calendarIntegration/status — req 116 — Is the student's Google Calendar connected, and when was it last synced?
-// { connected, provider, connectedAt, lastSyncedAt }. Never the tokens. Not connected is a normal answer (200), not a 404.
+// { connected, provider, connectedAt, lastSyncedAt, examSyncs: [{ examPeriod, revision, syncedAt, events }] }. Never the tokens. Not connected is a normal answer (200), not a 404.
 async function getStatus(req, res) {
   const integration = await CalendarIntegration.findOne({ student: req.user._id }).lean();
   res.json({ success: true, data: CalendarSyncService.status(integration), error: null });
@@ -111,6 +112,23 @@ async function syncSchedule(req, res) {
   });
 }
 
+// POST /api/calendarIntegration/exams/sync — exam timetabling (step 7) — add the student's exams and second-chance
+// midterms of a published exam timetable to their calendar, one event each at the session's time (Africa/Cairo).
+// Body: { academicTerm?, kind? } — the current term, and its Final if published, else its Midterm, by default.
+// Syncing a period again replaces only that period's events.
+// 200 -> { eventsCreated, removed, skipped, syncedAt, revision, period: { _id, kind }, academicTerm }
+// 400 invalid academicTerm or kind · 404 term not found · 409 not connected (or access revoked on Google), the
+// timetable is not published, or the student has no exams in it.
+async function syncExams(req, res) {
+  const integration = await CalendarIntegration.findOne({ student: req.user._id });
+  if (!integration) fail(409, "Connect your Google Calendar first.");
+  const body = req.body || {};
+  const student = { _id: req.user._id, fullName: req.user.fullName, studentId: req.user.studentId };
+  const data = await ExamScheduleService.forStudent(student, { academicTerm: body.academicTerm, kind: body.kind }, { notPublished: 409 });
+  const result = await CalendarSyncService.syncExams(integration, data);
+  res.json({ success: true, data: { ...result, period: { _id: data.period._id, kind: data.period.kind }, academicTerm: data.academicTerm }, error: null });
+}
+
 // DELETE /api/calendarIntegration — req 116 — Disconnect: remove the events we created, revoke the access at Google
 // (as far as Google still allows it) and forget the tokens. Safe to repeat: not connected is still 200.
 async function disconnect(req, res) {
@@ -124,5 +142,6 @@ module.exports = {
   googleOAuthCallback,
   getStatus,
   syncSchedule,
+  syncExams,
   disconnect,
 };

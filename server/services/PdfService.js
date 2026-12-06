@@ -3,7 +3,8 @@
  *
  * pdfkit wrapper for the two generated documents: processed schedule /
  * transcript (req 49, 56) and payment receipts / deferred-payment
- * confirmations (req 94).
+ * confirmations (req 94), and the exam timetables (exam timetabling, step 7):
+ * a student's own exams and the full timetable.
  *
  * Deliverable: export one builder per document for controllers to stream
  * back as a download. A deferred-payment confirmation must never be labelled
@@ -618,4 +619,129 @@ function buildExtraHoursReceiptPdf({ kind, requestId, student, settlement }) {
     table(doc, y, [{ key: "label", header: "Detail", width: 175 }, { key: "value", header: "Recorded value" }], rows, { title: deferred ? "Outstanding charge - no payment received" : "Successful payment" });
   });
 }
-module.exports = { buildExtraHoursReceiptPdf, buildTranscriptPdf, buildSchedulePdf, buildActivityHistoryPdf, buildFinancialRecordsPdf };
+// --- Exam timetabling (Sprint 3, req TBD (exams), step 7) ---
+
+// "Sunday 17 Jan 2027" for a "2027-01-17" day key.
+const examDayText = (key) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "short", year: "numeric" })
+  .format(new Date(`${key}T00:00:00.000Z`)).replace(",", "");
+const timeRange = (start, end) => (start && end ? `${start}–${end}` : show(start));
+const roomCodes = (rooms) => (rooms || []).map((r) => (typeof r === "string" ? r : r.room?.code)).filter(Boolean).join(", ");
+const courseText = (course) => printable(`${show(course?.courseCode)} ${course?.courseName || ""}`);
+
+// A student's exams of a published timetable (ExamScheduleService.forStudent's result): one row per sitting, by date
+// then time, flagged rows shaded.
+function buildExamSchedulePdf(data) {
+  const student = data.student || {};
+  const period = data.period || {};
+  const term = data.academicTerm?.label || "";
+  const exams = data.exams || [];
+  const finals = exams.filter((r) => r.type === "Exam").length;
+  const secondChance = exams.length - finals;
+  return renderDocument("Exam schedule", {
+    layout: "landscape",
+    term: `${term} ${show(period.kind)}`,
+    keys: [["STUDENT", show(student.studentId)], ["PERIOD", `${term} ${show(period.kind)}`], ["VERSION", `V${period.revision ?? 0}`]],
+  }, (doc) => {
+    const counts = exams.length
+      ? `${finals} ${finals === 1 ? "exam" : "exams"}${secondChance ? ` + ${secondChance} second-chance ${secondChance === 1 ? "midterm" : "midterms"}` : ""}`
+      : "No exams in this timetable";
+    const y = pageHead(doc, doc.page.margins.top, `My ${String(period.kind || "").toLowerCase()} exams`,
+      factsLine([printable(student.fullName), `Student ID ${show(student.studentId)}`, `${term} ${show(period.kind)} period ${show(period.startDate)} to ${show(period.endDate)}`, counts]));
+    const rows = exams.map((r) => {
+      const notes = [r.flags?.clash && "Clash: another sitting at this time", r.flags?.overloadDay && "More exams this day than allowed"].filter(Boolean);
+      return {
+        date: examDayText(r.date),
+        time: timeRange(r.startTime, r.endTime),
+        course: courseText(r.course),
+        type: [r.label, ...notes].join("\n"),
+        rooms: roomCodes(r.rooms) || "To be announced",
+        highlight: notes.length > 0,
+      };
+    });
+    table(doc, y, [
+      { key: "date", header: "Date", width: 150 },
+      { key: "time", header: "Time", width: 100 },
+      { key: "course", header: "Course" },
+      { key: "type", header: "Exam", width: 170 },
+      { key: "rooms", header: "Rooms", width: 110 },
+    ], rows, { title: `${term} ${show(period.kind)} exams` });
+  });
+}
+
+// The full timetable (ExamTimetableService.buildTimetable's result, plus the major/semester filter used): one page per
+// exam day with a row per exam in each session ("MET Computer Science 7th Semester - <course name> <code>", one line per
+// group), holidays as labelled pages, then the courses that are not in the timetable. The footer shows the version.
+function buildExamTimetablePdf(data) {
+  const period = data.period || {};
+  const filter = data.filter || {};
+  const term = period.academicTerm?.label || "";
+  const title = `${term} ${show(period.kind)} exams`;
+  const version = period.status === "Published" ? `V${period.revision ?? 0}` : "Not published";
+  const filterText = filter.major || filter.semester ? `Only ${[filter.major, filter.semester && `semester ${filter.semester}`].filter(Boolean).join(", ")}` : null;
+  const wanted = (g) => (!filter.major || g.major === filter.major) && (!filter.semester || g.semester === filter.semester);
+  const examLines = (item) => {
+    const course = printable(`${item.course?.courseName || ""} ${show(item.course?.courseCode)}`.trim());
+    const groups = (item.groups || []).filter(wanted);
+    return groups.length ? groups.map((g) => `${g.label} - ${course}`).join("\n") : course;
+  };
+  const groupText = (item) => (item.groups || []).map((g) => g.label).join("\n") || "—";
+
+  return renderDocument(`${show(period.kind)} exam timetable`, {
+    layout: "landscape",
+    term: `${term} ${show(period.kind)}`,
+    keys: [["VERSION", version], ["PREPARED BY", "Scheduling Department"]],
+  }, (doc) => {
+    const top = doc.page.margins.top;
+    (data.days || []).forEach((day, i) => {
+      if (i > 0) doc.addPage();
+      const heading = examDayText(day.date);
+      if (day.holiday) {
+        pageHead(doc, top, heading, `Holiday: ${printable(day.holiday)}. No exams.`);
+        return;
+      }
+      const count = day.sessions.reduce((n, s) => n + s.items.filter((item) => item.type === "Exam").length, 0);
+      const y = pageHead(doc, top, heading, factsLine([title, count === 1 ? "1 exam" : `${count} exams`, filterText]));
+      const rows = [];
+      day.sessions.forEach((s, si) => {
+        const def = (period.sessions || [])[s.session] || {};
+        // The session's seat line sits under its time, so the course column gets the width and each group fits a line.
+        const time = `${timeRange(def.startTime, def.endTime)}\n${printable(def.label)}\n${s.seatsUsed} / ${s.seatsAvailable} seats`;
+        const shade = si % 2 === 1;
+        if (!s.items.length) rows.push({ time, exam: "No exams", students: "", rooms: "", highlight: shade });
+        s.items.forEach((item, k) => rows.push({
+          time: k === 0 ? time : "",
+          exam: examLines(item),
+          students: item.studentCount,
+          rooms: roomCodes(item.rooms) || "—",
+          highlight: shade,
+        }));
+      });
+      table(doc, y, [
+        { key: "time", header: "Session", width: 130 },
+        { key: "exam", header: "Group - course" },
+        { key: "students", header: "Students", width: 70, align: "center" },
+        { key: "rooms", header: "Rooms", width: 110 },
+      ], rows, { title });
+    });
+
+    const unplaced = data.unplaced || [];
+    const noExam = data.noExam || [];
+    if (!unplaced.length && !noExam.length) return;
+    doc.addPage();
+    let y = pageHead(doc, top, "Not in the timetable", factsLine([title, `${unplaced.length} unplaced`, `${noExam.length} with no exam`, filterText]));
+    if (unplaced.length) {
+      y = table(doc, y, [
+        { key: "course", header: "Course", width: 260 },
+        { key: "groups", header: "Groups" },
+        { key: "students", header: "Students", width: 76, align: "center" },
+        { key: "reason", header: "Why", width: 220 },
+      ], unplaced.map((item) => ({ course: courseText(item.course), groups: groupText(item), students: item.studentCount, reason: printable(item.unplacedReason) || "—" })), { title: "Unplaced" });
+    }
+    if (noExam.length) {
+      table(doc, y, [{ key: "course", header: "Course", width: 300 }, { key: "groups", header: "Groups" }],
+        noExam.map((item) => ({ course: courseText(item.course), groups: groupText(item) })), { title: "No exam" });
+    }
+  });
+}
+
+module.exports = { buildExtraHoursReceiptPdf, buildTranscriptPdf, buildSchedulePdf, buildActivityHistoryPdf, buildFinancialRecordsPdf, buildExamSchedulePdf, buildExamTimetablePdf };
