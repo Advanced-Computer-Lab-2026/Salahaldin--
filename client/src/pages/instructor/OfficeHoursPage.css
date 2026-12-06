@@ -1,0 +1,42 @@
+.oh-wb {
+  gap: 0;
+}
+
+.oh-acts {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.oh-body {
+  gap: 12px;
+  padding: 4px 0 16px;
+}
+
+.oh-tbl.tbl {
+  box-shadow: none;
+}
+
+.oh-row {
+  grid-template-columns: 90px minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.oh-form {
+  gap: 14px;
+  min-width: min(560px, 80vw);
+}
+
+.oh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 16px;
+}
+
+@media (max-width: 600px) {
+  .oh-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oh-row {
+    grid-template-columns: 70px minmax(0, 1fr) 100px;
+  }
+}
