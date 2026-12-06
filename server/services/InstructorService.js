@@ -8,7 +8,8 @@
  * Administrator, req 22). An Instructor account teaches an offering when its full name matches one of those names,
  * ignoring letter case, extra spaces and a leading title ("Dr.", "Prof.", "Eng."), so "Dr. Amr Talaat",
  * "amr talaat" and "Prof. Amr  Talaat" all name the same instructor. The instructor teaches every session of the
- * offering: its lectures, tutorials and labs.
+ * offering of their kind: a Lecturer (User.teachingRole) teaches its lectures only, a TA its tutorials and labs only,
+ * never both. An offering usually names one of each.
  *
  * Who is in a group: every student whose schedule for the term holds one of the group's sessions, from a Normal
  * Student's assigned schedule (req 30-34) or an Advising Student's schedule (req 62-82, any status but Not Started,
@@ -33,6 +34,9 @@ const { getCurrentTerm } = require("./WorkflowStatusService");
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const TYPE_ORDER = ["Lecture", "Tutorial", "Lab"];
 const GROUP_TYPES = ["Tutorial", "Lab"]; // the groups an instructor looks into ("tutorial groups"); labs are practical groups
+// What each kind of instructor teaches. An account without a teaching role teaches nothing until it is given one.
+const TEACHES = { Lecturer: ["Lecture"], TA: ["Tutorial", "Lab"] };
+const typesFor = (user) => TEACHES[user.teachingRole] || [];
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -72,8 +76,10 @@ async function myOfferings(user, termId) {
   const offerings = await CourseOffering.find({ academicTerm: termId, publicationStatus: "Published" })
     .populate({ path: "course", model: Course, select: "courseCode courseName creditHours" })
     .lean();
+  const types = typesFor(user);
   return offerings
     .filter((offering) => (offering.instructors || []).some((name) => nameKey(name) === key))
+    .filter((offering) => (offering.slots || []).some((slot) => types.includes(slot.type)))
     .sort((a, b) => String(a.course?.courseCode || "").localeCompare(String(b.course?.courseCode || ""), "en", { numeric: true }));
 }
 
@@ -133,9 +139,10 @@ function studentsIn(group, holders) {
 async function schedule(user, academicTermId) {
   const term = await readTerm(academicTermId);
   const offerings = await myOfferings(user, term._id);
+  const types = typesFor(user);
   const sessions = offerings
     .flatMap((offering) =>
-      (offering.slots || []).map((slot) => ({
+      (offering.slots || []).filter((slot) => types.includes(slot.type)).map((slot) => ({
         offeringId: offering._id,
         course: courseView(offering.course),
         type: slot.type,
@@ -146,7 +153,7 @@ async function schedule(user, academicTermId) {
     )
     .sort((a, b) => bySession(a, b) || String(a.course?.courseCode || "").localeCompare(String(b.course?.courseCode || "")));
   return {
-    instructor: { _id: user._id, fullName: user.fullName, gucEmail: user.gucEmail },
+    instructor: { _id: user._id, fullName: user.fullName, gucEmail: user.gucEmail, teachingRole: user.teachingRole ?? null },
     academicTerm: termView(term),
     courses: offerings.map((offering) => ({ offeringId: offering._id, course: courseView(offering.course) })),
     sessions,
@@ -158,8 +165,10 @@ async function groups(user, academicTermId) {
   const term = await readTerm(academicTermId);
   const offerings = await myOfferings(user, term._id);
   const holders = await holdersBySlot(term._id, offerings.map((offering) => offering._id));
+  // A TA's tutorial and lab groups; a Lecturer has none (their lecture groups are in the schedule).
+  const groupTypes = GROUP_TYPES.filter((type) => typesFor(user).includes(type));
   const rows = offerings.flatMap((offering) =>
-    groupsOf(offering, GROUP_TYPES).map((group) => ({
+    groupsOf(offering, groupTypes).map((group) => ({
       offeringId: offering._id,
       course: courseView(offering.course),
       type: group.type,
@@ -186,6 +195,8 @@ async function groupStudents(user, offeringId, type, groupNumber) {
   if (!offering || offering.publicationStatus !== "Published" || !(offering.instructors || []).some((name) => nameKey(name) === nameKey(user.fullName))) {
     fail(404, "You don't teach this course offering");
   }
+  // A Lecturer opens only lecture groups and a TA only tutorials and labs: the other kind is not theirs to teach.
+  if (!typesFor(user).includes(kind)) fail(404, `You don't teach ${kind.toLowerCase()}s: ${user.teachingRole === "TA" ? "TAs teach tutorials and labs" : "lecturers teach lectures"}`);
   const group = groupsOf(offering, [kind]).find((g) => g.groupNumber === number);
   if (!group) fail(404, `${offering.course?.courseCode || "This course"} has no ${kind.toLowerCase()} group ${number}`);
 

@@ -490,7 +490,8 @@ const ELECTIVE_GROUPS = 3;
 // beside the semester-9 block (cells 3-10) — final-year students take both.
 const cohortBase = (key) => (key === "E" ? 11 : (key * 7) % 30);
 const CAPACITY = { Lecture: 120, Tutorial: 25, Lab: 20 };
-// One instructor per offering in a term (see spreadRoomsAndInstructors), so nobody teaches two sessions at once.
+// One lecturer and one TA per offering in a term (see spreadRoomsAndInstructors), so nobody teaches two sessions at
+// once. A lecturer teaches the offering's lectures, its TA the tutorials and labs (Sprint 3, User.teachingRole).
 const INSTRUCTORS = [
   "Dr. Amr Talaat", "Dr. Heba Farouk", "Dr. Sherif Nabil", "Dr. Dina Mahmoud", "Dr. Wael Hany", "Dr. Yasmine Adel",
   "Dr. Ayman Zaki", "Dr. Reem Samir", "Dr. Karim Lotfy", "Dr. Nadia Fathy", "Dr. Omar Shawky", "Dr. Rania Helmy",
@@ -502,6 +503,19 @@ const INSTRUCTORS = [
   "Dr. Ehab Shalaby", "Dr. Mona Ezzat", "Dr. Hany Selim", "Dr. Amira Lashin", "Dr. Ziad Hamdy", "Dr. Doaa Abbas",
   "Dr. Maged Wahid", "Dr. Yara Sobhy", "Dr. Tarek Nour", "Dr. Heba Kassem", "Dr. Moataz Saber", "Dr. Basma Rizk",
   "Dr. Galal Youssef", "Dr. Sally Naguib", "Dr. Hazem Tawfik", "Dr. Nermeen Atef", "Dr. Waleed Fikry", "Dr. Iman Sherif",
+];
+// The teaching assistants: TEACHING_ASSISTANTS[i] teaches the tutorials and labs of the offering INSTRUCTORS[i] lectures.
+const TEACHING_ASSISTANTS = [
+  "Eng. Ali Mostafa", "Eng. Nada Sherif", "Eng. Hossam Fathi", "Eng. Menna Adel", "Eng. Ahmed Kamal", "Eng. Sara Nabil",
+  "Eng. Mahmoud Fawzi", "Eng. Habiba Tarek", "Eng. Youssef Ragab", "Eng. Farida Hassan", "Eng. Abdelrahman Saeed", "Eng. Malak Ashraf",
+  "Eng. Kareem Wagdy", "Eng. Jana Hesham", "Eng. Seif Elnaggar", "Eng. Nour Khalil", "Eng. Mohamed Zaher", "Eng. Rawan Emad",
+  "Eng. Omar Bakr", "Eng. Hana Samy", "Eng. Ziad Elsherif", "Eng. Laila Hamed", "Eng. Mostafa Anwar", "Eng. Salma Fekry",
+  "Eng. Hassan Elkady", "Eng. Yasmin Talaat", "Eng. Adham Mounir", "Eng. Mariam Gaber", "Eng. Tarek Hosny", "Eng. Rana Elsayed",
+  "Eng. Amr Sobhy", "Eng. Dina Fouad", "Eng. Khaled Mamdouh", "Eng. Aya Ramadan", "Eng. Moaz Hegazi", "Eng. Lina Zaki",
+  "Eng. Hazem Abdallah", "Eng. Shahd Magdy", "Eng. Marwan Ezz", "Eng. Nadine Atef", "Eng. Islam Galal", "Eng. Reem Fahmy",
+  "Eng. Belal Osama", "Eng. Toka Emam", "Eng. Hamza Lotfy", "Eng. Alia Mansour", "Eng. Fares Nasr", "Eng. Heba Sami",
+  "Eng. Yehia Gomaa", "Eng. Mira Wahba", "Eng. Karim Eid", "Eng. Engy Saleh", "Eng. Sherif Darwish", "Eng. Nesma Badr",
+  "Eng. Mazen Helmy", "Eng. Sondos Kamel", "Eng. Ayman Sharaf", "Eng. Rahma Shawky", "Eng. Wael Barakat", "Eng. Doaa Tawfik",
 ];
 // Rooms in buildings C1-C7 and D1-D7: lecture halls, tutorial rooms and labs. Each 90-minute period hands its
 // sessions different rooms, so no room is double-booked (see spreadRoomsAndInstructors).
@@ -654,13 +668,15 @@ function buildOfferings(termKey, season) {
   }
 }
 
-// Gives every offering of a term its own instructor and every session a room nobody else uses at that time,
+// Gives every offering of a term its own lecturer (if it has lectures) and TA (if it has tutorials or labs), and every
+// session a room nobody else uses at that time,
 // so the term has no room or instructor clashes (and copying it into an empty term, req 24, reports none).
 function spreadRoomsAndInstructors(termKey) {
   const list = Object.values(offerings[termKey]).sort((a, b) => a.code.localeCompare(b.code));
   if (list.length > INSTRUCTORS.length) throw new Error(`Add instructors: ${termKey} has ${list.length} offerings`);
   list.forEach((o, i) => {
-    o.instructors = [INSTRUCTORS[i]];
+    const has = (types) => o.slots.some((slot) => types.includes(slot.type));
+    o.instructors = [has(["Lecture"]) ? INSTRUCTORS[i] : null, has(["Tutorial", "Lab"]) ? TEACHING_ASSISTANTS[i] : null].filter(Boolean);
   });
   const used = new Map(); // "type@cell" -> rooms handed out so far
   for (const o of list) {
@@ -680,13 +696,15 @@ buildOfferings("W26", "Winter");
 spreadRoomsAndInstructors("S26");
 spreadRoomsAndInstructors("W26");
 
-// Sprint 3: an Instructor account for every instructor name the offerings use, so each can log in and see their
+// Sprint 3: an Instructor account for every lecturer and TA name the offerings use, so each can log in and see their
 // schedule, tutorial groups and students (services/InstructorService.js matches the account to offerings by name).
-// "Dr. Amr Talaat" -> amr.talaat.test@guc.edu.eg, password usms1234. The last names in INSTRUCTORS teach nothing yet,
-// which shows an instructor with an empty schedule.
-const INSTRUCTOR_ACCOUNTS = INSTRUCTORS.map((name) =>
-  staff(name, `${name.replace(/^Dr\.\s+/, "").toLowerCase().replace(/\s+/g, ".")}@guc.edu.eg`, "Instructor")
-);
+// "Dr. Amr Talaat" -> amr.talaat.test@guc.edu.eg (Lecturer), "Eng. Ali Mostafa" -> ali.mostafa.test@guc.edu.eg (TA),
+// password usms1234. The last names of each list teach nothing yet, which shows an instructor with an empty schedule.
+const instructorEmail = (name) => `${name.replace(/^(Dr|Eng)\.\s+/, "").toLowerCase().replace(/\s+/g, ".")}@guc.edu.eg`;
+const INSTRUCTOR_ACCOUNTS = [
+  ...INSTRUCTORS.map((name) => staff(name, instructorEmail(name), "Instructor", { teachingRole: "Lecturer" })),
+  ...TEACHING_ASSISTANTS.map((name) => staff(name, instructorEmail(name), "Instructor", { teachingRole: "TA" })),
+];
 // req 27: one unpublished Winter 2026 offering (can't be scheduled until published).
 offerings.W26["CSEN 915"].publicationStatus = "Unpublished";
 
@@ -1379,7 +1397,8 @@ async function seed() {
     console.log(`  Advising ${s.key.padEnd(4)}  ${u.gucEmail.padEnd(40)} ${s.status}${u.isActive ? "" : " (deactivated)"}`);
   }
   console.log(`  Normal students: ${normal.N01.gucEmail} ... (${NORMAL.length} accounts, see NORMAL in seed.js)`);
-  console.log(`  Instructors: ${INSTRUCTOR_ACCOUNTS[0].gucEmail} (${INSTRUCTOR_ACCOUNTS[0].fullName}) ... (${INSTRUCTOR_ACCOUNTS.length} accounts, see INSTRUCTORS in seed.js)`);
+  console.log(`  Lecturers: ${INSTRUCTOR_ACCOUNTS[0].gucEmail} (${INSTRUCTOR_ACCOUNTS[0].fullName}) ... (${INSTRUCTORS.length}, see INSTRUCTORS in seed.js)`);
+  console.log(`  TAs: ${INSTRUCTOR_ACCOUNTS[INSTRUCTORS.length].gucEmail} (${INSTRUCTOR_ACCOUNTS[INSTRUCTORS.length].fullName}) ... (${TEACHING_ASSISTANTS.length}, see TEACHING_ASSISTANTS in seed.js)`);
   console.log(`\nReal inboxes (req 2 OTP, req 11/13 advisor emails): ${REAL_EMAILS.join(", ")}`);
 
   await disconnectDB();
