@@ -3,7 +3,8 @@ export const ROLE_LABELS = {
   advisingStudent: 'Advising Student',
   advisor: 'Advisor',
   coordinator: 'Coordinator',
-  administrator: 'Administrator'
+  administrator: 'Administrator',
+  instructor: 'Instructor'
 };
 
 export const ROLE_CHIPS = {
@@ -11,7 +12,8 @@ export const ROLE_CHIPS = {
   advisingStudent: 'amber',
   advisor: 'green',
   coordinator: 'violet',
-  administrator: 'ink'
+  administrator: 'ink',
+  instructor: 'plain'
 };
 
 const ROLE_KEYS = {
@@ -19,7 +21,8 @@ const ROLE_KEYS = {
   AdvisingStudent: 'advisingStudent',
   Advisor: 'advisor',
   Coordinator: 'coordinator',
-  Administrator: 'administrator'
+  Administrator: 'administrator',
+  Instructor: 'instructor'
 };
 
 // Both student roles (Sprint 3). The count is the friend requests received; a friend's page is /friends/:userId.
@@ -248,6 +251,17 @@ export const MENUS = {
             { label: 'Financial records', to: '/admin/history/finance' }
           ]
         }
+      ]
+    },
+    PROFILE
+  ],
+  instructor: [
+    {
+      group: 'My teaching',
+      items: [
+        { label: 'My schedule', to: '/instructor/schedule', icon: 'cal' },
+        { label: 'My classes', to: '/instructor/classes', icon: 'list' },
+        { label: 'Office hours', to: '/instructor/office-hours', icon: 'clock' }
       ]
     },
     PROFILE

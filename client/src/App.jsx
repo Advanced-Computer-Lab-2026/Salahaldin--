@@ -69,6 +69,10 @@ import AdvisorPlansPage from './pages/advisor/AdvisorPlansPage.jsx';
 import GraduationPlanReviewPage from './pages/plans/GraduationPlanReviewPage.jsx';
 import GraduationPage from './pages/advising/GraduationPage.jsx';
 import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx';
+import InstructorSchedulePage from './pages/instructor/InstructorSchedulePage.jsx';
+import InstructorClassesPage from './pages/instructor/InstructorClassesPage.jsx';
+import ClassStudentsPage from './pages/instructor/ClassStudentsPage.jsx';
+import OfficeHoursPage from './pages/instructor/OfficeHoursPage.jsx';
 
 function CompareRedirect() {
   return <Navigate to=".." relative="path" replace />;
@@ -807,6 +811,38 @@ export default function App() {
         element={
           <RequireRole roles={['advisor']}>
             <ScheduleBuilderListPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/instructor/schedule"
+        element={
+          <RequireRole roles={['instructor']}>
+            <InstructorSchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/instructor/classes"
+        element={
+          <RequireRole roles={['instructor']}>
+            <InstructorClassesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/instructor/classes/:offeringId/:type/:groupNumber"
+        element={
+          <RequireRole roles={['instructor']}>
+            <ClassStudentsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/instructor/office-hours"
+        element={
+          <RequireRole roles={['instructor']}>
+            <OfficeHoursPage />
           </RequireRole>
         }
       />
