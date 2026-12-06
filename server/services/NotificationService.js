@@ -29,6 +29,19 @@ const TYPES = Object.freeze({
   FRIEND_REQUEST_RECEIVED: "FriendRequestReceived",
   FRIEND_REQUEST_ACCEPTED: "FriendRequestAccepted",
 
+  // Sprint 3: Advisor/Coordinator office-hour appointments.
+  APPOINTMENT_REQUESTED: "AppointmentRequested",
+  APPOINTMENT_APPROVED: "AppointmentApproved",
+  APPOINTMENT_REJECTED: "AppointmentRejected",
+  APPOINTMENT_CANCELLED: "AppointmentCancelled",
+  APPOINTMENT_CANCELLATION_REQUESTED: "AppointmentCancellationRequested",
+  APPOINTMENT_CANCELLATION_DECISION: "AppointmentCancellationDecision",
+  APPOINTMENT_RESCHEDULED: "AppointmentRescheduled",
+  APPOINTMENT_OUTCOME: "AppointmentOutcome",
+  APPOINTMENT_REMINDER: "AppointmentReminder",
+  APPOINTMENT_ADVISOR_CHANGED: "AppointmentAdvisorChanged",
+  APPOINTMENT_ADVISOR_REASSIGNED: "AppointmentAdvisorReassigned",
+
   // Advising students (req 117)
   SCHEDULE_READY_FOR_REVIEW: "ScheduleReadyForReview",
   SCHEDULE_PROCESSED: "ScheduleProcessed",

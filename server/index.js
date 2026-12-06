@@ -34,5 +34,6 @@ router.use("/notifications", require("./routes/NotificationsRoutes"));
 router.use("/activityHistory", require("./routes/ActivityHistoryRoutes"));
 router.use("/pendingWork", require("./routes/PendingWorkRoutes")); // req 122
 router.use("/friends", require("./routes/FriendsRoutes")); // Sprint 3: friends between students
+router.use("/appointments", require("./routes/AppointmentsRoutes")); // Sprint 3: advisor/coordinator office hours
 
 module.exports = router;
