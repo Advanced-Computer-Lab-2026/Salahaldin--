@@ -50,6 +50,8 @@
  *     extra-hours, payment, deferral, refund, wallet, graduation-plan,
  *     exit-exam, notification and activity-history records covering every
  *     status the requirements mention (req 40-126).
+ *   - Coordinator and Advisor office hours, one future pending request, and
+ *     one future approved appointment for their respective student types.
  *
  * Data conventions (decided here; change them in one place if the team disagrees):
  *   - Credit hours = the curriculum sheet's "Total Hours" column. The sheet's
@@ -101,6 +103,9 @@ const CalendarIntegration = require("../models/CalendarIntegration");
 const Notification = require("../models/Notification");
 const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
 const Friendship = require("../models/Friendship");
+const AdvisorOfficeHours = require("../models/AdvisorOfficeHours");
+const Appointment = require("../models/Appointment");
+const OfficeHoursService = require("../services/OfficeHoursService");
 const Room = require("../models/Room");
 const ExamPeriod = require("../models/ExamPeriod");
 const Exam = require("../models/Exam");
@@ -112,6 +117,7 @@ const ALL_MODELS = [
   AdvisingStudentSchedule, SwapRequest, SlotChangeRequest, MandatoryCourseRemovalRequest,
   ExtraHoursRequest, ExtraHoursSettlement, WalletTransaction, GraduationPlan, ExitExamRequest,
   TranscriptEntry, SchedulingPreference, CalendarIntegration, Notification, ScheduleActivityHistory, Friendship,
+  AdvisorOfficeHours, Appointment,
   Room, ExamPeriod, Exam, ExamChangeLog,
 ];
 
@@ -120,6 +126,78 @@ const SEED_PASSWORD = "usms1234";
 
 const oid = () => new mongoose.Types.ObjectId();
 const at = (iso) => new Date(iso);
+
+function nextDateForWeekday(weekday, minimumDate) {
+  let date = OfficeHoursService.cairoDateKey(minimumDate);
+  for (let offset = 0; offset < 8; offset += 1) {
+    const [year, month, day] = date.split("-").map(Number);
+    if (new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay() === weekday) return date;
+    date = new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
+  }
+  throw new Error(`Could not find a future office-hour date for weekday ${weekday}`);
+}
+
+function createAppointmentSeedData() {
+  const minimumDate = new Date(Date.now() + 48 * 60 * 60 * 1000);
+  const coordinatorDate = nextDateForWeekday(2, minimumDate); // Tuesday
+  const advisorDate = nextDateForWeekday(3, minimumDate); // Wednesday
+  const coordinatorLocation = "Main Building, Room C-101";
+  const advisorLocation = "Engineering Building, Room B-204";
+  const pendingId = oid();
+  const approvedId = oid();
+  const coordinatorStart = OfficeHoursService.localDateTimeToUtc(coordinatorDate, "10:00");
+  const advisorStart = OfficeHoursService.localDateTimeToUtc(advisorDate, "13:00");
+
+  return {
+    officeHours: [
+      {
+        host: COORDINATOR._id,
+        officeLocation: coordinatorLocation,
+        weeklyWindows: [{ dayOfWeek: 2, startTime: "10:00", endTime: "12:00", appointmentDurationMinutes: 30 }],
+        blockedDates: [],
+        reservations: [{ appointment: pendingId, startAt: coordinatorStart, endAt: new Date(coordinatorStart.getTime() + 30 * 60000) }],
+        revision: 1,
+      },
+      {
+        host: ADVISORS.A2._id,
+        officeLocation: advisorLocation,
+        weeklyWindows: [{ dayOfWeek: 3, startTime: "13:00", endTime: "15:00", appointmentDurationMinutes: 30 }],
+        blockedDates: [],
+        reservations: [{ appointment: approvedId, startAt: advisorStart, endAt: new Date(advisorStart.getTime() + 30 * 60000) }],
+        revision: 1,
+      },
+    ],
+    appointments: [
+      {
+        _id: pendingId,
+        student: normal.N01._id,
+        host: COORDINATOR._id,
+        startAt: coordinatorStart,
+        endAt: new Date(coordinatorStart.getTime() + 30 * 60000),
+        officeLocation: coordinatorLocation,
+        note: "Seeded pending appointment for evaluation.",
+        status: "Pending",
+        isActive: true,
+        history: [{ action: "Requested", fromStatus: null, toStatus: "Pending", actor: normal.N01._id, message: "Seeded pending appointment for evaluation." }],
+      },
+      {
+        _id: approvedId,
+        student: advising.S3._id,
+        host: ADVISORS.A2._id,
+        startAt: advisorStart,
+        endAt: new Date(advisorStart.getTime() + 30 * 60000),
+        officeLocation: advisorLocation,
+        note: "Seeded approved appointment for evaluation.",
+        status: "Approved",
+        isActive: true,
+        history: [
+          { action: "Requested", fromStatus: null, toStatus: "Pending", actor: advising.S3._id, message: "Seeded approved appointment for evaluation." },
+          { action: "HostApproved", fromStatus: "Pending", toStatus: "Approved", actor: ADVISORS.A2._id, message: "" },
+        ],
+      },
+    ],
+  };
+}
 
 // =============================================================================
 // 1. Course catalogue — the "MET and DMET Curriculum" tab
@@ -1427,6 +1505,9 @@ async function seed() {
   const repeated = emails.filter((email, i) => emails.indexOf(email) !== i);
   if (repeated.length) throw new Error(`Two seeded accounts share an email: ${repeated.join(", ")}`);
   await User.insertMany(users.map(strip));
+  const appointmentSeed = createAppointmentSeedData();
+  await AdvisorOfficeHours.insertMany(appointmentSeed.officeHours);
+  await Appointment.insertMany(appointmentSeed.appointments);
   await Course.insertMany(Object.values(courses).map(strip));
   await AcademicTerm.insertMany(Object.values(TERMS));
   await CourseOffering.insertMany(Object.values(offerings).flatMap((t) => Object.values(t)).map(strip));

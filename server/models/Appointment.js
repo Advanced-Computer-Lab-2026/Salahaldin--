@@ -1,0 +1,47 @@
+/**
+ * Advisor/coordinator office-hour appointment requests and their audit history.
+ */
+
+const mongoose = require("mongoose");
+const { Schema } = mongoose;
+
+const eventSchema = new Schema(
+  {
+    action: { type: String, required: true },
+    fromStatus: { type: String, default: null },
+    toStatus: { type: String, required: true },
+    actor: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    message: { type: String, default: "", maxlength: 1000 },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const appointmentSchema = new Schema(
+  {
+    student: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    host: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    startAt: { type: Date, required: true, index: true },
+    endAt: { type: Date, required: true },
+    officeLocation: { type: String, required: true, trim: true, maxlength: 240 },
+    note: { type: String, default: "", trim: true, maxlength: 1000 },
+    status: {
+      type: String,
+      enum: ["Pending", "Approved", "Rejected", "CancellationRequested", "Cancelled", "Completed", "NoShow", "Expired"],
+      required: true,
+      index: true,
+    },
+    isActive: { type: Boolean, required: true, default: true },
+    cancellationMessage: { type: String, default: "", maxlength: 1000 },
+    history: { type: [eventSchema], default: [] },
+    reminderSentAt: { type: Date, default: null },
+  },
+  { timestamps: true, optimisticConcurrency: true }
+);
+
+// Exactly one pending or approved appointment per student at a time. A pending request can be moved or withdrawn;
+// terminal records stay in the collection so both parties can see appointment history.
+appointmentSchema.index({ student: 1 }, { unique: true, partialFilterExpression: { isActive: true } });
+appointmentSchema.index({ host: 1, startAt: 1 });
+
+module.exports = mongoose.model("Appointment", appointmentSchema);

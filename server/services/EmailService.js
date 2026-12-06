@@ -84,6 +84,11 @@ async function sendAdvisorRemovedEmail(to, fullName) {
     );
 }
 
+// Sprint 3: appointment booking, decisions, changes and reminders. Email failure never blocks an appointment action.
+function sendAppointmentEmail(to, subject, text) {
+    return sendEmail(to, subject, text, 'office-hour appointment');
+}
+
 // req 118 — sent after a student's second consecutive semester on probation. Returns whether it was sent.
 function sendProbationWarningEmail(to, fullName) {
     return sendEmail(
@@ -99,5 +104,6 @@ module.exports = {
     sendOtpEmail,
     sendAdvisorAddedEmail,
     sendAdvisorRemovedEmail,
+    sendAppointmentEmail,
     sendProbationWarningEmail
 };
