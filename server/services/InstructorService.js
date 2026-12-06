@@ -13,8 +13,9 @@
  *
  * Who is in a group: every student whose schedule for the term holds one of the group's sessions, from a Normal
  * Student's assigned schedule (req 30-34) or an Advising Student's schedule (req 62-82, any status but Not Started,
- * since an assigned slot already takes its seat). Each student row says which kind of schedule it comes from and its
- * status, so a group can be read as "who is in it now".
+ * since an assigned slot already takes its seat). That rule lives in services/EnrolmentService.js, shared with exam
+ * timetabling. Each student row says which kind of schedule it comes from and its status, so a group can be read as
+ * "who is in it now".
  *
  * Only published offerings count: an unpublished one has no students and is not taught yet (req 27).
  *
@@ -26,10 +27,9 @@ const mongoose = require("mongoose");
 const AcademicTerm = require("../models/AcademicTerm");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
-const NormalStudentSchedule = require("../models/NormalStudentSchedule");
-const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const User = require("../models/User");
 const { getCurrentTerm } = require("./WorkflowStatusService");
+const { holdersBySlot } = require("./EnrolmentService");
 
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const TYPE_ORDER = ["Lecture", "Tutorial", "Lab"];
@@ -92,29 +92,6 @@ const sessionView = (slot) => ({
   room: slot.room ?? null,
 });
 const bySession = (a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || String(a.startTime).localeCompare(String(b.startTime));
-
-// Session id -> the students holding it this term, read once for all the instructor's offerings.
-async function holdersBySlot(termId, offeringIds) {
-  const match = { academicTerm: termId, "courses.offering": { $in: offeringIds } };
-  const [normal, advising] = await Promise.all([
-    NormalStudentSchedule.find(match).select("student status courses").lean(),
-    AdvisingStudentSchedule.find({ ...match, status: { $ne: "Not Started" } }).select("student status courses").lean(),
-  ]);
-  const holders = new Map();
-  const add = (schedule, kind) => {
-    for (const entry of schedule.courses || []) {
-      if (!offeringIds.some((id) => String(id) === String(entry.offering))) continue;
-      for (const slot of entry.slots || []) {
-        const key = String(slot.slotId);
-        if (!holders.has(key)) holders.set(key, []);
-        holders.get(key).push({ student: String(schedule.student), kind, status: schedule.status });
-      }
-    }
-  };
-  normal.forEach((schedule) => add(schedule, "normal"));
-  advising.forEach((schedule) => add(schedule, "advising"));
-  return holders;
-}
 
 // The slots of one group: its type and number, and for a tutorial or lab the lecture group it belongs to.
 function groupsOf(offering, types) {

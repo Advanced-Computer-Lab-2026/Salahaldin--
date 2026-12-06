@@ -37,6 +37,13 @@
  *     2026 and Winter 2026. Spring 2027 is deliberately left empty so req 24
  *     (duplicate offerings) can be tested. One offering is unpublished (req 27),
  *     one tutorial has exactly 1 seat left and one is full (req 76-78, 48).
+ *   - The 28 real exam rooms (exam timetabling): Exam Hall 1-3, C7.01, C7.02,
+ *     D1.001-D1.003 and H1-H20, 3,250 exam seats in all, plus one inactive room.
+ *   - Winter 2026 exam periods with the default sessions and an exam for every
+ *     published Winter 2026 offering: the Midterm (7-19 Nov 2026) generated and
+ *     Published (V1); the Final (16-28 Jan 2027, 25 January a holiday) generated,
+ *     not published, with Karim Nabil on CSEN 913's second-chance list and
+ *     DMET 902 moved into CSEN 913's session, so he has a clash to fix.
  *   - Standard schedule templates and Normal Student schedules, plus open,
  *     completed, withdrawn and expired swap requests (req 28-39).
  *   - Advising schedules, preferences, slot-change, mandatory-removal,
@@ -94,12 +101,18 @@ const CalendarIntegration = require("../models/CalendarIntegration");
 const Notification = require("../models/Notification");
 const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
 const Friendship = require("../models/Friendship");
+const Room = require("../models/Room");
+const ExamPeriod = require("../models/ExamPeriod");
+const Exam = require("../models/Exam");
+const ExamChangeLog = require("../models/ExamChangeLog");
+const { defaultSessions } = require("../services/ExamPeriodService");
 
 const ALL_MODELS = [
   User, AcademicTerm, Course, CourseOffering, StandardScheduleTemplate, NormalStudentSchedule,
   AdvisingStudentSchedule, SwapRequest, SlotChangeRequest, MandatoryCourseRemovalRequest,
   ExtraHoursRequest, ExtraHoursSettlement, WalletTransaction, GraduationPlan, ExitExamRequest,
   TranscriptEntry, SchedulingPreference, CalendarIntegration, Notification, ScheduleActivityHistory, Friendship,
+  Room, ExamPeriod, Exam, ExamChangeLog,
 ];
 
 // Every seeded account uses this password (stored in plaintext on purpose — HANDOVER Decision 4).
@@ -690,6 +703,35 @@ function spreadRoomsAndInstructors(termKey) {
     }
   }
 }
+
+// Exam timetabling: the university's real exam rooms, with the seats each has for an exam (3,250 in all). Teaching
+// rooms above stay plain text on slots; only these are Room documents. H21 is inactive, so ?active=false shows one.
+const hallRange = (from, to, building) =>
+  Array.from({ length: to - from + 1 }, (_, i) => ({ code: `H${from + i}`, building, capacity: 100 }));
+const EXAM_ROOMS = [
+  ...[1, 2, 3].map((n) => ({ code: `Exam Hall ${n}`, building: "Exam Hall building", capacity: 200 })),
+  { code: "C7.01", building: "C", capacity: 150 },
+  { code: "C7.02", building: "C", capacity: 150 },
+  { code: "D1.001", building: "D", capacity: 100 },
+  { code: "D1.002", building: "D", capacity: 150 },
+  { code: "D1.003", building: "D", capacity: 100 },
+  ...hallRange(1, 7, "B"),
+  ...hallRange(8, 15, "C"),
+  ...hallRange(16, 19, "D"),
+  ...hallRange(20, 20, "N"),
+  { code: "H21", building: "N", capacity: 100, isActive: false },
+];
+
+// Exam timetabling: Winter 2026's two exam periods, inserted as Draft with the default sessions: four 2-hour midterm
+// sessions a day; the finals' two 3-hour sessions between two second-chance midterm sessions. Fridays are never exam
+// days. Their exams (one per published offering) are added in seed() below, then buildExamScenario() generates both.
+const EXAM_PERIODS = [
+  { _id: oid(), academicTerm: TERMS.W26._id, kind: "Midterm", startDate: at("2026-11-07"), endDate: at("2026-11-19"),
+    excludedDates: [], sessions: defaultSessions("Winter", "Midterm"), maxExamsPerDay: 2, status: "Draft" },
+  { _id: oid(), academicTerm: TERMS.W26._id, kind: "Final", startDate: at("2027-01-16"), endDate: at("2027-01-28"),
+    excludedDates: [{ date: at("2027-01-25"), label: "25 January Revolution Day" }], sessions: defaultSessions("Winter", "Final"),
+    maxExamsPerDay: 2, status: "Draft" },
+];
 
 buildOfferings("S26", "Spring");
 buildOfferings("W26", "Winter");
@@ -1326,6 +1368,44 @@ async function buildDemoPlans() {
   }
 }
 
+// Exam timetabling: the demo scenario, built with the real services (the generator, the second-chance list and a
+// Coordinator's move), so its rooms, pins and change log are exactly what the app itself would write.
+//   - Midterm (7-19 Nov 2026, over): generated and Published (V1) on 25 Oct; its students were told then.
+//   - Final (16-28 Jan 2027): generated, not published yet. Karim Nabil (S9, DMET 9, Processed schedule) is on CSEN 913's
+//     second-chance list, and the Coordinator moved DMET 902 into CSEN 913's session, so that day he has two finals at
+//     once and then the second-chance midterm: one clash and one second-chance overload, his alone (no one else takes
+//     both courses). Moving either exam out fixes it; then the Administrator publishes the Final.
+async function buildExamScenario() {
+  const { generate, loadPeriodContext } = require("../services/ExamTimetableService");
+  const { addStudent } = require("../services/ExamSecondChanceService");
+  const { moveExam } = require("../services/ExamMoveService");
+  const { studentsOfPeriod } = require("../services/ExamPublishService");
+  const [midterm, final] = EXAM_PERIODS;
+  const examOf = async (periodId, code) => {
+    const exam = await Exam.findOne({ examPeriod: periodId, course: course(code)._id }).lean();
+    if (!exam || exam.status !== "Scheduled") throw new Error(`Exam scenario: ${code} has no place in the generated Final (status ${exam?.status ?? "missing"}).`);
+    return exam;
+  };
+
+  await generate(midterm._id);
+  await ExamPeriod.updateOne({ _id: midterm._id }, { $set: { status: "Published", revision: 1, generatedAt: at("2026-10-20T10:00:00Z"), publishedAt: at("2026-10-25T10:00:00Z") } });
+  const midtermStudents = studentsOfPeriod(await loadPeriodContext(midterm._id));
+  await Notification.insertMany(midtermStudents.map((id) => notify({ _id: id }, "ExamTimetablePublished", "Your Winter 2026 midterm exam timetable is published.", true, "2026-10-25T10:00:00Z")));
+
+  await generate(final._id);
+  const cs913 = await examOf(final._id, "CSEN 913");
+  await addStudent(final._id, cs913._id, advising.S9._id, COORDINATOR._id, "Missed the midterm: medical excuse");
+  const dmet902 = await examOf(final._id, "DMET 902");
+  const target = { date: cs913.date.toISOString().slice(0, 10), session: cs913.session };
+  const moved = await moveExam(final._id, dmet902._id, { ...target, reason: "Instructor away on the original date", confirm: true }, COORDINATOR._id);
+  if (!moved.moved || moved.impact.newClashes !== 1) throw new Error(`Exam scenario: the DMET 902 move should clash for Karim Nabil alone (${JSON.stringify(moved.impact)}).`);
+  // Fixed dates, like the rest of the seed's history.
+  await ExamPeriod.updateOne({ _id: final._id }, { $set: { generatedAt: at("2026-11-30T10:00:00Z") } });
+  await Exam.collection.updateOne({ _id: cs913._id }, { $set: { "secondChance.students.$[].addedAt": at("2026-11-25T10:00:00Z") } });
+  await ExamChangeLog.collection.updateMany({ examPeriod: final._id }, { $set: { createdAt: at("2026-12-01T10:00:00Z"), updatedAt: at("2026-12-01T10:00:00Z") } });
+  console.log(`  Exam scenario: Midterm published (${midtermStudents.length} students told); Final generated, DMET 902 moved onto CSEN 913 (${target.date}, session ${target.session}) -> Karim Nabil clashes.`);
+}
+
 async function seed() {
   await connectDB();
   const dbName = mongoose.connection.name;
@@ -1358,6 +1438,12 @@ async function seed() {
   await GraduationPlan.insertMany(graduationPlans);
   await ScheduleActivityHistory.insertMany(history);
   await Notification.insertMany(notifications);
+  await Room.insertMany(EXAM_ROOMS);
+  await ExamPeriod.insertMany(EXAM_PERIODS);
+  const publishedW26 = Object.values(offerings.W26).filter((o) => o.publicationStatus === "Published");
+  await Exam.insertMany(EXAM_PERIODS.flatMap((period) =>
+    publishedW26.map((o) => ({ examPeriod: period._id, offering: o._id, course: o.course, status: "Unplaced" }))));
+  await buildExamScenario();
   // Sprint 3: friends between students. Malak Tarek (the main Normal Student demo account) has two friends, two
   // requests to answer (accept one, decline the other) and one she sent (to cancel). Two Advising Students are friends
   // and one has a request waiting. Mostafa Gamal, Habiba Essam, Karim Ashraf and Nour Ehab have none: the Postman

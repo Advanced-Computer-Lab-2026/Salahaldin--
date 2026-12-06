@@ -25,6 +25,20 @@ const calendarIntegrationSchema = new Schema(
     syncedTerm: { type: Schema.Types.ObjectId, ref: "AcademicTerm" },
     syncedEventIds: { type: [String], default: [] }, // ids of the Google events we created (primary calendar)
     lastSyncedAt: Date,
+    // added — exam timetabling (step 7): what the last exam sync of each published exam period created, so syncing that
+    // period again replaces its events (and only its), and a disconnect removes them too
+    syncedExamEvents: {
+      type: [
+        {
+          _id: false,
+          examPeriod: { type: Schema.Types.ObjectId, ref: "ExamPeriod", required: true },
+          eventIds: { type: [String], default: [] }, // ids of the Google events we created (primary calendar)
+          revision: Number, // the timetable version synced, so the page can say when it is out of date
+          syncedAt: Date,
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );

@@ -35,5 +35,8 @@ router.use("/activityHistory", require("./routes/ActivityHistoryRoutes"));
 router.use("/pendingWork", require("./routes/PendingWorkRoutes")); // req 122
 router.use("/friends", require("./routes/FriendsRoutes")); // Sprint 3: friends between students
 router.use("/instructors", require("./routes/InstructorsRoutes")); // Sprint 3: instructors (schedule, groups, students)
+router.use("/rooms", require("./routes/RoomsRoutes")); // Sprint 3: exam rooms (exam timetabling, req TBD)
+router.use("/examPeriods", require("./routes/ExamPeriodsRoutes")); // Sprint 3: exam periods and their exams (exam timetabling, req TBD)
+router.use("/examSchedules", require("./routes/ExamSchedulesRoutes")); // Sprint 3: a student's own exams (exam timetabling, req TBD)
 
 module.exports = router;
