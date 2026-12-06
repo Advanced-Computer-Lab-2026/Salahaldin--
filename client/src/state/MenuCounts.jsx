@@ -9,6 +9,7 @@ import { graduationPlansApi } from '../services/graduationPlansApi.js';
 import { pendingWorkApi } from '../services/pendingWorkApi.js';
 import { offeringsApi } from '../services/offeringsApi.js';
 import { swapRequestsApi } from '../services/swapRequestsApi.js';
+import { friendsApi } from '../services/friendsApi.js';
 import { splitBlockingStep } from '../config/advisingWorkflow.js';
 import { NEEDS_STUDENT, normalizeExtraHoursRequest, normalizeSettlements, paymentStage } from '../utils/extraHours.js';
 
@@ -24,6 +25,10 @@ const INBOX_TYPES = {
 };
 
 const listOf = (data, key) => (Array.isArray(data?.[key]) ? data[key] : Array.isArray(data) ? data : []);
+
+// Friend requests received, for the friends button in the top bar and the Friends menu item (both student roles).
+const friendRequests = (options) =>
+  friendsApi.list(options).then((data) => ({ friendRequests: data?.counts?.incoming ?? listOf(data, 'incoming').length }));
 
 const LOADERS = {
   advisor: (options) => ({
@@ -61,6 +66,7 @@ const LOADERS = {
     })
   }),
   advisingStudent: (options) => ({
+    friendRequests: friendRequests(options),
     scheduleReview: api.get('/users/me', options).then((me) => ({ scheduleReview: me?.workflowStatus === 'Ready for Student Review' ? 1 : 0 })),
     extraHoursPay: extraHoursRequestsApi.mine(options).then((data) => ({
       extraHoursPay: listOf(data, 'requests').filter((raw) => {
@@ -71,7 +77,8 @@ const LOADERS = {
     }))
   }),
   normalStudent: (options) => ({
-    swapAccept: swapRequestsApi.open(options).then((data) => ({ swapAccept: data?.reason ? 0 : listOf(data, 'requests').length }))
+    swapAccept: swapRequestsApi.open(options).then((data) => ({ swapAccept: data?.reason ? 0 : listOf(data, 'requests').length })),
+    friendRequests: friendRequests(options)
   })
 };
 

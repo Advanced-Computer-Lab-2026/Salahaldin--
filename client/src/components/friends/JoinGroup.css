@@ -1,0 +1,31 @@
+/* "Join <friend>'s group" in a friend's page head, and its confirm window. Colours come from theme.css. */
+.jg-row {
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.jg-why,
+.jg-done {
+  gap: 10px;
+}
+
+.jg-done {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border: 3px solid var(--ink);
+  background: var(--lab);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 20px;
+}
+
+.jg-text {
+  gap: 6px;
+}
+
+.jg-actions {
+  gap: 12px;
+  align-items: center;
+}

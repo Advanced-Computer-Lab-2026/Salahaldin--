@@ -22,6 +22,9 @@ const ROLE_KEYS = {
   Administrator: 'administrator'
 };
 
+// Both student roles (Sprint 3). The count is the friend requests received; a friend's page is /friends/:userId.
+const FRIENDS = { label: 'Friends', to: '/friends', icon: 'users', count: 'friendRequests' };
+
 const PROFILE = { group: 'Account', items: [{ label: 'Profile', to: '/profile', icon: 'id', base: ['/profile'] }] };
 
 export const MENUS = {
@@ -48,7 +51,8 @@ export const MENUS = {
             { label: 'My swap requests', to: '/student/swap/requests' },
             { label: 'Requests to accept', to: '/student/swap/accept', count: 'swapAccept' }
           ]
-        }
+        },
+        FRIENDS
       ]
     },
     PROFILE
@@ -89,7 +93,8 @@ export const MENUS = {
             { label: 'Extra hours', to: '/advising/extra-hours', count: 'extraHoursPay' },
             { label: 'Payment history', to: '/advising/wallet/history' }
           ]
-        }
+        },
+        FRIENDS
       ]
     },
     PROFILE
