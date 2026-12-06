@@ -33,7 +33,7 @@ async function sendAppointmentReminders(now = new Date()) {
     const appointment = await Appointment.findOneAndUpdate(
       { _id: candidate._id, status: "Approved", reminderSentAt: null, startAt: { $gt: now, $lte: dueBy } },
       { $set: { reminderSentAt: now } },
-      { new: true }
+      { returnDocument: "after" }
     ).populate([
       { path: "student", select: "fullName gucEmail" },
       { path: "host", select: "fullName gucEmail" },

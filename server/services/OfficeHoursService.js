@@ -165,9 +165,16 @@ async function setMine(hostId, input) {
   if (!officeLocation || officeLocation.length > 240) throw httpError(400, "officeLocation is required and must be at most 240 characters.");
   const weeklyWindows = validateWindows(input?.weeklyWindows);
   const existing = await AdvisorOfficeHours.findOne({ host: hostId }).exec();
-  if (existing?.reservations?.length) {
+  if (existing) {
+    const now = new Date();
+    const reservations = existing.reservations || [];
+    const futureReservations = reservations.filter((reservation) => new Date(reservation.startAt) > now);
+    if (futureReservations.length !== reservations.length) {
+      existing.reservations = futureReservations;
+      await existing.save();
+    }
     const blocked = existing.blockedDates || [];
-    const invalidated = existing.reservations.some((reservation) => !isReservationInsideWindows(reservation, weeklyWindows, blocked));
+    const invalidated = futureReservations.some((reservation) => !isReservationInsideWindows(reservation, weeklyWindows, blocked));
     if (invalidated) throw httpError(409, "Office hours cannot be changed while an active appointment falls outside the new hours. Cancel or reschedule that appointment first.");
   }
   const schedule = existing || new AdvisorOfficeHours({ host: hostId, revision: 0 });
@@ -249,6 +256,14 @@ async function releaseSlot(hostId, appointmentId, startAt = null) {
   await AdvisorOfficeHours.updateOne({ host: hostId }, { $pull: { reservations: reservation } });
 }
 
+async function prunePastReservations(now = new Date()) {
+  const result = await AdvisorOfficeHours.updateMany(
+    { reservations: { $elemMatch: { startAt: { $lte: now } } } },
+    { $pull: { reservations: { startAt: { $lte: now } } } }
+  );
+  return result.modifiedCount;
+}
+
 async function blockDate(hostId, date) {
   dateKeyParts(date);
   const result = await AdvisorOfficeHours.updateOne(
@@ -299,6 +314,7 @@ module.exports = {
   findSlot,
   reserveSlot,
   releaseSlot,
+  prunePastReservations,
   blockDate,
   unblockDate,
 };

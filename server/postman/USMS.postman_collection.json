@@ -2,7 +2,7 @@
   "info": {
     "name": "USMS",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "One folder per resource. Set baseUrl (http://localhost:5000/api) and studentId as Postman variables; log in first so the session cookie is kept."
+    "description": "One folder per resource. Set baseUrl (http://localhost:5000/api) and studentId as Postman variables; log in first so the session cookie is kept. Appointment requests are in the appointments folder."
   },
   "variable": [
     {
@@ -1836,6 +1836,56 @@
     {
       "key": "fjEmail",
       "value": "ali.hassan.test@student.guc.edu.eg"
+    },
+    {
+      "key": "apHostEmail",
+      "value": "coordinator.test@guc.edu.eg",
+      "type": "string"
+    },
+    {
+      "key": "apHostPassword",
+      "value": "usms1234",
+      "type": "string"
+    },
+    {
+      "key": "apStudentEmail",
+      "value": "hana.mostafa.test@student.guc.edu.eg",
+      "type": "string"
+    },
+    {
+      "key": "apStudentPassword",
+      "value": "usms1234",
+      "type": "string"
+    },
+    {
+      "key": "apHostId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAppointmentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAvailabilityFrom",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAvailabilityTo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAppointmentStartAt",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apBlockedDate",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -52020,6 +52070,690 @@
                 },
                 "description": ""
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "appointments",
+      "description": "Coordinator office hours and student booking flow. Run requests in order. The seeded examples use the Coordinator and a Normal Student without an existing appointment.",
+      "item": [
+        {
+          "name": "1 — Host: publish weekly hours",
+          "item": [
+            {
+              "name": "Host login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));",
+                      "pm.test('Login envelope is valid', () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Publish weekly office hours and fixed office location",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"officeLocation\": \"Building C, Office 204\",\n  \"weeklyWindows\": [\n    { \"dayOfWeek\": 2, \"startTime\": \"10:00\", \"endTime\": \"12:00\", \"appointmentDurationMinutes\": 30 }\n  ]\n}"
+                },
+                "url": "{{baseUrl}}/appointments/office-hours/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Office hours saved', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Location and duration returned', () => { pm.expect(d.officeLocation).to.eql('Building C, Office 204'); pm.expect(d.weeklyWindows[0].appointmentDurationMinutes).to.eql(30); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reject overlapping office-hour windows",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"officeLocation\": \"Building C, Office 204\",\n  \"weeklyWindows\": [\n    { \"dayOfWeek\": 2, \"startTime\": \"10:00\", \"endTime\": \"11:30\", \"appointmentDurationMinutes\": 30 },\n    { \"dayOfWeek\": 2, \"startTime\": \"11:00\", \"endTime\": \"12:00\", \"appointmentDurationMinutes\": 30 }\n  ]\n}"
+                },
+                "url": "{{baseUrl}}/appointments/office-hours/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Overlapping windows rejected', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "2 — Student: find and request an appointment",
+          "item": [
+            {
+              "name": "Student login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List eligible hosts for this student role",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/hosts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Eligible hosts returned', () => pm.response.to.have.status(200));",
+                      "const eligible = pm.response.json().data;",
+                      "pm.test('Every listed host has office hours', () => eligible.forEach(h => pm.expect(h.hasPublishedOfficeHours).to.eql(true)));",
+                      "const preferred = pm.collectionVariables.get('apHostId');",
+                      "const selected = eligible.find(h => h.id === preferred) || eligible[0];",
+                      "pm.test('At least one eligible host is available', () => pm.expect(selected).to.exist);",
+                      "if (selected) pm.collectionVariables.set('apHostId', selected.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List available slots — set from/to to a future 30-day range",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/availability?hostId={{apHostId}}&from={{apAvailabilityFrom}}&to={{apAvailabilityTo}}"
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const timezone = 'Africa/Cairo';",
+                      "const dateParts = (date) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(date).filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));",
+                      "const addDays = (dateKey, days) => { const [year, month, day] = dateKey.split('-').map(Number); const date = new Date(Date.UTC(year, month - 1, day + days, 12)); const p = dateParts(date); return `${p.year}-${p.month}-${p.day}`; };",
+                      "const weekdayNumbers = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };",
+                      "const target = new Date(Date.now() + 26 * 60 * 60 * 1000);",
+                      "let parts = dateParts(target);",
+                      "for (let offset = 0; offset < 8 && weekdayNumbers[parts.weekday] !== 2; offset += 1) { target.setTime(target.getTime() + 24 * 60 * 60 * 1000); parts = dateParts(target); }",
+                      "const dateKey = `${parts.year}-${parts.month}-${parts.day}`;",
+                      "pm.collectionVariables.set('apAvailabilityFrom', dateKey);",
+                      "pm.collectionVariables.set('apAvailabilityTo', addDays(dateKey, 35));",
+                      "pm.collectionVariables.set('apBlockedDate', dateKey);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Availability returned', () => pm.response.to.have.status(200));",
+                      "const slots = pm.response.json().data;",
+                      "pm.test('At least one bookable slot found', () => pm.expect(slots.length).to.be.above(0));",
+                      "pm.test('All returned slots meet the 24-hour notice rule', () => slots.forEach(s => pm.expect(Date.parse(s.startAt)).to.be.at.least(Date.now() + 24 * 60 * 60 * 1000)));",
+                      "if (slots.length > 0) pm.collectionVariables.set('apAppointmentStartAt', slots[0].startAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Request one-to-one appointment (optional note)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apHostId}}\",\n  \"startAt\": \"{{apAppointmentStartAt}}\",\n  \"note\": \"Discuss my advising questions\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Request created as pending', () => pm.response.to.have.status(201));",
+                      "const a = pm.response.json().data;",
+                      "pm.test('Pending request carries location and note', () => { pm.expect(a.status).to.eql('Pending'); pm.expect(a.note).to.eql('Discuss my advising questions'); pm.expect(a.officeLocation).to.be.a('string'); });",
+                      "pm.collectionVariables.set('apAppointmentId', a.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Duplicate booking is rejected while pending",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apHostId}}\",\n  \"startAt\": \"{{apAppointmentStartAt}}\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Second active request rejected', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3 — Booking decisions and cancellation",
+          "item": [
+            {
+              "name": "Host login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host sees own appointments",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host appointment list returned', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Approve pending appointment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"decision\": \"approve\" }"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host approves request', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('Approved'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student logs in to request cancellation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student requests cancellation of confirmed appointment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"message\": \"I am unable to attend; please consider cancelling.\" }"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-request"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Cancellation request recorded; slot remains held', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('CancellationRequested'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host logs in to decide cancellation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host refuses cancellation; appointment remains approved",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"reject\",\n  \"message\": \"Please keep the appointment.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host refuses cancellation', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('Approved'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student logs in and asks to cancel again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student submits a second cancellation request",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Please reconsider my cancellation request.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-request"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Second cancellation request recorded', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('CancellationRequested'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host logs in to accept cancellation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host accepts cancellation and releases the slot",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"approve\",\n  \"message\": \"Cancellation approved.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host accepts cancellation', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('Cancelled'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host cannot decide a terminal appointment again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"decision\": \"reject\" }"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Duplicate cancellation decision rejected', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4 — Availability blocks and access control",
+          "item": [
+            {
+              "name": "Host blocks a date (cancels booked requests on that date)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"date\": \"{{apBlockedDate}}\", \"message\": \"I am unavailable. Please reschedule.\" }"
+                },
+                "url": "{{baseUrl}}/appointments/office-hours/mine/blocked-dates"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Date blocked', () => pm.response.to.have.status(200));",
+                      "pm.test('Blocked date appears in host settings', () => pm.expect(pm.response.json().data.officeHours.blockedDates).to.include(pm.collectionVariables.get('apBlockedDate')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host unblocks a date",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/appointments/office-hours/mine/blocked-dates/{{apBlockedDate}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Date unblocked', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Logout before switching account",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Logout succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated appointment request is denied",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Unauthenticated call denied', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         }

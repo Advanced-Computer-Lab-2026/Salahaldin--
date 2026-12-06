@@ -9,7 +9,7 @@
 
 # Postman collection
 
-- Build one shared collection with one folder per resource (the 19 routers in `server/routes/`), and keep the base URL and the session cookie in Postman environment variables rather than hard-coding them in requests.
+- Build one shared collection with a folder per API resource, and keep the base URL and the session cookie in Postman environment variables rather than hard-coding them in requests.
 - Whenever the collection changes, export it (Postman: File → Export) as `USMS.postman_collection.json` into this folder so it is versioned with the code.
 - A requirement card on the sprint board can only move to **Done** once its files are Done **and** its endpoints pass in Postman.
 - The graded README (10 marks, evaluated with Sprint 2) draws on this collection: at least 5 documented routes (*API References*) and screenshots of at least 5 passing Postman tests (*Tests*).

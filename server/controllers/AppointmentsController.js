@@ -10,6 +10,17 @@ function send(res, data, status = 200) {
   return res.status(status).json({ success: true, data, error: null });
 }
 
+async function appointmentAction(action) {
+  try {
+    return await action();
+  } catch (error) {
+    if (error?.name === "VersionError") {
+      throw Object.assign(new Error("This appointment was just changed. Reload and try again."), { statusCode: 409 });
+    }
+    throw error;
+  }
+}
+
 async function listEligibleHosts(req, res) {
   return send(res, await AppointmentService.getEligibleHosts(req.user));
 }
@@ -36,13 +47,13 @@ async function setMyOfficeHours(req, res) {
   const updated = await OfficeHoursService.setMine(req.user._id, req.body);
   let updatedAppointmentLocations = 0;
   if (previous && previous.officeLocation !== updated.officeLocation) {
-    updatedAppointmentLocations = await AppointmentService.updateOfficeLocationForHost(req.user._id, updated.officeLocation);
+    updatedAppointmentLocations = await appointmentAction(() => AppointmentService.updateOfficeLocationForHost(req.user._id, updated.officeLocation));
   }
   return send(res, { ...updated, updatedAppointmentLocations }, 200);
 }
 
 async function blockMyDate(req, res) {
-  return send(res, await AppointmentService.blockHostDate(req.user, req.body?.date, req.body?.message));
+  return send(res, await appointmentAction(() => AppointmentService.blockHostDate(req.user, req.body?.date, req.body?.message)));
 }
 
 async function unblockMyDate(req, res) {
@@ -50,39 +61,39 @@ async function unblockMyDate(req, res) {
 }
 
 async function create(req, res) {
-  return send(res, await AppointmentService.requestAppointment(req.user, req.body), 201);
+  return send(res, await appointmentAction(() => AppointmentService.requestAppointment(req.user, req.body)), 201);
 }
 
 async function reschedulePending(req, res) {
-  return send(res, await AppointmentService.reschedulePending(req.user, req.params.id, req.body));
+  return send(res, await appointmentAction(() => AppointmentService.reschedulePending(req.user, req.params.id, req.body)));
 }
 
 async function withdrawPending(req, res) {
-  return send(res, await AppointmentService.withdrawPending(req.user, req.params.id, req.body?.message));
+  return send(res, await appointmentAction(() => AppointmentService.withdrawPending(req.user, req.params.id, req.body?.message)));
 }
 
 async function decideBooking(req, res) {
-  return send(res, await AppointmentService.decideBooking(req.user, req.params.id, req.body));
+  return send(res, await appointmentAction(() => AppointmentService.decideBooking(req.user, req.params.id, req.body)));
 }
 
 async function requestCancellation(req, res) {
-  return send(res, await AppointmentService.requestCancellation(req.user, req.params.id, req.body));
+  return send(res, await appointmentAction(() => AppointmentService.requestCancellation(req.user, req.params.id, req.body)));
 }
 
 async function decideCancellation(req, res) {
-  return send(res, await AppointmentService.decideCancellation(req.user, req.params.id, req.body));
+  return send(res, await appointmentAction(() => AppointmentService.decideCancellation(req.user, req.params.id, req.body)));
 }
 
 async function cancel(req, res) {
-  return send(res, await AppointmentService.cancelAppointmentByHost(req.user, req.params.id, req.body));
+  return send(res, await appointmentAction(() => AppointmentService.cancelAppointmentByHost(req.user, req.params.id, req.body)));
 }
 
 async function rescheduleApproved(req, res) {
-  return send(res, await AppointmentService.rescheduleApprovedByHost(req.user, req.params.id, req.body));
+  return send(res, await appointmentAction(() => AppointmentService.rescheduleApprovedByHost(req.user, req.params.id, req.body)));
 }
 
 async function setOutcome(req, res) {
-  return send(res, await AppointmentService.setOutcome(req.user, req.params.id, req.body?.outcome));
+  return send(res, await appointmentAction(() => AppointmentService.setOutcome(req.user, req.params.id, req.body?.outcome)));
 }
 
 module.exports = {

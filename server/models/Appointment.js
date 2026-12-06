@@ -19,7 +19,7 @@ const eventSchema = new Schema(
 
 const appointmentSchema = new Schema(
   {
-    student: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    student: { type: Schema.Types.ObjectId, ref: "User", required: true },
     host: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     startAt: { type: Date, required: true, index: true },
     endAt: { type: Date, required: true },
@@ -27,7 +27,7 @@ const appointmentSchema = new Schema(
     note: { type: String, default: "", trim: true, maxlength: 1000 },
     status: {
       type: String,
-      enum: ["Pending", "Approved", "Rejected", "CancellationRequested", "Cancelled", "Completed", "NoShow"],
+      enum: ["Pending", "Approved", "Rejected", "CancellationRequested", "Cancelled", "Completed", "NoShow", "Expired"],
       required: true,
       index: true,
     },

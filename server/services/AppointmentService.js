@@ -15,6 +15,7 @@ const EmailService = require("./EmailService");
 const ACTIVE_STATUSES = ["Pending", "Approved", "CancellationRequested"];
 const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
 const DEFAULT_REJECTION_MESSAGE = "Your appointment request was not approved. Please choose another available day or time.";
+const PENDING_EXPIRY_MESSAGE = "This appointment request expired because its scheduled time passed without a decision. Please choose another available time.";
 
 function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
@@ -77,13 +78,68 @@ function serialize(appointment) {
   };
 }
 
-async function notifyPeople(people, type, subject, message) {
+async function notifyPeople(people, type, subject, message, actorId = null) {
   const unique = new Map();
   for (const person of people.filter(Boolean)) unique.set(asId(person), person);
-  await Promise.all([...unique.values()].flatMap((person) => [
+  const recipients = [...unique.values()].filter((person) => actorId === null || asId(person) !== asId(actorId));
+  await Promise.all(recipients.flatMap((person) => [
     NotificationService.notify(person, type, message),
     EmailService.sendAppointmentEmail(person.gucEmail, subject, message),
   ]));
+}
+
+async function closePastAppointments(now = new Date(), studentId = null) {
+  const scope = studentId ? { student: studentId } : {};
+  let closed = 0;
+  const pending = await Appointment.find({
+    ...scope,
+    status: "Pending",
+    isActive: true,
+    startAt: { $lte: now },
+  }).select("_id student host startAt").lean();
+
+  for (const row of pending) {
+    const appointment = await Appointment.findOneAndUpdate(
+      { _id: row._id, status: "Pending", isActive: true, startAt: { $lte: now } },
+      {
+        $set: { status: "Expired", isActive: false },
+        $push: { history: event("PendingRequestExpired", "Pending", "Expired", null, PENDING_EXPIRY_MESSAGE) },
+      },
+      { returnDocument: "after" }
+    ).populate([
+      { path: "student", select: "fullName gucEmail role studentId" },
+      { path: "host", select: "fullName gucEmail role" },
+    ]);
+    if (!appointment) continue;
+    await OfficeHoursService.releaseSlot(row.host, row._id, row.startAt);
+    await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_CANCELLED,
+      "Appointment request expired", PENDING_EXPIRY_MESSAGE);
+    closed += 1;
+  }
+
+  const elapsed = await Appointment.find({
+    ...scope,
+    status: { $in: ["Approved", "CancellationRequested"] },
+    isActive: true,
+    endAt: { $lte: now },
+  }).select("_id student host startAt status").lean();
+
+  for (const row of elapsed) {
+    const appointment = await Appointment.findOneAndUpdate(
+      { _id: row._id, status: row.status, isActive: true, endAt: { $lte: now } },
+      {
+        $set: { status: "Approved", isActive: false },
+        $push: { history: event("AppointmentPastDue", row.status, "Approved", null, "The appointment time passed. The host can still record it as completed or no-show.") },
+      },
+      { returnDocument: "after" }
+    );
+    if (!appointment) continue;
+    await OfficeHoursService.releaseSlot(row.host, row._id, row.startAt);
+    closed += 1;
+  }
+
+  if (!studentId) await OfficeHoursService.prunePastReservations(now);
+  return closed;
 }
 
 function appointmentMessage(appointment, prefix) {
@@ -157,6 +213,7 @@ async function requestAppointment(student, input) {
   const host = await assertStudentMayBookWith(student, hostId);
   const startAt = parseStartAt(input?.startAt);
   const note = cleanText(input?.note, "note", 1000);
+  await closePastAppointments(new Date(), student._id);
   const current = await Appointment.findOne({ student: student._id, isActive: true }).lean();
   if (current) {
     if (current.status === "Pending") throw httpError(409, "You already have a pending request. Reschedule or withdraw it instead of creating another appointment.");
@@ -195,7 +252,7 @@ async function requestAppointment(student, input) {
     { path: "host", select: "fullName gucEmail role" },
   ]);
   const message = appointmentMessage(appointment, `${student.fullName} requested an office-hour appointment for`);
-  await notifyPeople([student, host], NotificationService.TYPES.APPOINTMENT_REQUESTED, "Office-hour appointment requested", message);
+  await notifyPeople([student, host], NotificationService.TYPES.APPOINTMENT_REQUESTED, "Office-hour appointment requested", message, student._id);
   return serialize(appointment);
 }
 
@@ -236,7 +293,7 @@ async function moveReservation(appointment, nextHost, nextSlot, action, actor, m
   const rendered = appointmentMessage(appointment, "Your office-hour appointment is now scheduled for");
   if (action === "StudentRescheduledPendingRequest") {
     const pendingText = appointmentMessage(appointment, "Your office-hour appointment request is now pending for");
-    await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_REQUESTED, "Pending office-hour request rescheduled", message || pendingText);
+    await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_REQUESTED, "Pending office-hour request rescheduled", message || pendingText, actor);
     if (asId(oldHostId) !== asId(nextHost._id) && oldHost) {
       await notifyPeople(
         [oldHost],
@@ -246,7 +303,7 @@ async function moveReservation(appointment, nextHost, nextSlot, action, actor, m
       );
     }
   } else {
-    await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_RESCHEDULED, "Office-hour appointment rescheduled", message || rendered);
+    await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_RESCHEDULED, "Office-hour appointment rescheduled", message || rendered, actor);
   }
   return serialize(appointment);
 }
@@ -277,7 +334,7 @@ async function withdrawPending(student, appointmentId, message = "") {
     { path: "host", select: "fullName gucEmail role" },
   ]);
   const text = message || appointmentMessage(appointment, `${student.fullName} withdrew the pending office-hour request for`);
-  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_CANCELLED, "Pending office-hour request withdrawn", text);
+  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_CANCELLED, "Pending office-hour request withdrawn", text, student._id);
   return serialize(appointment);
 }
 
@@ -287,6 +344,9 @@ async function decideBooking(hostUser, appointmentId, input) {
   if (appointment.status !== "Pending") throw httpError(409, "Only a pending request can be approved or rejected.");
   const decision = input?.decision;
   if (!["approve", "reject"].includes(decision)) throw httpError(400, "decision must be approve or reject.");
+  if (decision === "approve" && appointment.startAt <= new Date()) {
+    throw httpError(409, "This appointment time has already passed and cannot be approved.");
+  }
   const message = cleanText(input?.message, "message", 1000) || (decision === "reject" ? DEFAULT_REJECTION_MESSAGE : "");
   appointment.status = decision === "approve" ? "Approved" : "Rejected";
   appointment.isActive = decision === "approve";
@@ -302,7 +362,7 @@ async function decideBooking(hostUser, appointmentId, input) {
     ? appointmentMessage(appointment, "Your office-hour appointment was approved for")
     : `${message} You may request another available time.`;
   await notifyPeople([appointment.student, appointment.host], decision === "approve" ? NotificationService.TYPES.APPOINTMENT_APPROVED : NotificationService.TYPES.APPOINTMENT_REJECTED,
-    decision === "approve" ? "Office-hour appointment approved" : "Office-hour appointment not approved", text);
+    decision === "approve" ? "Office-hour appointment approved" : "Office-hour appointment not approved", text, hostUser._id);
   return serialize(appointment);
 }
 
@@ -319,7 +379,7 @@ async function requestCancellation(student, appointmentId, input) {
     { path: "host", select: "fullName gucEmail role" },
   ]);
   const text = message || appointmentMessage(appointment, `${student.fullName} requested cancellation of the appointment for`);
-  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_CANCELLATION_REQUESTED, "Appointment cancellation requested", text);
+  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_CANCELLATION_REQUESTED, "Appointment cancellation requested", text, student._id);
   return serialize(appointment);
 }
 
@@ -342,12 +402,12 @@ async function decideCancellation(hostUser, appointmentId, input) {
     { path: "host", select: "fullName gucEmail role" },
   ]);
   const text = message || (decision === "approve" ? "Your appointment cancellation was accepted." : "Your host declined the cancellation request. The appointment remains confirmed.");
-  await notifyPeople([appointment.student, appointment.host], decision === "approve" ? NotificationService.TYPES.APPOINTMENT_CANCELLED : NotificationService.TYPES.APPOINTMENT_CANCELLATION_DECIDED,
-    decision === "approve" ? "Appointment cancelled" : "Appointment remains confirmed", text);
+  await notifyPeople([appointment.student, appointment.host], decision === "approve" ? NotificationService.TYPES.APPOINTMENT_CANCELLED : NotificationService.TYPES.APPOINTMENT_CANCELLATION_DECISION,
+    decision === "approve" ? "Appointment cancelled" : "Appointment remains confirmed", text, hostUser._id);
   return serialize(appointment);
 }
 
-async function cancelByHost(appointment, hostUser, message, action = "HostCancelled") {
+async function cancelByHost(appointment, hostUser, message, action = "HostCancelled", notifyBothParties = false) {
   if (!ACTIVE_STATUSES.includes(appointment.status)) throw httpError(409, "This appointment is no longer active.");
   const fromStatus = appointment.status;
   appointment.status = "Cancelled";
@@ -360,7 +420,8 @@ async function cancelByHost(appointment, hostUser, message, action = "HostCancel
     { path: "student", select: "fullName gucEmail role studentId" },
     { path: "host", select: "fullName gucEmail role" },
   ]);
-  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_CANCELLED, "Office-hour appointment cancelled", message);
+  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_CANCELLED,
+    "Office-hour appointment cancelled", message, notifyBothParties ? null : hostUser._id);
   return serialize(appointment);
 }
 
@@ -397,7 +458,8 @@ async function setOutcome(hostUser, appointmentId, outcome) {
     { path: "host", select: "fullName gucEmail role" },
   ]);
   const label = outcome === "Completed" ? "completed" : "marked as a no-show";
-  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_OUTCOME, "Office-hour appointment updated", `Your office-hour appointment was ${label}.`);
+  await notifyPeople([appointment.student, appointment.host], NotificationService.TYPES.APPOINTMENT_OUTCOME,
+    "Office-hour appointment updated", `Your office-hour appointment was ${label}.`, hostUser._id);
   return serialize(appointment);
 }
 
@@ -417,7 +479,7 @@ async function blockHostDate(hostUser, date, customMessage) {
   }).sort({ startAt: 1 });
   const cancelled = [];
   for (const appointment of appointments) {
-    cancelled.push(await cancelByHost(appointment, hostUser, message, "HostBlockedDate"));
+    cancelled.push(await cancelByHost(appointment, hostUser, message, "HostBlockedDate", true));
   }
   return { officeHours: await OfficeHoursService.getMine(hostUser._id), cancelledAppointments: cancelled };
 }
@@ -435,7 +497,7 @@ async function cancelFutureForHost(hostId, message) {
   for (const appointment of appointments) {
     const student = await User.findById(appointment.student).select("fullName gucEmail role studentId").lean();
     const fromStatus = appointment.status;
-    const text = `${message} ${student?.fullName || ""}`.trim();
+    const text = message;
     appointment.status = "Cancelled";
     appointment.isActive = false;
     appointment.cancellationMessage = text;
@@ -485,7 +547,7 @@ async function updateOfficeLocationForHost(hostId, officeLocation) {
     await appointment.save();
     const student = await User.findById(appointment.student).select("fullName gucEmail role studentId").lean();
     const text = `The office location for your appointment has changed to ${officeLocation}.`;
-    await notifyPeople([student, host], NotificationService.TYPES.APPOINTMENT_RESCHEDULED, "Office-hour appointment location updated", text);
+    await notifyPeople([student, host], NotificationService.TYPES.APPOINTMENT_RESCHEDULED, "Office-hour appointment location updated", text, hostId);
     updated += 1;
   }
   return updated;
@@ -493,6 +555,7 @@ async function updateOfficeLocationForHost(hostId, officeLocation) {
 
 module.exports = {
   ACTIVE_STATUSES,
+  closePastAppointments,
   getEligibleHosts,
   getMine,
   requestAppointment,
