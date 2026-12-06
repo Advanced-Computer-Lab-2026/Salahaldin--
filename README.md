@@ -178,6 +178,12 @@ The numbers in brackets are the requirement numbers from the course's requiremen
 - View the weekly schedule and registered courses and download it as PDF [31–33, 49].
 - **Swap study groups:** see the groups with exactly the same courses, post a swap request, complete someone else's request (both students' groups are exchanged in one transaction), and follow or withdraw their own requests [34–39].
 
+**Exam timetabling** (Sprint 3; server side done, screens not built yet)
+- **Administrator:** manage the exam rooms (the 28 real ones, 3,250 seats in a session); create a term's Midterm and Final periods with holidays and daily sessions (Summer has a Final only); **generate** the timetable (no student has two exams at once or more than the daily limit, 2 by default; every session fits the seats, rooms are shared and assigned); mark a course as having no exam; **publish** it to students with a version number; download it as a PDF laid out like the printed sheets.
+- **Coordinator:** a **clash report** from the live rosters; **move** an exam after seeing, for every free session, how many students it would put in a clash or over the daily limit; a move that hurts students needs a confirmation and is logged with its reason.
+- **Coordinator and Administrator:** put students who missed a midterm on a course's **second-chance list**: they sit it on the final's day, in the paired second-chance session (Winter and Spring Finals).
+- **Students:** their own exams and second-chance midterms with dates, times and rooms once published, as a PDF, and in Google Calendar; alerts when the timetable is published or one of their exams moves.
+
 ## Code Examples
 
 **1. Signing in with a session (server, `server/controllers/AuthController.js`, req 1).** The password is checked, inactive accounts and advisors outside the advising system are refused, and the session is regenerated before the user id is stored in it, so an old session id can never be reused after sign-in.
@@ -537,6 +543,18 @@ A normal student completes another student's open swap request: both students' g
 | `404` | No such request |
 | `409` | A check failed (different courses, past the swap deadline, someone completed it first…); nothing changed |
 
+### `PATCH /api/examPeriods/:id/exams/:examId` (exam timetabling)
+
+Moves one exam to another day and session; its second-chance sitting follows. **Coordinator only.** `GET …/options` and `GET …/preview` show the same impact before moving.
+
+| | |
+|---|---|
+| Body | `{ "date": "2027-01-18", "session": 1, "reason": "…" (required, 200 characters), "confirm": true? }` |
+| `200` | `{ exam, impact: { clashes, newClashes, resolvedClashes, overloads, newOverloads, resolvedOverloads, newBackToBack, resolvedBackToBack, newSecondChanceLoad, roomFit, seatsFree, secondChanceSession } }`. The exam is pinned, both sessions get their rooms again, and the move is logged. In a published timetable the version goes up and the exam's students are told |
+| `400` | Malformed ids, no reason, not an exam day (a Friday, a holiday, outside the period) or not an exam session, already there, or a course with no exam |
+| `404` | No such period or exam |
+| `409` | `{ success: false, data: { impact }, error }` when the move puts students in a clash or over the daily limit, or doesn't fit the seats, and `confirm` isn't `true`; or someone changed the exam since it was read |
+
 ### All routers
 
 | Base path | What it covers |
@@ -557,14 +575,19 @@ A normal student completes another student's open swap request: both students' g
 | `/api/exitExamRequests` | Exit-exam requests [108, 109, 115] |
 | `/api/transcripts` | Academic history and transcripts [54–56, 61] |
 | `/api/preferences` | Scheduling preferences [57, 58] |
-| `/api/calendarIntegration` | Google Calendar connect and sync [116] |
+| `/api/calendarIntegration` | Google Calendar connect and sync, including published exams [116] |
 | `/api/notifications` | In-app notifications [5] |
 | `/api/activityHistory` | Schedule history and PDF export [123–126] |
 | `/api/pendingWork` | Coordinator's pending-work dashboard [122] |
+| `/api/rooms` | Exam rooms (exam timetabling) |
+| `/api/examPeriods` | Exam periods, timetable generation, clash report, moves, second-chance lists, publishing, timetable PDF (exam timetabling) |
+| `/api/examSchedules` | A student's own published exams and their PDF (exam timetabling) |
 
 ## Tests
 
 The API is tested with Postman. The collection, `server/postman/USMS.postman_collection.json`, has **1,289 requests with 2,670 assertions** in one folder per resource (users, academic terms, courses, offerings, templates, schedules, swap requests, slot changes, course removals, extra hours, exit exams, graduation plans, pending work). Each folder logs in as the roles it needs, runs the successful case, then checks every refusal (wrong role, no session, invalid input, conflicts).
+
+Exam timetabling is the exception: only its `rooms` folder is in Postman. The rest was checked with Node scripts against the real Winter 2026 rosters (the generator, the clash rules, moves, second chance, publishing and both PDFs) and against the API with requests that change nothing.
 
 **How to run them:** load fresh demo data and start the server (`cd server && npm run seed && npm run dev`), import the collection into Postman, set the login variables (`adminEmail`, `adminPassword`, and the other roles' `…Email` / `…Password`) to seeded accounts, and run a folder with the Collection Runner. The same folders also run from the command line with [Newman](https://github.com/postmanlabs/newman):
 

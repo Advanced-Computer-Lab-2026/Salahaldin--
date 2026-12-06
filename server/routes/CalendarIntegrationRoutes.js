@@ -26,8 +26,9 @@ router.use(authenticate);
 
 router.get("/google/connect", authorize("NormalStudent", "AdvisingStudent"), controller.startGoogleOAuth); // req 116 — Kick off the OAuth consent flow: answers { url } (Google's consent page); a random `state` is kept in the session. 503 until the server has a Google client.
 router.get("/google/callback", authorize("NormalStudent", "AdvisingStudent"), controller.googleOAuthCallback); // req 116 — Google redirects the BROWSER here: check `state`, exchange the code for tokens, store them on CalendarIntegration, then redirect back to the schedule page with ?calendar=connected|denied|error.
-router.get("/status", authorize("NormalStudent", "AdvisingStudent"), controller.getStatus); // req 116 — { connected, provider, connectedAt, lastSyncedAt }; never the tokens.
+router.get("/status", authorize("NormalStudent", "AdvisingStudent"), controller.getStatus); // req 116 — { connected, provider, connectedAt, lastSyncedAt, examSyncs }; never the tokens.
 router.post("/sync", authorize("NormalStudent", "AdvisingStudent"), controller.syncSchedule); // req 116 — Push the student's processed schedule as weekly recurring events over the teaching period (Africa/Cairo); replaces the previous sync's events. 409 when not connected, no schedule, or not processed.
-router.delete("/", authorize("NormalStudent", "AdvisingStudent"), controller.disconnect); // req 116 — Disconnect: remove our events, revoke the access at Google, forget the tokens.
+router.post("/exams/sync", authorize("NormalStudent", "AdvisingStudent"), controller.syncExams); // exam timetabling (step 7) — Add my exams of a published exam timetable ({ academicTerm?, kind? }); replaces that period's events. 409 when not connected or not published.
+router.delete("/", authorize("NormalStudent", "AdvisingStudent"), controller.disconnect); // req 116 — Disconnect: remove our class and exam events, revoke the access at Google, forget the tokens.
 
 module.exports = router;

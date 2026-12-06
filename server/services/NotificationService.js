@@ -59,6 +59,12 @@ const TYPES = Object.freeze({
 
   // Advisors and Coordinators (req 121)
   DEADLINE_REMINDER: "DeadlineReminder",
+
+  // Students (Sprint 3: exam timetabling)
+  EXAM_TIMETABLE_PUBLISHED: "ExamTimetablePublished",
+  EXAM_MOVED: "ExamMoved",
+  SECOND_CHANCE_ADDED: "SecondChanceAdded",
+  SECOND_CHANCE_REMOVED: "SecondChanceRemoved",
 });
 
 // Sends one notification. `recipient` is a User or a User id. Returns the saved
@@ -272,6 +278,38 @@ function notifyCoordinatorsDeadlineReminder(coordinators, deadline, openCount) {
   return notifyMany(coordinators, TYPES.DEADLINE_REMINDER, message);
 }
 
+// --- Sprint 3: exam timetabling (students) ---
+
+// Every student with an exam (or a second-chance sitting) in the period, once each, when it is published.
+// e.g. "Your Winter 2026 final exam timetable is published." / "Your Winter 2026 final exam timetable was updated (V3)."
+function notifyExamTimetablePublished(students, term, kind, revision, updated) {
+  const what = `Your ${termLabel(term)} ${String(kind).toLowerCase()} exam timetable`;
+  return notifyMany(students, TYPES.EXAM_TIMETABLE_PUBLISHED, updated ? `${what} was updated (V${revision}). Check your exams again.` : `${what} is published.`);
+}
+
+// A Coordinator moved an exam of a published timetable: its students, once each. `from` is null when it had no place.
+// e.g. "CSEN 703 final exam moved from Sunday 17 Jan 2027, 11:00 to Monday 18 Jan 2027, 14:30."
+function notifyExamMoved(students, { courseCode, examLabel, from, to }) {
+  const message = from ? `${courseCode} ${examLabel} moved from ${from} to ${to}.` : `${courseCode} ${examLabel} is now on ${to}.`;
+  return notifyMany(students, TYPES.EXAM_MOVED, message);
+}
+
+// The same move, told to the students on that exam's second-chance list: their sitting moves with it.
+function notifySecondChanceMoved(students, { courseCode, to }) {
+  return notifyMany(students, TYPES.EXAM_MOVED, `Your ${courseCode} second-chance midterm moved with the final: it is now on ${to}.`);
+}
+
+// A student was put on a second-chance list of a published timetable. `when` is null while the final has no place.
+function notifySecondChanceAdded(student, courseCode, when, rooms = []) {
+  const where = rooms.length ? ` in ${rooms.join(", ")}` : "";
+  const message = when ? `You sit the ${courseCode} second-chance midterm on ${when}${where}.` : `You are on the ${courseCode} second-chance midterm list; its date will be announced.`;
+  return notify(student, TYPES.SECOND_CHANCE_ADDED, message);
+}
+
+function notifySecondChanceRemoved(student, courseCode) {
+  return notify(student, TYPES.SECOND_CHANCE_REMOVED, `You were taken off the ${courseCode} second-chance midterm list.`);
+}
+
 module.exports = {
   TYPES,
   notify,
@@ -306,4 +344,9 @@ module.exports = {
   notifyFinancialReversalActionRequired,
   notifyAdvisorDeadlineReminder,
   notifyCoordinatorsDeadlineReminder,
+  notifyExamTimetablePublished,
+  notifyExamMoved,
+  notifySecondChanceMoved,
+  notifySecondChanceAdded,
+  notifySecondChanceRemoved,
 };
