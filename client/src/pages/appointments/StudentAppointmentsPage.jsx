@@ -23,6 +23,7 @@ import {
   hostMessage,
   isActive,
   longDate,
+  shownStatus,
   weekStart,
   whenText
 } from '../../utils/appointments.js';
@@ -390,7 +391,7 @@ function PastList({ rows }) {
                     {message && <span className="sub">“{message}”</span>}
                   </span>
                   <span role="cell">
-                    <StatusChip status={row.status} />
+                    <StatusChip status={shownStatus(row)} />
                   </span>
                   <span role="cell" className="ap-acts">
                     <button type="button" className="btn sm" aria-expanded={open === id} onClick={() => setOpen(open === id ? '' : id)}>

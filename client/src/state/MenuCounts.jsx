@@ -13,6 +13,7 @@ import { friendsApi } from '../services/friendsApi.js';
 import { appointmentsApi } from '../services/appointmentsApi.js';
 import { splitBlockingStep } from '../config/advisingWorkflow.js';
 import { NEEDS_STUDENT, normalizeExtraHoursRequest, normalizeSettlements, paymentStage } from '../utils/extraHours.js';
+import { isActive } from '../utils/appointments.js';
 
 const REFRESH_MS = 60 * 1000;
 const cacheKey = (userId) => `campusos-counts:${userId}`;
@@ -32,11 +33,10 @@ const friendRequests = (options) =>
   friendsApi.list(options).then((data) => ({ friendRequests: data?.counts?.incoming ?? listOf(data, 'incoming').length }));
 
 // Appointment requests and cancellation requests waiting for the host (Advisor or Coordinator), not yet past.
+// The same rule as the host's "Waiting for you" list: a request that started without an answer no longer counts.
 const appointmentsWaiting = (options) =>
   appointmentsApi.mine(options).then((data) => ({
-    appointments: (Array.isArray(data) ? data : []).filter(
-      (a) => ['Pending', 'CancellationRequested'].includes(a.status) && new Date(a.endAt).getTime() > Date.now()
-    ).length
+    appointments: (Array.isArray(data) ? data : []).filter((a) => ['Pending', 'CancellationRequested'].includes(a.status) && isActive(a)).length
   }));
 
 const LOADERS = {

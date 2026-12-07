@@ -19,9 +19,12 @@ import {
   dateKey,
   dayTitle,
   hostSlots,
+  isActive,
+  isLapsed,
   isOver,
   longDate,
   plural,
+  shownStatus,
   untilText,
   weekStart,
   whenText
@@ -321,7 +324,7 @@ function PastList({ rows, roleKey }) {
           </div>
           {shown.map((a) => {
             const id = String(a.id);
-            const status = a.status === 'Pending' ? 'Expired' : a.status;
+            const status = shownStatus(a);
             return (
               <div key={id} className="ap-prow-w">
                 <div className="tr ap-prow" role="row">
@@ -381,11 +384,11 @@ export default function HostAppointmentsPage() {
   const list = useMemo(() => (Array.isArray(mine.data) ? mine.data : []), [mine.data]);
   const now = new Date();
   const asc = (a, b) => String(a.startAt).localeCompare(String(b.startAt));
-  const waiting = list.filter((a) => (a.status === 'Pending' || a.status === 'CancellationRequested') && !isOver(a, now)).sort(asc);
+  const waiting = list.filter((a) => ['Pending', 'CancellationRequested'].includes(a.status) && isActive(a, now)).sort(asc);
   const upcoming = list.filter((a) => a.status === 'Approved' && !isOver(a, now)).sort(asc);
   const toRecord = list.filter((a) => ['Approved', 'CancellationRequested'].includes(a.status) && isOver(a, now)).sort(asc);
   const past = list
-    .filter((a) => !ACTIVE.includes(a.status) || (a.status === 'Pending' && isOver(a, now)))
+    .filter((a) => !ACTIVE.includes(a.status) || isLapsed(a, now))
     .sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)));
   const ready = mine.status === 'ready';
   const officeHours = hours.status === 'ready' ? hours.data : null;

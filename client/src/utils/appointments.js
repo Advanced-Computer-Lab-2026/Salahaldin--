@@ -113,7 +113,15 @@ export function untilText(startAt, now = new Date()) {
 }
 
 export const isOver = (appointment, now = new Date()) => new Date(appointment.endAt).getTime() <= now.getTime();
-export const isActive = (appointment, now = new Date()) => ACTIVE.includes(appointment.status) && !isOver(appointment, now);
+
+// A request nobody answered before it started can't be approved any more: the server refuses, and its hourly job
+// marks it Expired (AppointmentService.closePastAppointments). Treat it as expired from its start time.
+export const isLapsed = (appointment, now = new Date()) =>
+  appointment.status === 'Pending' && new Date(appointment.startAt).getTime() <= now.getTime();
+export const shownStatus = (appointment, now = new Date()) => (isLapsed(appointment, now) ? 'Expired' : appointment.status);
+
+export const isActive = (appointment, now = new Date()) =>
+  ACTIVE.includes(appointment.status) && !isOver(appointment, now) && !isLapsed(appointment, now);
 
 // --- Clock times ---------------------------------------------------------------------------------------------
 
