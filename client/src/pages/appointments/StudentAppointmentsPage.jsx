@@ -1,0 +1,561 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Shell from '../../components/ui/Shell.jsx';
+import PageHead from '../../components/ui/PageHead.jsx';
+import Window from '../../components/ui/Window.jsx';
+import EmptyState from '../../components/ui/EmptyState.jsx';
+import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import NoteField from '../../components/ui/NoteField.jsx';
+import Toast from '../../components/ui/Toast.jsx';
+import NextBox from '../../components/paper/NextBox.jsx';
+import SlotBoard, { WEEKS_AHEAD, firstWeek } from '../../components/appointments/SlotBoard.jsx';
+import { ActionModal, AddToCalendar, AppointmentStub, History, LoadFailed, Loading, StatusChip } from '../../components/appointments/AppointmentBits.jsx';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { getRoleKey } from '../../config/navigation.js';
+import { appointmentsApi } from '../../services/appointmentsApi.js';
+import { cleanMessage } from '../../utils/cleanMessage.js';
+import { formatRelative } from '../../utils/formatDate.js';
+import {
+  NOTE_MAX,
+  NOTICE_HOURS,
+  TOPICS,
+  addDays,
+  dateKey,
+  hostMessage,
+  isActive,
+  longDate,
+  weekStart,
+  whenText
+} from '../../utils/appointments.js';
+import { useLoad } from './useLoad.js';
+import './Appointments.css';
+
+const firstName = (person) => person?.fullName?.replace(/^(Dr|Eng|Prof)\.?\s+/i, '').split(' ')[0] || '';
+// "today, 10:00", "yesterday, 09:12", "3 days ago", "on 2 Dec 2026"
+const requestedText = (value) => {
+  const text = formatRelative(value);
+  if (/^(Today|Yesterday)/.test(text)) return text.charAt(0).toLowerCase() + text.slice(1);
+  return text.endsWith('ago') ? text : `on ${text}`;
+};
+const hostTitle = (host) => (host?.role === 'Coordinator' ? 'Coordinator' : 'Your advisor');
+
+// --- Choose who, pick a time, say why ------------------------------------------------------------------------
+
+function HostCards({ hosts, value, onChange, disabled }) {
+  return (
+    <div className="ap-hosts" role="radiogroup" aria-label="Who do you want to meet?">
+      {hosts.map((host) => {
+        const on = String(host.id) === String(value);
+        return (
+          <button
+            key={host.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className={`ap-host ${on ? 'on' : ''}`.trim()}
+            onClick={() => onChange(String(host.id))}
+            disabled={disabled}
+          >
+            <span className="ap-host-r" aria-hidden="true">
+              {on ? '◉' : '○'}
+            </span>
+            <span className="col ap-host-t">
+              <small>{hostTitle(host)}</small>
+              <b>{host.fullName}</b>
+              <span>
+                <i className="ic ic-home" aria-hidden="true" />
+                {host.officeLocation}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
+  const advisor = hosts.find((host) => host.role === 'Advisor');
+  const [hostId, setHostId] = useState(() => String(moving?.host?.id || advisor?.id || hosts[0]?.id || ''));
+  const [weekFrom, setWeekFrom] = useState(firstWeek);
+  const [selected, setSelected] = useState(null);
+  const [topic, setTopic] = useState('');
+  const [note, setNote] = useState(() => moving?.note || '');
+  const [free, setFree] = useState({ status: 'loading', slots: [], error: '' });
+  const [freeKey, setFreeKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const summaryRef = useRef(null);
+  const jumped = useRef('');
+
+  const host = hosts.find((h) => String(h.id) === hostId) || null;
+  const lastWeek = addDays(firstWeek(), 7 * (WEEKS_AHEAD - 1));
+
+  // One read covers every week the board can show; paging between weeks is then instant.
+  useEffect(() => {
+    if (!hostId) return undefined;
+    const controller = new AbortController();
+    const from = dateKey();
+    const to = addDays(firstWeek(), 7 * WEEKS_AHEAD - 1);
+    setFree({ status: 'loading', slots: [], error: '' });
+    appointmentsApi
+      .availability(hostId, from, to, { signal: controller.signal })
+      .then((data) => {
+        const slots = (Array.isArray(data) ? data : []).filter((slot) => !moving || slot.startAt !== new Date(moving.startAt).toISOString());
+        setFree({ status: 'ready', slots, error: '' });
+        // Open the first week that has a free time, once per host.
+        if (jumped.current !== hostId) {
+          jumped.current = hostId;
+          if (slots.length) setWeekFrom(weekStart(slots[0].date));
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') setFree({ status: 'error', slots: [], error: cleanMessage(err.message) });
+      });
+    return () => controller.abort();
+  }, [hostId, freeKey, moving]);
+
+  const weekSlots = useMemo(() => {
+    const end = addDays(weekFrom, 6);
+    return free.slots.filter((slot) => slot.date >= weekFrom && slot.date <= end);
+  }, [free.slots, weekFrom]);
+
+  const pickHost = (id) => {
+    if (id === hostId) return;
+    setHostId(id);
+    setSelected(null);
+    setError('');
+  };
+
+  const pickTopic = (text) => {
+    const next = topic === text ? '' : text;
+    setTopic(next);
+  };
+
+  const fullNote = [topic, note.trim()].filter(Boolean).join(note.trim() ? ': ' : '');
+  const firstFree = free.slots[0];
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const problems = [];
+    if (!selected) problems.push('Pick a free time first.');
+    if (fullNote.length > NOTE_MAX) problems.push(`Keep the topic under ${NOTE_MAX} characters.`);
+    if (problems.length) {
+      setError(problems.join(' '));
+      requestAnimationFrame(() => summaryRef.current?.focus());
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const body = { hostId, startAt: selected.startAt };
+      const saved = moving ? await appointmentsApi.movePending(moving.id, body) : await appointmentsApi.book({ ...body, note: fullNote });
+      onDone(saved, moving ? 'moved' : 'booked');
+    } catch (err) {
+      setError(cleanMessage(err.message));
+      setBusy(false);
+      setSelected(null);
+      setFreeKey((k) => k + 1); // the time may have just been taken: show what is free now
+      requestAnimationFrame(() => summaryRef.current?.focus());
+    }
+  };
+
+  return (
+    <Window
+      id="book"
+      title={moving ? 'Pick a new time' : 'Book an appointment'}
+      icon={moving ? 'clock' : 'plus'}
+      bodyClassName="win-b col ap-book"
+    >
+      <form className="col ap-book-f" onSubmit={submit} noValidate>
+        <ErrorSummary ref={summaryRef} messages={[error]} title="The request wasn't sent" />
+
+        <section className="col ap-step" aria-labelledby="ap-s1">
+          <h3 id="ap-s1" className="ap-step-h">
+            <span className="ap-n" aria-hidden="true">
+              1
+            </span>
+            Who do you want to meet?
+          </h3>
+          <HostCards hosts={hosts} value={hostId} onChange={pickHost} disabled={busy} />
+          {advising && !advisor && (
+            <p className="help u-m-0">Your advisor hasn't published office hours yet, so for now you can book the coordinator.</p>
+          )}
+        </section>
+
+        <section className="col ap-step" aria-labelledby="ap-s2">
+          <h3 id="ap-s2" className="ap-step-h">
+            <span className="ap-n" aria-hidden="true">
+              2
+            </span>
+            Pick a free time
+            {firstFree && free.status === 'ready' && weekStart(firstFree.date) !== weekFrom && (
+              <button type="button" className="btn sm u-ml-auto" onClick={() => setWeekFrom(weekStart(firstFree.date))}>
+                Earliest free time →
+              </button>
+            )}
+          </h3>
+          <SlotBoard
+            label={`Free times with ${host?.fullName || 'the host'}`}
+            weekFrom={weekFrom}
+            slots={weekSlots}
+            status={free.status}
+            error={free.error}
+            onRetry={() => setFreeKey((k) => k + 1)}
+            selected={selected}
+            onSelect={setSelected}
+            onWeek={(days) => setWeekFrom((w) => addDays(w, days))}
+            canPrev={weekFrom > firstWeek()}
+            canNext={weekFrom < lastWeek}
+            current={moving && String(moving.host?.id) === hostId ? moving : null}
+            emptyHint={
+              free.slots.length === 0
+                ? `${host?.fullName || 'This host'} has no free time in the next ${WEEKS_AHEAD} weeks. Try ${hosts.length > 1 ? 'the other host or ' : ''}again later.`
+                : 'Nothing free this week. Use Later, or jump to the earliest free time.'
+            }
+          />
+          <p className="help u-m-0">
+            Times are Cairo time. You can book from {NOTICE_HOURS} hours ahead. Each time is one-to-one, at {host?.officeLocation || 'the host’s office'}.
+          </p>
+        </section>
+
+        {!moving && (
+          <section className="col ap-step" aria-labelledby="ap-s3">
+            <h3 id="ap-s3" className="ap-step-h">
+              <span className="ap-n" aria-hidden="true">
+                3
+              </span>
+              What is it about?
+            </h3>
+            <div className="row ap-topics" role="group" aria-label="Quick topics">
+              {TOPICS.map((text) => (
+                <button key={text} type="button" className={`ap-topic ${topic === text ? 'on' : ''}`.trim()} aria-pressed={topic === text} onClick={() => pickTopic(text)}>
+                  {text}
+                </button>
+              ))}
+            </div>
+            <NoteField
+              id="ap-note"
+              label="Details for the host"
+              value={note}
+              onChange={setNote}
+              placeholder="e.g. I want to swap CSEN 703 for an elective"
+              maxLength={NOTE_MAX - (topic ? topic.length + 2 : 0)}
+              rows={3}
+              disabled={busy}
+            />
+          </section>
+        )}
+
+        <div className={`ap-confirm ${selected ? 'ready' : ''}`.trim()} aria-live="polite">
+          <div className="col ap-confirm-t">
+            {selected ? (
+              <>
+                <small>{moving ? 'Move it to' : 'You are asking for'}</small>
+                <b>
+                  {longDate(selected.date)} · {selected.startTime}–{selected.endTime}
+                </b>
+                <span>
+                  with {host?.fullName} · {selected.officeLocation}
+                  {!moving && fullNote ? ` · “${fullNote}”` : ''}
+                </span>
+              </>
+            ) : (
+              <>
+                <small>Not picked yet</small>
+                <span>Pick a free time above.</span>
+              </>
+            )}
+          </div>
+          <div className="row ap-confirm-a">
+            {moving && (
+              <button type="button" className="btn" onClick={onStopMoving} disabled={busy}>
+                Keep current time
+              </button>
+            )}
+            <button type="submit" className="btn pri" disabled={busy || !selected}>
+              {busy ? 'Sending…' : moving ? 'Move my request' : 'Send request'}
+            </button>
+          </div>
+        </div>
+        <p className="help u-m-0">
+          {firstName(host) || 'The host'} approves or declines it. You get a notification and an email either way, and a reminder the day before.
+        </p>
+      </form>
+    </Window>
+  );
+}
+
+// --- My current appointment ----------------------------------------------------------------------------------
+
+function MyAppointment({ appointment, onMove, onWithdraw, onAskCancel }) {
+  const host = appointment.host || {};
+  const name = firstName(host) || 'Your host';
+  const status = appointment.status;
+  return (
+    <Window id="current" title="My appointment" icon="clock" bodyClassName="win-b col ap-mine">
+      <div className="row ap-mine-h">
+        <StatusChip status={status} />
+        <span className="mut">Requested {requestedText(appointment.createdAt)}</span>
+      </div>
+      <AppointmentStub appointment={appointment} withLabel={hostTitle(host)} withName={host.fullName} withSub={host.gucEmail} showUntil />
+      {appointment.note && (
+        <p className="ap-topicline u-m-0">
+          <small>Topic</small>
+          {appointment.note}
+        </p>
+      )}
+
+      {status === 'Pending' && (
+        <NextBox turn={false} icon="clock">
+          Waiting for {name} to approve it. Until then you can move it to another time or withdraw it.
+        </NextBox>
+      )}
+      {status === 'Approved' && (
+        <NextBox turn={false} icon="check">
+          Confirmed. You and {name} get a reminder the day before.
+        </NextBox>
+      )}
+      {status === 'CancellationRequested' && (
+        <NextBox turn={false} icon="clock">
+          You asked to cancel. It stays booked until {name} answers.
+        </NextBox>
+      )}
+
+      <div className="row ap-mine-a">
+        {status === 'Pending' && (
+          <>
+            <button type="button" className="btn" onClick={onMove}>
+              <i className="ic ic-clock" aria-hidden="true" />
+              Change time
+            </button>
+            <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={onWithdraw}>
+              Withdraw…
+            </button>
+          </>
+        )}
+        {(status === 'Approved' || status === 'CancellationRequested') && <AddToCalendar appointment={appointment} small={false} />}
+        {status === 'Approved' && (
+          <button type="button" className="btn out-dan u-ml-auto" aria-haspopup="dialog" onClick={onAskCancel}>
+            Ask to cancel…
+          </button>
+        )}
+      </div>
+
+      <details className="ap-hist">
+        <summary>History</summary>
+        <History appointment={appointment} />
+      </details>
+    </Window>
+  );
+}
+
+// --- Past appointments ---------------------------------------------------------------------------------------
+
+function PastList({ rows }) {
+  const [open, setOpen] = useState('');
+  return (
+    <Window title={`Past appointments · ${rows.length}`} icon="file" bodyClassName="win-b ap-wb">
+      {rows.length === 0 ? (
+        <EmptyState mood="asleep" title="Nothing here yet">
+          Finished, cancelled and declined appointments show here.
+        </EmptyState>
+      ) : (
+        <div className="tbl ap-tbl" role="table" aria-label="Past appointments">
+          <div className="th ap-prow" role="row">
+            <span role="columnheader">When</span>
+            <span role="columnheader">With</span>
+            <span role="columnheader">Topic</span>
+            <span role="columnheader">Status</span>
+            <span role="columnheader" className="num">
+              History
+            </span>
+          </div>
+          {rows.map((row) => {
+            const id = String(row.id);
+            const message = ['Rejected', 'Cancelled'].includes(row.status) ? hostMessage(row) : '';
+            return (
+              <div key={id} className="ap-prow-w">
+                <div className="tr ap-prow" role="row">
+                  <span role="cell">
+                    {whenText(row)}
+                    <span className="sub">{row.officeLocation}</span>
+                  </span>
+                  <span role="cell">
+                    {row.host?.fullName}
+                    <span className="sub">{hostTitle(row.host)}</span>
+                  </span>
+                  <span role="cell" className="ap-cut">
+                    {row.note || <span className="mut">—</span>}
+                    {message && <span className="sub">“{message}”</span>}
+                  </span>
+                  <span role="cell">
+                    <StatusChip status={row.status} />
+                  </span>
+                  <span role="cell" className="ap-acts">
+                    <button type="button" className="btn sm" aria-expanded={open === id} onClick={() => setOpen(open === id ? '' : id)}>
+                      {open === id ? 'Hide' : 'Show'}
+                    </button>
+                  </span>
+                </div>
+                {open === id && (
+                  <div className="ap-prow-x">
+                    <History appointment={row} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Window>
+  );
+}
+
+// --- The page ------------------------------------------------------------------------------------------------
+
+export default function StudentAppointmentsPage() {
+  const { user } = useAuth();
+  const roleKey = getRoleKey(user);
+  const advising = roleKey === 'advisingStudent';
+  const mine = useLoad((signal) => appointmentsApi.mine({ signal }), []);
+  const hosts = useLoad((signal) => appointmentsApi.hosts({ signal }), []);
+  const [moving, setMoving] = useState(false);
+  const [acting, setActing] = useState(''); // 'withdraw' | 'cancel'
+  const [toast, setToast] = useState('');
+  const closeToast = useCallback(() => setToast(''), []);
+
+  const list = useMemo(() => (Array.isArray(mine.data) ? mine.data : []), [mine.data]);
+  const hostList = Array.isArray(hosts.data) ? hosts.data : [];
+  const current = list.find((a) => isActive(a)) || null;
+  const past = list.filter((a) => a !== current).sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)));
+  const ready = mine.status === 'ready';
+
+  const reload = () => {
+    mine.reload();
+    hosts.reload();
+  };
+
+  const done = (saved, kind) => {
+    setMoving(false);
+    setActing('');
+    const who = saved?.host?.fullName || 'the host';
+    const when = saved ? whenText(saved) : '';
+    setToast(
+      kind === 'booked'
+        ? `Request sent to ${who} for ${when}. You'll be notified when they answer.`
+        : kind === 'moved'
+          ? `Request moved to ${when}. ${who} was notified.`
+          : kind === 'withdrawn'
+            ? 'Request withdrawn. The time is free again.'
+            : `Cancellation asked. ${who} will answer; it stays booked until then.`
+    );
+    mine.reload();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const subtitle = !ready
+    ? advising
+      ? 'Meet your advisor or the coordinator in their office hours'
+      : 'Meet the coordinator in their office hours'
+    : current
+      ? `${current.status === 'Approved' ? 'Confirmed' : current.status === 'Pending' ? 'Requested' : 'Cancelling'}: ${whenText(current)} with ${current.host?.fullName}`
+      : 'No upcoming appointment';
+
+  const noHosts = hosts.status === 'ready' && hostList.length === 0;
+  const showBooker = ready && hosts.status === 'ready' && hostList.length > 0 && (!current || (moving && current.status === 'Pending'));
+
+  return (
+    <Shell
+      path={[advising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'APPOINTMENTS']}
+      help={`Book office hours ${advising ? 'with your advisor or the coordinator' : 'with the coordinator'}. One appointment at a time, at least ${NOTICE_HOURS} hours ahead.`}
+    >
+      <PageHead title="Appointments" subtitle={subtitle} />
+
+      {mine.status === 'loading' && (
+        <Window title="My appointment" icon="clock">
+          <Loading what="your appointments" />
+        </Window>
+      )}
+      {mine.status === 'error' && <LoadFailed what="your appointments" error={mine.error} onRetry={reload} />}
+
+      {ready && (
+        <div className="col ap-page">
+          {current && !moving && (
+            <MyAppointment appointment={current} onMove={() => setMoving(true)} onWithdraw={() => setActing('withdraw')} onAskCancel={() => setActing('cancel')} />
+          )}
+
+          {hosts.status === 'loading' && !current && (
+            <Window title="Book an appointment" icon="plus">
+              <Loading what="who you can book" />
+            </Window>
+          )}
+          {hosts.status === 'error' && !current && <LoadFailed what="who you can book" error={hosts.error} onRetry={hosts.reload} />}
+          {noHosts && !current && (
+            <Window title="Book an appointment" icon="plus">
+              <EmptyState mood="asleep" title="No office hours yet">
+                {advising
+                  ? 'Neither your advisor nor the coordinator has published office hours yet. Check again later.'
+                  : 'The coordinator has not published office hours yet. Check again later.'}
+              </EmptyState>
+            </Window>
+          )}
+          {showBooker && (
+            <Booker key={moving ? `move-${current.id}` : 'new'} hosts={hostList} advising={advising} moving={moving ? current : null} onDone={done} onStopMoving={() => setMoving(false)} />
+          )}
+          {current && !moving && (
+            <p className="help u-m-0 ap-one">You can have one appointment at a time. Book another once this one is over, cancelled or declined.</p>
+          )}
+
+          <PastList rows={past} />
+        </div>
+      )}
+
+      {acting === 'withdraw' && current && (
+        <ActionModal
+          title="Withdraw this request?"
+          icon="x"
+          intro={`${whenText(current)} with ${current.host?.fullName}.`}
+          messageLabel="Message to the host"
+          placeholder="Optional, e.g. My question was answered by email"
+          happens={[
+            { kind: 'n', text: 'The request is withdrawn and the time is free for others' },
+            { kind: 'd', text: `${firstName(current.host) || 'The host'} is notified` },
+            { kind: 'y', text: 'You can book a new time straight away' }
+          ]}
+          confirmLabel="Withdraw request"
+          busyLabel="Withdrawing…"
+          danger
+          onConfirm={async (message) => {
+            const saved = await appointmentsApi.withdraw(current.id, message || undefined);
+            done(saved, 'withdrawn');
+          }}
+          onClose={() => setActing('')}
+        />
+      )}
+      {acting === 'cancel' && current && (
+        <ActionModal
+          title="Ask to cancel?"
+          icon="x"
+          intro={`${whenText(current)} with ${current.host?.fullName} is confirmed, so ${firstName(current.host) || 'the host'} decides.`}
+          messageLabel="Why are you cancelling?"
+          placeholder="Optional, e.g. I have a lab that day"
+          happens={[
+            { kind: 'w', text: `${firstName(current.host) || 'The host'} accepts or declines the cancellation` },
+            { kind: 'd', text: 'Until then the appointment stays booked' },
+            { kind: 'y', text: 'If accepted, you can book a new time' }
+          ]}
+          confirmLabel="Ask to cancel"
+          busyLabel="Sending…"
+          danger
+          onConfirm={async (message) => {
+            const saved = await appointmentsApi.askToCancel(current.id, message || undefined);
+            done(saved, 'cancel');
+          }}
+          onClose={() => setActing('')}
+        />
+      )}
+      <Toast message={toast} onClose={closeToast} />
+    </Shell>
+  );
+}
