@@ -461,6 +461,11 @@ const ADVISING = [
   //    exit-exam request (approve or reject it, req 109); S26's was Rejected.
   { key: "S25", studentId: "50-12525", fullName: "Omar Galal", major: "CS", sem: 9, gpa: 2.8, standing: "Good Academic Standing", reason: "Transfer", advisor: "A9", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
   { key: "S26", studentId: "50-12626", fullName: "Rana Sami", major: "CS", sem: 9, gpa: 2.7, standing: "Good Academic Standing", reason: "Transfer", advisor: "A9", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
+  // ---- Sprint 3
+  //  - S27: "Suggest a draft". No schedule yet, one unattended course (CSEN 301, so a mandatory course goes in first)
+  //    and submitted preferences (a day off, no Saturdays, no last slot, group 2 first). Open a draft, press
+  //    "Suggest a draft", then edit it. Used by the Postman folder "Suggest a draft" and nothing else.
+  { key: "S27", studentId: "54-12727", fullName: "Hana Tarek", major: "CS", sem: 5, gpa: 3.0, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A9", active: true, fails: { "CSEN 301": "FA" }, status: "Not Started" },
 ];
 
 const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
@@ -1103,6 +1108,8 @@ const preferences = [
   { student: S.S3._id, preferredDays: ["Saturday", "Monday", "Wednesday"], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [{ start: "15:45", end: "17:15" }], preferredGroups: [], desiredDaysOff: 2, note: "", updatedAt: at("2026-09-17T18:30:00Z") },
   { student: S.S5._id, preferredDays: [], avoidedDays: ["Saturday"], preferredTimeRanges: [{ start: "08:15", end: "13:15" }], avoidedTimeRanges: [], preferredGroups: [1], desiredDaysOff: 1, note: "I work part-time in the afternoons.", updatedAt: at("2026-09-19T09:15:00Z") },
   { student: S.S9._id, preferredDays: ["Sunday", "Monday", "Tuesday"], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [], preferredGroups: [], desiredDaysOff: 2, note: "Bachelor thesis meetings on Wednesdays.", updatedAt: at("2026-09-15T12:00:00Z") },
+  // S27: read by "Suggest a draft".
+  { student: S.S27._id, preferredDays: ["Sunday", "Monday", "Wednesday"], avoidedDays: ["Saturday"], preferredTimeRanges: [], avoidedTimeRanges: [{ start: "15:45", end: "17:15" }], preferredGroups: [2, 1], desiredDaysOff: 1, note: "I train on Saturdays and late afternoons.", updatedAt: at("2026-11-20T18:00:00Z") },
 ].map((p) => ({ _id: oid(), academicTerm: TERMS.W26._id, createdAt: p.updatedAt, ...p }));
 
 // --- Slot-change requests (req 40-48)
