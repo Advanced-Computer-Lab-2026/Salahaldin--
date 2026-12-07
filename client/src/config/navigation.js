@@ -28,6 +28,20 @@ const ROLE_KEYS = {
 // Both student roles (Sprint 3). The count is the friend requests received; a friend's page is /friends/:userId.
 const FRIENDS = { label: 'Friends', to: '/friends', icon: 'users', count: 'friendRequests' };
 
+// Sprint 3: office-hour appointments. Students book them; Advisors and Coordinators publish hours and answer.
+const APPOINTMENTS = (to) => ({ label: 'Appointments', to, icon: 'clock' });
+const HOST_APPOINTMENTS = (base) => ({
+  label: 'Appointments',
+  to: `${base}/appointments`,
+  icon: 'clock',
+  base: [`${base}/appointments`, `${base}/office-hours`],
+  count: 'appointments',
+  subs: [
+    { label: 'Requests & upcoming', to: `${base}/appointments`, count: 'appointments' },
+    { label: 'My office hours', to: `${base}/office-hours` }
+  ]
+});
+
 const PROFILE = { group: 'Account', items: [{ label: 'Profile', to: '/profile', icon: 'id', base: ['/profile'] }] };
 
 export const MENUS = {
@@ -55,6 +69,7 @@ export const MENUS = {
             { label: 'Requests to accept', to: '/student/swap/accept', count: 'swapAccept' }
           ]
         },
+        APPOINTMENTS('/student/appointments'),
         FRIENDS
       ]
     },
@@ -97,6 +112,7 @@ export const MENUS = {
             { label: 'Payment history', to: '/advising/wallet/history' }
           ]
         },
+        APPOINTMENTS('/advising/appointments'),
         FRIENDS
       ]
     },
@@ -135,7 +151,8 @@ export const MENUS = {
             { label: 'Slot changes', to: '/advisor/plans/slot-changes', count: 'advisorSlots' },
             { label: 'Graduation plans', to: '/advisor/plans/graduation', count: 'advisorReturned' }
           ]
-        }
+        },
+        HOST_APPOINTMENTS('/advisor')
       ]
     },
     { group: 'Recent students', recents: true },
@@ -158,7 +175,8 @@ export const MENUS = {
             { label: 'Graduation plans', to: '/coordinator/inbox/plans', count: 'plans' }
           ]
         },
-        { label: 'Pending work', to: '/coordinator/pending', icon: 'grid' }
+        { label: 'Pending work', to: '/coordinator/pending', icon: 'grid' },
+        HOST_APPOINTMENTS('/coordinator')
       ]
     },
     {

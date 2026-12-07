@@ -21,11 +21,21 @@ export const CATEGORIES = {
   requests: 'Requests',
   friends: 'Friends',
   exams: 'Exams',
+  appointments: 'Appointments',
   other: 'Other'
 };
 
 // A student's own schedule page: normal and advising students each have one.
 const mySchedule = (roleKey) => (roleKey === 'normalStudent' ? '/student/schedule' : '/advising/schedule');
+
+// Sprint 3: office-hour appointments open the reader's own appointments page.
+const APPOINTMENT_PAGES = {
+  normalStudent: '/student/appointments',
+  advisingStudent: '/advising/appointments',
+  advisor: '/advisor/appointments',
+  coordinator: '/coordinator/appointments'
+};
+const appointments = (roleKey) => APPOINTMENT_PAGES[roleKey] || null;
 
 const TYPES = {
   // Normal students: group-based whole-schedule swaps.
@@ -91,7 +101,20 @@ const TYPES = {
   ExamTimetablePublished: { label: 'Exam timetable published', category: 'exams' },
   ExamMoved: { label: 'Exam moved', category: 'exams' },
   SecondChanceAdded: { label: 'Second-chance midterm', category: 'exams' },
-  SecondChanceRemoved: { label: 'Second-chance midterm removed', category: 'exams' }
+  SecondChanceRemoved: { label: 'Second-chance midterm removed', category: 'exams' },
+
+  // Office-hour appointments (Sprint 3), for students and their hosts (Advisors and Coordinators).
+  AppointmentRequested: { label: 'Appointment requested', category: 'appointments', to: appointments },
+  AppointmentApproved: { label: 'Appointment approved', category: 'appointments', to: appointments },
+  AppointmentRejected: { label: 'Appointment not approved', category: 'appointments', to: appointments },
+  AppointmentCancelled: { label: 'Appointment cancelled', category: 'appointments', to: appointments },
+  AppointmentCancellationRequested: { label: 'Cancellation requested', category: 'appointments', to: appointments },
+  AppointmentCancellationDecision: { label: 'Cancellation answered', category: 'appointments', to: appointments },
+  AppointmentRescheduled: { label: 'Appointment changed', category: 'appointments', to: appointments },
+  AppointmentOutcome: { label: 'Appointment recorded', category: 'appointments', to: appointments },
+  AppointmentReminder: { label: 'Appointment tomorrow', category: 'appointments', to: appointments },
+  AppointmentAdvisorChanged: { label: 'Advisor changed: rebook', category: 'appointments', to: appointments },
+  AppointmentAdvisorReassigned: { label: 'New advisor: office hours', category: 'appointments', to: appointments }
 };
 
 // "ScheduleReadyForReview" -> "Schedule ready for review", for types not listed above.

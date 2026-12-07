@@ -10,6 +10,7 @@ import { pendingWorkApi } from '../services/pendingWorkApi.js';
 import { offeringsApi } from '../services/offeringsApi.js';
 import { swapRequestsApi } from '../services/swapRequestsApi.js';
 import { friendsApi } from '../services/friendsApi.js';
+import { appointmentsApi } from '../services/appointmentsApi.js';
 import { splitBlockingStep } from '../config/advisingWorkflow.js';
 import { NEEDS_STUDENT, normalizeExtraHoursRequest, normalizeSettlements, paymentStage } from '../utils/extraHours.js';
 
@@ -30,6 +31,14 @@ const listOf = (data, key) => (Array.isArray(data?.[key]) ? data[key] : Array.is
 const friendRequests = (options) =>
   friendsApi.list(options).then((data) => ({ friendRequests: data?.counts?.incoming ?? listOf(data, 'incoming').length }));
 
+// Appointment requests and cancellation requests waiting for the host (Advisor or Coordinator), not yet past.
+const appointmentsWaiting = (options) =>
+  appointmentsApi.mine(options).then((data) => ({
+    appointments: (Array.isArray(data) ? data : []).filter(
+      (a) => ['Pending', 'CancellationRequested'].includes(a.status) && new Date(a.endAt).getTime() > Date.now()
+    ).length
+  }));
+
 const LOADERS = {
   advisor: (options) => ({
     'advisorTurn advisorMine': fetchAdvisingStudents({ advisor: 'me' }, options).then(({ students }) => ({
@@ -41,7 +50,8 @@ const LOADERS = {
       .then((data) => ({ advisorSlots: listOf(data, 'requests').filter((r) => r.status === 'Pending').length })),
     advisorReturned: graduationPlansApi
       .list({ status: 'Draft' }, options)
-      .then((data) => ({ advisorReturned: listOf(data, 'plans').filter((p) => p.responseNote || p.returnedByCoordinator).length }))
+      .then((data) => ({ advisorReturned: listOf(data, 'plans').filter((p) => p.responseNote || p.returnedByCoordinator).length })),
+    appointments: appointmentsWaiting(options)
   }),
   coordinator: (options) => ({
     'pending removals extraHours slotChanges exitExams plans inbox': pendingWorkApi.get(options).then((data) => {
@@ -54,7 +64,8 @@ const LOADERS = {
       });
       out.inbox = out.removals + out.extraHours + out.slotChanges + out.exitExams + out.plans;
       return out;
-    })
+    }),
+    appointments: appointmentsWaiting(options)
   }),
   administrator: (options) => ({
     unpublished: loadCurrentTerm().then((term) => {

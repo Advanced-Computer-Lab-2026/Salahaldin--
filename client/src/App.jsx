@@ -44,6 +44,9 @@ import MySwapRequestsPage from './pages/student/MySwapRequestsPage.jsx';
 import RequestsToAcceptPage from './pages/student/RequestsToAcceptPage.jsx';
 import FriendsPage from './pages/friends/FriendsPage.jsx';
 import FriendPage from './pages/friends/FriendPage.jsx';
+import StudentAppointmentsPage from './pages/appointments/StudentAppointmentsPage.jsx';
+import HostAppointmentsPage from './pages/appointments/HostAppointmentsPage.jsx';
+import OfficeHoursSetupPage from './pages/appointments/OfficeHoursSetupPage.jsx';
 import AcademicTermsPage from './pages/admin/AcademicTermsPage.jsx';
 import TermFormPage from './pages/admin/TermFormPage.jsx';
 import PreferencesPage from './pages/advising/PreferencesPage.jsx';
@@ -532,6 +535,54 @@ export default function App() {
         element={
           <RequireRole roles={['normalStudent', 'advisingStudent']}>
             <FriendsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/student/appointments"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <StudentAppointmentsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/appointments"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <StudentAppointmentsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/appointments"
+        element={
+          <RequireRole roles={['advisor']}>
+            <HostAppointmentsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advisor/office-hours"
+        element={
+          <RequireRole roles={['advisor']}>
+            <OfficeHoursSetupPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/appointments"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <HostAppointmentsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/office-hours"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <OfficeHoursSetupPage />
           </RequireRole>
         }
       />
