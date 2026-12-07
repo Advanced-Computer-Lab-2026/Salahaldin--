@@ -2,6 +2,8 @@
  * Appointment booking, approval, cancellation and audit behavior.
  * Students book a published one-to-one Cairo-time slot; a host's office-hours
  * document atomically reserves it while the request is Pending or Approved.
+ * Hosts: the Coordinator (any student), an Advising Student's assigned Advisor,
+ * and (Sprint 3) an Instructor, for the students they teach this term.
  */
 
 const mongoose = require("mongoose");
@@ -11,9 +13,12 @@ const User = require("../models/User");
 const OfficeHoursService = require("./OfficeHoursService");
 const NotificationService = require("./NotificationService");
 const EmailService = require("./EmailService");
+const InstructorService = require("./InstructorService");
 
 const ACTIVE_STATUSES = ["Pending", "Approved", "CancellationRequested"];
 const STUDENT_ROLES = ["NormalStudent", "AdvisingStudent"];
+const HOST_ORDER = ["Advisor", "Coordinator", "Instructor"]; // the host roles, in the order a student's list shows them
+const TEACHING_ROLES = ["Lecturer", "TA"];
 const DEFAULT_REJECTION_MESSAGE = "Your appointment request was not approved. Please choose another available day or time.";
 const PENDING_EXPIRY_MESSAGE = "This appointment request expired because its scheduled time passed without a decision. Please choose another available time.";
 
@@ -159,23 +164,37 @@ function appointmentMessage(appointment, prefix) {
   return `${prefix} ${when} at ${appointment.officeLocation}.`;
 }
 
+// Who can host office hours: the Coordinator, an Advisor in the advising system, and an Instructor with a teaching
+// role (Lecturer or TA). Inactive accounts never host.
 async function getHost(hostId) {
   if (!mongoose.isValidObjectId(hostId)) throw httpError(400, "Invalid host id.");
-  const host = await User.findById(hostId).select("fullName gucEmail role isActive inAdvisingSystem").lean();
-  if (!host || host.isActive === false || !["Advisor", "Coordinator"].includes(host.role) || (host.role === "Advisor" && host.inAdvisingSystem !== true)) {
-    throw httpError(404, "That Advisor or Coordinator is not available for appointments.");
-  }
+  const host = await User.findById(hostId).select("fullName gucEmail role isActive inAdvisingSystem teachingRole").lean();
+  const canHost =
+    host &&
+    host.isActive !== false &&
+    (host.role === "Coordinator" ||
+      (host.role === "Advisor" && host.inAdvisingSystem === true) ||
+      (host.role === "Instructor" && TEACHING_ROLES.includes(host.teachingRole)));
+  if (!canHost) throw httpError(404, "That host is not available for appointments.");
   return host;
 }
 
+// The hosts a student may book, with published office hours: the Coordinator, an Advising Student's assigned
+// Advisor, and the instructors who teach the student this term (InstructorService.instructorsOfStudent). Listed
+// Advisor first, then the Coordinator, then instructors by name; an instructor also carries teachingRole and the
+// courses they teach this student.
 async function getEligibleHosts(student) {
   if (!STUDENT_ROLES.includes(student.role)) throw httpError(403, "Only students can book office-hour appointments.");
   const clauses = [{ role: "Coordinator", isActive: { $ne: false } }];
   if (student.role === "AdvisingStudent" && student.assignedAdvisor) {
     clauses.push({ _id: student.assignedAdvisor, role: "Advisor", isActive: { $ne: false }, inAdvisingSystem: true });
   }
-  const users = await User.find({ $or: clauses }).select("fullName gucEmail role").sort({ fullName: 1 }).lean();
+  const teaching = await InstructorService.instructorsOfStudent(student);
+  const coursesOf = new Map(teaching.map((row) => [asId(row.instructor._id), row.courses]));
+  if (teaching.length) clauses.push({ _id: { $in: teaching.map((row) => row.instructor._id) } });
+  const users = await User.find({ $or: clauses }).select("fullName gucEmail role teachingRole").lean();
   if (users.length === 0) return [];
+  users.sort((a, b) => HOST_ORDER.indexOf(a.role) - HOST_ORDER.indexOf(b.role) || a.fullName.localeCompare(b.fullName));
   const schedules = await AdvisorOfficeHours.find({ host: { $in: users.map((user) => user._id) } }).select("host officeLocation weeklyWindows").lean();
   const byHost = new Map(schedules.map((schedule) => [asId(schedule.host), schedule]));
   return users.filter((user) => byHost.has(asId(user._id)) && byHost.get(asId(user._id)).weeklyWindows.length > 0).map((user) => {
@@ -184,6 +203,7 @@ async function getEligibleHosts(student) {
       id: user._id,
       fullName: user.fullName,
       role: user.role,
+      ...(user.role === "Instructor" ? { teachingRole: user.teachingRole, courses: coursesOf.get(asId(user._id)) || [] } : {}),
       officeLocation: schedule.officeLocation,
       hasPublishedOfficeHours: schedule.weeklyWindows.length > 0,
     };
@@ -193,8 +213,13 @@ async function getEligibleHosts(student) {
 async function assertStudentMayBookWith(student, hostId) {
   if (!STUDENT_ROLES.includes(student.role)) throw httpError(403, "Only students can book office-hour appointments.");
   const host = await getHost(hostId);
-  const allowed = host.role === "Coordinator" || (student.role === "AdvisingStudent" && asId(student.assignedAdvisor) === asId(host._id));
-  if (!allowed) throw httpError(403, "You can book only with the Coordinator or, for an Advising Student, your assigned Advisor.");
+  let allowed = host.role === "Coordinator" || (student.role === "AdvisingStudent" && asId(student.assignedAdvisor) === asId(host._id));
+  if (host.role === "Instructor") {
+    allowed = (await InstructorService.instructorsOfStudent(student)).some((row) => asId(row.instructor._id) === asId(host._id));
+  }
+  if (!allowed) {
+    throw httpError(403, "You can book only the Coordinator, an instructor who teaches you this term or, for an Advising Student, your assigned Advisor.");
+  }
   return host;
 }
 
@@ -212,7 +237,7 @@ async function getMine(user) {
 async function findMyAppointment(user, appointmentId, roles = STUDENT_ROLES) {
   if (!mongoose.isValidObjectId(appointmentId)) throw httpError(400, "Invalid appointment id.");
   if (roles.includes(user.role)) return Appointment.findOne({ _id: appointmentId, student: user._id });
-  if (["Advisor", "Coordinator"].includes(user.role)) return Appointment.findOne({ _id: appointmentId, host: user._id });
+  if (HOST_ORDER.includes(user.role)) return Appointment.findOne({ _id: appointmentId, host: user._id });
   throw httpError(403, "You are not allowed to access appointments.");
 }
 

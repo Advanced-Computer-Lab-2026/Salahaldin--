@@ -11,7 +11,7 @@
  *     its seat even before the schedule is processed.
  *
  * Deliverable: loadSchedules(termId, offeringIds?), holdersBySlot(termId, offeringIds), rosterByOffering(termId,
- * offeringIds?). Read-only; ids in the results are strings.
+ * offeringIds?), studentEntries(termId, student). Read-only; ids in the results are strings.
  */
 
 const NormalStudentSchedule = require("../models/NormalStudentSchedule");
@@ -62,4 +62,14 @@ async function rosterByOffering(termId, offeringIds) {
   return rosters;
 }
 
-module.exports = { loadSchedules, holdersBySlot, rosterByOffering };
+// One student's course entries this term ([{ offering, slots: [{ slotId, type }] }]), by the same rule: a Normal
+// Student's assigned schedule, or an Advising Student's schedule unless it is "Not Started". [] when there is none.
+async function studentEntries(termId, student) {
+  const schedule =
+    student.role === "AdvisingStudent"
+      ? await AdvisingStudentSchedule.findOne({ academicTerm: termId, student: student._id, status: { $ne: "Not Started" } }).select("courses").lean()
+      : await NormalStudentSchedule.findOne({ academicTerm: termId, student: student._id }).sort({ updatedAt: -1 }).select("courses").lean();
+  return schedule?.courses || [];
+}
+
+module.exports = { loadSchedules, holdersBySlot, rosterByOffering, studentEntries };

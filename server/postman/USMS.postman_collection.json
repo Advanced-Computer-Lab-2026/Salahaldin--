@@ -1930,6 +1930,30 @@
     {
       "key": "sdAssigned",
       "value": ""
+    },
+    {
+      "key": "apInStudentEmail",
+      "value": "omar.tamer.test@student.guc.edu.eg"
+    },
+    {
+      "key": "apLecturerId",
+      "value": ""
+    },
+    {
+      "key": "apInFrom",
+      "value": ""
+    },
+    {
+      "key": "apInTo",
+      "value": ""
+    },
+    {
+      "key": "apInStartAt",
+      "value": ""
+    },
+    {
+      "key": "apInAppointmentId",
+      "value": ""
     }
   ],
   "item": [
@@ -53930,7 +53954,7 @@
     },
     {
       "name": "appointments",
-      "description": "Coordinator office hours and student booking flow. Run requests in order. The seeded examples use the Coordinator and a Normal Student without an existing appointment.",
+      "description": "Office hours for the Coordinator, Advisors and (Sprint 3) Instructors, and the student booking flow. Run requests in order. Steps 1-4 use the Coordinator and a Normal Student without an existing appointment; step 5 an instructor and a student they teach.",
       "item": [
         {
           "name": "1 — Host: publish weekly hours",
@@ -54071,7 +54095,7 @@
                       "const eligible = pm.response.json().data;",
                       "pm.test('Every listed host has office hours', () => eligible.forEach(h => pm.expect(h.hasPublishedOfficeHours).to.eql(true)));",
                       "const preferred = pm.collectionVariables.get('apHostId');",
-                      "const selected = eligible.find(h => h.id === preferred) || eligible[0];",
+                      "const selected = eligible.find(h => h.id === preferred) || eligible.find(h => h.role === 'Coordinator');",
                       "pm.test('At least one eligible host is available', () => pm.expect(selected).to.exist);",
                       "if (selected) pm.collectionVariables.set('apHostId', selected.id);"
                     ]
@@ -54603,6 +54627,409 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Unauthenticated call denied', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5 — Instructor office hours",
+          "description": "Sprint 3: an Instructor hosts office hours like an Advisor or the Coordinator (the same endpoints), but a student can book only the instructors who teach them this term: an instructor named on a course offering in the student's schedule, for a session of their kind (a Lecturer for a lecture the student holds, a TA for a tutorial or lab). GET /appointments/hosts lists them after the Advisor and the Coordinator, with teachingRole and the courses they teach that student. Seed: CSEN 701 (Winter 2026) is lectured by omar.shawky.test@guc.edu.eg (Sunday 12:00-14:00, 20-minute slots) and its tutorials taught by abdelrahman.saeed.test@guc.edu.eg (Monday 10:00-12:00); Omar Tamer takes CSEN 701 and must have no active appointment (true after npm run seed); Hana Mostafa does not take it. The last request cancels the booking, so the folder can run again.",
+          "item": [
+            {
+              "name": "Student who takes CSEN 701 logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apInStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Omar Tamer (Advising Student) takes CSEN 701 this term."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Student who takes CSEN 701 logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "My instructors are listed with the courses they teach me",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/hosts",
+                "description": "200 -> [{ id, fullName, role, teachingRole?, courses?, officeLocation, hasPublishedOfficeHours }]: Advisor, then Coordinator, then instructors by name."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Hosts returned\", () => pm.response.to.have.status(200));",
+                      "const hosts = pm.response.json().data;",
+                      "const lecturer = hosts.find(h => h.role === 'Instructor' && h.teachingRole === 'Lecturer');",
+                      "const ta = hosts.find(h => h.role === 'Instructor' && h.teachingRole === 'TA');",
+                      "pm.test('The CSEN 701 lecturer and TA are listed', () => { pm.expect(lecturer).to.exist; pm.expect(ta).to.exist; });",
+                      "pm.test('Each instructor names the course they teach me', () => [lecturer, ta].forEach(h => pm.expect(h.courses.map(c => c.courseCode)).to.include('CSEN 701')));",
+                      "pm.test('Advisor and Coordinator come before instructors', () => { const order = hosts.map(h => ['Advisor', 'Coordinator', 'Instructor'].indexOf(h.role)); pm.expect(order).to.eql([...order].sort((a, b) => a - b)); });",
+                      "if (lecturer) pm.collectionVariables.set('apLecturerId', lecturer.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Free times with my lecturer",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/availability?hostId={{apLecturerId}}&from={{apInFrom}}&to={{apInTo}}",
+                "description": "The next five weeks of the lecturer's published hours, at least 24 hours ahead."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(ms));",
+                      "pm.collectionVariables.set('apInFrom', day(Date.now()));",
+                      "pm.collectionVariables.set('apInTo', day(Date.now() + 35 * 24 * 60 * 60 * 1000));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Availability returned\", () => pm.response.to.have.status(200));",
+                      "const slots = pm.response.json().data;",
+                      "pm.test('At least one free time', () => pm.expect(slots.length).to.be.above(0));",
+                      "if (slots.length) pm.collectionVariables.set('apInStartAt', slots[0].startAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Book my lecturer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apLecturerId}}\",\n  \"startAt\": \"{{apInStartAt}}\",\n  \"note\": \"CSEN 701: question about the midterm\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments",
+                "description": "201 -> the Pending request, with the lecturer as host."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Request created\", () => pm.response.to.have.status(201));",
+                      "const a = pm.response.json().data || {};",
+                      "pm.test('Pending with the lecturer', () => { pm.expect(a.status).to.eql('Pending'); pm.expect(a.host.id).to.eql(pm.collectionVariables.get('apLecturerId')); });",
+                      "if (a.id) pm.collectionVariables.set('apInAppointmentId', a.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student the lecturer doesn't teach logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Hana Mostafa (Normal Student, semester 1) doesn't take CSEN 701."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Student the lecturer doesn't teach logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not my instructor: not listed",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/hosts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Hosts returned\", () => pm.response.to.have.status(200));",
+                      "pm.test('The lecturer is not listed', () => pm.expect(pm.response.json().data.map(h => h.id)).not.to.include(pm.collectionVariables.get('apLecturerId')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not my instructor: free times -> 404",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/availability?hostId={{apLecturerId}}&from={{apInFrom}}&to={{apInTo}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Another student's instructor is not available to me\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not my instructor: booking -> 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apLecturerId}}\",\n  \"startAt\": \"{{apInStartAt}}\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments",
+                "description": "A student books only the instructors who teach them this term."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Booking someone else's instructor is refused\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Another instructor logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{instructorOtherEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Dr. Amr Talaat doesn't teach CSEN 701."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Another instructor logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Another instructor can't answer it -> 404",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"approve\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apInAppointmentId}}/decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Only the host sees the request\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{lecturerEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Dr. Omar Shawky, the lecturer of CSEN 701."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Lecturer logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer reads own office hours",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/office-hours/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Office hours returned\", () => pm.response.to.have.status(200));",
+                      "pm.test('Published weekly hours', () => pm.expect(pm.response.json().data.weeklyWindows).to.be.an('array').that.is.not.empty);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer sees the request",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Appointments returned\", () => pm.response.to.have.status(200));",
+                      "pm.test('The new request is there', () => pm.expect(pm.response.json().data.map(a => a.id)).to.include(pm.collectionVariables.get('apInAppointmentId')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer approves it",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"approve\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apInAppointmentId}}/decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Approved\", () => pm.response.to.have.status(200));",
+                      "pm.test('Status Approved', () => pm.expect(pm.response.json().data.status).to.eql('Approved'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer cancels it (so the folder can run again)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Postman clean-up: cancelled by the lecturer.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apInAppointmentId}}/cancel"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Cancelled\", () => pm.response.to.have.status(200));",
+                      "pm.test('Status Cancelled', () => pm.expect(pm.response.json().data.status).to.eql('Cancelled'));"
                     ]
                   }
                 }

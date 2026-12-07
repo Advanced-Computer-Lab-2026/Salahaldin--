@@ -1,5 +1,5 @@
 /**
- * Recurring Advisor/Coordinator office hours. Wall-clock times use the
+ * Recurring Advisor/Coordinator/Instructor office hours. Wall-clock times use the
  * university timezone; an atomic reservation array prevents overlapping
  * requests from taking the same host's time.
  */

@@ -148,8 +148,37 @@ function createAppointmentSeedData() {
   const coordinatorStart = OfficeHoursService.localDateTimeToUtc(coordinatorDate, "10:00");
   const advisorStart = OfficeHoursService.localDateTimeToUtc(advisorDate, "13:00");
 
+  // Sprint 3: an instructor hosts office hours for the students they teach this term. CSEN 701's lecturer and TA in
+  // Winter 2026 publish hours, and Youssef Hamdy (S19), who takes CSEN 701, has a pending request with the TA.
+  const [lecturerName, taName] = offerings.W26["CSEN 701"].instructors;
+  const instructorAccount = (name) => INSTRUCTOR_ACCOUNTS.find((user) => user.fullName === name);
+  const lecturer = instructorAccount(lecturerName);
+  const ta = instructorAccount(taName);
+  if (!lecturer || !ta) throw new Error("CSEN 701 (Winter 2026) needs a lecturer and a TA account for the office-hours seed");
+  const lecturerLocation = "C7.215";
+  const taLocation = "C7.108";
+  const taDate = nextDateForWeekday(1, minimumDate); // Monday
+  const taStart = OfficeHoursService.localDateTimeToUtc(taDate, "10:00");
+  const taPendingId = oid();
+
   return {
     officeHours: [
+      {
+        host: lecturer._id,
+        officeLocation: lecturerLocation,
+        weeklyWindows: [{ dayOfWeek: 0, startTime: "12:00", endTime: "14:00", appointmentDurationMinutes: 20 }],
+        blockedDates: [],
+        reservations: [],
+        revision: 1,
+      },
+      {
+        host: ta._id,
+        officeLocation: taLocation,
+        weeklyWindows: [{ dayOfWeek: 1, startTime: "10:00", endTime: "12:00", appointmentDurationMinutes: 30 }],
+        blockedDates: [],
+        reservations: [{ appointment: taPendingId, startAt: taStart, endAt: new Date(taStart.getTime() + 30 * 60000) }],
+        revision: 1,
+      },
       {
         host: COORDINATOR._id,
         officeLocation: coordinatorLocation,
@@ -194,6 +223,18 @@ function createAppointmentSeedData() {
           { action: "Requested", fromStatus: null, toStatus: "Pending", actor: advising.S3._id, message: "Seeded approved appointment for evaluation." },
           { action: "HostApproved", fromStatus: "Pending", toStatus: "Approved", actor: ADVISORS.A2._id, message: "" },
         ],
+      },
+      {
+        _id: taPendingId,
+        student: advising.S19._id,
+        host: ta._id,
+        startAt: taStart,
+        endAt: new Date(taStart.getTime() + 30 * 60000),
+        officeLocation: taLocation,
+        note: "Course choice: CSEN 701 tutorial sheet 4",
+        status: "Pending",
+        isActive: true,
+        history: [{ action: "Requested", fromStatus: null, toStatus: "Pending", actor: advising.S19._id, message: "Course choice: CSEN 701 tutorial sheet 4" }],
       },
     ],
   };

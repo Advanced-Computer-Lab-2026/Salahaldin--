@@ -1,5 +1,5 @@
 /**
- * Advisor/coordinator office-hour appointment requests and their audit history.
+ * Advisor/coordinator/instructor office-hour appointment requests and their audit history.
  */
 
 const mongoose = require("mongoose");
