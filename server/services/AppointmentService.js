@@ -456,12 +456,17 @@ async function rescheduleApprovedByHost(hostUser, appointmentId, input) {
 async function setOutcome(hostUser, appointmentId, outcome) {
   const appointment = await findMyAppointment(hostUser, appointmentId, []);
   if (!appointment) throw httpError(404, "Appointment not found.");
-  if (appointment.status !== "Approved") throw httpError(409, "Only a confirmed appointment can be marked completed or no-show.");
+  // A cancellation request the host never answered is moot once the time has passed: closePastAppointments turns it
+  // back into Approved within the hour, so it can be recorded straight away instead of waiting for that job.
+  const ended = appointment.endAt <= new Date();
+  const unansweredCancellation = appointment.status === "CancellationRequested" && ended;
+  if (appointment.status !== "Approved" && !unansweredCancellation) throw httpError(409, "Only a confirmed appointment can be marked completed or no-show.");
   if (!["Completed", "NoShow"].includes(outcome)) throw httpError(400, "outcome must be Completed or NoShow.");
-  if (appointment.endAt > new Date()) throw httpError(409, "An appointment can be marked completed or no-show after its scheduled end time.");
+  if (!ended) throw httpError(409, "An appointment can be marked completed or no-show after its scheduled end time.");
+  const fromStatus = appointment.status;
   appointment.status = outcome;
   appointment.isActive = false;
-  appointment.history.push(event(outcome, "Approved", outcome, hostUser._id));
+  appointment.history.push(event(outcome, fromStatus, outcome, hostUser._id));
   await appointment.save();
   await OfficeHoursService.releaseSlot(hostUser._id, appointment._id);
   await appointment.populate([
