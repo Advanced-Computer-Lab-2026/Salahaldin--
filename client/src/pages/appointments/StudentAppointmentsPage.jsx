@@ -19,10 +19,12 @@ import {
   NOTICE_HOURS,
   TOPICS,
   addDays,
+  clocks12,
   dateKey,
   hostMessage,
   isActive,
   longDate,
+  range12,
   shownStatus,
   weekStart,
   whenText
@@ -33,11 +35,17 @@ import './Appointments.css';
 const firstName = (person) => person?.fullName?.replace(/^(Dr|Eng|Prof)\.?\s+/i, '').split(' ')[0] || '';
 // "today, 10:00", "yesterday, 09:12", "3 days ago", "on 2 Dec 2026"
 const requestedText = (value) => {
-  const text = formatRelative(value);
+  const text = clocks12(formatRelative(value));
   if (/^(Today|Yesterday)/.test(text)) return text.charAt(0).toLowerCase() + text.slice(1);
   return text.endsWith('ago') ? text : `on ${text}`;
 };
-const hostTitle = (host) => (host?.role === 'Coordinator' ? 'Coordinator' : 'Your advisor');
+const hostTitle = (host) => {
+  if (host?.role === 'Coordinator') return 'Coordinator';
+  if (host?.role !== 'Instructor') return 'Your advisor';
+  const codes = (host.courses || []).map((c) => c.courseCode).filter(Boolean);
+  const who = host.teachingRole === 'TA' ? 'Your TA' : host.teachingRole === 'Lecturer' ? 'Your lecturer' : 'Your instructor';
+  return [who, codes.join(', ')].filter(Boolean).join(' · ');
+};
 
 // --- Choose who, pick a time, say why ------------------------------------------------------------------------
 
@@ -191,7 +199,7 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
   const summary = {
     who: host ? `${host.fullName} · ${host.officeLocation}` : 'Pick who to meet',
     when: selected
-      ? `${longDate(selected.date)} · ${selected.startTime}–${selected.endTime} with ${host?.fullName}`
+      ? `${longDate(selected.date)} · ${range12(selected.startTime, selected.endTime)} with ${host?.fullName}`
       : moving
         ? `Now: ${whenText(moving)}. Pick another time with ${host?.fullName || 'the host'}.`
         : `With ${host?.fullName || 'the host'} · not picked yet`,
@@ -282,7 +290,7 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
             <div className="col ap-confirm-t">
               <small>{moving ? 'Move it to' : 'You are asking for'}</small>
               <b>
-                {longDate(selected.date)} · {selected.startTime}–{selected.endTime}
+                {longDate(selected.date)} · {range12(selected.startTime, selected.endTime)}
               </b>
               <span>
                 with {host?.fullName} · {selected.officeLocation}
@@ -482,8 +490,14 @@ export default function StudentAppointmentsPage() {
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
-  const list = useMemo(() => (Array.isArray(mine.data) ? mine.data : []), [mine.data]);
-  const hostList = Array.isArray(hosts.data) ? hosts.data : [];
+  const hostList = useMemo(() => (Array.isArray(hosts.data) ? hosts.data : []), [hosts.data]);
+  const list = useMemo(() => {
+    const rows = Array.isArray(mine.data) ? mine.data : [];
+    return rows.map((a) => {
+      const known = hostList.find((h) => String(h.id) === String(a.host?.id ?? a.host?._id));
+      return known?.teachingRole ? { ...a, host: { ...a.host, teachingRole: known.teachingRole, courses: known.courses } } : a;
+    });
+  }, [mine.data, hostList]);
   const current = list.find((a) => isActive(a)) || null;
   const past = list.filter((a) => a !== current).sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)));
   const ready = mine.status === 'ready';

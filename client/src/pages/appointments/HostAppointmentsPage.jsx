@@ -16,6 +16,7 @@ import {
   ACTIVE,
   addDays,
   clockOf,
+  clocks12,
   dateKey,
   dayTitle,
   hostSlots,
@@ -24,6 +25,7 @@ import {
   isOver,
   longDate,
   plural,
+  range12,
   shownStatus,
   untilText,
   weekStart,
@@ -31,6 +33,7 @@ import {
 } from '../../utils/appointments.js';
 import { useLoad } from './useLoad.js';
 import './Appointments.css';
+import './AppointmentTabs.css';
 
 const firstName = (person) => person?.fullName?.split(' ')[0] || 'The student';
 const lastAsk = (appointment, action) => [...(appointment.history || [])].reverse().find((item) => item.action === action);
@@ -58,9 +61,7 @@ function Who({ student, roleKey }) {
 function When({ appointment, showUntil = true }) {
   return (
     <span className="col ap-when">
-      <b>
-        {clockOf(appointment.startAt)}–{clockOf(appointment.endAt)}
-      </b>
+      <b>{range12(clockOf(appointment.startAt), clockOf(appointment.endAt))}</b>
       <span className="sub">
         {dayTitle(dateKey(appointment.startAt))}
         {showUntil && !isOver(appointment) ? ` · ${untilText(appointment.startAt)}` : ''}
@@ -78,14 +79,8 @@ function Topic({ appointment, extra }) {
   );
 }
 
-// --- Move a confirmed appointment ----------------------------------------------------------------------------
-
 function MoveModal({ appointment, officeHours, appointments, onDone, onClose }) {
-  const slots = useMemo(
-    // Its own time stays held (the server keeps it reserved until the move), so it shows as "Current", not free.
-    () => hostSlots(officeHours, appointments, dateKey(), 7 * WEEKS_AHEAD),
-    [officeHours, appointments]
-  );
+  const slots = useMemo(() => hostSlots(officeHours, appointments, dateKey(), 7 * WEEKS_AHEAD), [officeHours, appointments]);
   const [weekFrom, setWeekFrom] = useState(() => (slots[0] ? weekStart(slots[0].date) : firstWeek()));
   const [selected, setSelected] = useState(null);
   const weekSlots = slots.filter((slot) => slot.date >= weekFrom && slot.date <= addDays(weekFrom, 6));
@@ -100,7 +95,7 @@ function MoveModal({ appointment, officeHours, appointments, onDone, onClose }) 
       placeholder="Optional, e.g. As we agreed by email"
       happens={[
         selected
-          ? { kind: 'y', text: `Moved to ${longDate(selected.date)}, ${selected.startTime}–${selected.endTime}` }
+          ? { kind: 'y', text: `Moved to ${longDate(selected.date)}, ${range12(selected.startTime, selected.endTime)}` }
           : { kind: 'd', text: 'Pick a free time from your office hours' },
         { kind: 'd', text: `The old time is freed; ${firstName(appointment.student)} is notified` }
       ]}
@@ -124,17 +119,19 @@ function MoveModal({ appointment, officeHours, appointments, onDone, onClose }) 
         canNext={weekFrom < addDays(firstWeek(), 7 * (WEEKS_AHEAD - 1))}
         blocked={blocked}
         current={appointment}
-        emptyHint={slots.length === 0 ? 'No free time in your office hours in the coming weeks. Add hours on the Office hours page.' : 'Nothing free this week. Try Later.'}
+        emptyHint={
+          slots.length === 0
+            ? 'No free time in your office hours in the coming weeks. Add hours on the Office hours page.'
+            : 'Nothing free this week. Try Later.'
+        }
       />
     </ActionModal>
   );
 }
 
-// --- Lists ---------------------------------------------------------------------------------------------------
-
 function WaitingList({ rows, roleKey, busyId, onApprove, onAct }) {
   return (
-    <Window id="waiting" title={`Waiting for you · ${rows.length}`} icon="inbox" bodyClassName="win-b ap-wb">
+    <div className="ap-wb">
       {rows.length === 0 ? (
         <EmptyState title="All answered">New requests and cancellation requests show here.</EmptyState>
       ) : (
@@ -170,7 +167,7 @@ function WaitingList({ rows, roleKey, busyId, onApprove, onAct }) {
                             {ask?.message ? ` “${ask.message}”` : ''}
                           </>
                         ) : (
-                          `Asked ${ask?.at ? formatRelative(ask.at).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase()) : ''}`
+                          `Asked ${ask?.at ? clocks12(formatRelative(ask.at)).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase()) : ''}`
                         )}
                       </span>
                     }
@@ -203,7 +200,7 @@ function WaitingList({ rows, roleKey, busyId, onApprove, onAct }) {
           })}
         </div>
       )}
-    </Window>
+    </div>
   );
 }
 
@@ -217,7 +214,7 @@ function UpcomingList({ rows, roleKey, onAct }) {
     else days.push({ key, rows: [a] });
   });
   return (
-    <Window id="upcoming" title={`Upcoming · ${rows.length}`} icon="cal" bodyClassName="win-b ap-wb">
+    <div className="ap-wb">
       {rows.length === 0 ? (
         <EmptyState mood="asleep" title="No confirmed appointments">
           Approved requests show here by day, with a reminder to both of you the day before.
@@ -261,14 +258,14 @@ function UpcomingList({ rows, roleKey, onAct }) {
           ))}
         </div>
       )}
-    </Window>
+    </div>
   );
 }
 
 function RecordList({ rows, roleKey, busyId, onOutcome }) {
   if (rows.length === 0) return null;
   return (
-    <Window id="record" title={`Did they come? · ${rows.length}`} icon="check" bodyClassName="win-b ap-wb">
+    <div className="ap-wb">
       <p className="help ap-pad">These appointments are over. Record what happened; the student is told.</p>
       <div className="tbl ap-tbl" role="table" aria-label="Appointments to record">
         {rows.map((a) => {
@@ -297,7 +294,7 @@ function RecordList({ rows, roleKey, busyId, onOutcome }) {
           );
         })}
       </div>
-    </Window>
+    </div>
   );
 }
 
@@ -306,7 +303,7 @@ function PastList({ rows, roleKey }) {
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, 10);
   return (
-    <Window id="past" title={`Past · ${rows.length}`} icon="file" bodyClassName="win-b ap-wb">
+    <div className="ap-wb">
       {rows.length === 0 ? (
         <EmptyState mood="asleep" title="Nothing here yet">
           Completed, declined, cancelled and expired appointments show here.
@@ -363,19 +360,20 @@ function PastList({ rows, roleKey }) {
           )}
         </div>
       )}
-    </Window>
+    </div>
   );
 }
 
-// --- The page ------------------------------------------------------------------------------------------------
+const ROLE_PATH = { instructor: 'INSTRUCTOR', coordinator: 'COORDINATOR', advisor: 'ADVISOR' };
 
 export default function HostAppointmentsPage() {
   const { user } = useAuth();
   const roleKey = getRoleKey(user);
-  const base = roleKey === 'coordinator' ? '/coordinator' : '/advisor';
+  const base = `/${ROLE_PATH[roleKey] ? roleKey : 'advisor'}`;
+  const [picked, setPicked] = useState('');
   const mine = useLoad((signal) => appointmentsApi.mine({ signal }), []);
   const hours = useLoad((signal) => appointmentsApi.officeHours({ signal }), []);
-  const [acting, setActing] = useState(null); // { kind, appointment }
+  const [acting, setActing] = useState(null);
   const [busyId, setBusyId] = useState('');
   const [rowError, setRowError] = useState('');
   const [toast, setToast] = useState('');
@@ -387,12 +385,18 @@ export default function HostAppointmentsPage() {
   const waiting = list.filter((a) => ['Pending', 'CancellationRequested'].includes(a.status) && isActive(a, now)).sort(asc);
   const upcoming = list.filter((a) => a.status === 'Approved' && !isOver(a, now)).sort(asc);
   const toRecord = list.filter((a) => ['Approved', 'CancellationRequested'].includes(a.status) && isOver(a, now)).sort(asc);
-  const past = list
-    .filter((a) => !ACTIVE.includes(a.status) || isLapsed(a, now))
-    .sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)));
+  const past = list.filter((a) => !ACTIVE.includes(a.status) || isLapsed(a, now)).sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)));
   const ready = mine.status === 'ready';
   const officeHours = hours.status === 'ready' ? hours.data : null;
   const published = Boolean(officeHours?.weeklyWindows?.length);
+
+  const tabs = [
+    { key: 'waiting', label: 'Waiting for you', icon: 'inbox', rows: waiting },
+    ...(toRecord.length ? [{ key: 'record', label: 'Did they come?', icon: 'check', rows: toRecord }] : []),
+    { key: 'upcoming', label: 'Upcoming', icon: 'cal', rows: upcoming },
+    { key: 'past', label: 'Past', icon: 'file', rows: past }
+  ];
+  const tab = tabs.some((t) => t.key === picked) ? picked : waiting.length ? 'waiting' : toRecord.length ? 'record' : upcoming.length ? 'upcoming' : 'waiting';
 
   const refresh = (message) => {
     setActing(null);
@@ -451,7 +455,7 @@ export default function HostAppointmentsPage() {
 
   return (
     <Shell
-      path={[roleKey === 'coordinator' ? 'COORDINATOR' : 'ADVISOR', 'APPOINTMENTS']}
+      path={[ROLE_PATH[roleKey] || 'ADVISOR', 'APPOINTMENTS']}
       help="Students book your published office hours. Approve or decline each request; both of you get a reminder the day before."
     >
       <PageHead
@@ -499,12 +503,32 @@ export default function HostAppointmentsPage() {
       {mine.status === 'error' && <LoadFailed what="your appointments" error={mine.error} onRetry={mine.reload} />}
 
       {ready && (
-        <div className="col ap-page">
-          <WaitingList rows={waiting} roleKey={roleKey} busyId={busyId} onApprove={approve} onAct={act} />
-          <RecordList rows={toRecord} roleKey={roleKey} busyId={busyId} onOutcome={outcome} />
-          <UpcomingList rows={upcoming} roleKey={roleKey} onAct={act} />
-          <PastList rows={past} roleKey={roleKey} />
-        </div>
+        <section className="win s3 iap-card" aria-label="Appointments">
+          <nav className="rtabs ftabs iap-tabs" role="tablist" aria-label="Appointments">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                id={`iap-tab-${t.key}`}
+                aria-selected={tab === t.key}
+                aria-controls="iap-panel"
+                className={`tab ${tab === t.key ? 'on' : ''}`.trim()}
+                onClick={() => setPicked(t.key)}
+              >
+                <i className={`ic ic-${t.icon}`} aria-hidden="true" />
+                {t.label}
+                <b>{t.rows.length}</b>
+              </button>
+            ))}
+          </nav>
+          <div className="iap-panel" role="tabpanel" id="iap-panel" aria-labelledby={`iap-tab-${tab}`}>
+            {tab === 'waiting' && <WaitingList rows={waiting} roleKey={roleKey} busyId={busyId} onApprove={approve} onAct={act} />}
+            {tab === 'record' && <RecordList rows={toRecord} roleKey={roleKey} busyId={busyId} onOutcome={outcome} />}
+            {tab === 'upcoming' && <UpcomingList rows={upcoming} roleKey={roleKey} onAct={act} />}
+            {tab === 'past' && <PastList rows={past} roleKey={roleKey} />}
+          </div>
+        </section>
       )}
 
       {acting?.kind === 'reject' && (
