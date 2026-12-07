@@ -75,7 +75,6 @@ import ScheduleBuilderListPage from './pages/advisor/ScheduleBuilderListPage.jsx
 import InstructorSchedulePage from './pages/instructor/InstructorSchedulePage.jsx';
 import InstructorClassesPage from './pages/instructor/InstructorClassesPage.jsx';
 import ClassStudentsPage from './pages/instructor/ClassStudentsPage.jsx';
-import OfficeHoursPage from './pages/instructor/OfficeHoursPage.jsx';
 
 function CompareRedirect() {
   return <Navigate to=".." relative="path" replace />;
@@ -890,10 +889,18 @@ export default function App() {
         }
       />
       <Route
+        path="/instructor/appointments"
+        element={
+          <RequireRole roles={['instructor']}>
+            <HostAppointmentsPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/instructor/office-hours"
         element={
           <RequireRole roles={['instructor']}>
-            <OfficeHoursPage />
+            <OfficeHoursSetupPage />
           </RequireRole>
         }
       />

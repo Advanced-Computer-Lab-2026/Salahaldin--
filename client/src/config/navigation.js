@@ -279,7 +279,7 @@ export const MENUS = {
       items: [
         { label: 'My schedule', to: '/instructor/schedule', icon: 'cal' },
         { label: 'My classes', to: '/instructor/classes', icon: 'list' },
-        { label: 'Office hours', to: '/instructor/office-hours', icon: 'clock' }
+        HOST_APPOINTMENTS('/instructor')
       ]
     },
     PROFILE

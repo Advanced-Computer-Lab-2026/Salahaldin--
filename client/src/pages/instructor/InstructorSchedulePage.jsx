@@ -7,7 +7,7 @@ import TeachingWeek from '../../components/instructor/TeachingWeek.jsx';
 import { Loading, LoadFailed, NotReady } from '../../components/instructor/States.jsx';
 import { useLoad } from '../../components/instructor/useLoad.js';
 import { loadCurrentTerm, useCurrentTerm } from '../../state/useCurrentTerm.js';
-import { instructorApi, officeHoursApi } from '../../services/instructor.js';
+import { instructorApi, myOfficeHours } from '../../services/instructor.js';
 import { termName } from '../../utils/academicTerms.js';
 import { plural } from '../../utils/instructor.js';
 import { usePhone } from './useInstructorPhone.js';
@@ -17,7 +17,7 @@ export default function InstructorSchedulePage() {
   const term = useCurrentTerm();
   const phone = usePhone();
   const teaching = useLoad((signal) => loadCurrentTerm().then((t) => instructorApi.schedule(t?._id, { signal })), []);
-  const office = useLoad((signal) => officeHoursApi.mine({ signal }), []);
+  const office = useLoad((signal) => myOfficeHours({ signal }), []);
 
   const slots = teaching.data || [];
   const hours = office.status === 'ready' ? office.data : [];
@@ -32,7 +32,7 @@ export default function InstructorSchedulePage() {
           lectures > 0 && plural(lectures, 'lecture', 'lectures'),
           tutorials > 0 && plural(tutorials, 'tutorial', 'tutorials'),
           labs > 0 && plural(labs, 'lab', 'labs'),
-          hours.length > 0 && plural(hours.length, 'office-hours block', 'office-hours blocks')
+          hours.length > 0 && plural(hours.length, 'office-hours window', 'office-hours windows')
         ]
           .filter(Boolean)
           .join(' · ')
@@ -44,8 +44,8 @@ export default function InstructorSchedulePage() {
         title="My schedule"
         subtitle={subtitle}
         actions={
-          <Link className="btn" to="/instructor/office-hours">
-            Office hours →
+          <Link className="btn" to="/instructor/appointments">
+            Appointments →
           </Link>
         }
       />
@@ -56,7 +56,11 @@ export default function InstructorSchedulePage() {
         {teaching.status === 'error' && <LoadFailed what="your schedule" error={teaching.error} onRetry={teaching.reload} />}
         {teaching.status === 'ready' && (
           <>
-            {office.status === 'notready' && <p className="help u-m-0">Office hours can&apos;t be shown yet: the server doesn&apos;t offer them yet.</p>}
+            {office.status === 'ready' && hours.length === 0 && (
+              <p className="help u-m-0">
+                You haven&apos;t set office hours yet, so students can&apos;t book you. <Link to="/instructor/office-hours">Set your office hours</Link>
+              </p>
+            )}
             {office.status === 'error' && (
               <p className="help u-m-0">
                 Your office hours could not load, so they are missing from the grid.{' '}
@@ -67,7 +71,7 @@ export default function InstructorSchedulePage() {
             )}
             {slots.length === 0 && hours.length === 0 ? (
               <EmptyState title="Nothing on your week yet">
-                No lecture, tutorial or lab is assigned to you this term, and you have no office hours posted.
+                No lecture, tutorial or lab is assigned to you this term, and you have no office hours set.
               </EmptyState>
             ) : (
               <TeachingWeek label={`My weekly schedule, ${termText}`} slots={slots} hours={hours} compact={phone} />
