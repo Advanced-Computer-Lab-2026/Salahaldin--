@@ -37,6 +37,7 @@ router.get("/:studentId/credit-hours", authorize("Advisor", "Coordinator"), cont
 router.get("/:studentId/courses/:courseId/slots", authorize("Advisor", "Coordinator"), controller.listCourseSlots); // req 75 — A draft course's available lecture/tutorial/lab groups with remaining capacity.
 router.patch("/:studentId/courses", authorize("Advisor", "Coordinator"), controller.editDraftCourses); // req 63,71,72 — Add/remove mandatory or non-mandatory courses.
 router.patch("/:studentId/slots", authorize("Advisor", "Coordinator"), controller.assignOrChangeSlots); // req 75,76,77,78 — Assign/change/remove a lecture/tutorial/lab slot; atomic capacity update.
+router.post("/:studentId/suggest-draft", authorize("Advisor", "Coordinator"), controller.suggestDraft); // Suggest a draft — Mandatory courses, then clash-free groups with seats and eligible courses up to the hours, by the student's preferences.
 router.post("/:studentId/save-draft", authorize("Advisor", "Coordinator"), controller.saveDraft); // req 74 — Persist an incomplete draft.
 router.get("/:studentId/validation-issues", authorize("Advisor", "Coordinator"), controller.getValidationIssues); // req 79 — Computed on read — never stored (missing courses, clashes, capacity, credit-hour limits).
 router.post("/:studentId/ready-for-review", authorize("Advisor", "Coordinator"), controller.markReadyForReview); // req 80 — Only when complete + valid.

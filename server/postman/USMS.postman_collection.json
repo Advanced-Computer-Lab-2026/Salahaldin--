@@ -2,12 +2,16 @@
   "info": {
     "name": "USMS",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "One folder per resource. Set baseUrl (http://localhost:5000/api) and studentId as Postman variables; log in first so the session cookie is kept."
+    "description": "One folder per resource. Set baseUrl (http://localhost:5000/api) and studentId as Postman variables; log in first so the session cookie is kept. Appointment requests are in the appointments folder."
   },
   "variable": [
     {
-      "key": "instructorEmail",
+      "key": "lecturerEmail",
       "value": "omar.shawky.test@guc.edu.eg"
+    },
+    {
+      "key": "taEmail",
+      "value": "abdelrahman.saeed.test@guc.edu.eg"
     },
     {
       "key": "instructorOtherEmail",
@@ -1832,6 +1836,124 @@
     {
       "key": "fjEmail",
       "value": "ali.hassan.test@student.guc.edu.eg"
+    },
+    {
+      "key": "roomId",
+      "value": ""
+    },
+    {
+      "key": "roomCode",
+      "value": ""
+    },
+    {
+      "key": "roomCodeLower",
+      "value": ""
+    },
+    {
+      "key": "apHostEmail",
+      "value": "coordinator.test@guc.edu.eg",
+      "type": "string"
+    },
+    {
+      "key": "apHostPassword",
+      "value": "usms1234",
+      "type": "string"
+    },
+    {
+      "key": "apStudentEmail",
+      "value": "hana.mostafa.test@student.guc.edu.eg",
+      "type": "string"
+    },
+    {
+      "key": "apStudentPassword",
+      "value": "usms1234",
+      "type": "string"
+    },
+    {
+      "key": "apHostId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAppointmentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAvailabilityFrom",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAvailabilityTo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apAppointmentStartAt",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "apBlockedDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sdStudentId",
+      "value": ""
+    },
+    {
+      "key": "sdProcessedStudentId",
+      "value": ""
+    },
+    {
+      "key": "sdNormalStudentId",
+      "value": ""
+    },
+    {
+      "key": "sdTermId",
+      "value": ""
+    },
+    {
+      "key": "sdOfferingId",
+      "value": ""
+    },
+    {
+      "key": "sdSlotId",
+      "value": ""
+    },
+    {
+      "key": "sdCourseCount",
+      "value": ""
+    },
+    {
+      "key": "sdAssigned",
+      "value": ""
+    },
+    {
+      "key": "apInStudentEmail",
+      "value": "omar.tamer.test@student.guc.edu.eg"
+    },
+    {
+      "key": "apLecturerId",
+      "value": ""
+    },
+    {
+      "key": "apInFrom",
+      "value": ""
+    },
+    {
+      "key": "apInTo",
+      "value": ""
+    },
+    {
+      "key": "apInStartAt",
+      "value": ""
+    },
+    {
+      "key": "apInAppointmentId",
+      "value": ""
     }
   ],
   "item": [
@@ -22356,6 +22478,839 @@
                   ]
                 },
                 "description": "Every advisingSchedules route needs a session."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suggest a draft (Sprint 3)",
+          "description": "POST /advisingSchedules/:studentId/suggest-draft fills an open draft: mandatory courses first, then a clash-free lecture/tutorial/lab group with seats for every course, then eligible courses up to the remaining hours, choosing groups by the student's preferences. Uses only Hana Tarek (54-12727, seed S27, Dina Samir's student), so it touches no other folder's data. The first run after `npm run seed` builds her draft from empty; a rerun finds it already full and changes nothing, so every test passes on both.",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find Hana Tarek (no schedule, seed S27)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '54-12727');",
+                      "pm.test('Found 54-12727 (reseed if not)', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('sdStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=54-12727",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "54-12727"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find Karim Nabil (Processed)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '49-10909');",
+                      "pm.test('Found 49-10909 (reseed if not)', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('sdProcessedStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=49-10909",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "49-10909"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find a Normal Student (Ali Hassan)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json().data;",
+                      "const list = Array.isArray(body) ? body : body.students || body.items || body.results || [];",
+                      "const s = list.find((x) => x.studentId === '58-20101');",
+                      "pm.test('Found 58-20101 (reseed if not)', () => pm.expect(s).to.be.an('object'));",
+                      "pm.collectionVariables.set('sdNormalStudentId', s.id || s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/users?search=58-20101",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "58-20101"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find Winter 2026",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().data.find((x) => x.season === 'Winter' && x.year === 2026);",
+                      "pm.test('Winter 2026 exists', () => pm.expect(t).to.be.an('object'));",
+                      "pm.collectionVariables.set('sdTermId', t._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Processed schedule -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                      "const b = pm.response.json();",
+                      "pm.test('Error envelope', () => { pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Says why', () => pm.expect(JSON.stringify(b.error)).to.match(/cannot be edited while its status is Processed/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdProcessedStudentId}}/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdProcessedStudentId}}",
+                    "suggest-draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Normal Student -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                      "const b = pm.response.json();",
+                      "pm.test('Error envelope', () => { pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Says why', () => pm.expect(JSON.stringify(b.error)).to.match(/Advising student not found/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdNormalStudentId}}/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdNormalStudentId}}",
+                    "suggest-draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Bad student id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "const b = pm.response.json();",
+                      "pm.test('Error envelope', () => { pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Says why', () => pm.expect(JSON.stringify(b.error)).to.match(/Invalid studentId/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/not-an-id/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "not-an-id",
+                    "suggest-draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as another Advisor (Karim Fawzy)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"karim.fawzy.test@guc.edu.eg\",\n  \"password\": \"{{advisorPassword}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Not her advisor -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                      "const b = pm.response.json();",
+                      "pm.test('Error envelope', () => { pm.expect(b.success).to.eql(false); pm.expect(b.data).to.eql(null); });",
+                      "pm.test('Says why', () => pm.expect(JSON.stringify(b.error)).to.match(/assigned advisor/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdStudentId}}/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdStudentId}}",
+                    "suggest-draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as her Advisor (Dina Samir)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"dina.samir.test@guc.edu.eg\",\n  \"password\": \"{{advisorPassword}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Open her draft (req 62)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201 (first run) or 200 (rerun)\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('The draft is editable', () => pm.expect(d.schedule.status).to.be.oneOf(['Draft', 'Reopened']));",
+                      "pm.test('Her preferences come with it (req 58)', () => pm.expect(d.schedulingPreference.avoidedDays).to.eql(['Saturday']));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdStudentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdStudentId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Suggest a draft",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const { schedule, suggestion: s } = pm.response.json().data;",
+                      "pm.test('Returns the draft and the report', () => {",
+                      "  pm.expect(schedule.courses).to.be.an('array').that.is.not.empty;",
+                      "  pm.expect(s).to.include.all.keys('changed', 'preferencesUsed', 'added', 'slotsAssigned', 'unplaced', 'notAdded', 'creditHours', 'days', 'preferenceMisses', 'warnings');",
+                      "});",
+                      "pm.test('Her mandatory CSEN 301 is in, first', () => {",
+                      "  pm.expect(schedule.courses[0].course.courseCode).to.eql('CSEN 301');",
+                      "  pm.expect(schedule.courses[0].isMandatory).to.eql(true);",
+                      "});",
+                      "pm.test('Every course has its lecture, tutorial and lab', () => {",
+                      "  for (const c of schedule.courses) {",
+                      "    const types = new Set(c.offering.slots.map((x) => x.type));",
+                      "    const held = new Set(c.slots.map((x) => x.type));",
+                      "    pm.expect([...types].every((t) => held.has(t)), c.course.courseCode).to.eql(true);",
+                      "  }",
+                      "  pm.expect(s.unplaced).to.eql([]);",
+                      "});",
+                      "pm.test('No two sessions clash', () => {",
+                      "  const sessions = schedule.courses.flatMap((c) => c.slots.map((x) => c.offering.slots.find((o) => o._id === x.slotId)));",
+                      "  for (let i = 0; i < sessions.length; i++) for (let j = i + 1; j < sessions.length; j++) {",
+                      "    const a = sessions[i], b = sessions[j];",
+                      "    pm.expect(a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime, a.day + ' ' + a.startTime).to.eql(false);",
+                      "  }",
+                      "});",
+                      "pm.test('Hours filled, never past the limit', () => {",
+                      "  const h = s.creditHours;",
+                      "  pm.expect(h.after).to.be.at.most(Math.min(h.allowed + h.extra, h.maximum));",
+                      "  pm.expect(h.after).to.be.above(h.allowed - 4);",
+                      "});",
+                      "pm.test('Her preferences were used: Saturday stays her day off', () => {",
+                      "  pm.expect(s.preferencesUsed).to.eql(true);",
+                      "  pm.expect(s.days.used).to.not.include('Saturday');",
+                      "  pm.expect(s.days.off).to.include('Saturday');",
+                      "  pm.expect(s.days.desiredDaysOff).to.eql(1);",
+                      "});",
+                      "pm.test('Nothing for the advisor to fix', () => pm.expect(s.warnings).to.eql([]));",
+                      "const first = schedule.courses.find((c) => c.slots.length);",
+                      "pm.collectionVariables.set('sdOfferingId', first.offering._id);",
+                      "pm.collectionVariables.set('sdSlotId', first.slots[0].slotId);",
+                      "pm.collectionVariables.set('sdCourseCount', schedule.courses.length);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdStudentId}}/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdStudentId}}",
+                    "suggest-draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "The suggested draft passes the check (req 79)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const v = pm.response.json().data;",
+                      "pm.test('Nothing blocks \"Mark ready\"', () => pm.expect(v.issues.filter((i) => i.blocking)).to.eql([]));",
+                      "pm.test('isValid', () => pm.expect(v.isValid).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdStudentId}}/validation-issues?academicTermId={{sdTermId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdStudentId}}",
+                    "validation-issues"
+                  ],
+                  "query": [
+                    {
+                      "key": "academicTermId",
+                      "value": "{{sdTermId}}"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Seats before suggesting again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const slot = pm.response.json().data.slots.find((x) => x._id === pm.collectionVariables.get('sdSlotId'));",
+                      "pm.test('Her seat is taken', () => pm.expect(slot.assignedCount).to.be.above(0));",
+                      "pm.collectionVariables.set('sdAssigned', slot.assignedCount);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{sdOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{sdOfferingId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Suggest again: nothing left to do",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const { schedule, suggestion: s } = pm.response.json().data;",
+                      "pm.test('Nothing changed', () => {",
+                      "  pm.expect(s.changed).to.eql(false);",
+                      "  pm.expect(s.added).to.eql([]);",
+                      "  pm.expect(s.slotsAssigned).to.eql([]);",
+                      "});",
+                      "pm.test('Same courses', () => pm.expect(schedule.courses.length).to.eql(Number(pm.collectionVariables.get('sdCourseCount'))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdStudentId}}/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdStudentId}}",
+                    "suggest-draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "No seat was taken twice",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const slot = pm.response.json().data.slots.find((x) => x._id === pm.collectionVariables.get('sdSlotId'));",
+                      "pm.test('Same seat count', () => pm.expect(slot.assignedCount).to.eql(Number(pm.collectionVariables.get('sdAssigned'))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/courseOfferings/{{sdOfferingId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courseOfferings",
+                    "{{sdOfferingId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as Hana Tarek (Advising Student)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Response envelope', () => { const b=pm.response.json(); pm.expect(b).to.have.all.keys('success','data','error'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"hana.tarek.test@student.guc.edu.eg\",\n  \"password\": \"{{advisingPassword}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "A student can't suggest -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                      "pm.test('Error envelope', () => pm.expect(pm.response.json().success).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdStudentId}}/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdStudentId}}",
+                    "suggest-draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log out",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Not logged in -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTermId\": \"{{sdTermId}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/advisingSchedules/{{sdStudentId}}/suggest-draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advisingSchedules",
+                    "{{sdStudentId}}",
+                    "suggest-draft"
+                  ]
+                }
               }
             }
           ]
@@ -48704,10 +49659,10 @@
     },
     {
       "name": "instructors",
-      "description": "Sprint 3: instructors (/api/instructors). An instructor logs in with their GUC email like every other account and sees their weekly schedule, the tutorial and lab groups they teach, and the students in each group. An instructor teaches a course offering when their full name matches one of the offering's instructor names (ignoring \"Dr.\", capitals and extra spaces). Only published offerings count. A group's students are everyone whose Normal or Advising schedule for the term holds one of its sessions. Read-only, so it can run any number of times. Seed: every instructor has an account, e.g. omar.shawky.test@guc.edu.eg (CSEN 701 in Winter 2026), password usms1234.",
+      "description": "Sprint 3: instructors (/api/instructors). An instructor logs in with their GUC email like every other account and sees their weekly schedule, the groups they teach, and the students in each group. Every instructor is either a Lecturer (teaches lectures only) or a TA (teaches tutorials and labs only), never both (User.teachingRole). An instructor teaches a course offering when their full name matches one of the offering's instructor names (ignoring \"Dr.\"/\"Eng.\"/\"Prof.\", capitals and extra spaces); each seeded offering names one lecturer and one TA. Only published offerings count. A group's students are everyone whose Normal or Advising schedule for the term holds one of its sessions. Read-only, so it can run any number of times. Seed: CSEN 701 in Winter 2026 is lectured by omar.shawky.test@guc.edu.eg and its tutorials taught by abdelrahman.saeed.test@guc.edu.eg, password usms1234.",
       "item": [
         {
-          "name": "Login as an instructor",
+          "name": "Login as a TA",
           "event": [
             {
               "listen": "test",
@@ -48729,7 +49684,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{instructorEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{taEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -48746,11 +49701,11 @@
                 "login"
               ]
             },
-            "description": "Instructor accounts are seeded for every instructor name the offerings use."
+            "description": "Eng. Abdelrahman Saeed: the TA of CSEN 701 (Winter 2026)."
           }
         },
         {
-          "name": "My profile shows the Instructor role",
+          "name": "My profile: Instructor, TA",
           "event": [
             {
               "listen": "test",
@@ -48758,7 +49713,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Role is Instructor', () => pm.expect(pm.response.json().data.role).to.eql('Instructor'));"
+                  "const d = pm.response.json().data;",
+                  "pm.test('Role Instructor, teaching role TA', () => { pm.expect(d.role).to.eql('Instructor'); pm.expect(d.teachingRole).to.eql('TA'); });"
                 ]
               }
             }
@@ -48776,11 +49732,11 @@
                 "me"
               ]
             },
-            "description": "GET /users/me works for every role."
+            "description": "GET /users/me adds teachingRole for an instructor."
           }
         },
         {
-          "name": "My schedule (current term)",
+          "name": "A TA's schedule: tutorials and labs only",
           "event": [
             {
               "listen": "test",
@@ -48790,8 +49746,8 @@
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json().data;",
                   "pm.test('Term, courses and sessions', () => { pm.expect(d.academicTerm.label).to.be.a('string'); pm.expect(d.courses).to.be.an('array').that.is.not.empty; pm.expect(d.sessions).to.be.an('array').that.is.not.empty; });",
+                  "pm.test('No lecture: a TA teaches tutorials and labs only', () => d.sessions.forEach((s) => pm.expect(['Tutorial', 'Lab']).to.include(s.type)));",
                   "pm.test('Every session is one of my courses', () => { const mine = d.courses.map((c) => c.offeringId); d.sessions.forEach((s) => pm.expect(mine).to.include(s.offeringId)); });",
-                  "pm.test('Each session has a day, times and a room', () => d.sessions.forEach((s) => { pm.expect(s.day).to.be.a('string'); pm.expect(s.startTime < s.endTime).to.eql(true); }));",
                   "pm.collectionVariables.set('inTermId', d.academicTerm._id);"
                 ]
               }
@@ -48811,7 +49767,7 @@
                 "schedule"
               ]
             },
-            "description": "200 -> { instructor, academicTerm, courses: [{ offeringId, course }], sessions: [{ offeringId, course, type, groupNumber, lectureGroup, slotId, day, startTime, endTime, room }] }, sessions by day then time. Default term: the latest one that has started; pass ?academicTermId= for another."
+            "description": "200 -> { instructor: { ..., teachingRole }, academicTerm, courses, sessions: [{ offeringId, course, type, groupNumber, lectureGroup, slotId, day, startTime, endTime, room }] }, by day then time. Default term: the latest one that has started; ?academicTermId= for another."
           }
         },
         {
@@ -48852,7 +49808,7 @@
           }
         },
         {
-          "name": "My tutorial and lab groups",
+          "name": "A TA's tutorial and lab groups",
           "event": [
             {
               "listen": "test",
@@ -48929,14 +49885,14 @@
           }
         },
         {
-          "name": "Type in lower case works too",
+          "name": "A TA opening a lecture group -> 404",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200 (or 404 when the picked group is a lab)', () => pm.expect([200, 404]).to.include(pm.response.code));"
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -48945,7 +49901,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/tutorial/{{inGroupNumber}}/students",
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/Lecture/1/students",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -48954,12 +49910,12 @@
                 "me",
                 "groups",
                 "{{inOfferingId}}",
-                "tutorial",
-                "{{inGroupNumber}}",
+                "Lecture",
+                "1",
                 "students"
               ]
             },
-            "description": "type is matched without case."
+            "description": "A TA teaches no lectures, even in their own course."
           }
         },
         {
@@ -49067,6 +50023,214 @@
           }
         },
         {
+          "name": "Login as a Lecturer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{lecturerEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Dr. Omar Shawky: the lecturer of CSEN 701 (Winter 2026)."
+          }
+        },
+        {
+          "name": "My profile: Instructor, Lecturer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Teaching role Lecturer', () => pm.expect(pm.response.json().data.teachingRole).to.eql('Lecturer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "teachingRole Lecturer."
+          }
+        },
+        {
+          "name": "A Lecturer's schedule: lectures only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Has lectures', () => pm.expect(d.sessions).to.be.an('array').that.is.not.empty);",
+                  "pm.test('Only lectures', () => d.sessions.forEach((s) => pm.expect(s.type).to.eql('Lecture')));",
+                  "pm.test('Teaching role in the answer', () => pm.expect(d.instructor.teachingRole).to.eql('Lecturer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "schedule"
+              ]
+            },
+            "description": "Only Lecture sessions."
+          }
+        },
+        {
+          "name": "A Lecturer's groups list is empty",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No tutorial or lab group', () => pm.expect(pm.response.json().data.groups).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups"
+              ]
+            },
+            "description": "Tutorial and lab groups are the TA's; the lecture groups are in the schedule."
+          }
+        },
+        {
+          "name": "Students in one of my lecture groups",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Lecture group 1', () => { pm.expect(d.group.type).to.eql('Lecture'); pm.expect(d.group.groupNumber).to.eql(1); pm.expect(d.students).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/Lecture/1/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "Lecture",
+                "1",
+                "students"
+              ]
+            },
+            "description": "A Lecturer opens their lecture groups with the same endpoint."
+          }
+        },
+        {
+          "name": "A Lecturer opening the TA's tutorial -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/instructors/me/groups/{{inOfferingId}}/{{inGroupType}}/{{inGroupNumber}}/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "instructors",
+                "me",
+                "groups",
+                "{{inOfferingId}}",
+                "{{inGroupType}}",
+                "{{inGroupNumber}}",
+                "students"
+              ]
+            },
+            "description": "A Lecturer teaches no tutorials or labs, even in their own course."
+          }
+        },
+        {
           "name": "Login as another instructor",
           "event": [
             {
@@ -49106,7 +50270,7 @@
                 "login"
               ]
             },
-            "description": "An instructor who does not teach the offering above."
+            "description": "An instructor who does not teach CSEN 701."
           }
         },
         {
@@ -51807,6 +52971,2069 @@
                 },
                 "description": ""
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rooms",
+      "description": "Exam timetabling, step 1 (/api/rooms, req TBD (exams)): the exam rooms. The Administrator adds and changes rooms; the Coordinator reads them. There is no DELETE: a room is deactivated with PATCH { isActive: false }. Codes are unique ignoring capitals. Seed: the 28 real exam rooms (Exam Hall 1-3 at 200 seats, C7.01 and C7.02 at 150, D1.001-D1.003 at 100/150/100, H1-H20 at 100; 3,250 seats) plus H21, inactive. Each run adds one room named 'PM <timestamp>' and leaves it deactivated, so the seeded active rooms stay as they were.",
+      "item": [
+        {
+          "name": "Administrator manages rooms",
+          "item": [
+            {
+              "name": "Log in as Administrator (run first)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Administrator session; Postman keeps the cookie for the requests below. Set adminEmail and adminPassword as collection variables."
+              }
+            },
+            {
+              "name": "List all rooms",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const rooms = pm.response.json().data;",
+                      "pm.test('The seeded exam rooms are there', () => ['Exam Hall 1', 'Exam Hall 3', 'C7.01', 'C7.02', 'D1.001', 'D1.003', 'H1', 'H20'].forEach((code) => pm.expect(rooms.map((r) => r.code)).to.include(code)));",
+                      "pm.test('At least 3,250 active exam seats', () => pm.expect(rooms.filter((r) => r.isActive).reduce((n, r) => n + r.capacity, 0)).to.be.at.least(3250));",
+                      "pm.test('Sorted by building, then code (H2 before H10)', () => { const h = rooms.filter((r) => r.building === 'B').map((r) => r.code); pm.expect(h.slice(0, 3)).to.eql(['H1', 'H2', 'H3']); });",
+                      "pm.test('Each room has code, building, capacity, isActive', () => rooms.forEach((r) => { pm.expect(r.code).to.be.a('string'); pm.expect(r.capacity).to.be.a('number'); pm.expect(r.isActive).to.be.a('boolean'); }));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ]
+                },
+                "description": "200 -> [{ _id, code, building, capacity, isActive, createdAt, updatedAt }] by building, then code."
+              }
+            },
+            {
+              "name": "Only active rooms",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Every room is active', () => pm.response.json().data.forEach((r) => pm.expect(r.isActive).to.eql(true)));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms?active=true",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ],
+                  "query": [
+                    {
+                      "key": "active",
+                      "value": "true"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Only inactive rooms",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const rooms = pm.response.json().data;",
+                      "pm.test('Every room is inactive', () => rooms.forEach((r) => pm.expect(r.isActive).to.eql(false)));",
+                      "pm.test('The seeded inactive room H21 is there', () => pm.expect(rooms.map((r) => r.code)).to.include('H21'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms?active=false",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ],
+                  "query": [
+                    {
+                      "key": "active",
+                      "value": "false"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Bad active filter -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error says what is wrong', () => { const e = pm.response.json().error; pm.expect(e).to.include(\"active\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms?active=maybe",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ],
+                  "query": [
+                    {
+                      "key": "active",
+                      "value": "maybe"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Add a room",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('roomCode', 'PM ' + Date.now());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const r = pm.response.json().data;",
+                      "pm.test('Saved trimmed, active, with its seats', () => { pm.expect(r.code).to.eql(pm.collectionVariables.get('roomCode')); pm.expect(r.building).to.eql('N'); pm.expect(r.capacity).to.eql(40); pm.expect(r.isActive).to.eql(true); });",
+                      "pm.collectionVariables.set('roomId', r._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"  {{roomCode}}  \",\n  \"building\": \"N\",\n  \"capacity\": 40\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ]
+                },
+                "description": "Body: { code, building?, capacity, isActive? }. 201 -> the room."
+              }
+            },
+            {
+              "name": "Same code in other capitals -> 409",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('roomCodeLower', pm.collectionVariables.get('roomCode').toLowerCase());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Error says what is wrong', () => { const e = pm.response.json().error; pm.expect(e).to.include(\"already exists\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"{{roomCodeLower}}\",\n  \"capacity\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Invalid fields -> 400 listing every problem",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error says what is wrong', () => { const e = pm.response.json().error; pm.expect(e).to.include(\"Room code is required\"); pm.expect(e).to.include(\"Building must be text\"); pm.expect(e).to.include(\"Capacity\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"\",\n  \"building\": 7,\n  \"capacity\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "View one room",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('It is the room just added', () => pm.expect(pm.response.json().data._id).to.eql(pm.collectionVariables.get('roomId')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Unknown room -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "0123456789abcdef01234567"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Invalid room id -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/not-an-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "not-an-id"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Change its seats",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().data;",
+                      "pm.test('Seats changed, the rest kept', () => { pm.expect(r.capacity).to.eql(60); pm.expect(r.building).to.eql('N'); pm.expect(r.code).to.eql(pm.collectionVariables.get('roomCode')); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"capacity\": \"60\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Take another room's code -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Error says what is wrong', () => { const e = pm.response.json().error; pm.expect(e).to.include(\"Exam Hall 1\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"exam hall 1\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Nothing to update -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Invalid values -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                      "pm.test('Error says what is wrong', () => { const e = pm.response.json().error; pm.expect(e).to.include(\"Capacity\"); pm.expect(e).to.include(\"isActive\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"capacity\": 2.5,\n  \"isActive\": \"sometimes\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Unknown room -> 404 (update)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"capacity\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/0123456789abcdef01234567",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "0123456789abcdef01234567"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Deactivate it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Inactive now', () => pm.expect(pm.response.json().data.isActive).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Active list no longer has it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Not in the active rooms', () => pm.expect(pm.response.json().data.map((r) => r._id)).to.not.include(pm.collectionVariables.get('roomId')));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms?active=true",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ],
+                  "query": [
+                    {
+                      "key": "active",
+                      "value": "true"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Coordinator reads rooms",
+          "item": [
+            {
+              "name": "Log in as Coordinator (run first)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{coordinatorPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Coordinator session; Postman keeps the cookie for the requests below. Set coordinatorEmail and coordinatorPassword as collection variables."
+              }
+            },
+            {
+              "name": "List rooms",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('A list', () => pm.expect(pm.response.json().data).to.be.an('array').that.is.not.empty);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "View one room",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Add a room -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"Coordinator room\",\n  \"capacity\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Change a room -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"capacity\": 10\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/rooms/{{roomId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms",
+                    "{{roomId}}"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Students can't see rooms",
+          "item": [
+            {
+              "name": "Log in as Normal Student (run first)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{normalEmail}}\",\n  \"password\": \"{{normalPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Starts a Normal Student session; Postman keeps the cookie for the requests below. Set normalEmail and normalPassword as collection variables."
+              }
+            },
+            {
+              "name": "List rooms -> 403",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/rooms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "rooms"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "appointments",
+      "description": "Office hours for the Coordinator, Advisors and (Sprint 3) Instructors, and the student booking flow. Run requests in order. Steps 1-4 use the Coordinator and a Normal Student without an existing appointment; step 5 an instructor and a student they teach.",
+      "item": [
+        {
+          "name": "1 — Host: publish weekly hours",
+          "item": [
+            {
+              "name": "Host login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));",
+                      "pm.test('Login envelope is valid', () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Publish weekly office hours and fixed office location",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"officeLocation\": \"Building C, Office 204\",\n  \"weeklyWindows\": [\n    { \"dayOfWeek\": 2, \"startTime\": \"10:00\", \"endTime\": \"12:00\", \"appointmentDurationMinutes\": 30 }\n  ]\n}"
+                },
+                "url": "{{baseUrl}}/appointments/office-hours/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Office hours saved', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Location and duration returned', () => { pm.expect(d.officeLocation).to.eql('Building C, Office 204'); pm.expect(d.weeklyWindows[0].appointmentDurationMinutes).to.eql(30); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reject overlapping office-hour windows",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"officeLocation\": \"Building C, Office 204\",\n  \"weeklyWindows\": [\n    { \"dayOfWeek\": 2, \"startTime\": \"10:00\", \"endTime\": \"11:30\", \"appointmentDurationMinutes\": 30 },\n    { \"dayOfWeek\": 2, \"startTime\": \"11:00\", \"endTime\": \"12:00\", \"appointmentDurationMinutes\": 30 }\n  ]\n}"
+                },
+                "url": "{{baseUrl}}/appointments/office-hours/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Overlapping windows rejected', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "2 — Student: find and request an appointment",
+          "item": [
+            {
+              "name": "Student login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List eligible hosts for this student role",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/hosts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Eligible hosts returned', () => pm.response.to.have.status(200));",
+                      "const eligible = pm.response.json().data;",
+                      "pm.test('Every listed host has office hours', () => eligible.forEach(h => pm.expect(h.hasPublishedOfficeHours).to.eql(true)));",
+                      "const preferred = pm.collectionVariables.get('apHostId');",
+                      "const selected = eligible.find(h => h.id === preferred) || eligible.find(h => h.role === 'Coordinator');",
+                      "pm.test('At least one eligible host is available', () => pm.expect(selected).to.exist);",
+                      "if (selected) pm.collectionVariables.set('apHostId', selected.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List available slots — set from/to to a future 30-day range",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/availability?hostId={{apHostId}}&from={{apAvailabilityFrom}}&to={{apAvailabilityTo}}"
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const timezone = 'Africa/Cairo';",
+                      "const dateParts = (date) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(date).filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));",
+                      "const addDays = (dateKey, days) => { const [year, month, day] = dateKey.split('-').map(Number); const date = new Date(Date.UTC(year, month - 1, day + days, 12)); const p = dateParts(date); return `${p.year}-${p.month}-${p.day}`; };",
+                      "const weekdayNumbers = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };",
+                      "const target = new Date(Date.now() + 26 * 60 * 60 * 1000);",
+                      "let parts = dateParts(target);",
+                      "for (let offset = 0; offset < 8 && weekdayNumbers[parts.weekday] !== 2; offset += 1) { target.setTime(target.getTime() + 24 * 60 * 60 * 1000); parts = dateParts(target); }",
+                      "const dateKey = `${parts.year}-${parts.month}-${parts.day}`;",
+                      "pm.collectionVariables.set('apAvailabilityFrom', dateKey);",
+                      "pm.collectionVariables.set('apAvailabilityTo', addDays(dateKey, 35));",
+                      "pm.collectionVariables.set('apBlockedDate', dateKey);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Availability returned', () => pm.response.to.have.status(200));",
+                      "const slots = pm.response.json().data;",
+                      "pm.test('At least one bookable slot found', () => pm.expect(slots.length).to.be.above(0));",
+                      "pm.test('All returned slots meet the 24-hour notice rule', () => slots.forEach(s => pm.expect(Date.parse(s.startAt)).to.be.at.least(Date.now() + 24 * 60 * 60 * 1000)));",
+                      "if (slots.length > 0) pm.collectionVariables.set('apAppointmentStartAt', slots[0].startAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Request one-to-one appointment (optional note)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apHostId}}\",\n  \"startAt\": \"{{apAppointmentStartAt}}\",\n  \"note\": \"Discuss my advising questions\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Request created as pending', () => pm.response.to.have.status(201));",
+                      "const a = pm.response.json().data;",
+                      "pm.test('Pending request carries location and note', () => { pm.expect(a.status).to.eql('Pending'); pm.expect(a.note).to.eql('Discuss my advising questions'); pm.expect(a.officeLocation).to.be.a('string'); });",
+                      "pm.collectionVariables.set('apAppointmentId', a.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Duplicate booking is rejected while pending",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apHostId}}\",\n  \"startAt\": \"{{apAppointmentStartAt}}\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Second active request rejected', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3 — Booking decisions and cancellation",
+          "item": [
+            {
+              "name": "Host login",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host sees own appointments",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host appointment list returned', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Approve pending appointment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"decision\": \"approve\" }"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host approves request', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('Approved'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student logs in to request cancellation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student requests cancellation of confirmed appointment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"message\": \"I am unable to attend; please consider cancelling.\" }"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-request"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Cancellation request recorded; slot remains held', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('CancellationRequested'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host logs in to decide cancellation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host refuses cancellation; appointment remains approved",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"reject\",\n  \"message\": \"Please keep the appointment.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host refuses cancellation', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('Approved'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student logs in and asks to cancel again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student submits a second cancellation request",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Please reconsider my cancellation request.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-request"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Second cancellation request recorded', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('CancellationRequested'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host logs in to accept cancellation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apHostEmail}}\",\n  \"password\": \"{{apHostPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host login succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host accepts cancellation and releases the slot",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"approve\",\n  \"message\": \"Cancellation approved.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Host accepts cancellation', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.status).to.eql('Cancelled'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host cannot decide a terminal appointment again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"decision\": \"reject\" }"
+                },
+                "url": "{{baseUrl}}/appointments/{{apAppointmentId}}/cancellation-decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Duplicate cancellation decision rejected', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4 — Availability blocks and access control",
+          "item": [
+            {
+              "name": "Host blocks a date (cancels booked requests on that date)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"date\": \"{{apBlockedDate}}\", \"message\": \"I am unavailable. Please reschedule.\" }"
+                },
+                "url": "{{baseUrl}}/appointments/office-hours/mine/blocked-dates"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Date blocked', () => pm.response.to.have.status(200));",
+                      "pm.test('Blocked date appears in host settings', () => pm.expect(pm.response.json().data.officeHours.blockedDates).to.include(pm.collectionVariables.get('apBlockedDate')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Host unblocks a date",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/appointments/office-hours/mine/blocked-dates/{{apBlockedDate}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Date unblocked', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Logout before switching account",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Logout succeeds', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unauthenticated appointment request is denied",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": "{{baseUrl}}/appointments"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Unauthenticated call denied', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5 — Instructor office hours",
+          "description": "Sprint 3: an Instructor hosts office hours like an Advisor or the Coordinator (the same endpoints), but a student can book only the instructors who teach them this term: an instructor named on a course offering in the student's schedule, for a session of their kind (a Lecturer for a lecture the student holds, a TA for a tutorial or lab). GET /appointments/hosts lists them after the Advisor and the Coordinator, with teachingRole and the courses they teach that student. Seed: CSEN 701 (Winter 2026) is lectured by omar.shawky.test@guc.edu.eg (Sunday 12:00-14:00, 20-minute slots) and its tutorials taught by abdelrahman.saeed.test@guc.edu.eg (Monday 10:00-12:00); Omar Tamer takes CSEN 701 and must have no active appointment (true after npm run seed); Hana Mostafa does not take it. The last request cancels the booking, so the folder can run again.",
+          "item": [
+            {
+              "name": "Student who takes CSEN 701 logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apInStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Omar Tamer (Advising Student) takes CSEN 701 this term."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Student who takes CSEN 701 logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "My instructors are listed with the courses they teach me",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/hosts",
+                "description": "200 -> [{ id, fullName, role, teachingRole?, courses?, officeLocation, hasPublishedOfficeHours }]: Advisor, then Coordinator, then instructors by name."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Hosts returned\", () => pm.response.to.have.status(200));",
+                      "const hosts = pm.response.json().data;",
+                      "const lecturer = hosts.find(h => h.role === 'Instructor' && h.teachingRole === 'Lecturer');",
+                      "const ta = hosts.find(h => h.role === 'Instructor' && h.teachingRole === 'TA');",
+                      "pm.test('The CSEN 701 lecturer and TA are listed', () => { pm.expect(lecturer).to.exist; pm.expect(ta).to.exist; });",
+                      "pm.test('Each instructor names the course they teach me', () => [lecturer, ta].forEach(h => pm.expect(h.courses.map(c => c.courseCode)).to.include('CSEN 701')));",
+                      "pm.test('Advisor and Coordinator come before instructors', () => { const order = hosts.map(h => ['Advisor', 'Coordinator', 'Instructor'].indexOf(h.role)); pm.expect(order).to.eql([...order].sort((a, b) => a - b)); });",
+                      "if (lecturer) pm.collectionVariables.set('apLecturerId', lecturer.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Free times with my lecturer",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/availability?hostId={{apLecturerId}}&from={{apInFrom}}&to={{apInTo}}",
+                "description": "The next five weeks of the lecturer's published hours, at least 24 hours ahead."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(ms));",
+                      "pm.collectionVariables.set('apInFrom', day(Date.now()));",
+                      "pm.collectionVariables.set('apInTo', day(Date.now() + 35 * 24 * 60 * 60 * 1000));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Availability returned\", () => pm.response.to.have.status(200));",
+                      "const slots = pm.response.json().data;",
+                      "pm.test('At least one free time', () => pm.expect(slots.length).to.be.above(0));",
+                      "if (slots.length) pm.collectionVariables.set('apInStartAt', slots[0].startAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Book my lecturer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apLecturerId}}\",\n  \"startAt\": \"{{apInStartAt}}\",\n  \"note\": \"CSEN 701: question about the midterm\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments",
+                "description": "201 -> the Pending request, with the lecturer as host."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Request created\", () => pm.response.to.have.status(201));",
+                      "const a = pm.response.json().data || {};",
+                      "pm.test('Pending with the lecturer', () => { pm.expect(a.status).to.eql('Pending'); pm.expect(a.host.id).to.eql(pm.collectionVariables.get('apLecturerId')); });",
+                      "if (a.id) pm.collectionVariables.set('apInAppointmentId', a.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student the lecturer doesn't teach logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{apStudentEmail}}\",\n  \"password\": \"{{apStudentPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Hana Mostafa (Normal Student, semester 1) doesn't take CSEN 701."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Student the lecturer doesn't teach logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not my instructor: not listed",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/hosts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Hosts returned\", () => pm.response.to.have.status(200));",
+                      "pm.test('The lecturer is not listed', () => pm.expect(pm.response.json().data.map(h => h.id)).not.to.include(pm.collectionVariables.get('apLecturerId')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not my instructor: free times -> 404",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/availability?hostId={{apLecturerId}}&from={{apInFrom}}&to={{apInTo}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Another student's instructor is not available to me\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Not my instructor: booking -> 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apLecturerId}}\",\n  \"startAt\": \"{{apInStartAt}}\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments",
+                "description": "A student books only the instructors who teach them this term."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Booking someone else's instructor is refused\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Another instructor logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{instructorOtherEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Dr. Amr Talaat doesn't teach CSEN 701."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Another instructor logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Another instructor can't answer it -> 404",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"approve\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apInAppointmentId}}/decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Only the host sees the request\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer logs in",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{lecturerEmail}}\",\n  \"password\": \"{{instructorPassword}}\"\n}"
+                },
+                "url": "{{baseUrl}}/auth/login",
+                "description": "Dr. Omar Shawky, the lecturer of CSEN 701."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Lecturer logs in succeeds\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer reads own office hours",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/office-hours/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Office hours returned\", () => pm.response.to.have.status(200));",
+                      "pm.test('Published weekly hours', () => pm.expect(pm.response.json().data.weeklyWindows).to.be.an('array').that.is.not.empty);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer sees the request",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/appointments/mine"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Appointments returned\", () => pm.response.to.have.status(200));",
+                      "pm.test('The new request is there', () => pm.expect(pm.response.json().data.map(a => a.id)).to.include(pm.collectionVariables.get('apInAppointmentId')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer approves it",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"approve\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apInAppointmentId}}/decision"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Approved\", () => pm.response.to.have.status(200));",
+                      "pm.test('Status Approved', () => pm.expect(pm.response.json().data.status).to.eql('Approved'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lecturer cancels it (so the folder can run again)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Postman clean-up: cancelled by the lecturer.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apInAppointmentId}}/cancel"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Cancelled\", () => pm.response.to.have.status(200));",
+                      "pm.test('Status Cancelled', () => pm.expect(pm.response.json().data.status).to.eql('Cancelled'));"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         }

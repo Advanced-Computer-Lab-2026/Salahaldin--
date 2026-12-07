@@ -37,12 +37,21 @@
  *     2026 and Winter 2026. Spring 2027 is deliberately left empty so req 24
  *     (duplicate offerings) can be tested. One offering is unpublished (req 27),
  *     one tutorial has exactly 1 seat left and one is full (req 76-78, 48).
+ *   - The 28 real exam rooms (exam timetabling): Exam Hall 1-3, C7.01, C7.02,
+ *     D1.001-D1.003 and H1-H20, 3,250 exam seats in all, plus one inactive room.
+ *   - Winter 2026 exam periods with the default sessions and an exam for every
+ *     published Winter 2026 offering: the Midterm (7-19 Nov 2026) generated and
+ *     Published (V1); the Final (16-28 Jan 2027, 25 January a holiday) generated,
+ *     not published, with Karim Nabil on CSEN 913's second-chance list and
+ *     DMET 902 moved into CSEN 913's session, so he has a clash to fix.
  *   - Standard schedule templates and Normal Student schedules, plus open,
  *     completed, withdrawn and expired swap requests (req 28-39).
  *   - Advising schedules, preferences, slot-change, mandatory-removal,
  *     extra-hours, payment, deferral, refund, wallet, graduation-plan,
  *     exit-exam, notification and activity-history records covering every
  *     status the requirements mention (req 40-126).
+ *   - Coordinator and Advisor office hours, one future pending request, and
+ *     one future approved appointment for their respective student types.
  *
  * Data conventions (decided here; change them in one place if the team disagrees):
  *   - Credit hours = the curriculum sheet's "Total Hours" column. The sheet's
@@ -94,12 +103,22 @@ const CalendarIntegration = require("../models/CalendarIntegration");
 const Notification = require("../models/Notification");
 const ScheduleActivityHistory = require("../models/ScheduleActivityHistory");
 const Friendship = require("../models/Friendship");
+const AdvisorOfficeHours = require("../models/AdvisorOfficeHours");
+const Appointment = require("../models/Appointment");
+const OfficeHoursService = require("../services/OfficeHoursService");
+const Room = require("../models/Room");
+const ExamPeriod = require("../models/ExamPeriod");
+const Exam = require("../models/Exam");
+const ExamChangeLog = require("../models/ExamChangeLog");
+const { defaultSessions } = require("../services/ExamPeriodService");
 
 const ALL_MODELS = [
   User, AcademicTerm, Course, CourseOffering, StandardScheduleTemplate, NormalStudentSchedule,
   AdvisingStudentSchedule, SwapRequest, SlotChangeRequest, MandatoryCourseRemovalRequest,
   ExtraHoursRequest, ExtraHoursSettlement, WalletTransaction, GraduationPlan, ExitExamRequest,
   TranscriptEntry, SchedulingPreference, CalendarIntegration, Notification, ScheduleActivityHistory, Friendship,
+  AdvisorOfficeHours, Appointment,
+  Room, ExamPeriod, Exam, ExamChangeLog,
 ];
 
 // Every seeded account uses this password (stored in plaintext on purpose — HANDOVER Decision 4).
@@ -107,6 +126,119 @@ const SEED_PASSWORD = "usms1234";
 
 const oid = () => new mongoose.Types.ObjectId();
 const at = (iso) => new Date(iso);
+
+function nextDateForWeekday(weekday, minimumDate) {
+  let date = OfficeHoursService.cairoDateKey(minimumDate);
+  for (let offset = 0; offset < 8; offset += 1) {
+    const [year, month, day] = date.split("-").map(Number);
+    if (new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay() === weekday) return date;
+    date = new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
+  }
+  throw new Error(`Could not find a future office-hour date for weekday ${weekday}`);
+}
+
+function createAppointmentSeedData() {
+  const minimumDate = new Date(Date.now() + 48 * 60 * 60 * 1000);
+  const coordinatorDate = nextDateForWeekday(2, minimumDate); // Tuesday
+  const advisorDate = nextDateForWeekday(3, minimumDate); // Wednesday
+  const coordinatorLocation = "Main Building, Room C-101";
+  const advisorLocation = "Engineering Building, Room B-204";
+  const pendingId = oid();
+  const approvedId = oid();
+  const coordinatorStart = OfficeHoursService.localDateTimeToUtc(coordinatorDate, "10:00");
+  const advisorStart = OfficeHoursService.localDateTimeToUtc(advisorDate, "13:00");
+
+  // Sprint 3: an instructor hosts office hours for the students they teach this term. CSEN 701's lecturer and TA in
+  // Winter 2026 publish hours, and Youssef Hamdy (S19), who takes CSEN 701, has a pending request with the TA.
+  const [lecturerName, taName] = offerings.W26["CSEN 701"].instructors;
+  const instructorAccount = (name) => INSTRUCTOR_ACCOUNTS.find((user) => user.fullName === name);
+  const lecturer = instructorAccount(lecturerName);
+  const ta = instructorAccount(taName);
+  if (!lecturer || !ta) throw new Error("CSEN 701 (Winter 2026) needs a lecturer and a TA account for the office-hours seed");
+  const lecturerLocation = "C7.215";
+  const taLocation = "C7.108";
+  const taDate = nextDateForWeekday(1, minimumDate); // Monday
+  const taStart = OfficeHoursService.localDateTimeToUtc(taDate, "10:00");
+  const taPendingId = oid();
+
+  return {
+    officeHours: [
+      {
+        host: lecturer._id,
+        officeLocation: lecturerLocation,
+        weeklyWindows: [{ dayOfWeek: 0, startTime: "12:00", endTime: "14:00", appointmentDurationMinutes: 20 }],
+        blockedDates: [],
+        reservations: [],
+        revision: 1,
+      },
+      {
+        host: ta._id,
+        officeLocation: taLocation,
+        weeklyWindows: [{ dayOfWeek: 1, startTime: "10:00", endTime: "12:00", appointmentDurationMinutes: 30 }],
+        blockedDates: [],
+        reservations: [{ appointment: taPendingId, startAt: taStart, endAt: new Date(taStart.getTime() + 30 * 60000) }],
+        revision: 1,
+      },
+      {
+        host: COORDINATOR._id,
+        officeLocation: coordinatorLocation,
+        weeklyWindows: [{ dayOfWeek: 2, startTime: "10:00", endTime: "12:00", appointmentDurationMinutes: 30 }],
+        blockedDates: [],
+        reservations: [{ appointment: pendingId, startAt: coordinatorStart, endAt: new Date(coordinatorStart.getTime() + 30 * 60000) }],
+        revision: 1,
+      },
+      {
+        host: ADVISORS.A2._id,
+        officeLocation: advisorLocation,
+        weeklyWindows: [{ dayOfWeek: 3, startTime: "13:00", endTime: "15:00", appointmentDurationMinutes: 30 }],
+        blockedDates: [],
+        reservations: [{ appointment: approvedId, startAt: advisorStart, endAt: new Date(advisorStart.getTime() + 30 * 60000) }],
+        revision: 1,
+      },
+    ],
+    appointments: [
+      {
+        _id: pendingId,
+        student: normal.N01._id,
+        host: COORDINATOR._id,
+        startAt: coordinatorStart,
+        endAt: new Date(coordinatorStart.getTime() + 30 * 60000),
+        officeLocation: coordinatorLocation,
+        note: "Seeded pending appointment for evaluation.",
+        status: "Pending",
+        isActive: true,
+        history: [{ action: "Requested", fromStatus: null, toStatus: "Pending", actor: normal.N01._id, message: "Seeded pending appointment for evaluation." }],
+      },
+      {
+        _id: approvedId,
+        student: advising.S3._id,
+        host: ADVISORS.A2._id,
+        startAt: advisorStart,
+        endAt: new Date(advisorStart.getTime() + 30 * 60000),
+        officeLocation: advisorLocation,
+        note: "Seeded approved appointment for evaluation.",
+        status: "Approved",
+        isActive: true,
+        history: [
+          { action: "Requested", fromStatus: null, toStatus: "Pending", actor: advising.S3._id, message: "Seeded approved appointment for evaluation." },
+          { action: "HostApproved", fromStatus: "Pending", toStatus: "Approved", actor: ADVISORS.A2._id, message: "" },
+        ],
+      },
+      {
+        _id: taPendingId,
+        student: advising.S19._id,
+        host: ta._id,
+        startAt: taStart,
+        endAt: new Date(taStart.getTime() + 30 * 60000),
+        officeLocation: taLocation,
+        note: "Course choice: CSEN 701 tutorial sheet 4",
+        status: "Pending",
+        isActive: true,
+        history: [{ action: "Requested", fromStatus: null, toStatus: "Pending", actor: advising.S19._id, message: "Course choice: CSEN 701 tutorial sheet 4" }],
+      },
+    ],
+  };
+}
 
 // =============================================================================
 // 1. Course catalogue — the "MET and DMET Curriculum" tab
@@ -370,6 +502,11 @@ const ADVISING = [
   //    exit-exam request (approve or reject it, req 109); S26's was Rejected.
   { key: "S25", studentId: "50-12525", fullName: "Omar Galal", major: "CS", sem: 9, gpa: 2.8, standing: "Good Academic Standing", reason: "Transfer", advisor: "A9", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
   { key: "S26", studentId: "50-12626", fullName: "Rana Sami", major: "CS", sem: 9, gpa: 2.7, standing: "Good Academic Standing", reason: "Transfer", advisor: "A9", active: true, fails: { "CSEN 603": "F>F" }, status: "Not Started" },
+  // ---- Sprint 3
+  //  - S27: "Suggest a draft". No schedule yet, one unattended course (CSEN 301, so a mandatory course goes in first)
+  //    and submitted preferences (a day off, no Saturdays, no last slot, group 2 first). Open a draft, press
+  //    "Suggest a draft", then edit it. Used by the Postman folder "Suggest a draft" and nothing else.
+  { key: "S27", studentId: "54-12727", fullName: "Hana Tarek", major: "CS", sem: 5, gpa: 3.0, standing: "Good Academic Standing", reason: "Unattended Courses", advisor: "A9", active: true, fails: { "CSEN 301": "FA" }, status: "Not Started" },
 ];
 
 const studentEmail = (fullName) => testEmail(`${fullName.toLowerCase().replace(/\s+/g, ".")}@student.guc.edu.eg`);
@@ -490,7 +627,8 @@ const ELECTIVE_GROUPS = 3;
 // beside the semester-9 block (cells 3-10) — final-year students take both.
 const cohortBase = (key) => (key === "E" ? 11 : (key * 7) % 30);
 const CAPACITY = { Lecture: 120, Tutorial: 25, Lab: 20 };
-// One instructor per offering in a term (see spreadRoomsAndInstructors), so nobody teaches two sessions at once.
+// One lecturer and one TA per offering in a term (see spreadRoomsAndInstructors), so nobody teaches two sessions at
+// once. A lecturer teaches the offering's lectures, its TA the tutorials and labs (Sprint 3, User.teachingRole).
 const INSTRUCTORS = [
   "Dr. Amr Talaat", "Dr. Heba Farouk", "Dr. Sherif Nabil", "Dr. Dina Mahmoud", "Dr. Wael Hany", "Dr. Yasmine Adel",
   "Dr. Ayman Zaki", "Dr. Reem Samir", "Dr. Karim Lotfy", "Dr. Nadia Fathy", "Dr. Omar Shawky", "Dr. Rania Helmy",
@@ -502,6 +640,19 @@ const INSTRUCTORS = [
   "Dr. Ehab Shalaby", "Dr. Mona Ezzat", "Dr. Hany Selim", "Dr. Amira Lashin", "Dr. Ziad Hamdy", "Dr. Doaa Abbas",
   "Dr. Maged Wahid", "Dr. Yara Sobhy", "Dr. Tarek Nour", "Dr. Heba Kassem", "Dr. Moataz Saber", "Dr. Basma Rizk",
   "Dr. Galal Youssef", "Dr. Sally Naguib", "Dr. Hazem Tawfik", "Dr. Nermeen Atef", "Dr. Waleed Fikry", "Dr. Iman Sherif",
+];
+// The teaching assistants: TEACHING_ASSISTANTS[i] teaches the tutorials and labs of the offering INSTRUCTORS[i] lectures.
+const TEACHING_ASSISTANTS = [
+  "Eng. Ali Mostafa", "Eng. Nada Sherif", "Eng. Hossam Fathi", "Eng. Menna Adel", "Eng. Ahmed Kamal", "Eng. Sara Nabil",
+  "Eng. Mahmoud Fawzi", "Eng. Habiba Tarek", "Eng. Youssef Ragab", "Eng. Farida Hassan", "Eng. Abdelrahman Saeed", "Eng. Malak Ashraf",
+  "Eng. Kareem Wagdy", "Eng. Jana Hesham", "Eng. Seif Elnaggar", "Eng. Nour Khalil", "Eng. Mohamed Zaher", "Eng. Rawan Emad",
+  "Eng. Omar Bakr", "Eng. Hana Samy", "Eng. Ziad Elsherif", "Eng. Laila Hamed", "Eng. Mostafa Anwar", "Eng. Salma Fekry",
+  "Eng. Hassan Elkady", "Eng. Yasmin Talaat", "Eng. Adham Mounir", "Eng. Mariam Gaber", "Eng. Tarek Hosny", "Eng. Rana Elsayed",
+  "Eng. Amr Sobhy", "Eng. Dina Fouad", "Eng. Khaled Mamdouh", "Eng. Aya Ramadan", "Eng. Moaz Hegazi", "Eng. Lina Zaki",
+  "Eng. Hazem Abdallah", "Eng. Shahd Magdy", "Eng. Marwan Ezz", "Eng. Nadine Atef", "Eng. Islam Galal", "Eng. Reem Fahmy",
+  "Eng. Belal Osama", "Eng. Toka Emam", "Eng. Hamza Lotfy", "Eng. Alia Mansour", "Eng. Fares Nasr", "Eng. Heba Sami",
+  "Eng. Yehia Gomaa", "Eng. Mira Wahba", "Eng. Karim Eid", "Eng. Engy Saleh", "Eng. Sherif Darwish", "Eng. Nesma Badr",
+  "Eng. Mazen Helmy", "Eng. Sondos Kamel", "Eng. Ayman Sharaf", "Eng. Rahma Shawky", "Eng. Wael Barakat", "Eng. Doaa Tawfik",
 ];
 // Rooms in buildings C1-C7 and D1-D7: lecture halls, tutorial rooms and labs. Each 90-minute period hands its
 // sessions different rooms, so no room is double-booked (see spreadRoomsAndInstructors).
@@ -654,13 +805,15 @@ function buildOfferings(termKey, season) {
   }
 }
 
-// Gives every offering of a term its own instructor and every session a room nobody else uses at that time,
+// Gives every offering of a term its own lecturer (if it has lectures) and TA (if it has tutorials or labs), and every
+// session a room nobody else uses at that time,
 // so the term has no room or instructor clashes (and copying it into an empty term, req 24, reports none).
 function spreadRoomsAndInstructors(termKey) {
   const list = Object.values(offerings[termKey]).sort((a, b) => a.code.localeCompare(b.code));
   if (list.length > INSTRUCTORS.length) throw new Error(`Add instructors: ${termKey} has ${list.length} offerings`);
   list.forEach((o, i) => {
-    o.instructors = [INSTRUCTORS[i]];
+    const has = (types) => o.slots.some((slot) => types.includes(slot.type));
+    o.instructors = [has(["Lecture"]) ? INSTRUCTORS[i] : null, has(["Tutorial", "Lab"]) ? TEACHING_ASSISTANTS[i] : null].filter(Boolean);
   });
   const used = new Map(); // "type@cell" -> rooms handed out so far
   for (const o of list) {
@@ -675,18 +828,49 @@ function spreadRoomsAndInstructors(termKey) {
   }
 }
 
+// Exam timetabling: the university's real exam rooms, with the seats each has for an exam (3,250 in all). Teaching
+// rooms above stay plain text on slots; only these are Room documents. H21 is inactive, so ?active=false shows one.
+const hallRange = (from, to, building) =>
+  Array.from({ length: to - from + 1 }, (_, i) => ({ code: `H${from + i}`, building, capacity: 100 }));
+const EXAM_ROOMS = [
+  ...[1, 2, 3].map((n) => ({ code: `Exam Hall ${n}`, building: "Exam Hall building", capacity: 200 })),
+  { code: "C7.01", building: "C", capacity: 150 },
+  { code: "C7.02", building: "C", capacity: 150 },
+  { code: "D1.001", building: "D", capacity: 100 },
+  { code: "D1.002", building: "D", capacity: 150 },
+  { code: "D1.003", building: "D", capacity: 100 },
+  ...hallRange(1, 7, "B"),
+  ...hallRange(8, 15, "C"),
+  ...hallRange(16, 19, "D"),
+  ...hallRange(20, 20, "N"),
+  { code: "H21", building: "N", capacity: 100, isActive: false },
+];
+
+// Exam timetabling: Winter 2026's two exam periods, inserted as Draft with the default sessions: four 2-hour midterm
+// sessions a day; the finals' two 3-hour sessions between two second-chance midterm sessions. Fridays are never exam
+// days. Their exams (one per published offering) are added in seed() below, then buildExamScenario() generates both.
+const EXAM_PERIODS = [
+  { _id: oid(), academicTerm: TERMS.W26._id, kind: "Midterm", startDate: at("2026-11-07"), endDate: at("2026-11-19"),
+    excludedDates: [], sessions: defaultSessions("Winter", "Midterm"), maxExamsPerDay: 2, status: "Draft" },
+  { _id: oid(), academicTerm: TERMS.W26._id, kind: "Final", startDate: at("2027-01-16"), endDate: at("2027-01-28"),
+    excludedDates: [{ date: at("2027-01-25"), label: "25 January Revolution Day" }], sessions: defaultSessions("Winter", "Final"),
+    maxExamsPerDay: 2, status: "Draft" },
+];
+
 buildOfferings("S26", "Spring");
 buildOfferings("W26", "Winter");
 spreadRoomsAndInstructors("S26");
 spreadRoomsAndInstructors("W26");
 
-// Sprint 3: an Instructor account for every instructor name the offerings use, so each can log in and see their
+// Sprint 3: an Instructor account for every lecturer and TA name the offerings use, so each can log in and see their
 // schedule, tutorial groups and students (services/InstructorService.js matches the account to offerings by name).
-// "Dr. Amr Talaat" -> amr.talaat.test@guc.edu.eg, password usms1234. The last names in INSTRUCTORS teach nothing yet,
-// which shows an instructor with an empty schedule.
-const INSTRUCTOR_ACCOUNTS = INSTRUCTORS.map((name) =>
-  staff(name, `${name.replace(/^Dr\.\s+/, "").toLowerCase().replace(/\s+/g, ".")}@guc.edu.eg`, "Instructor")
-);
+// "Dr. Amr Talaat" -> amr.talaat.test@guc.edu.eg (Lecturer), "Eng. Ali Mostafa" -> ali.mostafa.test@guc.edu.eg (TA),
+// password usms1234. The last names of each list teach nothing yet, which shows an instructor with an empty schedule.
+const instructorEmail = (name) => `${name.replace(/^(Dr|Eng)\.\s+/, "").toLowerCase().replace(/\s+/g, ".")}@guc.edu.eg`;
+const INSTRUCTOR_ACCOUNTS = [
+  ...INSTRUCTORS.map((name) => staff(name, instructorEmail(name), "Instructor", { teachingRole: "Lecturer" })),
+  ...TEACHING_ASSISTANTS.map((name) => staff(name, instructorEmail(name), "Instructor", { teachingRole: "TA" })),
+];
 // req 27: one unpublished Winter 2026 offering (can't be scheduled until published).
 offerings.W26["CSEN 915"].publicationStatus = "Unpublished";
 
@@ -965,6 +1149,8 @@ const preferences = [
   { student: S.S3._id, preferredDays: ["Saturday", "Monday", "Wednesday"], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [{ start: "15:45", end: "17:15" }], preferredGroups: [], desiredDaysOff: 2, note: "", updatedAt: at("2026-09-17T18:30:00Z") },
   { student: S.S5._id, preferredDays: [], avoidedDays: ["Saturday"], preferredTimeRanges: [{ start: "08:15", end: "13:15" }], avoidedTimeRanges: [], preferredGroups: [1], desiredDaysOff: 1, note: "I work part-time in the afternoons.", updatedAt: at("2026-09-19T09:15:00Z") },
   { student: S.S9._id, preferredDays: ["Sunday", "Monday", "Tuesday"], avoidedDays: [], preferredTimeRanges: [], avoidedTimeRanges: [], preferredGroups: [], desiredDaysOff: 2, note: "Bachelor thesis meetings on Wednesdays.", updatedAt: at("2026-09-15T12:00:00Z") },
+  // S27: read by "Suggest a draft".
+  { student: S.S27._id, preferredDays: ["Sunday", "Monday", "Wednesday"], avoidedDays: ["Saturday"], preferredTimeRanges: [], avoidedTimeRanges: [{ start: "15:45", end: "17:15" }], preferredGroups: [2, 1], desiredDaysOff: 1, note: "I train on Saturdays and late afternoons.", updatedAt: at("2026-11-20T18:00:00Z") },
 ].map((p) => ({ _id: oid(), academicTerm: TERMS.W26._id, createdAt: p.updatedAt, ...p }));
 
 // --- Slot-change requests (req 40-48)
@@ -1308,6 +1494,44 @@ async function buildDemoPlans() {
   }
 }
 
+// Exam timetabling: the demo scenario, built with the real services (the generator, the second-chance list and a
+// Coordinator's move), so its rooms, pins and change log are exactly what the app itself would write.
+//   - Midterm (7-19 Nov 2026, over): generated and Published (V1) on 25 Oct; its students were told then.
+//   - Final (16-28 Jan 2027): generated, not published yet. Karim Nabil (S9, DMET 9, Processed schedule) is on CSEN 913's
+//     second-chance list, and the Coordinator moved DMET 902 into CSEN 913's session, so that day he has two finals at
+//     once and then the second-chance midterm: one clash and one second-chance overload, his alone (no one else takes
+//     both courses). Moving either exam out fixes it; then the Administrator publishes the Final.
+async function buildExamScenario() {
+  const { generate, loadPeriodContext } = require("../services/ExamTimetableService");
+  const { addStudent } = require("../services/ExamSecondChanceService");
+  const { moveExam } = require("../services/ExamMoveService");
+  const { studentsOfPeriod } = require("../services/ExamPublishService");
+  const [midterm, final] = EXAM_PERIODS;
+  const examOf = async (periodId, code) => {
+    const exam = await Exam.findOne({ examPeriod: periodId, course: course(code)._id }).lean();
+    if (!exam || exam.status !== "Scheduled") throw new Error(`Exam scenario: ${code} has no place in the generated Final (status ${exam?.status ?? "missing"}).`);
+    return exam;
+  };
+
+  await generate(midterm._id);
+  await ExamPeriod.updateOne({ _id: midterm._id }, { $set: { status: "Published", revision: 1, generatedAt: at("2026-10-20T10:00:00Z"), publishedAt: at("2026-10-25T10:00:00Z") } });
+  const midtermStudents = studentsOfPeriod(await loadPeriodContext(midterm._id));
+  await Notification.insertMany(midtermStudents.map((id) => notify({ _id: id }, "ExamTimetablePublished", "Your Winter 2026 midterm exam timetable is published.", true, "2026-10-25T10:00:00Z")));
+
+  await generate(final._id);
+  const cs913 = await examOf(final._id, "CSEN 913");
+  await addStudent(final._id, cs913._id, advising.S9._id, COORDINATOR._id, "Missed the midterm: medical excuse");
+  const dmet902 = await examOf(final._id, "DMET 902");
+  const target = { date: cs913.date.toISOString().slice(0, 10), session: cs913.session };
+  const moved = await moveExam(final._id, dmet902._id, { ...target, reason: "Instructor away on the original date", confirm: true }, COORDINATOR._id);
+  if (!moved.moved || moved.impact.newClashes !== 1) throw new Error(`Exam scenario: the DMET 902 move should clash for Karim Nabil alone (${JSON.stringify(moved.impact)}).`);
+  // Fixed dates, like the rest of the seed's history.
+  await ExamPeriod.updateOne({ _id: final._id }, { $set: { generatedAt: at("2026-11-30T10:00:00Z") } });
+  await Exam.collection.updateOne({ _id: cs913._id }, { $set: { "secondChance.students.$[].addedAt": at("2026-11-25T10:00:00Z") } });
+  await ExamChangeLog.collection.updateMany({ examPeriod: final._id }, { $set: { createdAt: at("2026-12-01T10:00:00Z"), updatedAt: at("2026-12-01T10:00:00Z") } });
+  console.log(`  Exam scenario: Midterm published (${midtermStudents.length} students told); Final generated, DMET 902 moved onto CSEN 913 (${target.date}, session ${target.session}) -> Karim Nabil clashes.`);
+}
+
 async function seed() {
   await connectDB();
   const dbName = mongoose.connection.name;
@@ -1322,6 +1546,9 @@ async function seed() {
   const repeated = emails.filter((email, i) => emails.indexOf(email) !== i);
   if (repeated.length) throw new Error(`Two seeded accounts share an email: ${repeated.join(", ")}`);
   await User.insertMany(users.map(strip));
+  const appointmentSeed = createAppointmentSeedData();
+  await AdvisorOfficeHours.insertMany(appointmentSeed.officeHours);
+  await Appointment.insertMany(appointmentSeed.appointments);
   await Course.insertMany(Object.values(courses).map(strip));
   await AcademicTerm.insertMany(Object.values(TERMS));
   await CourseOffering.insertMany(Object.values(offerings).flatMap((t) => Object.values(t)).map(strip));
@@ -1340,6 +1567,12 @@ async function seed() {
   await GraduationPlan.insertMany(graduationPlans);
   await ScheduleActivityHistory.insertMany(history);
   await Notification.insertMany(notifications);
+  await Room.insertMany(EXAM_ROOMS);
+  await ExamPeriod.insertMany(EXAM_PERIODS);
+  const publishedW26 = Object.values(offerings.W26).filter((o) => o.publicationStatus === "Published");
+  await Exam.insertMany(EXAM_PERIODS.flatMap((period) =>
+    publishedW26.map((o) => ({ examPeriod: period._id, offering: o._id, course: o.course, status: "Unplaced" }))));
+  await buildExamScenario();
   // Sprint 3: friends between students. Malak Tarek (the main Normal Student demo account) has two friends, two
   // requests to answer (accept one, decline the other) and one she sent (to cancel). Two Advising Students are friends
   // and one has a request waiting. Mostafa Gamal, Habiba Essam, Karim Ashraf and Nour Ehab have none: the Postman
@@ -1379,7 +1612,8 @@ async function seed() {
     console.log(`  Advising ${s.key.padEnd(4)}  ${u.gucEmail.padEnd(40)} ${s.status}${u.isActive ? "" : " (deactivated)"}`);
   }
   console.log(`  Normal students: ${normal.N01.gucEmail} ... (${NORMAL.length} accounts, see NORMAL in seed.js)`);
-  console.log(`  Instructors: ${INSTRUCTOR_ACCOUNTS[0].gucEmail} (${INSTRUCTOR_ACCOUNTS[0].fullName}) ... (${INSTRUCTOR_ACCOUNTS.length} accounts, see INSTRUCTORS in seed.js)`);
+  console.log(`  Lecturers: ${INSTRUCTOR_ACCOUNTS[0].gucEmail} (${INSTRUCTOR_ACCOUNTS[0].fullName}) ... (${INSTRUCTORS.length}, see INSTRUCTORS in seed.js)`);
+  console.log(`  TAs: ${INSTRUCTOR_ACCOUNTS[INSTRUCTORS.length].gucEmail} (${INSTRUCTOR_ACCOUNTS[INSTRUCTORS.length].fullName}) ... (${TEACHING_ASSISTANTS.length}, see TEACHING_ASSISTANTS in seed.js)`);
   console.log(`\nReal inboxes (req 2 OTP, req 11/13 advisor emails): ${REAL_EMAILS.join(", ")}`);
 
   await disconnectDB();

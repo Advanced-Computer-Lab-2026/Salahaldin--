@@ -25,6 +25,7 @@ const CreditHoursService = require("../services/CreditHoursService");
 const BachelorProjectService = require("../services/BachelorProjectService");
 const EmailService = require("../services/EmailService");
 const NotificationService = require("../services/NotificationService");
+const AppointmentService = require("../services/AppointmentService");
 const {
   PENDING_REQUEST_TYPES,
   findStudentIdsByPendingRequestType,
@@ -115,6 +116,8 @@ async function getMyProfile(req, res) {
       fullName: user.fullName,
       gucEmail: user.gucEmail,
       role: user.role,
+      // Sprint 3: an Instructor is a Lecturer (lectures only) or a TA (tutorials and labs only)
+      ...(user.role === "Instructor" ? { teachingRole: user.teachingRole ?? null } : {}),
     },
     error: null,
   });
@@ -505,6 +508,10 @@ async function removeAdvisor(req, res) {
     { $set: { assignedAdvisor: null, "advisorHistory.$[open].unassignedAt": now } },
     { arrayFilters: [{ "open.advisor": advisor._id, "open.unassignedAt": null }] }
   );
+  await AppointmentService.cancelFutureForHost(
+    advisor._id,
+    "Your Advisor was removed from the advising system. Please wait for the Coordinator to assign a new Advisor, then book office hours with the new Advisor."
+  );
   await EmailService.sendAdvisorRemovedEmail(advisor.gucEmail, advisor.fullName); // req 13
 
   res.json({
@@ -549,6 +556,8 @@ async function assignAdvisor(req, res) {
     throw httpError(409, "This Advisor is already assigned to the Advising Student");
   }
 
+  const previousAdvisorIdForAppointments = previousAdvisorId;
+
   const now = new Date();
   const history = student.advisorHistory || [];
   if (previousAdvisorId) {
@@ -562,6 +571,14 @@ async function assignAdvisor(req, res) {
   student.assignedAdvisor = advisor._id;
   student.advisorHistory = history;
   await student.save();
+  if (previousAdvisorIdForAppointments) {
+    await AppointmentService.cancelFutureForStudentAndHost(
+      student._id,
+      previousAdvisorIdForAppointments,
+      `Your Advisor changed to ${advisor.fullName}. The previous Advisor's future appointment was cancelled; please book again with your newly assigned Advisor.`
+    );
+  }
+  await AppointmentService.notifyAdvisorReassigned(student, advisor);
   await NotificationService.notifyAdvisorAssigned(advisor, student.fullName); // req 119
   // Same shape as getStudentDetail's advisorHistory (req 14 follow-up).
   await student.populate("advisorHistory.advisor", "fullName gucEmail");

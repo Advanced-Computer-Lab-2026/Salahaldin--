@@ -26,6 +26,7 @@ const ScheduleReadService = require("../services/ScheduleReadService");
 const ScheduleViewService = require("../services/ScheduleViewService");
 const AdvisingScheduleService = require("../services/AdvisingScheduleService");
 const ScheduleValidationService = require("../services/ScheduleValidationService");
+const DraftSuggestionService = require("../services/DraftSuggestionService");
 const PdfService = require("../services/PdfService");
 const WorkflowStatusService = require("../services/WorkflowStatusService");
 const NotificationService = require("../services/NotificationService");
@@ -250,6 +251,37 @@ async function assignOrChangeSlots(req, res) {
   await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
   await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
   res.status(200).json({ success: true, data: schedule, error: null });
+}
+
+// POST /api/advisingSchedules/:studentId/suggest-draft — Suggest a draft: fills the open editable draft automatically
+// (services/DraftSuggestionService.js). Mandatory courses first, then a lecture/tutorial/lab group for every course
+// missing one (seats left, no clash), then eligible courses up to the remaining hours, picking groups by the
+// student's preferences (days off, days, times, groups). An optional course is never added at the cost of a day off
+// the student asked for. What is already in the draft is kept. The Advisor then reviews and edits it as usual.
+// Body: { academicTermId? } (otherwise the student's only editable draft).
+// 200 -> { schedule (same shape as PATCH /courses), suggestion: { changed, preferencesUsed,
+//          added: [{ courseId, courseCode, creditHours, isMandatory, groups: [{ type, groupNumber }] }],
+//          slotsAssigned: [{ courseId, courseCode, isMandatory, groups }], madeMandatory: [{ courseId, courseCode }],
+//          unplaced: [{ courseId, courseCode, isMandatory, reason }]  (in the draft, but no workable group),
+//          notAdded: [{ courseId, courseCode, creditHours, code, reason }]  (eligible but left out; code is
+//            NO_HOURS_LEFT | NEEDS_EXTRA_HOURS | NO_WORKABLE_GROUPS | DAY_OFF_KEPT | BACHELOR_PROJECT_LIMIT |
+//            INVALID_CREDIT_HOURS),
+//          creditHours: { before, after, allowed, extra, maximum, remaining }  (remaining = min(allowed + extra, maximum) - after),
+//          days: { used, off, desiredDaysOff }, preferenceMisses: [{ courseCode, type, groupNumber, day, startTime, endTime, message }],
+//          warnings: [string]  (what the Advisor must act on: hours over the limit, fewer days off, a mandatory course without groups) } }
+// 400 -> invalid ids. 403 -> not this student's advisor. 404 -> no draft is open.
+// 409 -> the draft is not editable, a mandatory-course removal request of the student is still Pending, the mandatory
+// courses break the bachelor-project limits, or the draft or seats changed meanwhile (nothing is kept: the seats are
+// given back).
+async function suggestDraft(req, res) {
+  const { schedule, suggestion } = await DraftSuggestionService.suggestDraft({
+    user: req.user,
+    studentId: req.params.studentId,
+    academicTermId: req.body?.academicTermId,
+  });
+  await schedule.populate({ path: "courses.course", select: "courseCode courseName creditHours" });
+  await schedule.populate({ path: "courses.offering", select: "publicationStatus academicTerm slots" });
+  res.status(200).json({ success: true, data: { schedule, suggestion }, error: null });
 }
 
 // POST /api/advisingSchedules/:studentId/save-draft — req 74 — Persist an incomplete draft.
@@ -558,6 +590,7 @@ module.exports = {
   listCourseSlots,
   editDraftCourses,
   assignOrChangeSlots,
+  suggestDraft,
   saveDraft,
   getValidationIssues,
   markReadyForReview,

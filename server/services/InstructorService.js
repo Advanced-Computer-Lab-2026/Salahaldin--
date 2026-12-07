@@ -8,31 +8,36 @@
  * Administrator, req 22). An Instructor account teaches an offering when its full name matches one of those names,
  * ignoring letter case, extra spaces and a leading title ("Dr.", "Prof.", "Eng."), so "Dr. Amr Talaat",
  * "amr talaat" and "Prof. Amr  Talaat" all name the same instructor. The instructor teaches every session of the
- * offering: its lectures, tutorials and labs.
+ * offering of their kind: a Lecturer (User.teachingRole) teaches its lectures only, a TA its tutorials and labs only,
+ * never both. An offering usually names one of each.
  *
  * Who is in a group: every student whose schedule for the term holds one of the group's sessions, from a Normal
  * Student's assigned schedule (req 30-34) or an Advising Student's schedule (req 62-82, any status but Not Started,
- * since an assigned slot already takes its seat). Each student row says which kind of schedule it comes from and its
- * status, so a group can be read as "who is in it now".
+ * since an assigned slot already takes its seat). That rule lives in services/EnrolmentService.js, shared with exam
+ * timetabling. Each student row says which kind of schedule it comes from and its status, so a group can be read as
+ * "who is in it now".
  *
  * Only published offerings count: an unpublished one has no students and is not taught yet (req 27).
  *
  * Deliverable: schedule(user, academicTermId), groups(user, academicTermId), groupStudents(user, offeringId, type,
- * groupNumber). Each throws a 400/404 error with statusCode set.
+ * groupNumber), and instructorsOfStudent(student) for office hours (AppointmentService). Each throws a 400/404 error
+ * with statusCode set.
  */
 
 const mongoose = require("mongoose");
 const AcademicTerm = require("../models/AcademicTerm");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
-const NormalStudentSchedule = require("../models/NormalStudentSchedule");
-const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const User = require("../models/User");
 const { getCurrentTerm } = require("./WorkflowStatusService");
+const { holdersBySlot, studentEntries } = require("./EnrolmentService");
 
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const TYPE_ORDER = ["Lecture", "Tutorial", "Lab"];
 const GROUP_TYPES = ["Tutorial", "Lab"]; // the groups an instructor looks into ("tutorial groups"); labs are practical groups
+// What each kind of instructor teaches. An account without a teaching role teaches nothing until it is given one.
+const TEACHES = { Lecturer: ["Lecture"], TA: ["Tutorial", "Lab"] };
+const typesFor = (user) => TEACHES[user.teachingRole] || [];
 
 function fail(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode });
@@ -72,8 +77,10 @@ async function myOfferings(user, termId) {
   const offerings = await CourseOffering.find({ academicTerm: termId, publicationStatus: "Published" })
     .populate({ path: "course", model: Course, select: "courseCode courseName creditHours" })
     .lean();
+  const types = typesFor(user);
   return offerings
     .filter((offering) => (offering.instructors || []).some((name) => nameKey(name) === key))
+    .filter((offering) => (offering.slots || []).some((slot) => types.includes(slot.type)))
     .sort((a, b) => String(a.course?.courseCode || "").localeCompare(String(b.course?.courseCode || ""), "en", { numeric: true }));
 }
 
@@ -86,29 +93,6 @@ const sessionView = (slot) => ({
   room: slot.room ?? null,
 });
 const bySession = (a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || String(a.startTime).localeCompare(String(b.startTime));
-
-// Session id -> the students holding it this term, read once for all the instructor's offerings.
-async function holdersBySlot(termId, offeringIds) {
-  const match = { academicTerm: termId, "courses.offering": { $in: offeringIds } };
-  const [normal, advising] = await Promise.all([
-    NormalStudentSchedule.find(match).select("student status courses").lean(),
-    AdvisingStudentSchedule.find({ ...match, status: { $ne: "Not Started" } }).select("student status courses").lean(),
-  ]);
-  const holders = new Map();
-  const add = (schedule, kind) => {
-    for (const entry of schedule.courses || []) {
-      if (!offeringIds.some((id) => String(id) === String(entry.offering))) continue;
-      for (const slot of entry.slots || []) {
-        const key = String(slot.slotId);
-        if (!holders.has(key)) holders.set(key, []);
-        holders.get(key).push({ student: String(schedule.student), kind, status: schedule.status });
-      }
-    }
-  };
-  normal.forEach((schedule) => add(schedule, "normal"));
-  advising.forEach((schedule) => add(schedule, "advising"));
-  return holders;
-}
 
 // The slots of one group: its type and number, and for a tutorial or lab the lecture group it belongs to.
 function groupsOf(offering, types) {
@@ -133,9 +117,10 @@ function studentsIn(group, holders) {
 async function schedule(user, academicTermId) {
   const term = await readTerm(academicTermId);
   const offerings = await myOfferings(user, term._id);
+  const types = typesFor(user);
   const sessions = offerings
     .flatMap((offering) =>
-      (offering.slots || []).map((slot) => ({
+      (offering.slots || []).filter((slot) => types.includes(slot.type)).map((slot) => ({
         offeringId: offering._id,
         course: courseView(offering.course),
         type: slot.type,
@@ -146,7 +131,7 @@ async function schedule(user, academicTermId) {
     )
     .sort((a, b) => bySession(a, b) || String(a.course?.courseCode || "").localeCompare(String(b.course?.courseCode || "")));
   return {
-    instructor: { _id: user._id, fullName: user.fullName, gucEmail: user.gucEmail },
+    instructor: { _id: user._id, fullName: user.fullName, gucEmail: user.gucEmail, teachingRole: user.teachingRole ?? null },
     academicTerm: termView(term),
     courses: offerings.map((offering) => ({ offeringId: offering._id, course: courseView(offering.course) })),
     sessions,
@@ -158,8 +143,10 @@ async function groups(user, academicTermId) {
   const term = await readTerm(academicTermId);
   const offerings = await myOfferings(user, term._id);
   const holders = await holdersBySlot(term._id, offerings.map((offering) => offering._id));
+  // A TA's tutorial and lab groups; a Lecturer has none (their lecture groups are in the schedule).
+  const groupTypes = GROUP_TYPES.filter((type) => typesFor(user).includes(type));
   const rows = offerings.flatMap((offering) =>
-    groupsOf(offering, GROUP_TYPES).map((group) => ({
+    groupsOf(offering, groupTypes).map((group) => ({
       offeringId: offering._id,
       course: courseView(offering.course),
       type: group.type,
@@ -186,6 +173,8 @@ async function groupStudents(user, offeringId, type, groupNumber) {
   if (!offering || offering.publicationStatus !== "Published" || !(offering.instructors || []).some((name) => nameKey(name) === nameKey(user.fullName))) {
     fail(404, "You don't teach this course offering");
   }
+  // A Lecturer opens only lecture groups and a TA only tutorials and labs: the other kind is not theirs to teach.
+  if (!typesFor(user).includes(kind)) fail(404, `You don't teach ${kind.toLowerCase()}s: ${user.teachingRole === "TA" ? "TAs teach tutorials and labs" : "lecturers teach lectures"}`);
   const group = groupsOf(offering, [kind]).find((g) => g.groupNumber === number);
   if (!group) fail(404, `${offering.course?.courseCode || "This course"} has no ${kind.toLowerCase()} group ${number}`);
 
@@ -231,4 +220,42 @@ async function groupStudents(user, offeringId, type, groupNumber) {
   };
 }
 
-module.exports = { nameKey, schedule, groups, groupStudents };
+// The instructors who teach this student in the current term (office hours: a student books only their own
+// instructors). An instructor teaches the student when they are named on an offering in the student's schedule and
+// the student holds a session of their kind there: a lecture for a Lecturer, a tutorial or lab for a TA.
+// [{ instructor: { _id, fullName, gucEmail, role, teachingRole }, courses: [{ _id, courseCode, courseName, creditHours }] }],
+// active accounts with a teaching role only. [] when there is no term or no schedule.
+async function instructorsOfStudent(student) {
+  const term = await getCurrentTerm();
+  if (!term) return [];
+  const entries = await studentEntries(term._id, student);
+  if (entries.length === 0) return [];
+  const heldTypes = new Map(entries.map((entry) => [String(entry.offering), new Set((entry.slots || []).map((slot) => slot.type))]));
+  const offerings = await CourseOffering.find({ _id: { $in: [...heldTypes.keys()] }, publicationStatus: "Published" })
+    .select("course instructors")
+    .populate({ path: "course", model: Course, select: "courseCode courseName creditHours" })
+    .lean();
+  const named = new Set(offerings.flatMap((offering) => (offering.instructors || []).map(nameKey)));
+  if (named.size === 0) return [];
+
+  const instructors = await User.find({ role: "Instructor", isActive: { $ne: false }, teachingRole: { $in: Object.keys(TEACHES) } })
+    .select("fullName gucEmail role teachingRole")
+    .lean();
+  return instructors
+    .filter((instructor) => named.has(nameKey(instructor.fullName)))
+    .map((instructor) => {
+      const key = nameKey(instructor.fullName);
+      const types = typesFor(instructor);
+      const courses = offerings
+        .filter((offering) => (offering.instructors || []).some((name) => nameKey(name) === key))
+        .filter((offering) => types.some((type) => heldTypes.get(String(offering._id))?.has(type)))
+        .map((offering) => courseView(offering.course))
+        .filter(Boolean)
+        .sort((a, b) => String(a.courseCode).localeCompare(String(b.courseCode), "en", { numeric: true }));
+      return { instructor, courses };
+    })
+    .filter((row) => row.courses.length > 0)
+    .sort((a, b) => a.instructor.fullName.localeCompare(b.instructor.fullName));
+}
+
+module.exports = { nameKey, schedule, groups, groupStudents, instructorsOfStudent };

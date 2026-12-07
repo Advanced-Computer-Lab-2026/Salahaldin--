@@ -1,0 +1,815 @@
+/* Office-hour appointments (Sprint 3): the student booking page, the host's appointments page and the host's
+   office-hours editor. Layout only: colours, borders and type come from theme.css variables. No radius. */
+
+.ap-page {
+  gap: 20px;
+}
+
+.ap-state {
+  min-height: 140px;
+  justify-content: center;
+  align-items: center;
+}
+
+.ap-flip {
+  transform: scaleX(-1);
+}
+
+.ap-wb {
+  padding: 0;
+}
+
+.ap-pad {
+  margin: 0;
+  padding: 12px 16px 0;
+}
+
+.ap-one {
+  padding: 0 4px;
+  color: var(--paper);
+}
+
+/* ---- Tables ---------------------------------------------------------------------------------------------- */
+
+.ap-tbl.tbl {
+  border: 0;
+  box-shadow: none;
+}
+
+.ap-row {
+  grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1.2fr) max-content;
+}
+
+.ap-prow {
+  grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1.2fr) 190px max-content;
+}
+
+.ap-prow-w:last-child .tr {
+  border-bottom: 0;
+}
+
+.ap-prow-x {
+  padding: 12px 16px 18px;
+  background: var(--paper-2);
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.4);
+}
+
+.ap-row.ap-ask {
+  background: var(--tut);
+}
+
+.ap-who .nm {
+  font-size: 22px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.ap-when b {
+  font: 400 12px/1.4 var(--px);
+  white-space: nowrap;
+}
+
+.ap-cut {
+  overflow-wrap: anywhere;
+}
+
+.ap-flag {
+  font: 400 9px/1.6 var(--px);
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.ap-acts {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.ap-acts .btn,
+.ap-cal .btn {
+  white-space: nowrap;
+}
+
+.ap-cal {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ap-more {
+  padding: 12px 16px;
+  display: flex;
+  justify-content: center;
+}
+
+/* ---- Upcoming, by day ------------------------------------------------------------------------------------ */
+
+.ap-agenda {
+  gap: 0;
+}
+
+.ap-agday + .ap-agday {
+  border-top: 3px solid var(--ink);
+}
+
+.ap-agday-h {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 16px;
+  font: 400 12px/1.4 var(--px);
+  text-transform: uppercase;
+  background: var(--paper-2);
+  border-bottom: 2px solid var(--ink);
+}
+
+.ap-agday-h span {
+  font: 400 18px/1 var(--tx);
+  text-transform: none;
+  color: var(--muted);
+}
+
+.ap-agday-h.today {
+  background: var(--amber);
+}
+
+.ap-agday-h.today span {
+  color: var(--ink);
+}
+
+/* ---- The ticket stub ------------------------------------------------------------------------------------- */
+
+.ap-stub {
+  flex-wrap: wrap;
+}
+
+.ap-stub > span {
+  padding: 12px 18px;
+}
+
+.ap-stub-when b {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.ap-stub-name {
+  font-size: 24px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.ap-stub-sub {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+/* ---- My appointment -------------------------------------------------------------------------------------- */
+
+.ap-mine {
+  gap: 16px;
+}
+
+.ap-mine-h {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ap-topicline {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 22px;
+}
+
+.ap-topicline small {
+  font: 400 9px/1 var(--px);
+  text-transform: uppercase;
+  flex: none;
+}
+
+.ap-mine-a {
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ap-hist > summary {
+  cursor: pointer;
+  font: 400 11px/1.4 var(--px);
+  text-transform: uppercase;
+  padding: 6px 0;
+  width: max-content;
+}
+
+.ap-hist[open] > summary {
+  margin-bottom: 12px;
+}
+
+/* ---- Booking --------------------------------------------------------------------------------------------- */
+
+/* One step at a time: StepHead on top, the .step-nav Back / Next row at the bottom (StepHead.css). */
+.ap-book-f {
+  gap: 18px;
+}
+
+.ap-step {
+  gap: 12px;
+}
+
+.ap-hosts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+
+.ap-host {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 14px 16px;
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+.ap-host:hover:not([disabled]) {
+  background: #fff0c7;
+}
+
+.ap-host.on {
+  background: var(--tut);
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.ap-host-r {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.ap-host-t {
+  gap: 4px;
+  min-width: 0;
+}
+
+.ap-host-t small {
+  font: 400 9px/1.2 var(--px);
+  text-transform: uppercase;
+}
+
+.ap-host-t b {
+  font: 400 24px/1.05 var(--tx);
+}
+
+.ap-host-t span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.ap-topics {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ap-topic {
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper-3);
+  color: var(--ink);
+  font: 400 19px/1 var(--tx);
+  cursor: pointer;
+}
+
+.ap-topic:hover {
+  background: #fff0c7;
+}
+
+.ap-topic.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ap-topic.on::before {
+  content: '✓ ';
+}
+
+.ap-confirm {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 3px dashed var(--ink);
+  background: var(--paper-2);
+}
+
+.ap-confirm.ready {
+  border-style: solid;
+  background: var(--thermal);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.ap-confirm-t {
+  gap: 4px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.ap-confirm-t small {
+  font: 400 9px/1.2 var(--px);
+  text-transform: uppercase;
+}
+
+.ap-confirm-t b {
+  font: 400 15px/1.4 var(--px);
+}
+
+.ap-confirm-t span {
+  overflow-wrap: anywhere;
+}
+
+/* ---- The week of free times ------------------------------------------------------------------------------ */
+
+.ap-board {
+  gap: 12px;
+}
+
+.ap-board-h {
+  gap: 12px;
+  align-items: center;
+}
+
+.ap-board-t {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.ap-board-t b {
+  font-size: 12px;
+}
+
+.ap-week {
+  display: grid;
+  grid-template-columns: repeat(var(--ap-cols, 6), minmax(0, 1fr));
+  border: 3px solid var(--ink);
+  background: var(--paper-3);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.ap-week.busy {
+  opacity: 0.6;
+}
+
+.ap-day {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ap-day + .ap-day {
+  border-left: 2px dashed rgba(27, 26, 46, 0.4);
+}
+
+.ap-day-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 10px/1.4 var(--px);
+  text-transform: uppercase;
+}
+
+.ap-day-h span {
+  font: 400 20px/1 var(--tx);
+}
+
+.ap-day-h small {
+  font: 400 8px/1 var(--px);
+  padding: 2px 4px;
+  background: var(--amber);
+  color: var(--ink);
+}
+
+.ap-day.today .ap-day-h {
+  box-shadow: inset 0 -4px 0 var(--amber);
+}
+
+.ap-day.past {
+  background: var(--paper-2);
+}
+
+.ap-day-b {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 8px 12px;
+  min-height: 120px;
+}
+
+.ap-slot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  background: var(--lab);
+  color: var(--ink);
+  font: 400 21px/1 var(--tx);
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.ap-slot small {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.ap-slot:hover {
+  background: var(--amber);
+}
+
+.ap-slot.on {
+  background: var(--ink);
+  color: var(--paper);
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.ap-slot.on small {
+  color: var(--paper);
+}
+
+.ap-slot.on::before {
+  content: '✓';
+}
+
+.ap-slot.now,
+.ap-slot.now:hover {
+  cursor: default;
+  border-style: dashed;
+  background: var(--tut);
+  box-shadow: none;
+}
+
+.ap-none {
+  color: var(--muted);
+  text-align: center;
+  padding-top: 10px;
+}
+
+/* ---- Modals ---------------------------------------------------------------------------------------------- */
+
+.ap-modal.modal {
+  width: 760px;
+  max-height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+}
+
+.ap-modal > .win-b {
+  overflow-y: auto;
+}
+
+.ap-modal .ap-day-b {
+  min-height: 72px;
+}
+
+.ap-form {
+  gap: 16px;
+}
+
+/* ---- Office hours editor --------------------------------------------------------------------------------- */
+
+.ap-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.ap-hours {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  grid-template-areas: 'weekly week' 'bar bar';
+  gap: 20px;
+  align-items: start;
+}
+
+.ap-hours > #weekly {
+  grid-area: weekly;
+}
+
+.ap-hours > .win:not(#weekly) {
+  grid-area: week;
+}
+
+.ap-hours > .ap-savebar {
+  grid-area: bar;
+}
+
+.ap-hours-b {
+  gap: 20px;
+}
+
+.ap-wlist {
+  gap: 12px;
+}
+
+.ap-wlist-h {
+  gap: 12px;
+  align-items: baseline;
+}
+
+.ap-wlist-h .px {
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.ap-wrow {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(130px, 1fr) 64px 44px;
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper-3);
+}
+
+.ap-wrow .field {
+  min-width: 0;
+}
+
+.ap-wrow .field input,
+.ap-wrow .field select {
+  width: 100%;
+}
+
+.ap-wrow-n {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  border: 2px dashed var(--ink);
+  background: var(--paper);
+  min-height: 56px;
+}
+
+.ap-wrow-n b {
+  font: 400 16px/1 var(--px);
+}
+
+.ap-wrow-n small {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.ap-wrow-x.btn {
+  align-self: end;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+
+.ap-week-b {
+  gap: 12px;
+}
+
+.ap-prev-g {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px repeat(var(--ap-cols, 6), minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ap-prev-axis {
+  position: relative;
+  margin-top: 26px;
+  height: 260px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.ap-prev-axis span {
+  position: absolute;
+  right: 2px;
+  transform: translateY(-50%);
+}
+
+.ap-prev-d {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ap-prev-d > b {
+  height: 22px;
+  font: 400 9px/22px var(--px);
+  text-align: center;
+  text-transform: uppercase;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ap-prev-c {
+  position: relative;
+  height: 260px;
+  border: 2px solid var(--ink);
+  background: repeating-linear-gradient(0deg, transparent 0 25px, rgba(27, 26, 46, 0.12) 25px 26px), var(--paper-3);
+}
+
+.ap-prev-b {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 3px 4px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background: var(--lab);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.ap-prev-b.bad {
+  background: var(--no-soft);
+  border-color: var(--tomato);
+  z-index: 1;
+}
+
+.ap-prev-b b {
+  font: 400 9px/1.2 var(--px);
+}
+
+.ap-prev-b small {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.ap-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.ap-savebar.dirty {
+  background: var(--tut);
+}
+
+.ap-savebar-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- Days away ------------------------------------------------------------------------------------------- */
+
+.ap-away {
+  gap: 14px;
+}
+
+.ap-away-f {
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.ap-away-f .btn {
+  margin-bottom: 2px;
+}
+
+.ap-away-l,
+.ap-away-hit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ap-away-l li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  background: var(--paper-2);
+}
+
+.ap-away-hit li {
+  padding: 8px 12px;
+  border: 2px dashed var(--ink);
+  background: var(--paper-3);
+}
+
+/* ---- Narrow screens -------------------------------------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .ap-hours {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'weekly' 'week' 'bar';
+  }
+
+  .ap-tbl .th.ap-row,
+  .ap-tbl .tr.ap-row,
+  .ap-tbl .th.ap-prow,
+  .ap-tbl .tr.ap-prow {
+    min-width: 0;
+  }
+
+  .ap-row,
+  .ap-prow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ap-tbl .th.ap-row,
+  .ap-tbl .th.ap-prow {
+    display: none;
+  }
+
+  .ap-acts {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 860px) {
+  .ap-week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ap-day + .ap-day {
+    border-left: 0;
+    border-top: 2px dashed rgba(27, 26, 46, 0.4);
+  }
+
+  .ap-day-h {
+    justify-content: flex-start;
+    padding-left: 12px;
+  }
+
+  .ap-day-b {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+
+  .ap-slot {
+    width: auto;
+  }
+
+  .ap-wrow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ap-row,
+  .ap-prow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ap-board-h {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .ap-board-t {
+    order: -1;
+    flex: 1 1 100%;
+  }
+}
+
+.ap-away-f .field {
+  width: 280px;
+  max-width: 100%;
+}
