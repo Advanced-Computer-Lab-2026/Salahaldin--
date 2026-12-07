@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import Field from '../../components/ui/Field.jsx';
-import EmptyState from '../../components/ui/EmptyState.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { ActionModal, LoadFailed, Loading } from '../../components/appointments/AppointmentBits.jsx';
+import { WEEKS_AHEAD } from '../../components/appointments/SlotBoard.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { appointmentsApi } from '../../services/appointmentsApi.js';
+import { instructorApi } from '../../services/instructor.js';
+import { loadCurrentTerm } from '../../state/useCurrentTerm.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
+import { DAYS, PERIODS } from '../../utils/offerings.js';
 import {
   ACTIVE,
   DAY_NAMES,
@@ -25,13 +28,23 @@ import {
   isOver,
   longDate,
   plural,
+  rangeTitle,
   slotsIn,
   sortWindows,
   toMinutes,
-  windowProblems
+  weekStart,
+  windowProblems,
+  clock12 as to12,
+  range12
 } from '../../utils/appointments.js';
 import { useLoad } from './useLoad.js';
+import { useLoad as useTeachingLoad } from '../../components/instructor/useLoad.js';
 import './Appointments.css';
+import './OfficeHoursWeek.css';
+
+const SLOTS = PERIODS.map((p, i) => ({ ...p, i, start: toMinutes(p.startTime), end: toMinutes(p.endTime) }));
+const TONE = { Lecture: 'c', Tutorial: 't', Lab: 'l' };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 let rowKey = 0;
 const nextKey = () => {
@@ -54,88 +67,119 @@ const comparable = (location, rows) =>
     rows: sortWindows(rows).map((r) => [r.dayOfWeek, r.startTime, r.endTime, Number(r.appointmentDurationMinutes)])
   });
 
-// A blank window after the last one: the next weekday, same hours, so adding a week is a few clicks.
-function blankAfter(rows) {
-  const last = rows[rows.length - 1];
-  if (!last) return { key: nextKey(), dayOfWeek: 0, startTime: '10:00', endTime: '12:00', appointmentDurationMinutes: 30 };
-  const used = new Set(rows.map((r) => r.dayOfWeek));
-  const order = WEEK_ORDER.filter((d) => d !== 5);
-  const from = order.indexOf(last.dayOfWeek);
-  const day = [...order.slice(from + 1), ...order.slice(0, from + 1)].find((d) => !used.has(d)) ?? last.dayOfWeek;
-  return { key: nextKey(), dayOfWeek: day, startTime: last.startTime, endTime: last.endTime, appointmentDurationMinutes: last.appointmentDurationMinutes };
+const span = (r) => [toMinutes(r.startTime), toMinutes(r.endTime)];
+const firstName = (person) => person?.fullName?.split(' ')[0] || 'Student';
+const shortDate = (key) => `${Number(key.slice(8, 10))} ${MONTHS[Number(key.slice(5, 7)) - 1]}`;
+const weekdayOfKey = (key) => new Date(`${key}T12:00:00Z`).getUTCDay();
+const dayDate = (key) => `${DAY_SHORT[weekdayOfKey(key)]} ${shortDate(key)}`;
+const onPeriods = (s, e) => SLOTS.some((p) => p.start === s) && SLOTS.some((p) => p.end === e);
+
+function periodSpan(start, end) {
+  const overlap = SLOTS.map((p) => Math.max(0, Math.min(p.end, end) - Math.max(p.start, start)));
+  let picked = SLOTS.map((p) => p.i).filter((i) => overlap[i] > 0 && overlap[i] * 2 >= SLOTS[i].end - SLOTS[i].start);
+  if (picked.length === 0) {
+    const best = Math.max(...overlap);
+    if (best > 0) picked = [overlap.indexOf(best)];
+    else {
+      const next = SLOTS.findIndex((p) => p.start >= end);
+      picked = [next === -1 ? SLOTS.length - 1 : Math.max(0, next - 1)];
+    }
+  }
+  return { from: Math.min(...picked), to: Math.max(...picked) };
 }
 
-// --- The week, as students will see it -----------------------------------------------------------------------
-
-function WeekPreview({ rows, problems }) {
-  // Every window with sensible times is drawn; one that overlaps another is drawn in red.
-  const valid = rows
-    .map((r, i) => ({ ...r, bad: Boolean(problems[i]?.startTime?.startsWith('Overlaps')) }))
-    .filter((r, i) => {
-      const left = Object.keys(problems[i] || {}).filter((k) => !(k === 'startTime' && r.bad));
-      return left.length === 0;
+function clusters(items) {
+  const out = [];
+  [...items]
+    .sort((a, b) => a.from - b.from || a.to - b.to)
+    .forEach((s) => {
+      const last = out[out.length - 1];
+      if (last && s.from <= last.to) {
+        last.items.push(s);
+        last.to = Math.max(last.to, s.to);
+      } else out.push({ from: s.from, to: s.to, items: [s] });
     });
-  const anyProblem = problems.some((p) => Object.keys(p).length > 0);
-  const days = WEEK_ORDER.filter((d) => d !== 5 || valid.some((r) => r.dayOfWeek === 5));
-  const mins = valid.flatMap((r) => [toMinutes(r.startTime), toMinutes(r.endTime)]);
-  const from = mins.length ? Math.floor(Math.min(...mins) / 60) * 60 : 8 * 60;
-  const to = mins.length ? Math.ceil(Math.max(...mins) / 60) * 60 : 16 * 60;
-  const span = Math.max(to - from, 60);
-  const total = valid.filter((r) => !r.bad).reduce((n, r) => n + slotsIn(r), 0);
-  const hours = [];
-  for (let t = from; t <= to; t += 60) hours.push(t);
+  return out;
+}
 
+function clashesOf(row, teaching) {
+  const [s, e] = span(row);
+  if (s == null || e == null) return [];
+  return teaching.filter((t) => t.dayOfWeek === row.dayOfWeek && t.start < e && s < t.end);
+}
+
+function HoursItem({ row, booked, selected, bad, clash, onPick, onGrab, onRemove }) {
+  const n = slotsIn(row);
+  const [s, e] = span(row);
+  const asked = booked.filter((a) => a.status === 'Pending').length;
+  const taken = booked.length - asked;
   return (
-    <div className="col ap-prev">
-      <div className="ap-prev-g" style={{ '--ap-cols': days.length }} role="img" aria-label={`Your week: ${plural(total, 'appointment', 'appointments')} a week`}>
-        <div className="ap-prev-axis" aria-hidden="true">
-          {hours.map((t) => (
-            <span key={t} style={{ top: `${((t - from) / span) * 100}%` }}>
-              {String(t / 60).padStart(2, '0')}
-            </span>
-          ))}
-        </div>
-        {days.map((d) => (
-          <div key={d} className="ap-prev-d">
-            <b>{DAY_SHORT[d]}</b>
-            <div className="ap-prev-c">
-              {valid
-                .filter((r) => r.dayOfWeek === d)
-                .map((r) => {
-                  const s = toMinutes(r.startTime);
-                  const e = toMinutes(r.endTime);
-                  const n = slotsIn(r);
-                  return (
-                    <span key={r.key} className={`ap-prev-b ${r.bad ? 'bad' : ''}`.trim()} style={{ top: `${((s - from) / span) * 100}%`, height: `${((e - s) / span) * 100}%` }}>
-                      <b>{r.startTime}</b>
-                      <small>{`${n} × ${r.appointmentDurationMinutes}′`}</small>
-                    </span>
-                  );
-                })}
-            </div>
-          </div>
-        ))}
-      </div>
-      <p className="help u-m-0">
-        {anyProblem
-          ? 'Fix the windows marked in red before saving.'
-          : total > 0
-            ? `${plural(total, 'appointment', 'appointments')} a week, each one student.`
-            : 'Add a window to see your week.'}
-      </p>
-    </div>
+    <span className={`iwk-oh ${selected ? 'on' : ''} ${bad || clash ? 'bad' : ''}`.replace(/\s+/g, ' ').trim()}>
+      <button
+        id={`iow-b-${row.key}`}
+        type="button"
+        className="iwk-ohb"
+        onClick={onPick}
+        onKeyDown={(event) => {
+          if (event.key === 'Delete' || event.key === 'Backspace') {
+            event.preventDefault();
+            onRemove();
+          }
+        }}
+        aria-pressed={selected}
+        aria-label={`Office hours ${DAY_NAMES[row.dayOfWeek]} ${range12(row.startTime, row.endTime)}, ${plural(n, 'appointment', 'appointments')}${booked.length ? `, ${booked.length} booked` : ''}`}
+      >
+        <b>{clash ? 'Office hours · Clash' : 'Office hours'}</b>
+        {!onPeriods(s, e) && <span className="iwk-tm">{range12(row.startTime, row.endTime)}</span>}
+        {n > 0 && <span className="iwk-n">{`${n} × ${row.appointmentDurationMinutes}′`}</span>}
+        {(taken > 0 || asked > 0) && (
+          <span className="iwk-bks">
+            {taken > 0 && <span className="iwk-bk">{`${taken} booked`}</span>}
+            {asked > 0 && <span className="iwk-bk pend">{`${asked} asking`}</span>}
+          </span>
+        )}
+      </button>
+      <span className="iwk-grip" onPointerDown={onGrab} title="Drag to make it longer or shorter" aria-hidden="true" />
+    </span>
   );
 }
 
-// --- Weekly windows editor -----------------------------------------------------------------------------------
+function bookedIn(row, list) {
+  const [s, e] = span(row);
+  if (s == null || e == null) return [];
+  return list
+    .filter((a) => {
+      const m = toMinutes(clockOf(a.startAt));
+      return m != null && m >= s && m < e;
+    })
+    .sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
+}
 
-function WindowRow({ row, index, problems, onChange, onRemove, disabled }) {
-  const id = (field) => `ap-w${row.key}-${field}`;
-  const set = (field, cast = (v) => v) => (event) => onChange({ ...row, [field]: cast(event.target.value) });
-  const count = Object.keys(problems).length === 0 ? slotsIn(row) : 0;
+function Inspector({ row, date, booked, problems, clashes, disabled, onChange, onRemove, onDone }) {
+  const id = (field) => `iow-${field}`;
+  const set =
+    (field, cast = (v) => v) =>
+    (event) =>
+      onChange({ ...row, [field]: cast(event.target.value) });
+  const n = Object.keys(problems).length === 0 ? slotsIn(row) : 0;
   return (
-    <div className="ap-wrow" role="group" aria-label={`Window ${index + 1}`}>
-      <Field id={id('dayOfWeek')} label="Day" as="select" value={row.dayOfWeek} onChange={set('dayOfWeek', Number)} error={problems.dayOfWeek} disabled={disabled}>
+    <div className="col iow-insp" role="group" aria-label="Selected office hours">
+      <div className="row iow-insp-h">
+        <b className="px">{DAY_NAMES[row.dayOfWeek]}</b>
+        <span className="sp" />
+        <button type="button" className="btn sm" onClick={onDone}>
+          Done
+        </button>
+      </div>
+      <Field
+        id={id('dayOfWeek')}
+        label="Day"
+        as="select"
+        value={row.dayOfWeek}
+        onChange={set('dayOfWeek', Number)}
+        error={problems.dayOfWeek}
+        disabled={disabled}
+      >
         {WEEK_ORDER.map((d) => (
           <option key={d} value={d}>
             {DAY_NAMES[d]}
@@ -143,11 +187,31 @@ function WindowRow({ row, index, problems, onChange, onRemove, disabled }) {
           </option>
         ))}
       </Field>
-      <Field id={id('startTime')} label="From" type="time" step={300} value={row.startTime} onChange={set('startTime')} error={problems.startTime} disabled={disabled} />
-      <Field id={id('endTime')} label="To" type="time" step={300} value={row.endTime} onChange={set('endTime')} error={problems.endTime} disabled={disabled} />
+      <div className="iow-two">
+        <Field
+          id={id('startTime')}
+          label="From"
+          type="time"
+          step={300}
+          value={row.startTime}
+          onChange={set('startTime')}
+          error={problems.startTime}
+          disabled={disabled}
+        />
+        <Field
+          id={id('endTime')}
+          label="To"
+          type="time"
+          step={300}
+          value={row.endTime}
+          onChange={set('endTime')}
+          error={problems.endTime}
+          disabled={disabled}
+        />
+      </div>
       <Field
         id={id('appointmentDurationMinutes')}
-        label="Each"
+        label="Each appointment"
         as="select"
         value={row.appointmentDurationMinutes}
         onChange={set('appointmentDurationMinutes', Number)}
@@ -163,37 +227,133 @@ function WindowRow({ row, index, problems, onChange, onRemove, disabled }) {
             </option>
           ))}
       </Field>
-      <span className="ap-wrow-n" aria-live="polite">
-        {count > 0 ? (
-          <>
-            <b>{count}</b>
-            <small>{count === 1 ? 'slot' : 'slots'}</small>
-          </>
-        ) : (
-          <small>—</small>
-        )}
-      </span>
-      <button type="button" className="btn sm out-dan ap-wrow-x" onClick={onRemove} disabled={disabled} aria-label={`Remove ${DAY_NAMES[row.dayOfWeek]} ${row.startTime}–${row.endTime}`}>
-        <i className="ic ic-x" aria-hidden="true" />
-      </button>
+      <p className="help u-m-0" aria-live="polite">
+        {n > 0 ? `${plural(n, 'student', 'students')} can book this window each week.` : 'Fix the times above to see how many students fit.'}
+      </p>
+      {booked.length > 0 && (
+        <div className="col iow-bkl">
+          <b className="px">{`Booked ${dayDate(date)}`}</b>
+          <ul>
+            {booked.map((a) => (
+              <li key={a.id} className={a.status === 'Pending' ? 'pend' : ''}>
+                <span>{to12(clockOf(a.startAt))}</span>
+                {a.student?.fullName || firstName(a.student)}
+                {a.status === 'Pending' && <em>asking</em>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {clashes.length > 0 && (
+        <p className="iow-warn u-m-0" role="status">
+          <i className="ic ic-warn" aria-hidden="true" />
+          Overlaps your {clashes.map((t) => t.label).join(', ')}.
+        </p>
+      )}
+      <div>
+        <button type="button" className="btn sm out-dan" onClick={onRemove} disabled={disabled}>
+          <i className="ic ic-x" aria-hidden="true" />
+          Remove these hours
+        </button>
+      </div>
     </div>
   );
 }
 
-function WeeklyHours({ hours, onSaved }) {
+function Tips({ away, marks, canAdd, onAdd, onJump, onToggle }) {
+  return (
+    <div className="col iow-insp">
+      <ul className="iow-tips">
+        <li>
+          <b>Drag</b> across a day to add hours
+        </li>
+        <li>
+          <b>Click</b> hours to edit them
+        </li>
+        <li>
+          <b>Click a day</b> to block it
+        </li>
+      </ul>
+      <div>
+        <button type="button" className="btn sm" onClick={onAdd} disabled={!canAdd}>
+          <i className="ic ic-plus" aria-hidden="true" />
+          {canAdd ? 'Add hours' : `Up to ${MAX_WINDOWS} windows`}
+        </button>
+      </div>
+      <div className="col iow-away-box">
+        <div className="row iow-away-h">
+          <i className="ic ic-lock" aria-hidden="true" />
+          <b className="px">Days away</b>
+          <span className="iow-count">{away.length}</span>
+        </div>
+        {away.length === 0 ? (
+          <p className="help u-m-0">None blocked.</p>
+        ) : (
+          <ul className="iow-away" aria-label="Days away">
+            {away.map((d) => (
+              <li key={d} className={marks[d] ? 'pend' : ''}>
+                <button type="button" className="iow-away-d" onClick={() => onJump(d)} title="Show this week">
+                  {dayDate(d)}
+                </button>
+                {marks[d] && <small>Not saved</small>}
+                <button type="button" className="iow-away-x" onClick={() => onToggle(d)} aria-label={`Unblock ${longDate(d)}`} title="Unblock">
+                  <i className="ic ic-x" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="help u-m-0">{`Students book up to ${WEEKS_AHEAD} weeks ahead, so you can block days in that time.`}</p>
+      </div>
+    </div>
+  );
+}
+
+function OfficeWeek({ hours, appointments, teaching, teaches, teachingNote, pick, onSaved }) {
+  const today = dateKey();
+  const thisWeek = weekStart(today);
   const [location, setLocation] = useState(hours?.officeLocation || '');
   const [rows, setRows] = useState(() => toRows(hours));
   const [saved, setSaved] = useState(() => comparable(hours?.officeLocation || '', toRows(hours)));
+  const [selected, setSelected] = useState(() => {
+    if (!pick) return '';
+    const at = SLOTS[pick.period]?.start;
+    const hit = rows.find((r) => {
+      const [s, e] = span(r);
+      return r.dayOfWeek === pick.dayOfWeek && s != null && at != null && s < (SLOTS[pick.period]?.end ?? at) && e > at;
+    });
+    return hit ? hit.key : '';
+  });
+  const [weekFrom, setWeekFrom] = useState(thisWeek);
+  const [draft, setDraft] = useState(null);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [marks, setMarks] = useState({});
+  const [confirming, setConfirming] = useState(false);
+  const drag = useRef(null);
+  const gridRef = useRef(null);
+  const headRefs = useRef([]);
   const summaryRef = useRef(null);
 
   const problems = useMemo(() => windowProblems(rows), [rows]);
-  const locationError = tried && !location.trim() ? 'Enter where students meet you, e.g. C7.215.' : location.length > 240 ? 'Keep it under 240 characters.' : '';
-  const shownProblems = tried ? problems : problems.map((p) => (p.startTime?.startsWith('Overlaps') ? { startTime: p.startTime } : {}));
-  const dirty = comparable(location, rows) !== saved;
+  const hoursDirty = comparable(location, rows) !== saved;
+  const pending = Object.entries(marks);
+  const dirty = hoursDirty || pending.length > 0;
   const isNew = !hours;
+  const blockedSet = useMemo(() => new Set(hours?.blockedDates || []), [hours]);
+  const isAway = (date) => marks[date] === 'block' || (blockedSet.has(date) && marks[date] !== 'open');
+  const lastWeek = addDays(thisWeek, 7 * (WEEKS_AHEAD - 1));
+  const awayList = [...new Set([...blockedSet, ...Object.keys(marks)])].filter((d) => d >= today && isAway(d)).sort();
+  const toggle = (date) =>
+    setMarks((m) => {
+      const next = { ...m };
+      if (next[date]) delete next[date];
+      else next[date] = blockedSet.has(date) ? 'open' : 'block';
+      return next;
+    });
+  const locationError =
+    tried && !location.trim() ? 'Enter the room students come to, e.g. C7.215.' : location.length > 240 ? 'Keep it under 240 characters.' : '';
 
   useEffect(() => {
     if (!dirty) return undefined;
@@ -205,317 +365,570 @@ function WeeklyHours({ hours, onSaved }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
+  const weekEnd = addDays(weekFrom, 6);
+  const dateOf = (dow) => addDays(weekFrom, WEEK_ORDER.indexOf(dow));
+  const live = appointments.filter((a) => ACTIVE.includes(a.status) && !isOver(a));
+  const weekly = rows.filter((r, i) => Object.keys(problems[i]).length === 0).reduce((n, r) => n + slotsIn(r), 0);
+  const current = rows.find((r) => r.key === selected);
+  const currentIndex = rows.findIndex((r) => r.key === selected);
+  const fridays = rows.filter((r) => r.dayOfWeek === 5);
+
   const update = (key, next) => setRows((list) => list.map((r) => (r.key === key ? next : r)));
-  const remove = (key) => setRows((list) => list.filter((r) => r.key !== key));
-  const add = () => setRows((list) => (list.length >= MAX_WINDOWS ? list : [...list, blankAfter(list)]));
+  const remove = (key) => {
+    setRows((list) => list.filter((r) => r.key !== key));
+    setSelected('');
+  };
+
+  const placed = (dow, skip = '') => {
+    const classes = teaching.filter((t) => t.dayOfWeek === dow).map((t) => ({ kind: 'class', item: t, ...periodSpan(t.start, t.end) }));
+    const windows = rows
+      .filter((r) => r.dayOfWeek === dow && r.key !== skip)
+      .filter((r) => {
+        const [s, e] = span(r);
+        return s != null && e != null && e > s;
+      })
+      .map((r) => ({ kind: 'hours', item: r, ...periodSpan(...span(r)) }));
+    return [...classes, ...windows];
+  };
+
+  const takenOn = (dow, skip = '') => {
+    const taken = new Set();
+    placed(dow, skip).forEach((p) => {
+      for (let i = p.from; i <= p.to; i += 1) taken.add(i);
+    });
+    return taken;
+  };
+
+  const periodAt = (x) => {
+    const rects = headRefs.current.map((el) => el?.getBoundingClientRect()).filter(Boolean);
+    if (!rects.length) return 0;
+    if (x < rects[0].left) return 0;
+    const hit = rects.findIndex((r) => x >= r.left && x < r.right);
+    return hit === -1 ? rects.length - 1 : hit;
+  };
+
+  const reach = (anchor, target, taken) => {
+    let lo = anchor;
+    let hi = anchor;
+    while (lo > target && !taken.has(lo - 1)) lo -= 1;
+    while (hi < target && !taken.has(hi + 1)) hi += 1;
+    return { from: lo, to: hi };
+  };
+
+  const addWindow = (dow, from, to) => {
+    if (rows.length >= MAX_WINDOWS) return;
+    const row = { key: nextKey(), dayOfWeek: dow, startTime: SLOTS[from].startTime, endTime: SLOTS[to].endTime, appointmentDurationMinutes: 30 };
+    setRows((list) => [...list, row]);
+    setSelected(row.key);
+  };
+
+  const startNew = (event, dow, p) => {
+    if (event.button !== 0 || busy || rows.length >= MAX_WINDOWS) return;
+    event.preventDefault();
+    gridRef.current?.setPointerCapture(event.pointerId);
+    drag.current = { mode: 'new', dow, anchor: p, taken: takenOn(dow) };
+    setDraft({ dow, from: p, to: p });
+  };
+
+  const startResize = (row) => (event) => {
+    if (event.button !== 0 || busy) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const [s, e] = span(row);
+    if (s == null || e == null) return;
+    gridRef.current?.setPointerCapture(event.pointerId);
+    drag.current = { mode: 'resize', key: row.key, from: periodSpan(s, e).from, taken: takenOn(row.dayOfWeek, row.key) };
+    setSelected(row.key);
+  };
+
+  const move = (event) => {
+    const d = drag.current;
+    if (!d) return;
+    const p = periodAt(event.clientX);
+    if (d.mode === 'new') {
+      setDraft({ dow: d.dow, ...reach(d.anchor, p, d.taken) });
+      return;
+    }
+    const { to } = reach(d.from, Math.max(p, d.from), d.taken);
+    const row = rows.find((r) => r.key === d.key);
+    if (row && row.endTime !== SLOTS[to].endTime) update(d.key, { ...row, endTime: SLOTS[to].endTime });
+  };
+
+  const drop = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || d.mode !== 'new') return;
+    const box = draft;
+    setDraft(null);
+    if (box) addWindow(box.dow, box.from, box.to);
+  };
+
+  const add = () => {
+    const day = DAYS.map((name) => DAY_NAMES.indexOf(name)).find((dow) => takenOn(dow).size < SLOTS.length);
+    if (day == null) return;
+    const taken = takenOn(day);
+    const p = SLOTS.findIndex((s) => !taken.has(s.i));
+    addWindow(day, p, p);
+  };
+
   const discard = () => {
     setLocation(hours?.officeLocation || '');
     setRows(toRows(hours));
+    setMarks({});
+    setSelected('');
     setTried(false);
     setError('');
   };
 
   const fieldErrors = [
-    ...(locationError ? [{ id: 'ap-location', text: `Office: ${locationError}` }] : []),
+    ...(locationError ? [{ id: 'iow-location', text: `Room: ${locationError}` }] : []),
     ...rows.flatMap((r, i) =>
-      Object.entries(problems[i]).map(([field, text]) => ({ id: `ap-w${r.key}-${field}`, text: `${DAY_NAMES[r.dayOfWeek] || 'Window'} ${r.startTime || ''}: ${text}` }))
+      Object.values(problems[i]).map((text) => ({ id: `iow-b-${r.key}`, text: `${DAY_NAMES[r.dayOfWeek] || 'Window'} ${r.startTime || ''}: ${text}` }))
     )
   ];
 
-  const submit = async (event) => {
-    event.preventDefault();
-    if (busy) return;
-    setTried(true);
-    const bad = !location.trim() || location.length > 240 || problems.some((p) => Object.keys(p).length > 0);
-    if (bad) {
-      setError('');
-      requestAnimationFrame(() => summaryRef.current?.focus());
-      return;
-    }
+  const toBlock = pending.filter(([, kind]) => kind === 'block').map(([d]) => d);
+  const toOpen = pending.filter(([, kind]) => kind === 'open').map(([d]) => d);
+  const hit = live.filter((a) => toBlock.includes(dateKey(a.startAt))).sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
+
+  const openTimes = (date) => rows.filter((r) => r.dayOfWeek === weekdayOfKey(date)).reduce((n, r) => n + slotsIn(r), 0);
+  const changeText = [
+    hoursDirty ? 'Office hours changed' : '',
+    ...toBlock.map((d) => {
+      const n = openTimes(d);
+      return `Blocking ${dayDate(d)}${n ? ` removes ${plural(n, 'open time', 'open times')}` : ''}`;
+    }),
+    ...toOpen.map((d) => `Opening ${dayDate(d)} again`)
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .concat('. Not saved yet.');
+
+  const run = async (message) => {
     setBusy(true);
     setError('');
+    const done = [];
+    let result = null;
+    let cancelled = 0;
     try {
-      const body = {
-        officeLocation: location.trim(),
-        weeklyWindows: sortWindows(rows).map((r) => ({
-          dayOfWeek: r.dayOfWeek,
-          startTime: r.startTime,
-          endTime: r.endTime,
-          appointmentDurationMinutes: Number(r.appointmentDurationMinutes)
-        }))
-      };
-      const result = await appointmentsApi.saveOfficeHours(body);
-      const nextRows = toRows(result);
-      setRows(nextRows);
-      setLocation(result.officeLocation);
-      setSaved(comparable(result.officeLocation, nextRows));
+      if (hoursDirty || isNew) {
+        result = await appointmentsApi.saveOfficeHours({
+          officeLocation: location.trim(),
+          weeklyWindows: sortWindows(rows).map((r) => ({
+            dayOfWeek: r.dayOfWeek,
+            startTime: r.startTime,
+            endTime: r.endTime,
+            appointmentDurationMinutes: Number(r.appointmentDurationMinutes)
+          }))
+        });
+        const nextRows = toRows(result);
+        setRows(nextRows);
+        setLocation(result.officeLocation);
+        setSaved(comparable(result.officeLocation, nextRows));
+      }
+      for (const date of toBlock) {
+        const answer = await appointmentsApi.blockDate(date, message || undefined);
+        cancelled += answer?.cancelledAppointments?.length || 0;
+        done.push(date);
+      }
+      for (const date of toOpen) {
+        await appointmentsApi.unblockDate(date);
+        done.push(date);
+      }
+      const moved = result?.updatedAppointmentLocations || 0;
+      const parts = [
+        result
+          ? isNew
+            ? 'Office hours published. Students can book you now'
+            : moved
+              ? `Saved. ${plural(moved, 'upcoming appointment moves', 'upcoming appointments move')} to ${result.officeLocation}`
+              : 'Office hours saved'
+          : '',
+        toBlock.length
+          ? `${plural(toBlock.length, 'day', 'days')} blocked${cancelled ? `, ${plural(cancelled, 'appointment', 'appointments')} cancelled and the students told` : ''}`
+          : '',
+        toOpen.length ? `${plural(toOpen.length, 'day', 'days')} open again` : ''
+      ].filter(Boolean);
+      setMarks({});
+      setSelected('');
       setTried(false);
-      onSaved(result, isNew);
+      onSaved(`${parts.join('. ')}.`);
     } catch (err) {
+      setMarks((m) => Object.fromEntries(Object.entries(m).filter(([d]) => !done.includes(d))));
       setError(cleanMessage(err.message));
       requestAnimationFrame(() => summaryRef.current?.focus());
+      if (done.length || result) onSaved('');
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <form className="ap-hours" onSubmit={submit} noValidate>
-      <Window id="weekly" title="Weekly office hours" icon="clock" bodyClassName="win-b col ap-hours-b">
-        <ErrorSummary ref={summaryRef} fieldErrors={tried ? fieldErrors : []} messages={[error]} />
-        <Field
-          id="ap-location"
-          label="Where students meet you"
-          value={location}
-          onChange={(event) => setLocation(event.target.value)}
-          error={locationError}
-          placeholder="e.g. C7.215, Engineering Building"
-          help="Changing it moves every upcoming appointment to the new place, and the students are told."
-          autoComplete="off"
-          maxLength={260}
-          disabled={busy}
-        />
-        <div className="col ap-wlist">
-          <div className="row ap-wlist-h">
-            <b className="px">Times each week</b>
-            <span className="mut">{plural(rows.length, 'window', 'windows')}</span>
+  const submit = (event) => {
+    event.preventDefault();
+    if (busy) return;
+    setTried(true);
+    const firstBad = rows.find((r, i) => Object.keys(problems[i]).length > 0);
+    if (!location.trim() || location.length > 240 || firstBad) {
+      setError('');
+      if (firstBad) setSelected(firstBad.key);
+      requestAnimationFrame(() => summaryRef.current?.focus());
+      return;
+    }
+    if (hit.length) setConfirming(true);
+    else run('');
+  };
+
+  const dayRow = (name, index) => {
+    const dow = DAY_NAMES.indexOf(name);
+    const row = index + 2;
+    const date = dateOf(dow);
+    const past = date < today;
+    const away = isAway(date);
+    const mark = marks[date];
+    const bookedThatDay = live.filter((a) => dateKey(a.startAt) === date);
+    const state = past ? 'Passed' : mark === 'block' ? 'Away · not saved' : mark === 'open' ? 'Open · not saved' : away ? 'Away' : 'Block day';
+    const groups = clusters(placed(dow));
+    const free = SLOTS.filter((p) => !groups.some((g) => g.from <= p.i && g.to >= p.i));
+    const picking = draft?.dow === dow ? draft : null;
+    return [
+      <button
+        key={`${name}-h`}
+        type="button"
+        className={`iwk-d ${away ? 'away' : ''} ${mark ? 'pend' : ''} ${date === today ? 'today' : ''}`.replace(/\s+/g, ' ').trim()}
+        style={{ gridColumn: 1, gridRow: row }}
+        onClick={() => toggle(date)}
+        disabled={past || busy}
+        aria-pressed={away}
+        aria-label={`${longDate(date)}: ${past ? 'this day has passed' : away ? 'blocked, click to open it again' : 'click to block this day'}${mark ? ', not saved yet' : ''}`}
+      >
+        <b>{name}</b>
+        <span>
+          {shortDate(date)}
+          {bookedThatDay.length > 0 && <em>{`${bookedThatDay.length} booked`}</em>}
+        </span>
+        <small>
+          {away && <i className="ic ic-lock" aria-hidden="true" />}
+          {state}
+        </small>
+      </button>,
+      ...free.map((p) => {
+        const on = picking && p.i >= picking.from && p.i <= picking.to;
+        if (away)
+          return (
+            <span key={`${name}-f${p.i}`} className="iwk-f off" style={{ gridColumn: p.i + 2, gridRow: row }} title="Unblock this day to add hours here">
+              Away
+            </span>
+          );
+        return (
+          <button
+            key={`${name}-f${p.i}`}
+            type="button"
+            className={`iwk-f ${on ? 'pick' : ''}`.trim()}
+            style={{ gridColumn: p.i + 2, gridRow: row }}
+            onPointerDown={(event) => startNew(event, dow, p.i)}
+            onClick={(event) => {
+              if (event.detail === 0) addWindow(dow, p.i, p.i);
+            }}
+            disabled={busy}
+            aria-label={`Add office hours ${name} ${to12(p.startTime)} to ${to12(p.endTime)}`}
+          >
+            {on ? (p.i === picking.from ? range12(SLOTS[picking.from].startTime, SLOTS[picking.to].endTime) : '') : 'Free'}
+          </button>
+        );
+      }),
+      ...groups.map((g) => {
+        const classes = g.items.filter((x) => x.kind === 'class');
+        const windows = g.items.filter((x) => x.kind === 'hours');
+        const clash = classes.length > 1 || (classes.length > 0 && windows.length > 0) || windows.length > 1;
+        const tone = clash ? 'x' : windows.length ? 'oh' : TONE[classes[0].item.type] || '';
+        return (
+          <div
+            key={`${name}-${g.from}-${g.to}-${g.items.map((x) => x.item.key).join('-')}`}
+            className={`iwk-c ${tone}`}
+            style={{ gridColumn: `${g.from + 2} / ${g.to + 3}`, gridRow: row }}
+          >
+            {classes.map(({ item: t }) => (
+              <span key={t.key} className="iwk-cl">
+                <b>{t.code}</b>
+                <span className="iwk-m">{[t.group, t.room].filter(Boolean).join(' · ')}</span>
+              </span>
+            ))}
+            {windows.map(({ item: r }) => {
+              const i = rows.findIndex((x) => x.key === r.key);
+              return (
+                <HoursItem
+                  key={r.key}
+                  row={r}
+                  booked={bookedIn(r, bookedThatDay)}
+                  selected={r.key === selected}
+                  bad={Object.keys(problems[i] || {}).length > 0}
+                  clash={clashesOf(r, teaching).length > 0}
+                  onPick={() => setSelected(r.key)}
+                  onGrab={startResize(r)}
+                  onRemove={() => remove(r.key)}
+                />
+              );
+            })}
           </div>
-          {rows.length === 0 ? (
-            <EmptyState mood="asleep" title="No times yet">
-              Add a window, for example Sunday 10:00–12:00 in 30-minute appointments.
-            </EmptyState>
-          ) : (
-            rows.map((row, index) => (
-              <WindowRow
-                key={row.key}
-                row={row}
-                index={index}
-                problems={shownProblems[index] || {}}
-                onChange={(next) => update(row.key, next)}
-                onRemove={() => remove(row.key)}
-                disabled={busy}
-              />
-            ))
-          )}
-          <div>
-            <button type="button" className="btn sm" onClick={add} disabled={busy || rows.length >= MAX_WINDOWS}>
-              <i className="ic ic-plus" aria-hidden="true" />
-              Add a window
+        );
+      }),
+      away ? <span key={`${name}-away`} className="iwk-away" style={{ gridColumn: '2 / 7', gridRow: row }} aria-hidden="true"></span> : null
+    ];
+  };
+
+  return (
+    <>
+      <form className="iow" onSubmit={submit} noValidate>
+        <Window id="office-hours" title="Your office hours" icon="clock" bodyClassName="win-b col iow-b">
+          <ErrorSummary ref={summaryRef} fieldErrors={tried ? fieldErrors : []} messages={[error]} />
+          <div className="iow-top">
+            <Field
+              id="iow-location"
+              label="Room"
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              error={locationError}
+              placeholder="e.g. C7.215"
+              help="Changing it moves every upcoming appointment to the new room, and the students are told."
+              autoComplete="off"
+              maxLength={260}
+              disabled={busy}
+            />
+            <div className="row iow-nav" role="group" aria-label="Week shown">
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => setWeekFrom((w) => addDays(w, -7))}
+                disabled={weekFrom <= thisWeek}
+                aria-label="Earlier week"
+              >
+                ‹
+              </button>
+              <span className="iow-range">{rangeTitle(weekFrom, weekEnd)}</span>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => setWeekFrom((w) => addDays(w, 7))}
+                disabled={weekFrom >= lastWeek}
+                aria-label="Later week"
+              >
+                ›
+              </button>
+              <button type="button" className="btn sm" onClick={() => setWeekFrom(thisWeek)} disabled={weekFrom === thisWeek}>
+                {weekFrom === thisWeek ? 'This week' : 'Back to this week'}
+              </button>
+            </div>
+          </div>
+
+          <div className="iow-main">
+            <div className="iwk-scroll">
+              <div ref={gridRef} className="iwk" onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} role="group" aria-label="Your week">
+                <span className="iwk-h" style={{ gridColumn: 1, gridRow: 1 }}>
+                  Day
+                </span>
+                {SLOTS.map((p) => (
+                  <span
+                    key={p.label}
+                    ref={(el) => {
+                      headRefs.current[p.i] = el;
+                    }}
+                    className="iwk-h"
+                    style={{ gridColumn: p.i + 2, gridRow: 1 }}
+                  >
+                    {p.label}
+                    <small>{range12(p.startTime, p.endTime)}</small>
+                  </span>
+                ))}
+                {DAYS.map(dayRow)}
+              </div>
+              {fridays.length > 0 && (
+                <p className="help iwk-fri">
+                  Friday:{' '}
+                  {fridays.map((r) => (
+                    <button key={r.key} type="button" className="iow-link" onClick={() => setSelected(r.key)}>
+                      {range12(r.startTime, r.endTime)}
+                    </button>
+                  ))}
+                </p>
+              )}
+            </div>
+
+            <aside className="iow-side">
+              {current ? (
+                <Inspector
+                  row={current}
+                  problems={
+                    tried
+                      ? problems[currentIndex]
+                      : problems[currentIndex].startTime?.startsWith('Overlaps')
+                        ? { startTime: problems[currentIndex].startTime }
+                        : {}
+                  }
+                  date={dateOf(current.dayOfWeek)}
+                  booked={bookedIn(current, live.filter((a) => dateKey(a.startAt) === dateOf(current.dayOfWeek)))}
+                  clashes={clashesOf(current, teaching)}
+                  disabled={busy}
+                  onChange={(next) => update(current.key, next)}
+                  onRemove={() => remove(current.key)}
+                  onDone={() => setSelected('')}
+                />
+              ) : (
+                <Tips
+                  away={awayList}
+                  marks={marks}
+                  canAdd={rows.length < MAX_WINDOWS && !busy}
+                  onAdd={add}
+                  onJump={(d) => setWeekFrom(weekStart(d) > lastWeek ? lastWeek : weekStart(d))}
+                  onToggle={toggle}
+                />
+              )}
+            </aside>
+          </div>
+
+          <div className="row iow-legend" aria-label="Key">
+            {teaches && (
+              <>
+                <span>
+                  <i className="iow-k c" aria-hidden="true" />
+                  Lecture
+                </span>
+                <span>
+                  <i className="iow-k t" aria-hidden="true" />
+                  Tutorial
+                </span>
+                <span>
+                  <i className="iow-k l" aria-hidden="true" />
+                  Lab
+                </span>
+              </>
+            )}
+            <span>
+              <i className="iow-k oh" aria-hidden="true" />
+              Office hours
+            </span>
+            <span>
+              <i className="iow-k x" aria-hidden="true" />
+              Away
+            </span>
+            {teachingNote && <span className="mut">{teachingNote}</span>}
+            <span className="sp" />
+            <span className="mut">{rows.length ? `${plural(weekly, 'appointment', 'appointments')} a week` : 'No office hours yet'}</span>
+          </div>
+
+          <div className={`row ap-savebar iow-save ${dirty ? 'dirty' : ''}`.trim()} role="region" aria-label="Save office hours">
+            <span className="ap-savebar-t" aria-live="polite">
+              {dirty ? (
+                <>
+                  <i className="ic ic-warn" aria-hidden="true" />
+                  {isNew ? 'Not published yet.' : changeText}
+                </>
+              ) : isNew ? (
+                'Students can’t book you until you publish.'
+              ) : (
+                <>
+                  <i className="ic ic-check" aria-hidden="true" />
+                  Published. Students see these times.
+                </>
+              )}
+            </span>
+            <span className="sp" />
+            {dirty && !isNew && (
+              <button type="button" className="btn" onClick={discard} disabled={busy}>
+                Discard
+              </button>
+            )}
+            <button type="submit" className={`btn ${dirty || isNew ? 'pri' : ''}`.trim()} disabled={busy || (!dirty && !isNew) || (isNew && rows.length === 0)}>
+              {busy ? 'Saving…' : isNew ? (rows.length === 0 ? 'Add hours to publish' : 'Publish office hours') : dirty ? 'Save changes' : 'No changes'}
             </button>
           </div>
-        </div>
-      </Window>
-
-      <Window title="Your week" icon="cal" bodyClassName="win-b col ap-week-b">
-        <WeekPreview rows={rows} problems={problems} />
-      </Window>
-
-      <div className={`row ap-savebar ${dirty ? 'dirty' : ''}`.trim()} role="region" aria-label="Save office hours">
-        <span className="ap-savebar-t" aria-live="polite">
-          {dirty ? (
-            <>
-              <i className="ic ic-warn" aria-hidden="true" />
-              {isNew ? 'Not published yet.' : 'Unsaved changes.'}
-            </>
-          ) : isNew ? (
-            'Students can’t book you until you publish.'
-          ) : (
-            <>
-              <i className="ic ic-check" aria-hidden="true" />
-              Published. Students see these times.
-            </>
-          )}
-        </span>
-        <span className="sp" />
-        {dirty && !isNew && (
-          <button type="button" className="btn" onClick={discard} disabled={busy}>
-            Discard
-          </button>
-        )}
-        <button type="submit" className="btn pri" disabled={busy || (!dirty && !isNew) || (isNew && rows.length === 0)}>
-          {busy ? 'Saving…' : isNew ? 'Publish office hours' : 'Save changes'}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// --- Days away -----------------------------------------------------------------------------------------------
-
-function DaysAway({ hours, appointments, onChanged }) {
-  const today = dateKey();
-  const [date, setDate] = useState('');
-  const [dateError, setDateError] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const [busyDate, setBusyDate] = useState('');
-  const [error, setError] = useState('');
-  const blocked = (hours?.blockedDates || []).filter((d) => d >= today).sort();
-  const passed = (hours?.blockedDates || []).filter((d) => d < today).length;
-  const onDay = appointments
-    .filter((a) => ACTIVE.includes(a.status) && !isOver(a) && dateKey(a.startAt) === date)
-    .sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
-  const weekday = date ? new Date(`${date}T12:00:00Z`).getUTCDay() : null;
-  const hasHours = date ? (hours?.weeklyWindows || []).some((w) => w.dayOfWeek === weekday) : true;
-
-  const start = (event) => {
-    event.preventDefault();
-    if (!hours) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setDateError('Pick a date.');
-    if (date < today) return setDateError('Pick today or a later date.');
-    if (blocked.includes(date)) return setDateError('That day is already blocked.');
-    setDateError('');
-    setConfirming(true);
-  };
-
-  const unblock = async (d) => {
-    setBusyDate(d);
-    setError('');
-    try {
-      await appointmentsApi.unblockDate(d);
-      onChanged(`${longDate(d)} is open again for booking.`);
-    } catch (err) {
-      setError(cleanMessage(err.message));
-    } finally {
-      setBusyDate('');
-    }
-  };
-
-  return (
-    <Window id="away" title={`Days away · ${blocked.length}`} icon="lock" bodyClassName="win-b col ap-away">
-      <p className="help u-m-0">Block a day you can't meet, such as a conference or sick day. Nobody can book it, and anything already booked that day is cancelled.</p>
-      {!hours ? (
-        <p className="mut u-m-0">Publish your weekly office hours first.</p>
-      ) : (
-        <form className="row ap-away-f" onSubmit={start} noValidate>
-          <Field
-            id="ap-away-date"
-            label="Day"
-            type="date"
-            min={today}
-            max={addDays(today, 366)}
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value);
-              setDateError('');
-            }}
-            error={dateError}
-            help={date && !dateError ? (hasHours ? `${plural(onDay.length, 'booked appointment', 'booked appointments')} that day` : 'You have no office hours that weekday') : undefined}
-          />
-          <button type="submit" className="btn" aria-haspopup="dialog">
-            <i className="ic ic-lock" aria-hidden="true" />
-            Block day…
-          </button>
-        </form>
-      )}
-      {error && (
-        <div className="alert" role="alert">
-          <i className="ic ic-warn lg" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-      {blocked.length > 0 && (
-        <ul className="ap-away-l" aria-label="Blocked days">
-          {blocked.map((d) => (
-            <li key={d}>
-              <i className="ic ic-lock" aria-hidden="true" />
-              <span className="u-f-1">{longDate(d)}</span>
-              <button type="button" className="btn sm" onClick={() => unblock(d)} disabled={Boolean(busyDate)}>
-                {busyDate === d ? 'Opening…' : 'Unblock'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {passed > 0 && <p className="help u-m-0">{plural(passed, 'past day is', 'past days are')} not shown.</p>}
+        </Window>
+      </form>
 
       {confirming && (
         <ActionModal
-          title={`Block ${longDate(date)}?`}
+          title={`Block ${plural(toBlock.length, 'day', 'days')}?`}
           icon="lock"
-          intro={
-            onDay.length
-              ? `${plural(onDay.length, 'appointment is', 'appointments are')} booked that day and will be cancelled:`
-              : 'Nothing is booked that day yet.'
-          }
-          messageLabel={onDay.length ? 'Message to the students' : 'Message for anyone affected'}
+          intro={`${plural(hit.length, 'appointment is', 'appointments are')} booked on ${toBlock.length === 1 ? 'that day' : 'those days'} and will be cancelled:`}
+          messageLabel="Message to the students"
           placeholder="Optional. Left empty, they are told you are unavailable and asked to book another day."
           happens={[
-            { kind: 'n', text: 'Nobody can book that day' },
-            onDay.length
-              ? { kind: 'n', text: `${plural(onDay.length, 'appointment is', 'appointments are')} cancelled and the students notified` }
-              : { kind: 'd', text: 'No booking is affected' },
-            { kind: 'd', text: 'You can unblock it later' }
+            { kind: 'n', text: `Nobody can book ${toBlock.map(dayDate).join(', ')}` },
+            { kind: 'n', text: `${plural(hit.length, 'appointment is', 'appointments are')} cancelled and the students notified` },
+            ...(hoursDirty ? [{ kind: 'd', text: 'Your other changes are saved too' }] : []),
+            { kind: 'd', text: 'You can unblock a day later' }
           ]}
-          confirmLabel={onDay.length ? `Block and cancel ${onDay.length}` : 'Block day'}
-          busyLabel="Blocking…"
-          danger={onDay.length > 0}
+          confirmLabel={`Save and cancel ${hit.length}`}
+          busyLabel="Saving…"
+          danger
           onConfirm={async (message) => {
-            const result = await appointmentsApi.blockDate(date, message || undefined);
-            const n = result?.cancelledAppointments?.length || 0;
             setConfirming(false);
-            setDate('');
-            onChanged(n ? `${longDate(date)} blocked. ${plural(n, 'appointment was', 'appointments were')} cancelled and the students notified.` : `${longDate(date)} blocked.`);
+            await run(message);
           }}
           onClose={() => setConfirming(false)}
         >
-          {onDay.length > 0 && (
-            <ul className="ap-away-hit">
-              {onDay.map((a) => (
-                <li key={a.id}>
-                  <b>
-                    {clockOf(a.startAt)}–{clockOf(a.endAt)}
-                  </b>{' '}
-                  {a.student?.fullName}
-                  {a.note ? <span className="mut"> · “{a.note}”</span> : null}
-                </li>
-              ))}
-            </ul>
-          )}
+          <ul className="ap-away-hit">
+            {hit.map((a) => (
+              <li key={a.id}>
+                <b>{`${dayDate(dateKey(a.startAt))} · ${range12(clockOf(a.startAt), clockOf(a.endAt))}`}</b> {a.student?.fullName}
+                {a.note ? <span className="mut"> · “{a.note}”</span> : null}
+              </li>
+            ))}
+          </ul>
         </ActionModal>
       )}
-    </Window>
+    </>
   );
 }
 
-// --- The page ------------------------------------------------------------------------------------------------
+const SHORT_TYPE = { Lecture: 'Lecture', Tutorial: 'Tutorial', Lab: 'Lab' };
+
+function toTeaching(sessions) {
+  return (sessions || [])
+    .map((s, i) => ({
+      key: `t${i}-${s.offeringId}-${s.type}-${s.group}-${s.day}`,
+      dayOfWeek: DAY_NAMES.indexOf(s.day),
+      start: toMinutes(s.startTime),
+      end: toMinutes(s.endTime),
+      code: s.courseCode,
+      type: s.type,
+      room: s.room,
+      group: `${SHORT_TYPE[s.type] || s.type || ''} ${s.group ?? ''}`.trim(),
+      label: `${s.courseCode} ${String(s.type || '').toLowerCase()}`.trim()
+    }))
+    .filter((t) => t.dayOfWeek >= 0 && t.start != null && t.end != null);
+}
+
+const ROLE_PATH = { instructor: 'INSTRUCTOR', coordinator: 'COORDINATOR', advisor: 'ADVISOR' };
 
 export default function OfficeHoursSetupPage() {
   const { user } = useAuth();
+  const { state: from } = useLocation();
   const roleKey = getRoleKey(user);
-  const base = roleKey === 'coordinator' ? '/coordinator' : '/advisor';
+  const teaches = roleKey === 'instructor';
+  const base = `/${ROLE_PATH[roleKey] ? roleKey : 'advisor'}`;
   const hours = useLoad((signal) => appointmentsApi.officeHours({ signal }), []);
   const mine = useLoad((signal) => appointmentsApi.mine({ signal }), []);
+  const classes = useTeachingLoad((signal) => loadCurrentTerm().then((t) => instructorApi.schedule(t?._id, { signal })), [], teaches);
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
   const data = hours.status === 'ready' ? hours.data : null;
   const list = Array.isArray(mine.data) ? mine.data : [];
   const upcoming = list.filter((a) => ACTIVE.includes(a.status) && !isOver(a)).length;
+  const teaching = useMemo(() => toTeaching(teaches && classes.status === 'ready' ? classes.data : []), [teaches, classes.status, classes.data]);
+  const teachingNote = !teaches || classes.status === 'ready' ? '' : classes.status === 'loading' ? 'Loading your classes…' : 'Your classes could not be shown.';
 
-  const saved = (result, first) => {
-    const moved = result?.updatedAppointmentLocations || 0;
-    setToast(
-      first
-        ? 'Office hours published. Students can book you now.'
-        : moved
-          ? `Saved. ${plural(moved, 'upcoming appointment moves', 'upcoming appointments move')} to ${result.officeLocation}; the students were told.`
-          : 'Office hours saved. Students see the new times.'
-    );
-    hours.reload();
-    mine.reload();
-  };
-
-  const changed = (message) => {
-    setToast(message);
+  const saved = (message) => {
+    if (message) setToast(message);
     hours.reload();
     mine.reload();
   };
 
   return (
     <Shell
-      path={[roleKey === 'coordinator' ? 'COORDINATOR' : 'ADVISOR', 'APPOINTMENTS', 'MY_OFFICE_HOURS']}
-      backTo={`${base}/appointments`}
-      help="Set the times students can book you each week. Each window is cut into one-to-one appointments of the length you pick."
+      path={[ROLE_PATH[roleKey] || 'ADVISOR', 'APPOINTMENTS', 'MY_OFFICE_HOURS']}
+      backTo={from?.pick && teaches ? `${base}/schedule` : `${base}/appointments`}
+      help="Drag across a day to add office hours, click them to edit, and click a day to block it. Save when you are done."
     >
       <PageHead
         title="My office hours"
@@ -534,21 +947,12 @@ export default function OfficeHoursSetupPage() {
         }
       />
       {hours.status === 'loading' && (
-        <Window title="Weekly office hours" icon="clock">
+        <Window title="Your office hours" icon="clock">
           <Loading what="your office hours" />
         </Window>
       )}
       {hours.status === 'error' && <LoadFailed what="your office hours" error={hours.error} onRetry={hours.reload} />}
-      {hours.status === 'ready' && (
-        <div className="ap-setup">
-          <WeeklyHours hours={data} onSaved={saved} />
-          <DaysAway
-            hours={data}
-            appointments={list}
-            onChanged={changed}
-          />
-        </div>
-      )}
+      {hours.status === 'ready' && <OfficeWeek hours={data} appointments={list} teaching={teaching} teaches={teaches} teachingNote={teachingNote} pick={from?.pick} onSaved={saved} />}
       <Toast message={toast} onClose={closeToast} />
     </Shell>
   );
