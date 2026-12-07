@@ -3,7 +3,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Window from '../../components/ui/Window.jsx';
 import EmptyState from '../../components/ui/EmptyState.jsx';
-import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import NoteField from '../../components/ui/NoteField.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import NextBox from '../../components/paper/NextBox.jsx';
@@ -74,6 +74,8 @@ function HostCards({ hosts, value, onChange, disabled }) {
   );
 }
 
+// One step at a time, like the preferences form: who (only when there is a choice), when, and, for a new request,
+// what it is about. Back / Next at the bottom; the last step sends it.
 function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
   const advisor = hosts.find((host) => host.role === 'Advisor');
   const [hostId, setHostId] = useState(() => String(moving?.host?.id || advisor?.id || hosts[0]?.id || ''));
@@ -83,9 +85,10 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
   const [note, setNote] = useState(() => moving?.note || '');
   const [free, setFree] = useState({ status: 'loading', slots: [], error: '' });
   const [freeKey, setFreeKey] = useState(0);
+  const [step, setStep] = useState(0);
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const summaryRef = useRef(null);
   const jumped = useRef('');
 
   const host = hosts.find((h) => String(h.id) === hostId) || null;
@@ -101,7 +104,7 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
     appointmentsApi
       .availability(hostId, from, to, { signal: controller.signal })
       .then((data) => {
-        const slots = (Array.isArray(data) ? data : []).filter((slot) => !moving || slot.startAt !== new Date(moving.startAt).toISOString());
+        const slots = Array.isArray(data) ? data : [];
         setFree({ status: 'ready', slots, error: '' });
         // Open the first week that has a free time, once per host.
         if (jumped.current !== hostId) {
@@ -113,12 +116,38 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
         if (err.name !== 'AbortError') setFree({ status: 'error', slots: [], error: cleanMessage(err.message) });
       });
     return () => controller.abort();
-  }, [hostId, freeKey, moving]);
+  }, [hostId, freeKey]);
 
   const weekSlots = useMemo(() => {
     const end = addDays(weekFrom, 6);
     return free.slots.filter((slot) => slot.date >= weekFrom && slot.date <= end);
   }, [free.slots, weekFrom]);
+
+  const fullNote = [topic, note.trim()].filter(Boolean).join(note.trim() ? ': ' : '');
+  const firstFree = free.slots[0];
+
+  const steps = [...(hosts.length > 1 ? ['who'] : []), 'when', ...(moving ? [] : ['what'])];
+  const TITLES = { who: 'Who do you want to meet?', when: moving ? 'Pick a new time' : 'Pick a free time', what: 'What is it about?' };
+  const at = Math.min(step, steps.length - 1);
+  const current = steps[at];
+  const last = at === steps.length - 1;
+  const problemOf = (key) => (key === 'when' && !selected ? 'Pick a free time first.' : '');
+  const shownProblem = tried ? problemOf(current) : '';
+
+  const goTo = (target) => {
+    // Going forward stops at the first step that still needs an answer.
+    const blocking = target > at ? steps.slice(0, target).findIndex((key) => problemOf(key)) : -1;
+    setTried(blocking !== -1);
+    setError('');
+    setStep(blocking !== -1 ? blocking : target);
+    // If the card's top is scrolled away, bring it back below the sticky page head (as the schedule builder does).
+    const card = document.getElementById('book');
+    if (!card) return;
+    const head = document.querySelector('.ph');
+    const cover = head && getComputedStyle(head).position === 'sticky' ? head.getBoundingClientRect().height : 0;
+    const top = card.getBoundingClientRect().top;
+    if (top < cover) window.scrollTo({ top: window.scrollY + top - cover - 12, behavior: 'smooth' });
+  };
 
   const pickHost = (id) => {
     if (id === hostId) return;
@@ -127,23 +156,19 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
     setError('');
   };
 
-  const pickTopic = (text) => {
-    const next = topic === text ? '' : text;
-    setTopic(next);
-  };
-
-  const fullNote = [topic, note.trim()].filter(Boolean).join(note.trim() ? ': ' : '');
-  const firstFree = free.slots[0];
-
   const submit = async (event) => {
     event.preventDefault();
     if (busy) return;
-    const problems = [];
-    if (!selected) problems.push('Pick a free time first.');
-    if (fullNote.length > NOTE_MAX) problems.push(`Keep the topic under ${NOTE_MAX} characters.`);
-    if (problems.length) {
-      setError(problems.join(' '));
-      requestAnimationFrame(() => summaryRef.current?.focus());
+    if (!last) {
+      goTo(at + 1);
+      return;
+    }
+    if (!selected) {
+      goTo(steps.length);
+      return;
+    }
+    if (fullNote.length > NOTE_MAX) {
+      setError(`Keep the topic under ${NOTE_MAX} characters.`);
       return;
     }
     setBusy(true);
@@ -153,84 +178,88 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
       const saved = moving ? await appointmentsApi.movePending(moving.id, body) : await appointmentsApi.book({ ...body, note: fullNote });
       onDone(saved, moving ? 'moved' : 'booked');
     } catch (err) {
-      setError(cleanMessage(err.message));
+      // The time may have just been taken: go back to the times and show what is free now.
       setBusy(false);
       setSelected(null);
-      setFreeKey((k) => k + 1); // the time may have just been taken: show what is free now
-      requestAnimationFrame(() => summaryRef.current?.focus());
+      setFreeKey((k) => k + 1);
+      setStep(steps.indexOf('when'));
+      setTried(false);
+      setError(cleanMessage(err.message));
     }
   };
 
+  const summary = {
+    who: host ? `${host.fullName} · ${host.officeLocation}` : 'Pick who to meet',
+    when: selected
+      ? `${longDate(selected.date)} · ${selected.startTime}–${selected.endTime} with ${host?.fullName}`
+      : moving
+        ? `Now: ${whenText(moving)}. Pick another time with ${host?.fullName || 'the host'}.`
+        : `With ${host?.fullName || 'the host'} · not picked yet`,
+    what: 'Optional. The host reads it before answering.'
+  }[current];
+
+  const earliest =
+    current === 'when' && firstFree && free.status === 'ready' && weekStart(firstFree.date) !== weekFrom ? (
+      <button type="button" className="btn sm" onClick={() => setWeekFrom(weekStart(firstFree.date))}>
+        Earliest free time →
+      </button>
+    ) : null;
+
   return (
-    <Window
-      id="book"
-      title={moving ? 'Pick a new time' : 'Book an appointment'}
-      icon={moving ? 'clock' : 'plus'}
-      bodyClassName="win-b col ap-book"
-    >
-      <form className="col ap-book-f" onSubmit={submit} noValidate>
-        <ErrorSummary ref={summaryRef} messages={[error]} title="The request wasn't sent" />
+    <Window id="book" title={moving ? 'Pick a new time' : 'Book an appointment'} icon={moving ? 'clock' : 'plus'} bodyClassName="win-b col ap-book">
+      <form className="col ap-book-f" onSubmit={submit} noValidate aria-labelledby="ap-step-title">
+        <StepHead at={at} total={steps.length} title={TITLES[current]} summary={summary} right={earliest} titleId="ap-step-title" />
 
-        <section className="col ap-step" aria-labelledby="ap-s1">
-          <h3 id="ap-s1" className="ap-step-h">
-            <span className="ap-n" aria-hidden="true">
-              1
-            </span>
-            Who do you want to meet?
-          </h3>
-          <HostCards hosts={hosts} value={hostId} onChange={pickHost} disabled={busy} />
-          {advising && !advisor && (
-            <p className="help u-m-0">Your advisor hasn't published office hours yet, so for now you can book the coordinator.</p>
-          )}
-        </section>
-
-        <section className="col ap-step" aria-labelledby="ap-s2">
-          <h3 id="ap-s2" className="ap-step-h">
-            <span className="ap-n" aria-hidden="true">
-              2
-            </span>
-            Pick a free time
-            {firstFree && free.status === 'ready' && weekStart(firstFree.date) !== weekFrom && (
-              <button type="button" className="btn sm u-ml-auto" onClick={() => setWeekFrom(weekStart(firstFree.date))}>
-                Earliest free time →
-              </button>
+        {current === 'who' && (
+          <div className="col ap-step">
+            <HostCards hosts={hosts} value={hostId} onChange={pickHost} disabled={busy} />
+            {advising && !advisor && (
+              <p className="help u-m-0">Your advisor hasn't published office hours yet, so for now you can book the coordinator.</p>
             )}
-          </h3>
-          <SlotBoard
-            label={`Free times with ${host?.fullName || 'the host'}`}
-            weekFrom={weekFrom}
-            slots={weekSlots}
-            status={free.status}
-            error={free.error}
-            onRetry={() => setFreeKey((k) => k + 1)}
-            selected={selected}
-            onSelect={setSelected}
-            onWeek={(days) => setWeekFrom((w) => addDays(w, days))}
-            canPrev={weekFrom > firstWeek()}
-            canNext={weekFrom < lastWeek}
-            current={moving && String(moving.host?.id) === hostId ? moving : null}
-            emptyHint={
-              free.slots.length === 0
-                ? `${host?.fullName || 'This host'} has no free time in the next ${WEEKS_AHEAD} weeks. Try ${hosts.length > 1 ? 'the other host or ' : ''}again later.`
-                : 'Nothing free this week. Use Later, or jump to the earliest free time.'
-            }
-          />
-          <p className="help u-m-0">
-            Times are Cairo time. You can book from {NOTICE_HOURS} hours ahead. Each time is one-to-one, at {host?.officeLocation || 'the host’s office'}.
-          </p>
-        </section>
+          </div>
+        )}
 
-        {!moving && (
-          <section className="col ap-step" aria-labelledby="ap-s3">
-            <h3 id="ap-s3" className="ap-step-h">
-              <span className="ap-n" aria-hidden="true">
-                3
-              </span>
-              What is it about?
-            </h3>
+        {current === 'when' && (
+          <div className="col ap-step">
+            <SlotBoard
+              label={`Free times with ${host?.fullName || 'the host'}`}
+              weekFrom={weekFrom}
+              slots={weekSlots}
+              status={free.status}
+              error={free.error}
+              onRetry={() => setFreeKey((k) => k + 1)}
+              selected={selected}
+              onSelect={(slot) => {
+                setSelected(slot);
+                setTried(false);
+              }}
+              onWeek={(days) => setWeekFrom((w) => addDays(w, days))}
+              canPrev={weekFrom > firstWeek()}
+              canNext={weekFrom < lastWeek}
+              current={moving && String(moving.host?.id) === hostId ? moving : null}
+              emptyHint={
+                free.slots.length === 0
+                  ? `${host?.fullName || 'This host'} has no free time in the next ${WEEKS_AHEAD} weeks. Try ${hosts.length > 1 ? 'the other host or ' : ''}again later.`
+                  : 'Nothing free this week. Use Later, or jump to the earliest free time.'
+              }
+            />
+            <p className="help u-m-0">
+              Times are Cairo time. You can book from {NOTICE_HOURS} hours ahead. Each time is one-to-one, at {host?.officeLocation || 'the host’s office'}.
+            </p>
+          </div>
+        )}
+
+        {current === 'what' && (
+          <div className="col ap-step">
             <div className="row ap-topics" role="group" aria-label="Quick topics">
               {TOPICS.map((text) => (
-                <button key={text} type="button" className={`ap-topic ${topic === text ? 'on' : ''}`.trim()} aria-pressed={topic === text} onClick={() => pickTopic(text)}>
+                <button
+                  key={text}
+                  type="button"
+                  className={`ap-topic ${topic === text ? 'on' : ''}`.trim()}
+                  aria-pressed={topic === text}
+                  onClick={() => setTopic(topic === text ? '' : text)}
+                >
                   {text}
                 </button>
               ))}
@@ -245,43 +274,70 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
               rows={3}
               disabled={busy}
             />
-          </section>
+          </div>
         )}
 
-        <div className={`ap-confirm ${selected ? 'ready' : ''}`.trim()} aria-live="polite">
-          <div className="col ap-confirm-t">
-            {selected ? (
-              <>
-                <small>{moving ? 'Move it to' : 'You are asking for'}</small>
-                <b>
-                  {longDate(selected.date)} · {selected.startTime}–{selected.endTime}
-                </b>
-                <span>
-                  with {host?.fullName} · {selected.officeLocation}
-                  {!moving && fullNote ? ` · “${fullNote}”` : ''}
-                </span>
-              </>
-            ) : (
-              <>
-                <small>Not picked yet</small>
-                <span>Pick a free time above.</span>
-              </>
-            )}
+        {last && selected && (
+          <div className="ap-confirm ready" aria-live="polite">
+            <div className="col ap-confirm-t">
+              <small>{moving ? 'Move it to' : 'You are asking for'}</small>
+              <b>
+                {longDate(selected.date)} · {selected.startTime}–{selected.endTime}
+              </b>
+              <span>
+                with {host?.fullName} · {selected.officeLocation}
+                {!moving && fullNote ? ` · “${fullNote}”` : ''}
+              </span>
+            </div>
           </div>
-          <div className="row ap-confirm-a">
-            {moving && (
-              <button type="button" className="btn" onClick={onStopMoving} disabled={busy}>
-                Keep current time
-              </button>
-            )}
-            <button type="submit" className="btn pri" disabled={busy || !selected}>
+        )}
+        {last && (
+          <p className="help u-m-0">
+            {firstName(host) || 'The host'} approves or declines it. You get a notification and an email either way, and a reminder the day before.
+          </p>
+        )}
+
+        {shownProblem && (
+          <span className="msg-err" role="alert">
+            <i className="ic ic-warn" aria-hidden="true" />
+            {shownProblem}
+          </span>
+        )}
+        {error && (
+          <span className="msg-err" role="alert">
+            <i className="ic ic-warn" aria-hidden="true" />
+            {error}
+          </span>
+        )}
+
+        <div className="step-nav">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => goTo(at - 1)}
+            disabled={at === 0 || busy}
+            aria-label={at > 0 ? `Back to step ${at}, ${TITLES[steps[at - 1]]}` : 'Back'}
+          >
+            <i className="ic ic-left" aria-hidden="true" />
+            Back
+          </button>
+          {moving && (
+            <button type="button" className="btn" onClick={onStopMoving} disabled={busy}>
+              Keep current time
+            </button>
+          )}
+          <span className="sp" />
+          {last ? (
+            <button type="submit" className="btn pri" disabled={busy}>
               {busy ? 'Sending…' : moving ? 'Move my request' : 'Send request'}
             </button>
-          </div>
+          ) : (
+            <button type="submit" className="btn pri" aria-label={`Next: step ${at + 2}, ${TITLES[steps[at + 1]]}`}>
+              Next
+              <i className="ic ic-left step-flip" aria-hidden="true" />
+            </button>
+          )}
         </div>
-        <p className="help u-m-0">
-          {firstName(host) || 'The host'} approves or declines it. You get a notification and an email either way, and a reminder the day before.
-        </p>
       </form>
     </Window>
   );

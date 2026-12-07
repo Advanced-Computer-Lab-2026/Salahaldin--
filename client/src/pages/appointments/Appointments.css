@@ -210,33 +210,13 @@
 
 /* ---- Booking --------------------------------------------------------------------------------------------- */
 
+/* One step at a time: StepHead on top, the .step-nav Back / Next row at the bottom (StepHead.css). */
 .ap-book-f {
-  gap: 26px;
+  gap: 18px;
 }
 
 .ap-step {
   gap: 12px;
-}
-
-.ap-step-h {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  font: 400 13px/1.4 var(--px);
-  text-transform: uppercase;
-}
-
-.ap-n {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border: 3px solid var(--ink);
-  background: var(--amber);
-  box-shadow: 2px 2px 0 var(--ink);
-  font: 400 12px/1 var(--px);
 }
 
 .ap-hosts {
@@ -357,11 +337,6 @@
 
 .ap-confirm-t span {
   overflow-wrap: anywhere;
-}
-
-.ap-confirm-a {
-  gap: 10px;
-  margin-left: auto;
 }
 
 /* ---- The week of free times ------------------------------------------------------------------------------ */
