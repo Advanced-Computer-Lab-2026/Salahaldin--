@@ -106,21 +106,41 @@ const STUDENTS = [
 const { studentCount, ...FIRST_GROUP } = GROUPS.groups[0];
 const GROUP_STUDENTS = { academicTerm: TERM_VIEW, group: FIRST_GROUP, studentCount, students: STUDENTS };
 
-const HOURS = () => [
+const OFFICE_HOURS = {
+  hostId: 'u-ins',
+  officeLocation: 'C3.201',
+  weeklyWindows: [
+    { id: 'w1', dayOfWeek: 2, startTime: '11:45', endTime: '13:15', appointmentDurationMinutes: 15 },
+    { id: 'w2', dayOfWeek: 4, startTime: '10:00', endTime: '11:00', appointmentDurationMinutes: 30 }
+  ],
+  blockedDates: [],
+  revision: 1,
+  updatedAt: '2026-12-01T10:00:00Z'
+};
+
+const soon = (days, hour) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + days);
+  d.setUTCHours(hour, 0, 0, 0);
+  return d.toISOString();
+};
+
+const APPOINTMENTS = () => [
   {
-    id: 'h1',
-    day: 'Tuesday',
-    startTime: '11:45',
-    endTime: '13:15',
-    location: 'C3.201',
-    slotMinutes: 15,
-    note: 'Bring your lab sheet.',
-    bookings: [
-      { id: 'b1', student: { name: 'Ahmed Samir', gucId: '52-10303' }, startTime: '12:00' },
-      { id: 'b2', student: { name: 'Hoda Mansour', gucId: '52-12121' }, startTime: '11:45' }
-    ]
-  },
-  { id: 'h2', day: 'Thursday', startTime: '10:00', endTime: '11:00', location: 'C3.201', slotMinutes: 30, note: '', bookings: [] }
+    id: 'a1',
+    student: { id: 'st2', fullName: 'Hoda Mansour', gucEmail: 'hoda.mansour@student.guc.edu.eg', role: 'AdvisingStudent', studentId: '52-12121' },
+    host: { id: 'u-ins', fullName: 'Rami Fouad', gucEmail: 'rami.fouad@guc.edu.eg', role: 'Instructor', studentId: null },
+    startAt: soon(3, 9),
+    endAt: soon(3, 9).replace('T09:00', 'T09:15'),
+    officeLocation: 'C3.201',
+    note: 'Question about tutorial 4',
+    status: 'Pending',
+    cancellationMessage: '',
+    history: [],
+    reminderSentAt: null,
+    createdAt: soon(-1, 9),
+    updatedAt: soon(-1, 9)
+  }
 ];
 
 const LECTURE_STUDENTS = {
@@ -138,4 +158,4 @@ const LECTURE_STUDENTS = {
   students: []
 };
 
-module.exports = { INSTRUCTOR, SCHEDULE, GROUPS, GROUP_STUDENTS, LECTURE_STUDENTS, HOURS };
+module.exports = { INSTRUCTOR, SCHEDULE, GROUPS, GROUP_STUDENTS, LECTURE_STUDENTS, OFFICE_HOURS, APPOINTMENTS };

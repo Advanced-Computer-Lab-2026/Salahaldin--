@@ -67,6 +67,9 @@ const LOADERS = {
     }),
     appointments: appointmentsWaiting(options)
   }),
+  instructor: (options) => ({
+    appointments: appointmentsWaiting(options)
+  }),
   administrator: (options) => ({
     unpublished: loadCurrentTerm().then((term) => {
       const id = term?._id || term?.id;

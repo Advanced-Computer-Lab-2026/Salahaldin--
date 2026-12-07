@@ -95,10 +95,10 @@ export function rangeTitle(fromKey, toKey) {
   return m1 === m2 ? `${d1}–${d2} ${MONTHS[m2 - 1]} ${y2}` : `${d1} ${MONTHS[m1 - 1]} – ${d2} ${MONTHS[m2 - 1]} ${y2}`;
 }
 
-// "Tue 15 Dec · 10:00–10:30" for an appointment, read in Cairo time.
+// "Tue 15 Dec · 10:00–10:30 AM" for an appointment, read in Cairo time.
 export function whenText(appointment, today = dateKey()) {
   if (!appointment?.startAt) return '—';
-  return `${dayTitle(dateKey(appointment.startAt), today)} · ${clockOf(appointment.startAt)}–${clockOf(appointment.endAt)}`;
+  return `${dayTitle(dateKey(appointment.startAt), today)} · ${range12(clockOf(appointment.startAt), clockOf(appointment.endAt))}`;
 }
 
 // How long until it starts, in words: "in 3 days", "in 5 hours", "in 20 minutes", "now".
@@ -131,6 +131,18 @@ export const toMinutes = (clock) => {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 };
 export const toClock = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+export const clock12 = (clock) => {
+  const m = toMinutes(clock);
+  if (m == null) return clock || '';
+  const h = Math.floor(m / 60);
+  return `${h % 12 || 12}:${pad(m % 60)} ${h < 12 ? 'AM' : 'PM'}`;
+};
+export const range12 = (a, b) => {
+  const [at, am] = clock12(a).split(' ');
+  const [bt, bm] = clock12(b).split(' ');
+  return am === bm ? `${at}–${bt} ${bm}` : `${at} ${am}–${bt} ${bm}`;
+};
+export const clocks12 = (text) => String(text || '').replace(/(\d{1,2}:\d{2})(?:–(\d{1,2}:\d{2}))?(?!\s?[AP]M)/g, (m, a, b) => (b ? range12(a, b) : clock12(a)));
 
 // How many whole appointments of `appointmentDurationMinutes` fit in a window (the server cuts it the same way).
 export function slotsIn(window) {
@@ -164,8 +176,8 @@ export function windowProblems(windows) {
       const b = windows[j];
       const [as, ae, bs, be] = [a.startTime, a.endTime, b.startTime, b.endTime].map(toMinutes);
       if (a.dayOfWeek === b.dayOfWeek && [as, ae, bs, be].every((v) => v != null) && as < be && bs < ae) {
-        problems[j].startTime = problems[j].startTime || `Overlaps ${a.startTime}–${a.endTime} that day.`;
-        problems[i].startTime = problems[i].startTime || `Overlaps ${b.startTime}–${b.endTime} that day.`;
+        problems[j].startTime = problems[j].startTime || `Overlaps ${range12(a.startTime, a.endTime)} that day.`;
+        problems[i].startTime = problems[i].startTime || `Overlaps ${range12(b.startTime, b.endTime)} that day.`;
       }
     }
   }
@@ -257,12 +269,12 @@ const ACTIONS = {
 const BAD = ['StudentWithdrewPendingRequest', 'HostRejected', 'HostAcceptedCancellation', 'HostCancelled', 'HostBlockedDate', 'NoShow', 'PendingRequestExpired', 'AdvisorRemoved', 'AdvisorAssignmentChanged'];
 const GOOD = ['HostApproved', 'HostRefusedCancellation', 'Completed'];
 
-// "Today · 11:43", "Yesterday · 09:10", "Mon 7 Dec · 11:43"
+// "Today · 11:43 AM", "Yesterday · 9:10 AM", "Mon 7 Dec · 11:43 AM"
 function eventWhen(value) {
   const key = dateKey(value);
   const gap = daysBetween(dateKey(), key);
   const day = gap === 0 ? 'Today' : gap === -1 ? 'Yesterday' : dayTitle(key);
-  return `${day} · ${clockOf(value)}`;
+  return `${day} · ${clock12(clockOf(value))}`;
 }
 
 export function historyEvents(appointment) {

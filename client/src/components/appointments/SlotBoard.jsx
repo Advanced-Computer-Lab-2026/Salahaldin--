@@ -1,4 +1,4 @@
-import { DAY_SHORT, addDays, clockOf, dateKey, daysBetween, longDate, rangeTitle, weekdayOf } from '../../utils/appointments.js';
+import { DAY_SHORT, addDays, clock12, clockOf, dateKey, daysBetween, longDate, rangeTitle, weekdayOf } from '../../utils/appointments.js';
 
 // One GUC week (Saturday to Friday) of bookable times: a column per day, a button per free time. Used by the
 // student to book or move a request, and by a host to move a confirmed appointment.
@@ -97,7 +97,7 @@ export default function SlotBoard({
                         if (slot.current) {
                           return (
                             <span key="current" className="ap-slot now" title="The appointment's current time">
-                              {clockOf(current.startAt)}
+                              {clock12(clockOf(current.startAt))}
                               <small>Current</small>
                             </span>
                           );
@@ -109,11 +109,11 @@ export default function SlotBoard({
                             type="button"
                             className={`ap-slot ${on ? 'on' : ''}`.trim()}
                             aria-pressed={on}
-                            aria-label={`${longDate(slot.date)}, ${slot.startTime} to ${slot.endTime}`}
+                            aria-label={`${longDate(slot.date)}, ${clock12(slot.startTime)} to ${clock12(slot.endTime)}`}
                             onClick={() => onSelect(on ? null : slot)}
                           >
-                            {slot.startTime}
-                            <small>{slot.endTime}</small>
+                            {clock12(slot.startTime)}
+                            <small>{clock12(slot.endTime)}</small>
                           </button>
                         );
                       })

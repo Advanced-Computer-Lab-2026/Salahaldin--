@@ -1,7 +1,7 @@
-const { ok, fail, Mock, both, one, expect, seen, notSeen, finish } = require('./harness.cjs');
+const { ok, fail, USERS, Mock, both, one, expect, seen, notSeen, finish } = require('./harness.cjs');
 const { TERM } = require('./fixtures.cjs');
 
-const { INSTRUCTOR, SCHEDULE, GROUPS, GROUP_STUDENTS, LECTURE_STUDENTS, HOURS } = require('./i-instructor.data.cjs');
+const { INSTRUCTOR, SCHEDULE, GROUPS, GROUP_STUDENTS, LECTURE_STUDENTS, OFFICE_HOURS, APPOINTMENTS } = require('./i-instructor.data.cjs');
 
 const missing = { status: 404, body: 'Cannot GET' };
 const LECTURE_PATH = /^\/instructors\/me\/groups\/o1\/lecture\/1\/students$/;
@@ -14,26 +14,23 @@ function base(extra = (m) => m) {
     .on('GET', '/instructors/me/groups', ok(GROUPS))
     .on('GET', STUDENTS_PATH, ok(GROUP_STUDENTS))
     .on('GET', LECTURE_PATH, ok(LECTURE_STUDENTS))
-    .on('GET', '/officeHours/mine', ok(HOURS()));
+    .on('GET', '/appointments/office-hours/mine', ok(OFFICE_HOURS))
+    .on('GET', '/appointments/mine', ok(APPOINTMENTS()));
   return extra(m);
 }
 
 const notThere = (m) =>
-  m
-    .on('GET', '/instructors/me/schedule', missing)
-    .on('GET', '/instructors/me/groups', fail(501, 'Not implemented'))
-    .on('GET', STUDENTS_PATH, missing)
-    .on('GET', '/officeHours/mine', missing);
+  m.on('GET', '/instructors/me/schedule', missing).on('GET', '/instructors/me/groups', fail(501, 'Not implemented')).on('GET', STUDENTS_PATH, missing);
 
 async function run() {
   await one(
-    'Instructor: / opens My schedule and the menu has the four items',
+    'Instructor: / opens My schedule and the menu has its items',
     () => base(),
     '/',
     async (page) => {
       await page.waitForURL(/\/instructor\/schedule$/);
       const menu = page.locator('.nav');
-      for (const item of ['My schedule', 'My classes', 'Office hours', 'Profile']) await menu.getByRole('link', { name: item }).first().waitFor();
+      for (const item of ['My schedule', 'My classes', 'Appointments', 'Profile']) await menu.getByRole('link', { name: item }).first().waitFor();
       expect((await menu.getByRole('link', { name: 'Friends' }).count()) === 0, 'no student menu items');
     }
   );
@@ -148,140 +145,6 @@ async function run() {
     }
   );
 
-  await both(
-    'Instructor: office hours list and bookings',
-    () => base(),
-    '/instructor/office-hours',
-    async (page) => {
-      await seen(page, '2 blocks · 2 bookings');
-      await seen(page, '2 / 6 booked');
-      await page.getByRole('button', { name: /Tuesday · 11:45–13:15/ }).click();
-      await seen(page, 'Bring your lab sheet.');
-      await seen(page, '52-10303');
-    }
-  );
-
-  await one(
-    'Instructor: post office hours checks the form',
-    () => base(),
-    '/instructor/office-hours',
-    async (page) => {
-      await page.getByRole('button', { name: 'Post office hours…' }).click();
-      const dialog = page.getByRole('dialog');
-      await seen(dialog, 'Students will see these hours and can book a slot.');
-      await dialog.getByRole('button', { name: 'Post office hours' }).click();
-      await seen(dialog, 'Pick a day.');
-      await seen(dialog, 'Enter a start time.');
-      await dialog.locator('#oh-day').selectOption('Monday');
-      await dialog.locator('#oh-startTime').fill('14:00');
-      await dialog.locator('#oh-endTime').fill('13:00');
-      await dialog.locator('#oh-location').fill('C3.201');
-      await dialog.getByRole('button', { name: 'Post office hours' }).click();
-      await seen(dialog, 'The end must be after the start.');
-      await dialog.locator('#oh-startTime').fill('10:30');
-      await dialog.locator('#oh-endTime').fill('11:30');
-      await dialog.getByRole('button', { name: 'Post office hours' }).click();
-      await seen(dialog, 'This overlaps your CSEN 701 tutorial 4');
-      await dialog.locator('#oh-day').selectOption('Thursday');
-      await dialog.getByRole('button', { name: 'Post office hours' }).click();
-      await seen(dialog, 'This overlaps your other office hours on Thursday');
-      await dialog.locator('#oh-day').selectOption('Saturday');
-      await dialog.locator('#oh-endTime').fill('11:20');
-      await dialog.getByRole('button', { name: 'Post office hours' }).click();
-      await seen(dialog, "15 minutes doesn't divide 50 minutes");
-    }
-  );
-
-  await one(
-    'Instructor: post office hours sends the form',
-    () => base((m) => m.on('POST', '/officeHours', ok({ id: 'h9' }))),
-    '/instructor/office-hours',
-    async (page, mock) => {
-      await page.getByRole('button', { name: 'Post office hours…' }).click();
-      const dialog = page.getByRole('dialog');
-      await dialog.locator('#oh-day').selectOption('Saturday');
-      await dialog.locator('#oh-startTime').fill('10:00');
-      await dialog.locator('#oh-endTime').fill('11:00');
-      await dialog.locator('#oh-location').fill('C3.201');
-      await dialog.locator('#oh-slotMinutes').selectOption('30');
-      await dialog.locator('#oh-note').fill('Questions on the project');
-      await seen(dialog, '2 slots of 30 minutes');
-      await dialog.getByRole('button', { name: 'Post office hours' }).click();
-      await seen(page, 'Office hours posted for Saturday, 10:00–11:00');
-      const sent = mock.last('POST', '/officeHours').body;
-      expect(
-        sent.day === 'Saturday' &&
-          sent.startTime === '10:00' &&
-          sent.endTime === '11:00' &&
-          sent.location === 'C3.201' &&
-          sent.slotMinutes === 30 &&
-          sent.note === 'Questions on the project',
-        `wrong body ${JSON.stringify(sent)}`
-      );
-    }
-  );
-
-  await one(
-    'Instructor: editing booked hours only changes the location and note',
-    () => base((m) => m.on('PATCH', '/officeHours/h1', ok({ id: 'h1' }))),
-    '/instructor/office-hours',
-    async (page, mock) => {
-      await page.getByRole('button', { name: 'Edit…' }).first().click();
-      const dialog = page.getByRole('dialog');
-      await seen(dialog, '2 students have booked');
-      expect(await dialog.locator('#oh-day').isDisabled(), 'day locked when booked');
-      await dialog.locator('#oh-location').fill('C3.202');
-      await dialog.getByRole('button', { name: 'Save changes' }).click();
-      await seen(page, 'Office hours on Tuesday saved.');
-      const sent = mock.last('PATCH', '/officeHours/h1').body;
-      expect(sent.location === 'C3.202' && sent.day === undefined, `wrong body ${JSON.stringify(sent)}`);
-    }
-  );
-
-  await one(
-    'Instructor: editing unbooked hours sends every field',
-    () => base((m) => m.on('PATCH', '/officeHours/h2', ok({ id: 'h2' }))),
-    '/instructor/office-hours',
-    async (page, mock) => {
-      await page.getByRole('button', { name: 'Edit…' }).nth(1).click();
-      const dialog = page.getByRole('dialog');
-      await dialog.locator('#oh-endTime').fill('12:00');
-      await dialog.getByRole('button', { name: 'Save changes' }).click();
-      await seen(page, 'Office hours on Thursday saved.');
-      const sent = mock.last('PATCH', '/officeHours/h2').body;
-      expect(sent.endTime === '12:00' && sent.day === 'Thursday', `wrong body ${JSON.stringify(sent)}`);
-    }
-  );
-
-  await one(
-    'Instructor: removing booked hours says how many bookings are cancelled',
-    () => base((m) => m.on('DELETE', '/officeHours/h1', ok({ cancelledBookings: 2 }))),
-    '/instructor/office-hours',
-    async (page, mock) => {
-      await page.getByRole('button', { name: 'Remove…' }).first().click();
-      const dialog = page.getByRole('dialog');
-      await seen(dialog, '2 bookings will be cancelled');
-      await seen(dialog, 'Those 2 students are notified');
-      await dialog.getByRole('button', { name: 'Remove office hours' }).click();
-      await seen(page, '2 bookings were cancelled and the students notified');
-      expect(Boolean(mock.last('DELETE', '/officeHours/h1')), 'DELETE sent');
-    }
-  );
-
-  await one(
-    'Instructor: a failed remove keeps the window open',
-    () => base((m) => m.on('DELETE', '/officeHours/h2', fail(500, 'Boom'))),
-    '/instructor/office-hours',
-    async (page) => {
-      await page.getByRole('button', { name: 'Remove…' }).nth(1).click();
-      const dialog = page.getByRole('dialog');
-      await seen(dialog, 'Nobody has booked yet');
-      await dialog.getByRole('button', { name: 'Remove office hours' }).click();
-      await seen(dialog, 'Could not remove them');
-      await dialog.getByRole('button', { name: 'Try again' }).waitFor();
-    }
-  );
-
   await one(
     'Instructor: a lab on the grid opens its students',
     () => base(),
@@ -338,8 +201,8 @@ async function run() {
     () => base(),
     '/instructor/schedule',
     async (page) => {
-      await seen(page, 'Click a class to see its students.');
-      expect((await page.locator('.tw .tw-go').count()) === 4, 'lecture, two tutorials and the lab are clickable');
+      await seen(page, 'Click a class to see its students, or office hours to edit them.');
+      expect((await page.locator('.tw .tw-go:not([aria-label="Edit these office hours"])').count()) === 4, 'lecture, two tutorials and the lab are clickable');
       await page.getByRole('link', { name: 'Open the students of CSEN 701 lecture group 1' }).click();
       await page.waitForURL(/\/instructor\/classes\/o1\/lecture\/1$/);
     }
@@ -384,11 +247,225 @@ async function run() {
     }
   );
 
+  await one(
+    'Instructor: Appointments shows tabs and opens on the request waiting for the instructor',
+    () => base(),
+    '/instructor/appointments',
+    async (page) => {
+      const waiting = page.getByRole('tab', { name: /Waiting for you/ });
+      await waiting.waitFor();
+      expect((await waiting.getAttribute('aria-selected')) === 'true', 'waiting tab selected first');
+      await seen(page, 'Hoda Mansour');
+      await page.getByRole('tab', { name: /Past/ }).click();
+      await seen(page, 'Nothing here yet');
+      await notSeen(page, 'Hoda Mansour');
+      await page.locator('.bc').getByText('INSTRUCTOR').first().waitFor();
+      await page
+        .getByRole('link', { name: /office hours/i })
+        .first()
+        .click();
+      await page.waitForURL(/\/instructor\/office-hours$/);
+    }
+  );
+
+  await one(
+    'Instructor: My office hours shows the week with classes and goes back to Appointments',
+    () => base(),
+    '/instructor/office-hours',
+    async (page) => {
+      await seen(page, 'Your office hours');
+      expect((await page.getByLabel('Room').inputValue()) === 'C3.201', 'room loaded');
+      await page.locator('.iwk-c', { hasText: 'CSEN 701' }).first().waitFor();
+      expect((await page.locator('.iwk-ohb').count()) === 2, 'two office-hour blocks drawn');
+      await page.getByRole('button', { name: 'Back' }).click();
+      await page.waitForURL(/\/instructor\/appointments$/);
+    }
+  );
+
+  await one(
+    'Instructor: dragging across free periods adds weekly office hours that save',
+    () =>
+      base((m) =>
+        m.on('PUT', '/appointments/office-hours/mine', ({ body }) =>
+          ok({ ...OFFICE_HOURS, ...body, weeklyWindows: body.weeklyWindows.map((w, i) => ({ id: `n${i}`, ...w })) })
+        )
+      ),
+    '/instructor/office-hours',
+    async (page, mock) => {
+      const first = page.getByRole('button', { name: 'Add office hours Saturday 8:15 AM to 9:45 AM' });
+      const third = page.getByRole('button', { name: 'Add office hours Saturday 11:45 AM to 1:15 PM' });
+      await first.waitFor();
+      const a = await first.boundingBox();
+      const b = await third.boundingBox();
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+      await page.mouse.up();
+      await page.getByRole('group', { name: 'Selected office hours' }).waitFor();
+      expect((await page.locator('#iow-startTime').inputValue()) === '08:15', 'starts at the 1st period');
+      expect((await page.locator('#iow-endTime').inputValue()) === '13:15', 'ends at the 3rd period');
+      await seen(page, 'Office hours changed');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await seen(page, 'Office hours saved');
+      const put = mock.calls.find((c) => c.method === 'PUT');
+      expect(put && put.body.weeklyWindows.some((w) => w.dayOfWeek === 6 && w.startTime === '08:15' && w.endTime === '13:15'), 'saturday window sent');
+      expect(put.body.weeklyWindows.length === 3, 'old windows kept');
+    }
+  );
+
+  await one(
+    'Instructor: a blocked day waits for Save, then asks before cancelling bookings',
+    () => base((m) => m.on('POST', '/appointments/office-hours/mine/blocked-dates', ok({ cancelledAppointments: [{ id: 'a1' }] }))),
+    '/instructor/office-hours',
+    async (page, mock) => {
+      const day = page.locator('.iwk-d:not([disabled])').last();
+      await day.waitFor();
+      await day.click();
+      await seen(page, 'Away · not saved');
+      await seen(page, 'removes 2 open times');
+      expect((await page.getByRole('button', { name: /^Add office hours Thursday/ }).count()) === 0, 'no adding hours on a blocked day');
+      expect(!mock.calls.some((c) => c.method === 'POST'), 'nothing sent before Save');
+      await page.getByRole('list', { name: 'Days away' }).waitFor();
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByText('What happens').waitFor();
+      await dialog.getByText('Hoda Mansour').waitFor();
+      await dialog.getByRole('button', { name: 'Save and cancel 1' }).click();
+      await seen(page, '1 day blocked');
+      const post = mock.calls.find((c) => c.method === 'POST' && /blocked-dates/.test(c.path));
+      expect(post && /^\d{4}-\d{2}-\d{2}$/.test(post.body.date), 'date sent');
+      expect(!mock.calls.some((c) => c.method === 'PUT'), 'weekly hours not re-sent');
+    }
+  );
+
+  await one(
+    'Instructor: an office-hours block shows a booked count and the side panel lists the students',
+    () => {
+      const at = new Date();
+      at.setUTCDate(at.getUTCDate() + (new Date(Date.now() + 864e5).getUTCDay() === 5 ? 2 : 1));
+      at.setUTCHours(8, 0, 0, 0);
+      const end = new Date(at.getTime() + 15 * 60000);
+      const dow = at.getUTCDay();
+      const booked = (id, name, status, offset) => ({
+        ...APPOINTMENTS()[0],
+        id,
+        status,
+        student: { id: `s-${id}`, fullName: name, role: 'AdvisingStudent' },
+        startAt: new Date(at.getTime() + offset * 60000).toISOString(),
+        endAt: new Date(end.getTime() + offset * 60000).toISOString()
+      });
+      return base((m) =>
+        m
+          .on('GET', '/appointments/office-hours/mine', ok({ ...OFFICE_HOURS, weeklyWindows: [{ id: 'w9', dayOfWeek: dow, startTime: '10:00', endTime: '11:30', appointmentDurationMinutes: 15 }] }))
+          .on('GET', '/appointments/mine', ok([booked('b1', 'Hoda Mansour', 'Approved', 0), booked('b2', 'Ali Gamal', 'Approved', 15), booked('b3', 'Nour Adel', 'Pending', 30)]))
+      );
+    },
+    '/instructor/office-hours',
+    async (page) => {
+      await seen(page, 'Your office hours');
+      if (new Date(Date.now() + 864e5).getUTCDay() === 5) await page.getByRole('button', { name: 'Later week' }).click();
+      const block = page.locator('.iwk-ohb').first();
+      await block.waitFor();
+      await page.locator('.iwk-bk', { hasText: '2 booked' }).waitFor();
+      await page.locator('.iwk-bk', { hasText: '1 asking' }).waitFor();
+      expect((await block.innerText()).indexOf('Hoda') === -1, 'no names inside the block');
+      expect((await block.innerText()).indexOf('C3.201') === -1, 'room not repeated in the block');
+      await block.click();
+      const panel = page.getByRole('group', { name: 'Selected office hours' });
+      await panel.getByText('Hoda Mansour').waitFor();
+      await panel.getByText('Nour Adel').waitFor();
+      await panel.getByText('asking').waitFor();
+    }
+  );
+
+  await one(
+    'Advisor: Appointments has the tabs and office hours uses the week grid without classes',
+    () =>
+      new Mock(USERS.advisor)
+        .on('GET', '/academicTerms', ok([TERM]))
+        .on('GET', '/appointments/office-hours/mine', ok(OFFICE_HOURS))
+        .on('GET', '/appointments/mine', ok(APPOINTMENTS())),
+    '/advisor/appointments',
+    async (page, mock) => {
+      const waiting = page.getByRole('tab', { name: /Waiting for you/ });
+      await waiting.waitFor();
+      expect((await waiting.getAttribute('aria-selected')) === 'true', 'waiting tab selected first');
+      await page.locator('.bc').getByText('ADVISOR').first().waitFor();
+      await page.getByRole('link', { name: /office hours/i }).first().click();
+      await page.waitForURL(/\/advisor\/office-hours$/);
+      await page.locator('.iwk-ohb').first().waitFor();
+      expect((await page.locator('.iwk-ohb').count()) === 2, 'two office-hour blocks drawn');
+      await notSeen(page, 'Lecture');
+      expect(!mock.calls.some((c) => /instructors/.test(c.path)), 'no class schedule asked for');
+      await page.getByRole('button', { name: 'Back' }).click();
+      await page.waitForURL(/\/advisor\/appointments$/);
+    }
+  );
+
+  await one(
+    'Coordinator: Appointments has the tabs and links to the week grid',
+    () =>
+      new Mock(USERS.coordinator)
+        .on('GET', '/academicTerms', ok([TERM]))
+        .on('GET', '/appointments/office-hours/mine', ok(OFFICE_HOURS))
+        .on('GET', '/appointments/mine', ok(APPOINTMENTS())),
+    '/coordinator/appointments',
+    async (page) => {
+      await page.getByRole('tab', { name: /Upcoming/ }).waitFor();
+      await page.locator('.bc').getByText('COORDINATOR').first().waitFor();
+      await page.getByRole('link', { name: /office hours/i }).first().click();
+      await page.waitForURL(/\/coordinator\/office-hours$/);
+      await page.locator('.iwk-ohb').first().waitFor();
+    }
+  );
+
+  await one(
+    'Instructor: clicking office hours on My schedule opens them selected in the editor',
+    () => base(),
+    '/instructor/schedule',
+    async (page) => {
+      const cell = page.getByRole('link', { name: 'Edit these office hours' }).first();
+      await cell.waitFor();
+      await cell.click();
+      await page.waitForURL(/\/instructor\/office-hours$/);
+      const panel = page.getByRole('group', { name: 'Selected office hours' });
+      await panel.waitFor();
+      expect((await page.locator('#iow-startTime').inputValue()) === '11:45', 'the clicked hours are selected');
+      expect((await page.locator('#iow-dayOfWeek').inputValue()) === '2', 'on the right day');
+      await page.getByRole('button', { name: 'Back' }).click();
+      await page.waitForURL(/\/instructor\/schedule$/);
+    }
+  );
+
+  await one(
+    'Instructor: the menu counts requests waiting for an answer',
+    () => base(),
+    '/instructor/schedule',
+    async (page) => {
+      await page
+        .locator('.nav')
+        .getByRole('link', { name: /Appointments/ })
+        .first()
+        .waitFor();
+      await page.locator('.nav').getByText('1', { exact: true }).first().waitFor();
+    }
+  );
+
+  await one(
+    'Instructor: the schedule says when no office hours are set',
+    () => base((m) => m.on('GET', '/appointments/office-hours/mine', ok(null))),
+    '/instructor/schedule',
+    async (page) => {
+      await seen(page, "You haven't set office hours yet");
+      await page.getByRole('link', { name: 'Set your office hours' }).click();
+      await page.waitForURL(/\/instructor\/office-hours$/);
+    }
+  );
+
   for (const [name, path] of [
     ['My schedule', '/instructor/schedule'],
     ['My classes', '/instructor/classes'],
-    ['group students', '/instructor/classes/o1/tutorial/4'],
-    ['office hours', '/instructor/office-hours']
+    ['group students', '/instructor/classes/o1/tutorial/4']
   ]) {
     await one(
       `Instructor: ${name} says not available yet on 404/501`,
@@ -399,16 +476,6 @@ async function run() {
       }
     );
   }
-
-  await one(
-    'Instructor: Post office hours is disabled and says why when not available',
-    () => base(notThere),
-    '/instructor/office-hours',
-    async (page) => {
-      expect(await page.getByRole('button', { name: 'Post office hours…' }).isDisabled(), 'post disabled');
-      await seen(page, "Posting isn't available yet");
-    }
-  );
 
   await one(
     'Instructor: a server error offers Try again',

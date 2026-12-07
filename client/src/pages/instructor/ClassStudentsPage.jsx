@@ -12,7 +12,7 @@ import ListPager, { usePagedRows } from '../../components/ui/ListPager.jsx';
 import { Loading, LoadFailed, NotReady } from '../../components/instructor/States.jsx';
 import { useLoad } from '../../components/instructor/useLoad.js';
 import { instructorApi } from '../../services/instructor.js';
-import { groupText, periodName, plural } from '../../utils/instructor.js';
+import { groupText, periodName, plural, range12 } from '../../utils/instructor.js';
 import './Instructor.css';
 
 const SORTERS = {
@@ -91,7 +91,7 @@ export default function ClassStudentsPage() {
   const title = slot ? `${slot.courseCode} · ${groupText(slot)}` : 'Group';
   const missing = view.status === 'error' && (view.code === 404 || view.code === 400);
   const sessions = slot?.sessions?.length ? slot.sessions : slot ? [slot] : [];
-  const when = (s) => [s.day, periodName(s), s.startTime && `${s.startTime}–${s.endTime}`].filter(Boolean).join(' · ');
+  const when = (s) => [s.day, periodName(s), s.startTime && range12(s.startTime, s.endTime)].filter(Boolean).join(' · ');
 
   return (
     <Shell
@@ -139,7 +139,7 @@ export default function ClassStudentsPage() {
                     ? sessions.map((s, i) => [`Session ${i + 1}`, [when(s), s.room].filter(Boolean).join(' · ') || '—'])
                     : [
                         ['Day', slot.day || '—'],
-                        ['Period', [periodName(slot), slot.startTime && `${slot.startTime}–${slot.endTime}`].filter(Boolean).join(' · ') || '—'],
+                        ['Period', [periodName(slot), slot.startTime && range12(slot.startTime, slot.endTime)].filter(Boolean).join(' · ') || '—'],
                         ['Room', slot.room || '—']
                       ]),
                   ['Capacity', slot.maxCapacity ? `${slot.maxCapacity} seats` : '—']

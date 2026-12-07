@@ -1,0 +1,26 @@
+.iap-card {
+  padding-top: 10px;
+}
+
+.iap-tabs {
+  flex-wrap: nowrap;
+  flex: none;
+  margin: 0;
+}
+
+.iap-card .iap-tabs .tab.on {
+  background: var(--paper);
+}
+
+.iap-tabs .tab b {
+  font-weight: 400;
+  padding: 3px 6px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.iap-tabs .tab:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+

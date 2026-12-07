@@ -1,4 +1,6 @@
 import { apiRequest } from './api.js';
+import { appointmentsApi } from './appointmentsApi.js';
+import { DAY_NAMES } from '../utils/appointments.js';
 
 const termQuery = (termId) => (termId ? `?academicTermId=${encodeURIComponent(termId)}` : '');
 const list = (data) => (Array.isArray(data) ? data : []);
@@ -89,9 +91,13 @@ export const instructorApi = {
     }))
 };
 
-export const officeHoursApi = {
-  mine: (options) => apiRequest('/officeHours/mine', options).then(list),
-  create: (body, options) => apiRequest('/officeHours', { ...options, method: 'POST', body }),
-  update: (id, body, options) => apiRequest(`/officeHours/${encodeURIComponent(id)}`, { ...options, method: 'PATCH', body }),
-  remove: (id, options) => apiRequest(`/officeHours/${encodeURIComponent(id)}`, { ...options, method: 'DELETE' })
-};
+export const myOfficeHours = (options) =>
+  appointmentsApi.officeHours(options).then((data) =>
+    list(data?.weeklyWindows).map((w) => ({
+      id: w.id,
+      day: DAY_NAMES[w.dayOfWeek] || '',
+      startTime: w.startTime,
+      endTime: w.endTime,
+      location: data.officeLocation || ''
+    }))
+  );

@@ -9,6 +9,7 @@ import { saveFile } from '../../utils/saveFile.js';
 import {
   NOTE_MAX,
   clockOf,
+  range12,
   dateKey,
   dayTitle,
   googleCalendarUrl,
@@ -32,7 +33,7 @@ export function AppointmentStub({ appointment, withLabel, withName, withSub, sho
       <span className="ap-stub-when">
         <small>{dayTitle(key)}</small>
         <b>
-          {clockOf(appointment.startAt)}–{clockOf(appointment.endAt)}
+          {range12(clockOf(appointment.startAt), clockOf(appointment.endAt))}
         </b>
         {showUntil && <span className="ap-stub-sub">{untilText(appointment.startAt)}</span>}
       </span>

@@ -13,7 +13,7 @@ import { loadCurrentTerm, useCurrentTerm } from '../../state/useCurrentTerm.js';
 import { instructorApi } from '../../services/instructor.js';
 import { termName } from '../../utils/academicTerms.js';
 import { DAYS } from '../../utils/offerings.js';
-import { dayIndex, groupText, openLabel, periodName, plural, seatsText, toMinutes, classPath } from '../../utils/instructor.js';
+import { classPath, dayIndex, groupText, openLabel, periodName, plural, range12, seatsText, toMinutes } from '../../utils/instructor.js';
 import './Instructor.css';
 
 const SORTERS = {
@@ -46,7 +46,7 @@ const COLUMNS = [
     render: (r) =>
       (r.sessions?.length ? r.sessions : [r]).map((s) => (
         <span key={s.slotId || `${s.day}-${s.startTime}`} className="ins-when">
-          {[s.day, periodName(s) || (s.startTime && `${s.startTime}–${s.endTime}`)].filter(Boolean).join(' · ')}
+          {[s.day, periodName(s) || (s.startTime && range12(s.startTime, s.endTime))].filter(Boolean).join(' · ')}
         </span>
       ))
   },
