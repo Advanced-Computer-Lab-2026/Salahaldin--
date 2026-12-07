@@ -12,10 +12,17 @@
  *  3. The remaining credit hours are filled with eligible courses (req 70): courses the student has paid or deferred
  *     extra hours for first, then the earliest recommended semester (catching up comes first), core before the rest.
  *     A course is only added when a complete clash-free set of groups with seats exists for it, and only within the
- *     same hour rules as adding it by hand (req 71/73) and the bachelor-project limits (req 60).
+ *     same hour rules as adding it by hand (req 71/73) and the bachelor-project limits (req 60). An optional course
+ *     never costs the student a day off they asked for: one that only fits on a new day past those is left out
+ *     (notAdded, DAY_OFF_KEPT) and the next candidate is tried.
  *  Among the workable group combinations, the student's preferences (req 57) pick one: avoided days and times,
- *  preferred days and times, preferred groups (array order = priority) and the number of days off they want. They
- *  are preferences, never hard rules: a course is still placed when only a disliked group fits.
+ *  preferred days and times, preferred groups (array order = priority; the lecture group, or for a course without
+ *  lectures its tutorial or lab group) and the number of days off they want. They are preferences, never hard rules
+ *  for what must be placed: a course already in the draft, or a mandatory one, still gets a disliked group when only
+ *  that fits.
+ *
+ * Refused (409) while a mandatory-course removal request of the student is Pending: the builder can't go past the
+ * mandatory courses until the Coordinator decides (an approved course leaves the draft, a rejected one stays in it).
  *
  * What is already in the draft is kept (courses, groups and seats); the suggestion only adds. The new seats are taken
  * in one guarded batch (CapacityService), and the draft is written only if nobody changed it since it was read; if
@@ -27,6 +34,7 @@ const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const AdvisingStudentSchedule = require("../models/AdvisingStudentSchedule");
 const SchedulingPreference = require("../models/SchedulingPreference");
+const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const AdvisingScheduleService = require("./AdvisingScheduleService");
 const BachelorProjectScheduleService = require("./BachelorProjectScheduleService");
 const CapacityService = require("./CapacityService");
@@ -113,8 +121,19 @@ function groupsOf(offering, student) {
   return { hasLectures, types: [...new Set(slots.map((slot) => slot.type))], groups };
 }
 
-/** Penalty of placing `sessions` (lecture group `lectureGroup`) next to the days already used. */
-function penaltyOf(sessions, lectureGroup, usedDays, prefs) {
+/** How many of the days off the student asked for placing `sessions` next to the days already used would take away. */
+function lostDaysOff(sessions, usedDays, prefs) {
+  if (!prefs?.desiredDaysOff) return 0;
+  const newDays = new Set(sessions.map((s) => s.day).filter((day) => !usedDays.has(day)));
+  const workDays = DAYS.length - prefs.desiredDaysOff;
+  return Math.max(0, usedDays.size + newDays.size - workDays) - Math.max(0, usedDays.size - workDays);
+}
+
+/**
+ * Penalty of placing `sessions` next to the days already used. `group`: the group number the student's preferred
+ * groups are compared with (the lecture group, or a course without lectures' tutorial or lab group), or null.
+ */
+function penaltyOf(sessions, group, usedDays, prefs) {
   const newDays = new Set(sessions.map((s) => s.day).filter((day) => !usedDays.has(day)));
   let penalty = newDays.size * PENALTY.newDay;
   if (!prefs) return penalty;
@@ -126,21 +145,20 @@ function penaltyOf(sessions, lectureGroup, usedDays, prefs) {
       penalty += PENALTY.notPreferredTime;
     }
   }
-  if (lectureGroup != null && prefs.preferredGroups.length) {
-    const rank = prefs.preferredGroups.indexOf(lectureGroup);
+  if (group != null && prefs.preferredGroups.length) {
+    const rank = prefs.preferredGroups.indexOf(group);
     penalty += rank < 0 ? PENALTY.notPreferredGroup : rank * PENALTY.groupRank;
   }
-  if (prefs.desiredDaysOff) {
-    const workDays = DAYS.length - prefs.desiredDaysOff;
-    const overBefore = Math.max(0, usedDays.size - workDays);
-    const overAfter = Math.max(0, usedDays.size + newDays.size - workDays);
-    penalty += (overAfter - overBefore) * PENALTY.lostDayOff;
-  }
+  penalty += lostDaysOff(sessions, usedDays, prefs) * PENALTY.lostDayOff;
   return penalty;
 }
 
-/** Which of the student's preferences one placed session breaks, as short phrases (for the report). */
-function missesOf(session, lectureGroup, prefs) {
+/**
+ * Which of the student's preferences one placed session breaks, as short phrases (for the report). `group`: the
+ * session's group number when the preferred groups are about it (a lecture, or a course without lectures' tutorial
+ * or lab), otherwise null.
+ */
+function missesOf(session, group, prefs) {
   if (!prefs) return [];
   const misses = [];
   if (prefs.avoidedDays.has(session.day)) misses.push(`${session.day} is a day to avoid`);
@@ -149,8 +167,8 @@ function missesOf(session, lectureGroup, prefs) {
   else if (prefs.preferredTimeRanges.length && !prefs.preferredTimeRanges.some((r) => r.start <= session.startTime && session.endTime <= r.end)) {
     misses.push("outside the preferred times");
   }
-  if (session.type === "Lecture" && lectureGroup != null && prefs.preferredGroups.length && !prefs.preferredGroups.includes(lectureGroup)) {
-    misses.push(`group ${lectureGroup} is not a preferred group`);
+  if (group != null && prefs.preferredGroups.length && !prefs.preferredGroups.includes(group)) {
+    misses.push(`group ${group} is not a preferred group`);
   }
   return misses;
 }
@@ -166,6 +184,7 @@ function makePlanner({ student, prefs, offeringById }) {
     busy.push({ day: slot.day, startTime: slot.startTime, endTime: slot.endTime, courseCode });
     usedDays.add(slot.day);
   };
+  const daysOffLost = (sessions) => lostDaysOff(sessions, usedDays, prefs);
 
   function infoOf(entry) {
     const offering = offeringById.get(idOf(entry.offering));
@@ -230,7 +249,12 @@ function makePlanner({ student, prefs, offeringById }) {
       combo.full = combo.groups.some((g) => !g.hasSeat);
       combo.clash = sessions.some((s, i) => busy.some((b) => overlaps(s, b)) || sessions.slice(i + 1).some((t) => overlaps(s, t)));
       combo.workable = !combo.full && !combo.clash;
-      combo.penalty = combo.workable ? penaltyOf(sessions, combo.lectureGroup, usedDays, prefs) : Infinity;
+      // The group the student's preferredGroups are about: the lecture group, or for a course without lectures its
+      // tutorial (or lab) group.
+      combo.preferenceGroup = combo.lectureGroup
+        ?? (info.hasLectures ? null : (combo.groups.find((g) => g.type === "Tutorial") ?? combo.groups[0])?.groupNumber ?? null);
+      combo.penalty = combo.workable ? penaltyOf(sessions, combo.preferenceGroup, usedDays, prefs) : Infinity;
+      combo.costsDayOff = daysOffLost(sessions) > 0;
       combo.key = combo.groups.map((g) => `${TYPES.indexOf(g.type)}-${String(g.groupNumber).padStart(4, "0")}`).join("|");
     }
     return combos;
@@ -406,7 +430,13 @@ async function attempt({ student, term, academicTermId }) {
     }
     const { combos, workable } = planner.bestOf(entry);
     if (!workable.length) { skip("NO_WORKABLE_GROUPS", planner.whyNot(entry, combos)); continue; }
-    planner.commit(entry, workable[0], course.courseCode);
+    // An optional course must not cost a day off the student asked for: keep the best combination that doesn't.
+    const keepsDaysOff = workable.filter((combo) => !combo.costsDayOff);
+    if (!keepsDaysOff.length) {
+      skip("DAY_OFF_KEPT", `every group that fits would take away one of the ${prefs.desiredDaysOff} ${prefs.desiredDaysOff === 1 ? "day" : "days"} off the student asked for`);
+      continue;
+    }
+    planner.commit(entry, keepsDaysOff[0], course.courseCode);
     entries.push(entry);
     selected = next;
   }
@@ -441,8 +471,9 @@ async function attempt({ student, term, academicTermId }) {
     for (const s of entry.newSlots) {
       const slot = (planner.infoOf(entry)?.offering.slots || []).find((x) => idOf(x._id) === idOf(s.slotId));
       if (!slot) continue;
-      const lectureGroup = slot.type === "Lecture" ? slot.groupNumber : slot.lectureGroup ?? null;
-      const problems = missesOf(slot, lectureGroup, prefs);
+      // Preferred groups are about the lecture group, or for a course without lectures its tutorial or lab group.
+      const group = slot.type === "Lecture" || !planner.infoOf(entry)?.hasLectures ? slot.groupNumber : null;
+      const problems = missesOf(slot, group, prefs);
       if (problems.length) {
         misses.push({
           courseId: entry.course, courseCode: codeOf(entry), type: slot.type, groupNumber: slot.groupNumber,
@@ -484,7 +515,7 @@ async function attempt({ student, term, academicTermId }) {
       allowed: summary.allowedCreditHours,
       extra: summary.extraCreditHours,
       maximum: summary.maximumCreditHours,
-      remaining: summary.allowedCreditHours + summary.extraCreditHours - finalHours,
+      remaining: limit - finalHours, // never past the maximum: min(allowed + extra, maximum) - after
     },
     days: {
       used: daysUsed,
@@ -505,6 +536,14 @@ async function suggestDraft({ user, studentId, academicTermId }) {
   const student = await AdvisingScheduleService.readStudent(studentId);
   AdvisingScheduleService.assertCanEdit(user, student);
   const { term } = await AdvisingScheduleService.readSelectedDraft(student, academicTermId);
+  // Like the builder: nothing goes past the mandatory courses while a removal request for one is waiting.
+  const pendingRemovals = await MandatoryCourseRemovalRequest.find({ student: student._id, status: "Pending" })
+    .populate({ path: "course", model: Course, select: "courseCode" })
+    .lean();
+  if (pendingRemovals.length) {
+    const codes = pendingRemovals.map((request) => request.course?.courseCode).filter(Boolean);
+    fail(409, `A mandatory-course removal request${codes.length ? ` for ${codes.join(", ")}` : ""} is waiting for the Coordinator; suggest a draft once it is decided`);
+  }
 
   for (let tries = 0; tries < ATTEMPTS; tries += 1) {
     const result = await attempt({ student, term, academicTermId: String(term._id) });
