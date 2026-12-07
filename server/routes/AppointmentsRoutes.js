@@ -1,5 +1,5 @@
 /**
- * API for recurring Advisor/Coordinator office hours and one-to-one student appointments.
+ * API for recurring Advisor/Coordinator/Instructor office hours and one-to-one student appointments.
  * Mounted at /api/appointments.
  */
 
@@ -10,7 +10,7 @@ const controller = require("../controllers/AppointmentsController");
 
 const router = express.Router();
 const STUDENTS = ["NormalStudent", "AdvisingStudent"];
-const HOSTS = ["Advisor", "Coordinator"];
+const HOSTS = ["Advisor", "Coordinator", "Instructor"]; // an Instructor hosts the students they teach this term
 
 router.use(authenticate);
 

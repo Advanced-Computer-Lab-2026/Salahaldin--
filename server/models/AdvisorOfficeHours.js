@@ -1,6 +1,6 @@
 /**
  * One host's recurring office-hour windows and active slot reservations.
- * `host` is an Advisor or Coordinator. Times are local to Africa/Cairo.
+ * `host` is an Advisor, Coordinator or Instructor. Times are local to Africa/Cairo.
  */
 
 const mongoose = require("mongoose");
