@@ -12,6 +12,8 @@ export const draftSchedulesApi = {
     api.patch(`/advisingSchedules/${studentId}/courses`, { action: 'addNonMandatory', courseId, ...termBody(termId) }, options),
   removeCourse: (studentId, termId, courseId, options) =>
     api.patch(`/advisingSchedules/${studentId}/courses`, { action: 'removeNonMandatory', courseId, ...termBody(termId) }, options),
+  // Suggest a draft: mandatory courses first, then clash-free groups with seats up to the hours, by the student's preferences.
+  suggest: (studentId, termId, options) => api.post(`/advisingSchedules/${studentId}/suggest-draft`, termBody(termId), options),
   save: (studentId, termId, options) => api.post(`/advisingSchedules/${studentId}/save-draft`, termBody(termId), options),
   eligible: (studentId, termId, options) => api.get(`/advisingSchedules/${studentId}/eligible-courses${termQuery(termId)}`, options),
   creditHours: (studentId, termId, options) => api.get(`/advisingSchedules/${studentId}/credit-hours${termQuery(termId)}`, options),

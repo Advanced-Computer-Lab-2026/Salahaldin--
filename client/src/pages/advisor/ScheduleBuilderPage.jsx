@@ -17,6 +17,7 @@ import BuilderValidation from './BuilderValidation.jsx';
 import BuilderSlotsModal from './BuilderSlotsModal.jsx';
 import BachelorProjectWindow from './BachelorProjectWindow.jsx';
 import RemovalRequestModal from './RemovalRequestModal.jsx';
+import SuggestDraft from './BuilderSuggest.jsx';
 import BuilderCourses, { missingSlots, notChosen, useOfferingTypes } from './BuilderCourses.jsx';
 import { ProcessNote, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
@@ -581,9 +582,25 @@ export default function ScheduleBuilderPage() {
       done: mandatoryDone === true && mandatoryCourses.length > 0 && pendingCodes.length === 0,
       summary: [plural(mandatoryCourses.length, 'course', 'courses'), `${mandatoryHours} h`, 'failed and unattended courses go first'].join(' · '),
       right: editable && (
-        <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setOpen('mandatory')} disabled={!mandatory.ready || Boolean(busy)}>
-          Choose mandatory courses…
-        </button>
+        <>
+          {canEdit && (
+            <SuggestDraft
+              studentId={studentId}
+              termId={data.termId}
+              name={name}
+              disabled={Boolean(busy)}
+              onSuggested={(schedule) => {
+                if (schedule) setDraft({ status: 'ready', data: keepTerm(data, normalizeDraft(schedule)), error: '' });
+                setSavedAt(new Date().toISOString());
+                reloadAll();
+                setToast(`Draft suggested for ${name}. Review it and change anything as usual.`);
+              }}
+            />
+          )}
+          <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setOpen('mandatory')} disabled={!mandatory.ready || Boolean(busy)}>
+            Choose mandatory courses…
+          </button>
+        </>
       ),
       body: (
         <>
