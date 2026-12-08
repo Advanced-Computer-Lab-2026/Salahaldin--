@@ -27,6 +27,7 @@ import RoomFormPage from './pages/admin/RoomFormPage.jsx';
 import ExamPeriodsPage from './pages/admin/ExamPeriodsPage.jsx';
 import ExamPeriodFormPage from './pages/admin/ExamPeriodFormPage.jsx';
 import ExamTimetablePage from './pages/exams/ExamTimetablePage.jsx';
+import ExamClashesPage from './pages/exams/ExamClashesPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
@@ -330,6 +331,23 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <ExamTimetablePage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 4: a period's clash report (Administrator, Coordinator) */}
+      <Route
+        path="/admin/exams/periods/:periodId/clashes"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamClashesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/:periodId/clashes"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamClashesPage />
           </RequireRole>
         }
       />

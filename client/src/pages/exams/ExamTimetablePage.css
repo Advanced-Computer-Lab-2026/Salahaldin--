@@ -42,6 +42,27 @@
   background: var(--tut);
 }
 
+/* The counts open the clash report (screen 4). */
+.s3 .et-kpi-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.s3 .et-kpi-link:hover {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.s3 .et-kpi-link:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+/* An unplaced exam opened from the clash report is marked for a moment. */
+.s3 .et-li.et-flash {
+  background: var(--tut);
+  outline: 3px solid var(--amber);
+}
+
 /* Filter bar above the grid. */
 .s3 .et-bar {
   display: flex;

@@ -29,13 +29,14 @@ const MAJORS = [
   { value: 'CS', label: 'Computer Science' },
   { value: 'DMET', label: 'Digital Media Engineering' }
 ];
+// type: the clash report list each count opens (screen 4).
 const SUMMARY = [
-  { key: 'clashes', label: 'Clashes', hint: 'Students with two exams at once', hard: true },
-  { key: 'overloads', label: 'Over the daily limit', hint: 'Students with too many exams in a day', hard: true },
-  { key: 'seatShortfalls', label: 'Seat shortfalls', hint: 'Sessions with more students than seats', hard: true },
-  { key: 'unplaced', label: 'Unplaced', hint: 'Exams with no day yet', hard: true },
-  { key: 'backToBack', label: 'Back-to-back', hint: 'Students with exams in consecutive sessions', hard: false },
-  { key: 'secondChanceLoad', label: 'Second-chance load', hint: 'Days over the limit once second chances count', hard: false }
+  { key: 'clashes', type: 'clash', label: 'Clashes', hint: 'Students with two exams at once', hard: true },
+  { key: 'overloads', type: 'overload', label: 'Over the daily limit', hint: 'Students with too many exams in a day', hard: true },
+  { key: 'seatShortfalls', type: 'seats', label: 'Seat shortfalls', hint: 'Sessions with more students than seats', hard: true },
+  { key: 'unplaced', type: 'unplaced', label: 'Unplaced', hint: 'Exams with no day yet', hard: true },
+  { key: 'backToBack', type: 'backToBack', label: 'Back-to-back', hint: 'Students with exams in consecutive sessions', hard: false },
+  { key: 'secondChanceLoad', type: 'secondChanceLoad', label: 'Second-chance load', hint: 'Days over the limit once second chances count', hard: false }
 ];
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -102,6 +103,33 @@ export default function ExamTimetablePage() {
   const data = view.data;
   const period = data?.period;
   const reload = () => setReloadKey((k) => k + 1);
+  const reportTo = (type) => `${viewer.list}/${periodId}/clashes${type ? `?type=${type}` : ''}`;
+
+  // ?exam=<id> (from the clash report): show that exam. A placed exam opens its details; an unplaced one is brought into
+  // view in the Unplaced list. The parameter is then dropped, so a reload does not open it again.
+  const focusExam = params.get('exam');
+  useEffect(() => {
+    if (!focusExam || !data) return;
+    const next = new URLSearchParams(params);
+    next.delete('exam');
+    setParams(next, { replace: true });
+    for (const d of data.days) {
+      for (const s of d.sessions) {
+        const item = s.items.find((i) => i.examId === focusExam && i.type === 'Exam');
+        if (item) {
+          setSelected({ item, date: d, session: s.session });
+          setTimeout(() => document.querySelector(`[data-exam="${focusExam}"]`)?.scrollIntoView({ block: 'center', inline: 'center' }), 0);
+          return;
+        }
+      }
+    }
+    const row = document.querySelector(`[data-unplaced="${focusExam}"]`);
+    if (row) {
+      row.scrollIntoView({ block: 'center' });
+      row.classList.add('et-flash');
+    } else setToast('That exam is not on the timetable any more.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusExam, data]);
 
   // The semesters that have exams in this period, for the filter.
   const semesters = useMemo(() => {
@@ -246,13 +274,19 @@ export default function ExamTimetablePage() {
               Check
             </span>
           </div>
+          {/* Each count opens the clash report on that list (screen 4). */}
           <div className="et-kpis">
             {SUMMARY.map((k) => (
-              <div key={k.key} className={`et-kpi${kpi(k.key) > 0 ? (k.hard ? ' bad' : ' warn') : ''}`} title={k.hint}>
+              <Link
+                key={k.key}
+                to={reportTo(k.type)}
+                className={`et-kpi et-kpi-link${kpi(k.key) > 0 ? (k.hard ? ' bad' : ' warn') : ''}`}
+                aria-label={`${kpi(k.key)} ${k.label.toLowerCase()}: open the clash report`}
+              >
                 <b>{kpi(k.key)}</b>
                 <span>{k.label}</span>
                 <small>{k.hint}</small>
-              </div>
+              </Link>
             ))}
           </div>
         </section>
@@ -336,6 +370,7 @@ export default function ExamTimetablePage() {
                             <button
                               type="button"
                               key={`${item.type}-${item.examId}`}
+                              data-exam={item.type === 'Exam' ? item.examId : undefined}
                               className={`et-item${item.type === 'SecondChance' ? ' sc' : ''}${item.issues?.clashes || item.issues?.overloads ? ' bad' : ''}`}
                               onClick={() => {
                                 setActionError('');
@@ -382,7 +417,7 @@ export default function ExamTimetablePage() {
                 <p className="mut u-m-0">{period.status === 'Draft' ? 'Every exam waits for the first generation.' : 'Every exam has a day and a session.'}</p>
               ) : (
                 unplaced.map((u) => (
-                  <div key={u._id} className="et-li">
+                  <div key={u._id} className="et-li" data-unplaced={u._id}>
                     <div>
                       <ExamLines item={u} filter={filter} />
                       <span className="et-meta">
@@ -458,6 +493,10 @@ export default function ExamTimetablePage() {
           actions={
             period && (
               <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
+                <Link className="btn" to={reportTo()}>
+                  <i className="ic ic-warn" aria-hidden="true" />
+                  Clash report
+                </Link>
                 <button type="button" className="btn" onClick={download} disabled={downloading}>
                   <i className="ic ic-down" aria-hidden="true" />
                   {downloading ? 'Preparing PDF…' : filtered ? 'Download this sheet' : 'Download PDF'}

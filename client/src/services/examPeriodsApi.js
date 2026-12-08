@@ -56,5 +56,15 @@ export const examPeriodsApi = {
   downloadTimetable: (id, filter = {}, options) => api.download(`/examPeriods/${id}/timetable/download${query(filter)}`, options),
   generate: (id, body = {}, options) => api.post(`/examPeriods/${id}/generate`, body, options),
   publish: (id, body = {}, options) => api.post(`/examPeriods/${id}/publish`, body, options),
-  setExamStatus: (id, examId, body, options) => api.patch(`/examPeriods/${id}/exams/${examId}/status`, body, options)
+  setExamStatus: (id, examId, body, options) => api.patch(`/examPeriods/${id}/exams/${examId}/status`, body, options),
+
+  /*
+   * Screen 4, the clash report (Administrator, Coordinator). Computed live from the current enrolments.
+   * GET /:id/clashes?type=clash|overload|backToBack|secondChanceLoad|unplaced|seats (no type: every list) ->
+   *   { summary: { clashes, overloads, backToBack, secondChanceLoad, unplaced, seatShortfalls, rostersChangedSinceGeneration },
+   *     clashes: [{ student: { _id, fullName, studentId }, date, session, exams: [{ _id, courseCode, type }] }],
+   *     overloads / backToBack: [{ student, date, exams }], secondChanceLoad: [{ student, date, sittings: [{ _id, courseCode, type }] }],
+   *     unplaced: [{ _id, courseCode, unplacedReason }], seatShortfalls: [{ date, session, needed, available }] }
+   */
+  clashes: (id, options) => api.get(`/examPeriods/${id}/clashes`, options)
 };
