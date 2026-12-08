@@ -191,6 +191,8 @@ export const MENUS = {
             { label: 'Advisors', to: '/coordinator/people/advisors' }
           ]
         },
+        // Exam timetabling: the periods' timetables (screen 3); the clash report and moves join here next.
+        { label: 'Exam timetables', to: '/coordinator/exams', icon: 'clock' },
         {
           label: 'Schedule templates',
           to: '/coordinator/templates',

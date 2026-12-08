@@ -33,5 +33,28 @@ export const examPeriodsApi = {
   get: (id, options) => api.get(`/examPeriods/${id}`, options),
   create: (body, options) => api.post('/examPeriods', body, options),
   update: (id, changes, options) => api.patch(`/examPeriods/${id}`, changes, options),
-  remove: (id, options) => api.delete(`/examPeriods/${id}`, options)
+  remove: (id, options) => api.delete(`/examPeriods/${id}`, options),
+
+  /*
+   * Screen 3, the timetable (Administrator, Coordinator).
+   * GET /:id/timetable?major=&semester= -> { period: { _id, kind, status, revision, startDate, endDate, maxExamsPerDay,
+   *     academicTerm: { _id, season, year, label }, sessions }, summary: { clashes, overloads, backToBack,
+   *     secondChanceLoad, unplaced, seatShortfalls }, days: [{ date, weekday, holiday, sessions: [{ session, kind,
+   *     seatsUsed, seatsAvailable, items: [{ type: "Exam" | "SecondChance", examId, course, groups: [{ major, semester,
+   *     label }], studentCount, pinned?, rooms: [{ room: { _id, code, building }, seats }], issues? }] }] }],
+   *     unplaced: [{ _id, course, groups, studentCount, unplacedReason }], noExam: [{ _id, course, groups }] }
+   *   Fridays are left out of days; holidays have a label and no sessions. The filter keeps items with a matching group.
+   * GET /:id/timetable/download?major=&semester=  the timetable as a PDF
+   * POST /:id/generate { keepPinned?, confirm? } (Administrator) -> { period, stats: { placed, unplaced, clashes,
+   *     overloads, backToBack, noExam, pinnedKept, seatShortfalls, examsAdded, examsRemoved } }; 409 Published without confirm
+   * POST /:id/publish { confirm? } (Administrator) -> { period, notified }; 409 Draft, already Published, or unplaced
+   *     exams without confirm
+   * PATCH /:id/exams/:examId/status { status: "NoExam" | "Unplaced", confirm? } (Administrator) -> the exam;
+   *     409 Published without confirm, or NoExam while students are on its second-chance list
+   */
+  timetable: (id, options) => api.get(`/examPeriods/${id}/timetable`, options),
+  downloadTimetable: (id, filter = {}, options) => api.download(`/examPeriods/${id}/timetable/download${query(filter)}`, options),
+  generate: (id, body = {}, options) => api.post(`/examPeriods/${id}/generate`, body, options),
+  publish: (id, body = {}, options) => api.post(`/examPeriods/${id}/publish`, body, options),
+  setExamStatus: (id, examId, body, options) => api.patch(`/examPeriods/${id}/exams/${examId}/status`, body, options)
 };

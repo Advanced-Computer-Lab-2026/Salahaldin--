@@ -26,6 +26,7 @@ import RoomsPage from './pages/admin/RoomsPage.jsx';
 import RoomFormPage from './pages/admin/RoomFormPage.jsx';
 import ExamPeriodsPage from './pages/admin/ExamPeriodsPage.jsx';
 import ExamPeriodFormPage from './pages/admin/ExamPeriodFormPage.jsx';
+import ExamTimetablePage from './pages/exams/ExamTimetablePage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
@@ -304,6 +305,31 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <ExamPeriodFormPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 3: a period's timetable (Administrator manages it; the Coordinator sees it) */}
+      <Route
+        path="/admin/exams/periods/:periodId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamTimetablePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamPeriodsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/:periodId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamTimetablePage />
           </RequireRole>
         }
       />

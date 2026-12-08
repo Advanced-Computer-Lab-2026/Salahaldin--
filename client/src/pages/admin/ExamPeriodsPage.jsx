@@ -9,11 +9,14 @@ import { S3State } from '../../components/s3/FloppyFace.jsx';
 import '../../components/s3/s3.css';
 import './ExamPeriodsPage.css';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
+import { useAuth } from '../../state/AuthContext.jsx';
+import { getRoleKey } from '../../config/navigation.js';
 import { STATUS_CHIP, examDays, periodName } from '../../utils/examPeriods.js';
 import { formatDate } from '../../utils/formatDate.js';
 
 // Exam timetabling, screen 2 (Administrator): every term's Midterm and Final exam periods. Search, filter by term and
-// status, page; open a period to change it (or delete it while it is a Draft). The list lives in the address.
+// status, page; open a period to see its timetable (screen 3), where Edit changes it. The list lives in the address.
+// The Coordinator gets the same list read-only at /coordinator/exams.
 //   /admin/exams/periods   ·   new: /admin/exams/periods/new   ·   edit: /admin/exams/periods/:periodId/edit
 
 const FILTER_KEYS = ['search', 'status', 'term'];
@@ -27,7 +30,15 @@ const STATUS_VIEWS = [
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const dateRange = (p) => `${formatDate(`${p.startDate}T00:00:00.000Z`)} – ${formatDate(`${p.endDate}T00:00:00.000Z`)}`;
 
+// Administrator: the periods to manage. Coordinator: the same list, read-only, leading to each timetable.
+const VIEWERS = {
+  administrator: { segment: 'ADMINISTRATOR', base: '/admin/exams/periods', canManage: true },
+  coordinator: { segment: 'COORDINATOR', base: '/coordinator/exams', canManage: false }
+};
+
 export default function ExamPeriodsPage() {
+  const { user } = useAuth();
+  const viewer = VIEWERS[getRoleKey(user)] || VIEWERS.coordinator;
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -107,16 +118,25 @@ export default function ExamPeriodsPage() {
   const loading = list.status === 'loading';
 
   return (
-    <Shell path={['ADMINISTRATOR', 'EXAMS', 'EXAM_PERIODS']} help="Each term has a Midterm and a Final exam period (Summer: Final only). Open a period to change its dates, holidays or sessions.">
+    <Shell
+      path={[viewer.segment, 'EXAMS', viewer.canManage ? 'EXAM_PERIODS' : 'EXAM_TIMETABLES']}
+      help={viewer.canManage ? 'Each term has a Midterm and a Final exam period (Summer: Final only). Open a period to see its timetable.' : 'Open a period to see its exam timetable.'}
+    >
       <div className="s3">
         <PageHead
-          title="Exam periods"
-          subtitle="The days and daily sessions each term's midterms and finals are held in. The timetable is generated inside them."
+          title={viewer.canManage ? 'Exam periods' : 'Exam timetables'}
+          subtitle={
+            viewer.canManage
+              ? "The days and daily sessions each term's midterms and finals are held in. The timetable is generated inside them."
+              : "Each term's midterm and final exam timetables."
+          }
           actions={
-            <button type="button" className="btn pri" onClick={() => navigate('/admin/exams/periods/new')}>
-              <i className="ic ic-plus" aria-hidden="true" />
-              New exam period
-            </button>
+            viewer.canManage && (
+              <button type="button" className="btn pri" onClick={() => navigate('/admin/exams/periods/new')}>
+                <i className="ic ic-plus" aria-hidden="true" />
+                New exam period
+              </button>
+            )
           }
         />
 
@@ -174,7 +194,11 @@ export default function ExamPeriodsPage() {
                 </p>
               ) : rows.length === 0 ? (
                 periods.length === 0 ? (
-                  <S3State title="No exam periods yet">Create a term's Midterm or Final period with New exam period, then generate its timetable.</S3State>
+                  <S3State title="No exam periods yet">
+                    {viewer.canManage
+                      ? "Create a term's Midterm or Final period with New exam period, then generate its timetable."
+                      : 'The Administrator has not created any exam period yet.'}
+                  </S3State>
                 ) : (
                   <S3State
                     title="No matches"
@@ -206,7 +230,7 @@ export default function ExamPeriodsPage() {
                         <Link
                           key={p._id}
                           className="tr"
-                          to={`/admin/exams/periods/${p._id}/edit`}
+                          to={`${viewer.base}/${p._id}`}
                           state={{ back: `${location.pathname}${location.search}` }}
                           aria-label={`Open ${periodName(p)} exam period (${p.status})`}
                         >
