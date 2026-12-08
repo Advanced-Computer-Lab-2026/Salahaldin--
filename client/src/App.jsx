@@ -24,6 +24,8 @@ import OfferingClashesPage from './pages/admin/OfferingClashesPage.jsx';
 import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
 import RoomsPage from './pages/admin/RoomsPage.jsx';
 import RoomFormPage from './pages/admin/RoomFormPage.jsx';
+import ExamPeriodsPage from './pages/admin/ExamPeriodsPage.jsx';
+import ExamPeriodFormPage from './pages/admin/ExamPeriodFormPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
@@ -277,6 +279,31 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <NewOfferingPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 2: the exam periods (Administrator) */}
+      <Route
+        path="/admin/exams/periods"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamPeriodsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/periods/new"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamPeriodFormPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/periods/:periodId/edit"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamPeriodFormPage />
           </RequireRole>
         }
       />

@@ -249,9 +249,12 @@ export const MENUS = {
       ]
     },
     {
-      // Exam timetabling. Exam periods and the timetable join this group in the next screens.
+      // Exam timetabling. The timetable of a period joins this group in the next screen.
       group: 'Exams',
-      items: [{ label: 'Exam rooms', to: '/admin/exams/rooms', icon: 'grid' }]
+      items: [
+        { label: 'Exam periods', to: '/admin/exams/periods', icon: 'cal' },
+        { label: 'Exam rooms', to: '/admin/exams/rooms', icon: 'grid' }
+      ]
     },
     {
       group: 'Manage',
