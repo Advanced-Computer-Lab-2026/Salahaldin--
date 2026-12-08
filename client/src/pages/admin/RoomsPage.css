@@ -1,0 +1,46 @@
+/* Exam rooms list (exam timetabling, screen 1). Only theme tokens and the shared s3 list classes. */
+.s3 .tt.rm {
+  --cols: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
+}
+
+.s3 .tt.rm .th > span:nth-child(n + 3):nth-child(-n + 4),
+.s3 .tt.rm .rm-st,
+.s3 .tt.rm .rm-ac {
+  justify-self: center;
+  text-align: center;
+}
+
+/* An inactive room stays in the list (exams may still point at it) but reads as out of use. */
+.s3 .tt.rm .tr.rm-off {
+  background: var(--paper-2);
+  color: var(--muted);
+}
+
+.s3 .rm-cap {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .s3 .tt.rm .tr {
+    grid-template-areas: 'nm ac go' 'bl st go';
+  }
+
+  .s3 .tt.rm .tt-nm {
+    grid-area: nm;
+  }
+
+  .s3 .tt.rm .rm-ac {
+    grid-area: ac;
+    justify-self: end;
+  }
+
+  .s3 .tt.rm .rm-bl {
+    grid-area: bl;
+  }
+
+  .s3 .tt.rm .rm-st {
+    grid-area: st;
+    justify-self: start;
+    text-align: left;
+  }
+}
