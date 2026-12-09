@@ -17,6 +17,8 @@ const { startScheduledJobs } = require("./services/ScheduledJobsService");
 
 async function start() {
   await connectDB();
+  // Appointments are now limited per host, not per student: remove the old one-per-student index if it is there.
+  if (await require("./models/Appointment").dropOnePerStudentIndex()) console.log("Dropped the old one-appointment-per-student index");
   const server = app.listen(config.port, () => {
     console.log(`USMS server listening on port ${config.port}`);
   });
