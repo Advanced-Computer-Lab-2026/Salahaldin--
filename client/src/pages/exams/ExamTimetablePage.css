@@ -1,0 +1,281 @@
+/* Exam timetable (exam timetabling, screen 3). Only theme tokens and the shared s3 classes. */
+
+/* The checks at the top: one tile per count; hard problems in red, soft ones in amber. */
+.s3 .et-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  padding: 14px;
+}
+
+.s3 .et-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 2px solid rgba(27, 26, 46, 0.25);
+  background: var(--paper-3);
+}
+
+.s3 .et-kpi b {
+  font: 400 22px/1.2 var(--px);
+}
+
+.s3 .et-kpi span {
+  font: 400 10px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .et-kpi small {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.s3 .et-kpi.bad {
+  border-color: var(--tomato);
+  background: #ffd9ce;
+}
+
+.s3 .et-kpi.warn {
+  border-color: var(--amber);
+  background: var(--tut);
+}
+
+/* The counts open the clash report (screen 4). */
+.s3 .et-kpi-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.s3 .et-kpi-link:hover {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.s3 .et-kpi-link:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+/* An unplaced exam opened from the clash report is marked for a moment. */
+.s3 .et-li.et-flash {
+  background: var(--tut);
+  outline: 3px solid var(--amber);
+}
+
+/* Filter bar above the grid. */
+.s3 .et-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .et-bar .field {
+  min-width: 200px;
+}
+
+.s3 .et-bar .cap {
+  margin: 0;
+}
+
+/* The grid: a day column, then one column per daily session. It scrolls sideways when the screen is too narrow. */
+/* It scrolls inside its own box, so the session times (top) and the days (left) stay in view on a long timetable. */
+.s3 .et-scroll {
+  overflow: auto;
+  max-height: 78vh;
+}
+
+.s3 .et-row > .et-day {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.s3 .et-head > .et-day {
+  background: var(--ink);
+  z-index: 2;
+}
+
+.s3 .et-scroll:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: -3px;
+}
+
+.s3 .et-grid {
+  min-width: calc(130px + var(--sessions) * 230px);
+}
+
+.s3 .et-row {
+  display: grid;
+  grid-template-columns: 130px repeat(var(--sessions), minmax(220px, 1fr));
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .et-head {
+  background: var(--ink);
+  color: var(--paper);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.s3 .et-head > div {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.s3 .et-head b {
+  font: 400 11px/1.5 var(--px);
+}
+
+.s3 .et-head span {
+  font-size: 16px;
+  opacity: 0.85;
+}
+
+.s3 .et-head .et-sh.sc span {
+  color: var(--amber);
+  opacity: 1;
+}
+
+.s3 .et-day {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--paper-2);
+  border-right: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .et-day b {
+  font: 400 11px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .et-head .et-day {
+  background: transparent;
+  font: 400 11px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .et-cell {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-right: 2px dashed rgba(27, 26, 46, 0.15);
+  min-width: 0;
+}
+
+.s3 .et-cell.sc {
+  background: rgba(27, 26, 46, 0.03);
+}
+
+.s3 .et-holiday {
+  grid-column: 2 / -1;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 19px;
+  background: var(--paper-2);
+}
+
+/* One exam (or second-chance sitting): a button that opens its details. */
+.s3 .et-item {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  background: var(--paper-3);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 17px;
+  line-height: 1.15;
+}
+
+.s3 .et-item:hover {
+  background: var(--paper);
+}
+
+.s3 .et-item:focus-visible {
+  outline: 3px dashed var(--amber);
+  outline-offset: 2px;
+}
+
+.s3 .et-item.sc {
+  border-style: dashed;
+}
+
+.s3 .et-item.bad {
+  border-color: var(--tomato);
+  box-shadow: 2px 2px 0 var(--tomato);
+}
+
+.s3 .et-line {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.s3 .et-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.s3 .et-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.s3 .et-tags:empty {
+  display: none;
+}
+
+.s3 .et-seats {
+  margin-top: auto;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.s3 .et-seats.bad {
+  color: var(--tomato);
+}
+
+/* Unplaced and no-exam lists, side by side when there is room. */
+.s3 .et-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.s3 .et-li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.15);
+}
+
+.s3 .et-li:last-child {
+  border-bottom: 0;
+}
+
+.et-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 19px;
+}

@@ -22,6 +22,16 @@ import NewOfferingPage from './pages/admin/NewOfferingPage.jsx';
 import CopyOfferingsPage from './pages/admin/CopyOfferingsPage.jsx';
 import OfferingClashesPage from './pages/admin/OfferingClashesPage.jsx';
 import OfferingDetailsPage from './pages/admin/OfferingDetailsPage.jsx';
+import RoomsPage from './pages/admin/RoomsPage.jsx';
+import RoomFormPage from './pages/admin/RoomFormPage.jsx';
+import ExamPeriodsPage from './pages/admin/ExamPeriodsPage.jsx';
+import ExamPeriodFormPage from './pages/admin/ExamPeriodFormPage.jsx';
+import ExamTimetablePage from './pages/exams/ExamTimetablePage.jsx';
+import ExamClashesPage from './pages/exams/ExamClashesPage.jsx';
+import ExamMovePage from './pages/exams/ExamMovePage.jsx';
+import ExamHistoryPage from './pages/exams/ExamHistoryPage.jsx';
+import ExamSecondChancePage from './pages/exams/ExamSecondChancePage.jsx';
+import MyExamsPage from './pages/exams/MyExamsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
@@ -275,6 +285,157 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <NewOfferingPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 2: the exam periods (Administrator) */}
+      <Route
+        path="/admin/exams/periods"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamPeriodsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/periods/new"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamPeriodFormPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/periods/:periodId/edit"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamPeriodFormPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 3: a period's timetable (Administrator manages it; the Coordinator sees it) */}
+      <Route
+        path="/admin/exams/periods/:periodId"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamTimetablePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamPeriodsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/:periodId"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamTimetablePage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 4: a period's clash report (Administrator, Coordinator) */}
+      <Route
+        path="/admin/exams/periods/:periodId/clashes"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamClashesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/:periodId/clashes"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamClashesPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 5: move an exam (Coordinator) and its history (Administrator, Coordinator) */}
+      <Route
+        path="/coordinator/exams/:periodId/exams/:examId/move"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamMovePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/:periodId/exams/:examId/history"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/periods/:periodId/exams/:examId/history"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamHistoryPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 6: an exam's second-chance midterm list (Administrator, Coordinator) */}
+      <Route
+        path="/coordinator/exams/:periodId/exams/:examId/second-chance"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamSecondChancePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/periods/:periodId/exams/:examId/second-chance"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamSecondChancePage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 7: my exams (Normal and Advising Students) */}
+      <Route
+        path="/student/exams"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <MyExamsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/exams"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <MyExamsPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 1: the exam rooms (Administrator) */}
+      <Route
+        path="/admin/exams/rooms"
+        element={
+          <RequireRole roles={['administrator']}>
+            <RoomsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/rooms/new"
+        element={
+          <RequireRole roles={['administrator']}>
+            <RoomFormPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/rooms/:roomId/edit"
+        element={
+          <RequireRole roles={['administrator']}>
+            <RoomFormPage />
           </RequireRole>
         }
       />
