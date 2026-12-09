@@ -62,6 +62,44 @@
   border-top: 2px dashed var(--tomato);
 }
 
+/* A class that opens something when clicked (the schedule builder's slot picker). */
+.wk-s.wk-pick {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wk-s.wk-pick:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wk-s.wk-pick:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+/* Not saved yet (the slot picker's choice). */
+.wk-s.wk-prev {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.wk-new {
+  margin-left: 6px;
+  padding: 1px 5px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 8px/1.4 var(--px);
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 .wk-n {
   font-size: 16px;
   line-height: 1.05;

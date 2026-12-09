@@ -18,7 +18,7 @@ import BuilderSlotsModal from './BuilderSlotsModal.jsx';
 import BachelorProjectWindow from './BachelorProjectWindow.jsx';
 import RemovalRequestModal from './RemovalRequestModal.jsx';
 import SuggestDraft from './BuilderSuggest.jsx';
-import BuilderCourses, { missingSlots, notChosen, useOfferingTypes } from './BuilderCourses.jsx';
+import BuilderCourses, { SlotsTimetable, missingSlots, notChosen, slotSessions, useOfferingTypes } from './BuilderCourses.jsx';
 import { ProcessNote, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
@@ -191,7 +191,6 @@ export default function ScheduleBuilderPage() {
   const [reopening, setReopening] = useState(false);
   const [processedAt, setProcessedAt] = useState(null);
   const [reopenNote, setReopenNote] = useState(null);
-  const [view, setView] = useState(roleKey === 'coordinator' ? 'week' : 'list');
   const [editing, setEditing] = useState(false);
   const [stepNo, setStepNo] = useState(1);
   const [building, setBuilding] = useState(false);
@@ -361,7 +360,6 @@ export default function ScheduleBuilderPage() {
         .catch(() => opened);
       setBuilding(true);
       setStepNo(1);
-      setView('list');
       draftChanged(keepTerm(opened, fresh), `Draft opened for ${opened.term ? termName(opened.term) : 'this term'}. ${name} can't see it yet.`);
       setSavedAt(opened.updatedAt);
     } catch (err) {
@@ -380,7 +378,6 @@ export default function ScheduleBuilderPage() {
       setDraft({ status: 'ready', data: keepTerm(data, next), error: '' });
       setSavedAt(next.updatedAt || new Date().toISOString());
       setBuilding(false);
-      setView('list');
       setStepNo(1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setToast(`Draft saved. You can keep editing it later; ${name} still can't see it.`);
@@ -721,9 +718,8 @@ export default function ScheduleBuilderPage() {
       right: null,
       body: (
         <div className={`sbx-split ${prefsOpen ? '' : 'rail'}`.trim()}>
-          <BuilderCourses
-            mode="slots"
-            label="Lecture, tutorial and lab of every course in the draft"
+          <SlotsTimetable
+            label={`${name}'s draft, ${termLabel}: lecture, tutorial and lab of every course`}
             courses={allCourses}
             types={types}
             canChange={editable && canEdit}
@@ -753,7 +749,7 @@ export default function ScheduleBuilderPage() {
   ];
   const at = Math.min(stepNo, steps.length) - 1;
   const current = steps[at];
-  const onCheck = editable && !overview && view === 'list' && at === steps.length - 1;
+  const onCheck = editable && !overview && at === steps.length - 1;
   const goStep = (n) => {
     setStepNo(n);
     const bar = stepTop.current;
@@ -765,25 +761,9 @@ export default function ScheduleBuilderPage() {
   };
 
   const editDraft = () => {
-    setView('list');
     setBuilding(true);
     goStep(1);
   };
-
-  const viewSwitch =
-    !viewOnly && !overview && (view === 'week' || at >= 2) ? (
-      <div className="seg sbx-vseg" role="group" aria-label="Show the draft as">
-        {[
-          ['list', 'Steps', 'list', 'The current step: its courses and their lecture, tutorial and lab groups'],
-          ['week', 'Timetable', 'cal', 'Days and periods, like the GUC timetable']
-        ].map(([key, label, icon, tip]) => (
-          <button key={key} type="button" className={view === key ? 'on' : undefined} aria-pressed={view === key} title={tip} onClick={() => setView(key)}>
-            <i className={`ic ic-${icon}`} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
-    ) : null;
 
   const stepHead = (
     <div className="row sbx-ph">
@@ -794,12 +774,11 @@ export default function ScheduleBuilderPage() {
         <h3 id="sbx-step-title">{step(at + 1, current.title, current.done)}</h3>
         <span className="sbx-sum">
           {current.summary}
-          {current.bar && view === 'list' && <span className="sbx-stephours">{current.bar}</span>}
+          {current.bar && <span className="sbx-stephours">{current.bar}</span>}
         </span>
       </div>
       <span className="row sbx-phr">
         {current.right}
-        {viewSwitch}
       </span>
     </div>
   );
@@ -872,7 +851,7 @@ export default function ScheduleBuilderPage() {
             </>
           }
         />
-        {!(hasDraft && !viewOnly && !overview && view === 'list' && at === 1) && <div hidden>{hoursLoader}</div>}
+        {!(hasDraft && !viewOnly && !overview && at === 1) && <div hidden>{hoursLoader}</div>}
         <RecordTabs studentId={studentId} current="schedule" isAdvising={isAdvising} student={student} failedStatus={profile.code}>
           {profile.status === 'error' && (
             <Failure title="Could not load this student" message={profile.error} onRetry={() => setProfileKey((key) => key + 1)} />
@@ -1008,18 +987,7 @@ export default function ScheduleBuilderPage() {
                       {!viewOnly && !overview && (
                         <section className="col sbx-body" aria-labelledby="sbx-step-title">
                           {stepHead}
-                          {view === 'list' ? (
-                            current.body
-                          ) : (
-                            <div className={`sbx-split ${prefsOpen ? '' : 'rail'}`.trim()}>
-                              {sessions.length ? (
-                                <WeeklyCalendar compact label={`${name}'s draft, ${termLabel}`} sessions={sessions} />
-                              ) : (
-                                <EmptyState title="Nothing chosen yet">No lecture, tutorial or lab is chosen yet.</EmptyState>
-                              )}
-                              {prefsAside}
-                            </div>
-                          )}
+                          {current.body}
                           {checkBlock}
                         </section>
                       )}
@@ -1047,7 +1015,7 @@ export default function ScheduleBuilderPage() {
                               {busy === 'save' ? 'Saving…' : 'Save draft'}
                             </button>
                           )}
-                          {editable && roleKey === 'advisor' && isMine && uncovered.length > 0 && (view === 'week' || at === steps.length - 1) && (
+                          {editable && roleKey === 'advisor' && isMine && uncovered.length > 0 && at === steps.length - 1 && (
                             <button type="button" className="btn" onClick={requestExtra} disabled={Boolean(busy)}>
                               {busy === 'save' ? 'Saving…' : 'Save and request extra hours'}
                               <i className="ic ic-left sbx-flip" aria-hidden="true" />
@@ -1138,6 +1106,7 @@ export default function ScheduleBuilderPage() {
           termId={data.termId}
           course={slotsFor}
           name={name}
+          week={slotSessions(data.courses || [])}
           locked={!(editable && canEdit)}
           lockedText={lockedText}
           pending={pendingRequest ? { type: pendingRequest.currentSlot?.type, submittedAt: pendingRequest.submittedAt } : null}
