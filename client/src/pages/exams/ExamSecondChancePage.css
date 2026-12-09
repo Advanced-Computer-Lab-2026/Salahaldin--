@@ -1,0 +1,65 @@
+/* Second-chance list (exam timetabling, screen 6). Only theme tokens and the shared s3 classes. */
+
+.s3 .sc-dl {
+  margin: 0;
+  padding: 12px 14px;
+}
+
+/* Search and the optional reason, side by side when there is room. */
+.s3 .sc-add {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 16px;
+  align-items: start;
+  padding: 12px 14px;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .sc-q {
+  margin-top: 26px;
+}
+
+.s3 .sc-add .field {
+  margin: 0;
+}
+
+.s3 .tt.sc-res {
+  --cols: minmax(0, 1fr) auto;
+}
+
+.s3 .tt.sc-res .tr {
+  min-height: 52px;
+}
+
+.s3 .tt.sc-tbl {
+  --cols: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.8fr) auto;
+}
+
+.s3 .sc-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 860px) {
+  .s3 .sc-q {
+    margin-top: 0;
+  }
+
+  .s3 .tt.sc-res .tr,
+  .s3 .tt.sc-tbl .tr {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+
+  .s3 .tt.sc-res .tr > *,
+  .s3 .tt.sc-tbl .tr > * {
+    grid-area: auto;
+  }
+
+  .s3 .sc-act {
+    justify-content: flex-start;
+  }
+}

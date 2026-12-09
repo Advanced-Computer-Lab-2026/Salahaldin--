@@ -87,5 +87,19 @@ export const examPeriodsApi = {
   moveOptions: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/options`, options),
   previewMove: (id, examId, date, session, options) => api.get(`/examPeriods/${id}/exams/${examId}/preview${query({ date, session: String(session) })}`, options),
   move: (id, examId, body, options) => api.patch(`/examPeriods/${id}/exams/${examId}`, body, options),
-  history: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/history`, options)
+  history: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/history`, options),
+
+  /*
+   * Screen 6, the second-chance list of one exam (Coordinator, Administrator). Winter / Spring Final periods only.
+   * GET /:id/exams/:examId/secondChance -> { examId, course: { _id, courseCode, courseName }, finalStatus, date, weekday,
+   *     session, label, startTime, endTime, rooms: [{ room: { _id, code, building }, seats }], students: [{ _id, fullName,
+   *     studentId, reason, addedAt, addedBy: { _id, fullName } }] }   date..endTime are null while the final is not placed
+   *     or nobody is on the list.
+   * POST /:id/exams/:examId/secondChance { student: <user id>, reason? (200 chars) } -> as GET
+   *   400 not a Winter/Spring Final, a NoExam course, not a student, not enrolled in the course · 404 · 409 already on it
+   * DELETE /:id/exams/:examId/secondChance/:studentId -> as GET · 404 not on the list
+   */
+  secondChance: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/secondChance`, options),
+  addSecondChance: (id, examId, body, options) => api.post(`/examPeriods/${id}/exams/${examId}/secondChance`, body, options),
+  removeSecondChance: (id, examId, studentId, options) => api.delete(`/examPeriods/${id}/exams/${examId}/secondChance/${studentId}`, options)
 };

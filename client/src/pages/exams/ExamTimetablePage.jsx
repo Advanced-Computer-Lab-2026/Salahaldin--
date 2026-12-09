@@ -10,7 +10,7 @@ import './ExamTimetablePage.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
-import { STATUS_CHIP, periodName } from '../../utils/examPeriods.js';
+import { STATUS_CHIP, hasSecondChance, periodName } from '../../utils/examPeriods.js';
 import { saveFile } from '../../utils/saveFile.js';
 
 // Exam timetabling, screen 3 (Administrator, Coordinator): one exam period's timetable, laid out like the printed
@@ -675,11 +675,17 @@ export default function ExamTimetablePage() {
               <span>{actionError}</span>
             </div>
           )}
-          <div className="row">
+          <div className="row wrap" style={{ gap: 8 }}>
             <button type="button" className="btn" onClick={() => setSelected(null)} disabled={busy} data-autofocus>
               Close
             </button>
             <span className="sp" />
+            {selected.item && hasSecondChance(period.academicTerm?.season, period.kind) && (
+              <Link className="btn" to={examTo(selected.item.examId, 'second-chance')} state={backHere}>
+                <i className="ic ic-users" aria-hidden="true" />
+                Second chance
+              </Link>
+            )}
             {selected.item && (
               <Link className="btn" to={examTo(selected.item.examId, 'history')} state={backHere}>
                 <i className="ic ic-clock" aria-hidden="true" />
