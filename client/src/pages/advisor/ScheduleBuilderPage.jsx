@@ -18,7 +18,7 @@ import BuilderSlotsModal from './BuilderSlotsModal.jsx';
 import BachelorProjectWindow from './BachelorProjectWindow.jsx';
 import RemovalRequestModal from './RemovalRequestModal.jsx';
 import SuggestDraft from './BuilderSuggest.jsx';
-import BuilderCourses, { SlotsTimetable, missingSlots, notChosen, useOfferingTypes } from './BuilderCourses.jsx';
+import BuilderCourses, { SlotsTimetable, missingSlots, notChosen, slotSessions, useOfferingTypes } from './BuilderCourses.jsx';
 import { ProcessNote, ProcessModal, ProcessedPanel, ReopenModal, blockerText, useProcessBlockers, useProcessedBy } from './BuilderProcess.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { useCurrentTerm } from '../../state/useCurrentTerm.js';
@@ -1106,6 +1106,7 @@ export default function ScheduleBuilderPage() {
           termId={data.termId}
           course={slotsFor}
           name={name}
+          week={slotSessions(data.courses || [])}
           locked={!(editable && canEdit)}
           lockedText={lockedText}
           pending={pendingRequest ? { type: pendingRequest.currentSlot?.type, submittedAt: pendingRequest.submittedAt } : null}
