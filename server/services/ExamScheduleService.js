@@ -5,7 +5,7 @@
  * calendar exam sync show. Only a Published period is shown; before that the answer is 404 "Exam timetable not
  * published yet", which the page shows as an empty state.
  *
- * The rows come from the live rosters, like the Administrator's grid: a course the student dropped after the publish
+ * The rows come from the live rosters, like the Coordinator's grid: a course the student dropped after the publish
  * is gone from their list. A student on a final's second-chance list gets two rows for that course on the same day:
  * the final and the second-chance midterm. Each row carries the student's own flags, by the same rules as the clash
  * report: `clash` (another of their sittings in the same session) and `overloadDay` (more finals that day than the

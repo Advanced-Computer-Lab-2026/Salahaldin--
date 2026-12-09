@@ -5,7 +5,7 @@
  * timetabling, req TBD (exams)). Each handler is wired to its method, path and role guard in
  * routes/ExamPeriodsRoutes.js, mounted at /api/examPeriods.
  *
- * Input is checked inline (readPeriodInput), and every problem is reported in one 400 so the admin fixes everything
+ * Input is checked inline (readPeriodInput), and every problem is reported in one 400 so the Coordinator fixes everything
  * in one go. The season rules (no Summer midterm, second-chance sessions only in a Winter or Spring Final), default
  * sessions and exam days come from services/ExamPeriodService.js. Handlers throw on failure and never catch, except
  * to turn a duplicate-key error into a 409; ErrorHandlerMiddleware.js is the only place an error becomes an HTTP

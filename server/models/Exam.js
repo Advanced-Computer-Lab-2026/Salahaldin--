@@ -6,7 +6,7 @@
  * Not in the Backend Data Model doc yet: add it there.
  *
  * A period gets one exam per published offering of its term when it is created; each starts Unplaced. The generator
- * places them (Scheduled) or says why it couldn't (unplacedReason). The Administrator marks a course that has no exam
+ * places them (Scheduled) or says why it couldn't (unplacedReason). The Coordinator marks a course that has no exam
  * (a bachelor project, say) as NoExam.
  *
  * Deliverable: business rules are in services/ExamPeriodService.js and the exam timetabling services, not in the

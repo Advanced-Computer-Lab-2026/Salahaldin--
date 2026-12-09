@@ -2,7 +2,7 @@
  * services/ExamPublishService.js
  *
  * Publishing an exam period's timetable (exam timetabling, req TBD (exams), step 7): students see their exams only
- * once the Administrator publishes it. Each publish adds 1 to the period's revision (the "V3" printed on the
+ * once the Coordinator publishes it. Each publish adds 1 to the period's revision (the "V3" printed on the
  * timetable) and tells every student who sits something in the period, second-chance students included.
  *
  * After a publish, a move or a second-chance list change keeps the period Published and adds 1 to the revision
