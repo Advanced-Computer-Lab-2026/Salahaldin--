@@ -67,6 +67,11 @@
   grid-template-columns: minmax(0, 0.7fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.3fr) auto;
 }
 
+/* No Kind column (Midterms and Summer Finals: every session is an Exam session). */
+.s3 .pf-row.ses.nokind {
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 0.7fr) minmax(0, 1.6fr) auto;
+}
+
 .s3 .pf-row > .btn {
   margin-top: 22px;
 }
@@ -90,7 +95,8 @@
 
 @media (max-width: 860px) {
   .s3 .pf-row.hol,
-  .s3 .pf-row.ses {
+  .s3 .pf-row.ses,
+  .s3 .pf-row.ses.nokind {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
