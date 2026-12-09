@@ -5,20 +5,11 @@ import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 /*
  * "Suggest a draft" in the schedule builder (POST /api/advisingSchedules/:studentId/suggest-draft).
  * The button is never greyed out: if the server refuses, its reason shows next to the button.
- * A confirm window first, then a result window with what was added, what was left out and why.
+ * A confirm window first, then a result window that lists only the courses it added.
  */
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const groupsText = (groups = []) => groups.map((g) => `${g.type} ${g.groupNumber}`).join(' · ');
-
-const NOT_ADDED = {
-  NO_HOURS_LEFT: 'No hours left',
-  NEEDS_EXTRA_HOURS: 'Needs paid or deferred extra hours',
-  NO_WORKABLE_GROUPS: 'No groups with seats that fit',
-  DAY_OFF_KEPT: 'Would cost a day off',
-  BACHELOR_PROJECT_LIMIT: 'Bachelor project limits',
-  INVALID_CREDIT_HOURS: 'Its credit hours are not set'
-};
 
 export default function SuggestDraft({ studentId, termId, name, disabled = false, onSuggested }) {
   const [asking, setAsking] = useState(false);
@@ -57,11 +48,6 @@ export default function SuggestDraft({ studentId, termId, name, disabled = false
 
   const s = result || {};
   const added = s.added || [];
-  const slotted = s.slotsAssigned || [];
-  const notAdded = s.notAdded || [];
-  const unplaced = s.unplaced || [];
-  const misses = s.preferenceMisses || [];
-  const warnings = s.warnings || [];
   const hours = s.creditHours;
   const days = s.days;
   const countLine = [
@@ -116,6 +102,7 @@ export default function SuggestDraft({ studentId, termId, name, disabled = false
             <b>{countLine}</b>
           </p>
           {s.changed === false && <p className="sbx-m0">The draft already had everything that fits. Nothing was changed.</p>}
+          {s.changed !== false && added.length === 0 && <p className="sbx-m0">No new course was added.</p>}
 
           {added.length > 0 && (
             <section className="sbs-sec">
@@ -130,64 +117,6 @@ export default function SuggestDraft({ studentId, termId, name, disabled = false
                 ))}
               </ul>
             </section>
-          )}
-
-          {slotted.length > 0 && (
-            <section className="sbs-sec">
-              <h4>Groups chosen for courses already in the draft</h4>
-              <ul className="sbs-list">
-                {slotted.map((c) => (
-                  <li key={c.courseId}>
-                    <b>{c.courseCode}</b>
-                    <span>{groupsText(c.groups)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {(notAdded.length > 0 || unplaced.length > 0) && (
-            <section className="sbs-sec">
-              <h4>Not added</h4>
-              <ul className="sbs-list">
-                {unplaced.map((c) => (
-                  <li key={`u-${c.courseId}`}>
-                    <b>{c.courseCode}</b>
-                    <span>No groups fit: {c.reason}</span>
-                  </li>
-                ))}
-                {notAdded.map((c) => (
-                  <li key={`n-${c.courseId}`}>
-                    <b>{c.courseCode}</b>
-                    <span>{NOT_ADDED[c.code] || c.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {misses.length > 0 && (
-            <section className="sbs-sec">
-              <h4>Preferences missed</h4>
-              <ul className="sbs-list">
-                {misses.map((m, i) => (
-                  <li key={`${m.courseCode}-${m.type}-${i}`}>
-                    <span>{m.message}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {warnings.length > 0 && (
-            <div className="alert warn" role="status">
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <div className="col sb-g6">
-                {warnings.map((w) => (
-                  <span key={w}>{w}</span>
-                ))}
-              </div>
-            </div>
           )}
 
           <div className="row sb-g12 sbx-end">
