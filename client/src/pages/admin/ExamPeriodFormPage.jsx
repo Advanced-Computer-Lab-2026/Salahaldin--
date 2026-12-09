@@ -151,6 +151,9 @@ export default function ExamPeriodFormPage() {
   const unsaved = useUnsavedChanges(form, 'this exam period');
   const days = examDays(form.startDate, form.endDate, form.holidays);
   const secondChanceAllowed = hasSecondChance(term?.season, form.kind);
+  // A session's kind is asked only where it can be something other than Exam: a Winter or Spring Final, which needs
+  // second-chance sessions. Everywhere else every session is an Exam session, so the field is left out.
+  const showKind = secondChanceAllowed || form.sessions.some((x) => x.kind === 'SecondChance');
   const ready = isEdit || Boolean(form.termId && form.kind && !errors.kind);
 
   const set = (name, value) => {
@@ -309,7 +312,7 @@ export default function ExamPeriodFormPage() {
       dates: `Inside the ${term?.label || 'chosen'} term${termRange}. Fridays are never exam days.`,
       holidays: 'Days inside the period with no exams, like Arafat Day. The timetable shows them as labelled empty days.',
       sessions: `The same every exam day, in time order.${
-        secondChanceAllowed ? ' Second-chance sessions hold the midterms of students who missed one, on the same day as that course’s final.' : ' Exams are placed in Exam sessions.'
+        secondChanceAllowed ? ' Second-chance sessions hold the midterms of students who missed one, on the same day as that course’s final.' : ''
       }`
     };
 
@@ -433,13 +436,15 @@ export default function ExamPeriodFormPage() {
           {form.sessions.map((s, i) => {
             const e = sh ? errors.sessions[i] || {} : {};
             return (
-              <div className="pf-row ses" key={i}>
+              <div className={`pf-row ses${showKind ? '' : ' nokind'}`} key={i}>
                 <Field id={`pf-ses-${i}-start`} label={`Session ${i + 1} starts`} type="time" value={s.startTime} onChange={(ev) => setRow('sessions', i, { startTime: ev.target.value })} error={e.startTime} />
                 <Field id={`pf-ses-${i}-end`} label="Ends" type="time" value={s.endTime} onChange={(ev) => setRow('sessions', i, { endTime: ev.target.value })} error={e.endTime} />
-                <Field id={`pf-ses-${i}-kind`} label="Kind" as="select" value={s.kind} onChange={(ev) => setSessionKind(i, ev.target.value)} error={e.kind}>
-                  <option value="Exam">{SESSION_KIND_LABEL.Exam}</option>
-                  {(secondChanceAllowed || s.kind === 'SecondChance') && <option value="SecondChance">{SESSION_KIND_LABEL.SecondChance}</option>}
-                </Field>
+                {showKind && (
+                  <Field id={`pf-ses-${i}-kind`} label="Kind" as="select" value={s.kind} onChange={(ev) => setSessionKind(i, ev.target.value)} error={e.kind}>
+                    <option value="Exam">{SESSION_KIND_LABEL.Exam}</option>
+                    {(secondChanceAllowed || s.kind === 'SecondChance') && <option value="SecondChance">{SESSION_KIND_LABEL.SecondChance}</option>}
+                  </Field>
+                )}
                 <Field
                   id={`pf-ses-${i}-label`}
                   label="Label (optional)"
