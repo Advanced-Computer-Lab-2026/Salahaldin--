@@ -66,6 +66,21 @@
   gap: 12px;
 }
 
+/* The header and every row share the table's columns (subgrid). Each row used to size its own Actions column to its
+   buttons, so the heading's narrow "Actions" pushed the date heading away from the dates under it. */
+@media (min-width: 861px) {
+  .fr-tbl.tbl {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) max-content;
+    column-gap: 28px;
+  }
+
+  .fr-tbl .fr-row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+
 .fr-who {
   display: flex;
   flex-direction: column;
