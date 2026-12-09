@@ -5,7 +5,6 @@ import ErrorSummary from '../ui/ErrorSummary.jsx';
 import WhatHappens from '../paper/WhatHappens.jsx';
 import Timeline from '../paper/Timeline.jsx';
 import { cleanMessage } from '../../utils/cleanMessage.js';
-import { saveFile } from '../../utils/saveFile.js';
 import {
   NOTE_MAX,
   clockOf,
@@ -14,8 +13,6 @@ import {
   dayTitle,
   googleCalendarUrl,
   historyEvents,
-  icsFile,
-  icsName,
   statusChip,
   statusLabel,
   untilText
@@ -50,8 +47,7 @@ export function AppointmentStub({ appointment, withLabel, withName, withSub, sho
   );
 }
 
-// Add a confirmed appointment to the person's own calendar: Google Calendar (a prefilled event) or an .ics file
-// for Outlook / Apple Calendar. Both carry a reminder the day before.
+// Add a confirmed appointment to the person's own Google Calendar (a prefilled event).
 export function AddToCalendar({ appointment, viewer = 'student', small = true, compact = false }) {
   const cls = `btn ${small ? 'sm' : ''}`.trim();
   return (
@@ -60,16 +56,6 @@ export function AddToCalendar({ appointment, viewer = 'student', small = true, c
         <i className="ic ic-cal" aria-hidden="true" />
         {compact ? 'Google' : 'Google Calendar'}
       </a>
-      <button
-        type="button"
-        className={cls}
-        onClick={() => saveFile(icsFile(appointment, viewer), icsName(appointment))}
-        title="For Outlook or Apple Calendar"
-        aria-label={compact ? 'Download .ics calendar file' : undefined}
-      >
-        <i className="ic ic-dn" aria-hidden="true" />
-        .ics file
-      </button>
     </span>
   );
 }

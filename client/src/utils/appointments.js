@@ -319,34 +319,3 @@ export function googleCalendarUrl(appointment, viewer = 'student') {
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
-
-const icsEscape = (text) => String(text).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
-
-export function icsFile(appointment, viewer = 'student') {
-  const { title, details } = eventText(appointment, viewer);
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//CAMPUS OS//Office hours//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${appointment.id}@campus-os`,
-    `DTSTAMP:${stamp(new Date())}`,
-    `DTSTART:${stamp(appointment.startAt)}`,
-    `DTEND:${stamp(appointment.endAt)}`,
-    `SUMMARY:${icsEscape(title)}`,
-    `DESCRIPTION:${icsEscape(details)}`,
-    `LOCATION:${icsEscape(appointment.officeLocation || '')}`,
-    'BEGIN:VALARM',
-    'TRIGGER:-P1D',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${icsEscape(title)}`,
-    'END:VALARM',
-    'END:VEVENT',
-    'END:VCALENDAR'
-  ];
-  return new Blob([`${lines.join('\r\n')}\r\n`], { type: 'text/calendar;charset=utf-8' });
-}
-
-export const icsName = (appointment) => `office-hours-${dateKey(appointment.startAt)}.ics`;
