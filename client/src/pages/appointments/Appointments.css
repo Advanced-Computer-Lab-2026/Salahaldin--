@@ -219,63 +219,6 @@
   gap: 12px;
 }
 
-.ap-hosts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 14px;
-}
-
-.ap-host {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  text-align: left;
-  padding: 14px 16px;
-  border: 3px solid var(--ink);
-  background: var(--paper-3);
-  color: var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  cursor: pointer;
-  font: inherit;
-}
-
-.ap-host:hover:not([disabled]) {
-  background: #fff0c7;
-}
-
-.ap-host.on {
-  background: var(--tut);
-  transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-.ap-host-r {
-  font-size: 26px;
-  line-height: 1;
-}
-
-.ap-host-t {
-  gap: 4px;
-  min-width: 0;
-}
-
-.ap-host-t small {
-  font: 400 9px/1.2 var(--px);
-  text-transform: uppercase;
-}
-
-.ap-host-t b {
-  font: 400 24px/1.05 var(--tx);
-}
-
-.ap-host-t span {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--muted);
-  font-size: 18px;
-}
-
 .ap-topics {
   gap: 8px;
   flex-wrap: wrap;
@@ -363,80 +306,92 @@
   font-size: 12px;
 }
 
-.ap-week {
-  display: grid;
-  grid-template-columns: repeat(var(--ap-cols, 6), minmax(0, 1fr));
-  border: 3px solid var(--ink);
-  background: var(--paper-3);
-  box-shadow: 4px 4px 0 var(--ink);
+/* The week, laid out like the Office hours page (OfficeHoursWeek.css): rows of days, columns of periods. */
+.ap-grid {
+  grid-auto-rows: minmax(64px, auto);
+  user-select: auto;
+  touch-action: auto;
 }
 
-.ap-week.busy {
+.ap-grid.busy {
   opacity: 0.6;
 }
 
-.ap-day {
-  display: flex;
-  flex-direction: column;
+.ap-grid-row {
+  display: contents;
+}
+
+/* The rows are display: contents, so the Office hours grid's own lines (.iwk > *) do not reach the cells:
+   the same dashed lines, drawn here, between every period and every day. */
+.ap-grid .iwk-h,
+.ap-grid .ap-cell {
   min-width: 0;
+  border-right: 2px dashed rgba(27, 26, 46, 0.35);
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.35);
 }
 
-.ap-day + .ap-day {
-  border-left: 2px dashed rgba(27, 26, 46, 0.4);
+.ap-grid .ap-grid-d {
+  border-right: 2px dashed rgba(27, 26, 46, 0.35);
+  border-bottom: 2px dashed rgba(250, 245, 230, 0.25);
 }
 
-.ap-day-h {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 4px;
-  background: var(--ink);
-  color: var(--paper);
-  font: 400 10px/1.4 var(--px);
-  text-transform: uppercase;
+/* On the dark header row the period lines are drawn light, so each period's column runs from its time down. */
+.ap-grid .iwk-h {
+  border-right-color: rgba(250, 245, 230, 0.45);
+  border-bottom: 0;
 }
 
-.ap-day-h span {
-  font: 400 20px/1 var(--tx);
+.ap-grid-d {
+  cursor: default;
 }
 
-.ap-day-h small {
-  font: 400 8px/1 var(--px);
-  padding: 2px 4px;
-  background: var(--amber);
-  color: var(--ink);
+.ap-grid-d:hover small {
+  background: transparent;
+  color: inherit;
 }
 
-.ap-day.today .ap-day-h {
-  box-shadow: inset 0 -4px 0 var(--amber);
-}
-
-.ap-day.past {
-  background: var(--paper-2);
-}
-
-.ap-day-b {
+/* A period with free times: yellow, one time under the other. Without: hatched and "Not available". */
+.ap-cell {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 8px 12px;
-  min-height: 120px;
+  padding: 8px;
+}
+
+.ap-cell.has {
+  background: #fff3d6;
+  box-shadow: inset 0 0 0 3px var(--amber);
+}
+
+/* The times share the period's full height, so a period with fewer times than its neighbours has no gap. */
+.ap-cell.has > .ap-slot {
+  flex: 1 1 0;
+  align-items: center;
+}
+
+.ap-cell.none {
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(135deg, var(--paper-3) 0 8px, var(--paper) 8px 16px);
+}
+
+.ap-cell.past {
+  background: var(--paper-2);
 }
 
 .ap-slot {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: center;
   align-items: baseline;
   gap: 6px;
   width: 100%;
-  min-height: 40px;
-  padding: 6px 10px;
+  min-height: 34px;
+  padding: 4px 8px;
   border: 2px solid var(--ink);
-  background: var(--lab);
+  background: var(--tut);
   color: var(--ink);
-  font: 400 21px/1 var(--tx);
+  font: 400 18px/1 var(--tx);
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 2px 2px 0 var(--ink);
 }
@@ -475,8 +430,6 @@
 
 .ap-none {
   color: var(--muted);
-  text-align: center;
-  padding-top: 10px;
 }
 
 /* ---- Modals ---------------------------------------------------------------------------------------------- */
@@ -490,10 +443,6 @@
 
 .ap-modal > .win-b {
   overflow-y: auto;
-}
-
-.ap-modal .ap-day-b {
-  min-height: 72px;
 }
 
 .ap-form {
@@ -765,30 +714,6 @@
 }
 
 @media (max-width: 860px) {
-  .ap-week {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ap-day + .ap-day {
-    border-left: 0;
-    border-top: 2px dashed rgba(27, 26, 46, 0.4);
-  }
-
-  .ap-day-h {
-    justify-content: flex-start;
-    padding-left: 12px;
-  }
-
-  .ap-day-b {
-    flex-direction: row;
-    flex-wrap: wrap;
-    min-height: 0;
-  }
-
-  .ap-slot {
-    width: auto;
-  }
-
   .ap-wrow {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -812,4 +737,9 @@
 .ap-away-f .field {
   width: 280px;
   max-width: 100%;
+}
+
+/* Who to meet: one dropdown across the whole step. */
+.ap-host-pick select {
+  width: 100%;
 }

@@ -49,35 +49,43 @@ const hostTitle = (host) => {
 
 // --- Choose who, pick a time, say why ------------------------------------------------------------------------
 
-function HostCards({ hosts, value, onChange, disabled }) {
+// The dropdown's groups, in this order. A student can have many lecturers and TAs, so one dropdown keeps the step
+// short however many there are.
+const HOST_GROUPS = [
+  { label: 'Advising', has: (h) => h.role !== 'Instructor', keepOrder: true },
+  { label: 'Lecturers', has: (h) => h.role === 'Instructor' && h.teachingRole === 'Lecturer' },
+  { label: 'TAs', has: (h) => h.role === 'Instructor' && h.teachingRole === 'TA' },
+  { label: 'Instructors', has: (h) => h.role === 'Instructor' && h.teachingRole !== 'Lecturer' && h.teachingRole !== 'TA' }
+];
+const hostOption = (host) => {
+  if (host.role === 'Coordinator') return `${host.fullName} (Coordinator)`;
+  if (host.role !== 'Instructor') return `${host.fullName} (Your advisor)`;
+  const codes = (host.courses || []).map((c) => c.courseCode).filter(Boolean);
+  return codes.length ? `${host.fullName} · ${codes.join(', ')}` : host.fullName;
+};
+
+// One dropdown of everyone the student can book; the step summary above it shows the picked person's office.
+function HostPicker({ hosts, value, onChange, disabled }) {
+  const byName = (a, b) => String(a.fullName).localeCompare(String(b.fullName));
   return (
-    <div className="ap-hosts" role="radiogroup" aria-label="Who do you want to meet?">
-      {hosts.map((host) => {
-        const on = String(host.id) === String(value);
-        return (
-          <button
-            key={host.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            className={`ap-host ${on ? 'on' : ''}`.trim()}
-            onClick={() => onChange(String(host.id))}
-            disabled={disabled}
-          >
-            <span className="ap-host-r" aria-hidden="true">
-              {on ? '◉' : '○'}
-            </span>
-            <span className="col ap-host-t">
-              <small>{hostTitle(host)}</small>
-              <b>{host.fullName}</b>
-              <span>
-                <i className="ic ic-home" aria-hidden="true" />
-                {host.officeLocation}
-              </span>
-            </span>
-          </button>
-        );
-      })}
+    <div className="field ap-host-pick">
+      <label htmlFor="ap-host">Person</label>
+      <select id="ap-host" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+        {HOST_GROUPS.map((group) => {
+          // Advising keeps the server order (your advisor, then the Coordinator); the rest go by name.
+          const list = group.keepOrder ? hosts.filter(group.has) : hosts.filter(group.has).sort(byName);
+          if (list.length === 0) return null;
+          return (
+            <optgroup key={group.label} label={group.label}>
+              {list.map((host) => (
+                <option key={host.id} value={String(host.id)}>
+                  {hostOption(host)}
+                </option>
+              ))}
+            </optgroup>
+          );
+        })}
+      </select>
     </div>
   );
 }
@@ -220,9 +228,9 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
 
         {current === 'who' && (
           <div className="col ap-step">
-            <HostCards hosts={hosts} value={hostId} onChange={pickHost} disabled={busy} />
+            <HostPicker hosts={hosts} value={hostId} onChange={pickHost} disabled={busy} />
             {advising && !advisor && (
-              <p className="help u-m-0">Your advisor hasn't published office hours yet, so for now you can book the coordinator.</p>
+              <p className="help u-m-0">Your advisor hasn't published office hours yet, so they are not in the list.</p>
             )}
           </div>
         )}
