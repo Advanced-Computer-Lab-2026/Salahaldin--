@@ -1500,7 +1500,7 @@ async function buildDemoPlans() {
 //   - Final (16-28 Jan 2027): generated, not published yet. Karim Nabil (S9, DMET 9, Processed schedule) is on CSEN 913's
 //     second-chance list, and the Coordinator moved DMET 902 into CSEN 913's session, so that day he has two finals at
 //     once and then the second-chance midterm: one clash and one second-chance overload, his alone (no one else takes
-//     both courses). Moving either exam out fixes it; then the Administrator publishes the Final.
+//     both courses). Moving either exam out fixes it; then the Coordinator publishes the Final.
 async function buildExamScenario() {
   const { generate, loadPeriodContext } = require("../services/ExamTimetableService");
   const { addStudent } = require("../services/ExamSecondChanceService");

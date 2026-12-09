@@ -3,7 +3,7 @@
  *
  * Second-chance midterms (exam timetabling, req TBD (exams)). A student who missed a course's midterm sits it during
  * the Final period of a Winter or Spring term, on the same day as that course's final, in the SecondChance session
- * paired with the final's session. The system has no attendance data, so a Coordinator or Administrator puts students
+ * paired with the final's session. The system has no attendance data, so the Coordinator puts students
  * on an exam's list; the student must be enrolled in that offering this term.
  *
  * Pairing: the SecondChance session closest in time to the final's session (the gap between them), the earlier one
