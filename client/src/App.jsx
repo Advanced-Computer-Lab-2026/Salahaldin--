@@ -28,6 +28,8 @@ import ExamPeriodsPage from './pages/admin/ExamPeriodsPage.jsx';
 import ExamPeriodFormPage from './pages/admin/ExamPeriodFormPage.jsx';
 import ExamTimetablePage from './pages/exams/ExamTimetablePage.jsx';
 import ExamClashesPage from './pages/exams/ExamClashesPage.jsx';
+import ExamMovePage from './pages/exams/ExamMovePage.jsx';
+import ExamHistoryPage from './pages/exams/ExamHistoryPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
@@ -348,6 +350,31 @@ export default function App() {
         element={
           <RequireRole roles={['coordinator']}>
             <ExamClashesPage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 5: move an exam (Coordinator) and its history (Administrator, Coordinator) */}
+      <Route
+        path="/coordinator/exams/:periodId/exams/:examId/move"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamMovePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/:periodId/exams/:examId/history"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamHistoryPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/admin/exams/periods/:periodId/exams/:examId/history"
+        element={
+          <RequireRole roles={['administrator']}>
+            <ExamHistoryPage />
           </RequireRole>
         }
       />

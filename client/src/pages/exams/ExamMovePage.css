@@ -1,0 +1,170 @@
+/* Move an exam and its history (exam timetabling, screen 5). Only theme tokens and the shared s3 classes. */
+
+.s3 .mv-pad {
+  padding: 12px 14px;
+}
+
+/* What the colours mean. */
+.s3 .mv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 10px 14px;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+  font-size: 18px;
+}
+
+.s3 .mv-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.s3 .mv-sw {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  display: inline-block;
+}
+
+/* Same grid as the timetable, but only the Exam sessions and narrower columns. */
+.s3 .mv-grid {
+  min-width: calc(130px + var(--sessions) * 170px);
+}
+
+.s3 .mv-grid .et-row {
+  grid-template-columns: 130px repeat(var(--sessions), minmax(160px, 1fr));
+}
+
+/* One session the exam could move to. */
+.s3 .mv-opt {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 2px solid var(--ink);
+  font-size: 17px;
+  line-height: 1.15;
+}
+
+.s3 .mv-opt b {
+  font: 400 10px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .mv-opt:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.s3 .mv-opt.ok,
+.s3 .mv-sw.ok {
+  background: #d8f0df;
+}
+
+.s3 .mv-opt.warn,
+.s3 .mv-sw.warn {
+  background: var(--tut);
+  border-color: var(--amber);
+}
+
+.s3 .mv-opt.bad,
+.s3 .mv-sw.bad {
+  background: #ffd9ce;
+  border-color: var(--tomato);
+}
+
+.s3 .mv-opt.cur,
+.s3 .mv-sw.cur {
+  background: var(--paper-2);
+  border-style: dashed;
+}
+
+.s3 .mv-opt.cur {
+  cursor: default;
+}
+
+.s3 .mv-opt:not(.cur):hover {
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.s3 .mv-opt.on {
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* The picked session's effect. */
+.s3 .mv-lines {
+  margin: 0 0 8px;
+  padding-left: 22px;
+  font-size: 19px;
+}
+
+.s3 .mv-lines:last-child {
+  margin-bottom: 0;
+}
+
+.s3 .mv-lines.bad li::marker {
+  color: var(--tomato);
+}
+
+.s3 .mv-lines.warn li::marker {
+  color: var(--amber);
+}
+
+.s3 .mv-lines.ok li::marker {
+  color: var(--green);
+}
+
+.s3 .mv-who {
+  border-top: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .mv-h {
+  margin: 0;
+  padding: 10px 14px 0;
+  font: 400 11px/1.6 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .mv-st {
+  --cols: minmax(0, 1fr) minmax(0, 1fr);
+  max-height: 320px;
+  overflow: auto;
+}
+
+.s3 .mv-st .tr {
+  min-height: 48px;
+}
+
+/* History list. */
+.s3 .tt.mh {
+  --cols: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+}
+
+.s3 .mh-why {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.s3 .mh-pad {
+  padding: 12px 14px;
+}
+
+@media (max-width: 860px) {
+  .s3 .tt.mh .tr,
+  .s3 .tt.mv-st .tr {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+
+  .s3 .tt.mh .tr > *,
+  .s3 .tt.mv-st .tr > * {
+    grid-area: auto;
+  }
+}

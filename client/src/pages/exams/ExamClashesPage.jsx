@@ -18,8 +18,8 @@ import { STATUS_CHIP, periodName } from '../../utils/examPeriods.js';
 //   /admin/exams/periods/:periodId/clashes   ·   /coordinator/exams/:periodId/clashes   ·   ?type=&q=&page=&per=
 
 const VIEWERS = {
-  administrator: { segment: 'ADMINISTRATOR', base: '/admin/exams/periods', canManage: true },
-  coordinator: { segment: 'COORDINATOR', base: '/coordinator/exams', canManage: false }
+  administrator: { segment: 'ADMINISTRATOR', base: '/admin/exams/periods', canManage: true, canMove: false },
+  coordinator: { segment: 'COORDINATOR', base: '/coordinator/exams', canManage: false, canMove: true }
 };
 
 // Each tab: the report list it shows, the summary count it uses, and how its problem reads.
@@ -125,10 +125,15 @@ export default function ExamClashesPage() {
             <b>{row.courseCode}</b>
           </div>
           <div>{row.unplacedReason || 'Not placed yet: generate the timetable.'}</div>
-          <div>
+          <div className="row wrap" style={{ gap: 6 }}>
             <Link className="btn sm" to={examTo(row._id)}>
               Open on the timetable
             </Link>
+            {viewer.canMove && (
+              <Link className="btn sm pri" to={`${viewer.base}/${periodId}/exams/${row._id}/move`} state={{ back: `/coordinator/exams/${periodId}/clashes?type=unplaced` }}>
+                Place it
+              </Link>
+            )}
           </div>
         </div>
       );

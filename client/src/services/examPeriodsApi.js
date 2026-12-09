@@ -66,5 +66,26 @@ export const examPeriodsApi = {
    *     overloads / backToBack: [{ student, date, exams }], secondChanceLoad: [{ student, date, sittings: [{ _id, courseCode, type }] }],
    *     unplaced: [{ _id, courseCode, unplacedReason }], seatShortfalls: [{ date, session, needed, available }] }
    */
-  clashes: (id, options) => api.get(`/examPeriods/${id}/clashes`, options)
+  clashes: (id, options) => api.get(`/examPeriods/${id}/clashes`, options),
+
+  /*
+   * Screen 5, move an exam (Coordinator moves; both roles read the options and the history).
+   * GET /:id/exams?status= -> [{ _id, course, groups, status, date, weekday, session, startTime, endTime, rooms, studentCount,
+   *     unplacedReason, pinned, secondChanceCount }]
+   * GET /:id/exams/:examId/options -> { exam: { _id, courseCode, courseName, status, date, session, startTime, pinned,
+   *     studentCount, secondChanceCount }, options: [{ date, weekday, session, startTime, endTime, secondChanceSession,
+   *     isCurrent, clashes, newClashes, resolvedClashes, overloads, newOverloads, resolvedOverloads, newBackToBack,
+   *     resolvedBackToBack, newSecondChanceLoad, roomFit, seatsFree }] }   400 for a NoExam exam.
+   * GET /:id/exams/:examId/preview?date=&session= -> { exam, option, affectedStudents: [{ _id, fullName, studentId,
+   *     issues: ["clash" | "overload" | "backToBack" | "secondChanceLoad"] }], affectedCount }   (at most 100 named)
+   * PATCH /:id/exams/:examId { date, session, reason, confirm? } (Coordinator) -> { exam, impact }
+   *   409 { data: { impact } } new clashes / overloads / not enough seats without confirm: true; 409 someone else moved it.
+   * GET /:id/exams/:examId/history -> [{ _id, by: { _id, fullName }, from, to: { date, weekday, session, startTime, endTime,
+   *     rooms: [code] }, impact, confirmed, reason, createdAt }] newest first; from is null when it was unplaced.
+   */
+  exams: (id, status, options) => api.get(`/examPeriods/${id}/exams${query({ status })}`, options),
+  moveOptions: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/options`, options),
+  previewMove: (id, examId, date, session, options) => api.get(`/examPeriods/${id}/exams/${examId}/preview${query({ date, session: String(session) })}`, options),
+  move: (id, examId, body, options) => api.patch(`/examPeriods/${id}/exams/${examId}`, body, options),
+  history: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/history`, options)
 };

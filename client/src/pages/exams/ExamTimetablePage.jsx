@@ -18,12 +18,13 @@ import { saveFile } from '../../utils/saveFile.js';
 // label ("Final Exam", "Second chance MT"), and in each cell one line per group: "<group> - <course name> <code>".
 // The major / semester filter gives the per-semester sheets; it works on the loaded timetable with the same rule as
 // the server (an exam shows when one of its groups matches), and the PDF download sends it to the server.
-// Administrator: Edit, Generate, Publish, and mark a course as having no exam. Coordinator: view and download.
+// Administrator: Edit, Generate, Publish, and mark a course as having no exam. Coordinator: view, download, and move or
+// place an exam (screen 5). Both see an exam's move history.
 //   /admin/exams/periods/:periodId   ·   /coordinator/exams/:periodId
 
 const VIEWERS = {
-  administrator: { segment: 'ADMINISTRATOR', list: '/admin/exams/periods', canManage: true },
-  coordinator: { segment: 'COORDINATOR', list: '/coordinator/exams', canManage: false }
+  administrator: { segment: 'ADMINISTRATOR', list: '/admin/exams/periods', canManage: true, canMove: false },
+  coordinator: { segment: 'COORDINATOR', list: '/coordinator/exams', canManage: false, canMove: true }
 };
 const MAJORS = [
   { value: 'CS', label: 'Computer Science' },
@@ -104,6 +105,9 @@ export default function ExamTimetablePage() {
   const period = data?.period;
   const reload = () => setReloadKey((k) => k + 1);
   const reportTo = (type) => `${viewer.list}/${periodId}/clashes${type ? `?type=${type}` : ''}`;
+  // Screen 5: an exam's move page (Coordinator) and its history (both). Back comes here, with the filter kept.
+  const examTo = (examId, page) => `${viewer.list}/${periodId}/exams/${examId}/${page}`;
+  const backHere = { back: `${location.pathname}${location.search}` };
 
   // ?exam=<id> (from the clash report): show that exam. A placed exam opens its details; an unplaced one is brought into
   // view in the Unplaced list. The parameter is then dropped, so a reload does not open it again.
@@ -425,6 +429,11 @@ export default function ExamTimetablePage() {
                         {u.unplacedReason ? ` · ${u.unplacedReason}` : ''}
                       </span>
                     </div>
+                    {viewer.canMove && (
+                      <Link className="btn sm" to={examTo(u._id, 'move')} state={backHere}>
+                        Place it
+                      </Link>
+                    )}
                     {viewer.canManage && (
                       <button type="button" className="btn sm" disabled={busy} onClick={() => setSelected({ unplaced: u })}>
                         No exam?
@@ -475,7 +484,7 @@ export default function ExamTimetablePage() {
       help={
         viewer.canManage
           ? 'Generate places every exam and gives it rooms. Check the counts at the top, then publish so students see their exams.'
-          : 'Each cell lists the exams of that session, one line per group. Pick an exam to see its rooms and issues.'
+          : 'Each cell lists the exams of that session, one line per group. Pick an exam to see its rooms and issues, and to move it.'
       }
     >
       <div className="s3">
@@ -671,6 +680,18 @@ export default function ExamTimetablePage() {
               Close
             </button>
             <span className="sp" />
+            {selected.item && (
+              <Link className="btn" to={examTo(selected.item.examId, 'history')} state={backHere}>
+                <i className="ic ic-clock" aria-hidden="true" />
+                History
+              </Link>
+            )}
+            {viewer.canMove && selected.item && (
+              <Link className="btn pri" to={examTo(selected.item.examId, 'move')} state={backHere}>
+                <i className="ic ic-grid" aria-hidden="true" />
+                {selected.item.type === 'SecondChance' ? 'Move its final' : 'Move'}
+              </Link>
+            )}
             {viewer.canManage && statusTarget && (
               <button
                 type="button"
