@@ -16,7 +16,8 @@ import ExamMoveHistory from './ExamMoveHistory.jsx';
 
 // Exam timetabling, screen 5 (Coordinator): move one exam, or place an unplaced one by hand. Every exam session of the
 // period is coloured by what the move would do (loaded once from the options endpoint): green clear, amber allowed but
-// heavier for some students, red new clashes, over the daily limit or not enough seats. Picking one loads its detail
+// heavier for some students, red any clash or student over the daily limit there (new, or one that only swaps for
+// another), or not enough seats. Picking one loads its detail
 // with the students it hurts. A reason is required. A red move answers 409 first; "Move anyway" sends confirm: true.
 // The exam's second-chance sitting moves with it. Its past moves are listed under the grid.
 //   /coordinator/exams/:periodId/exams/:examId/move
@@ -38,15 +39,29 @@ const ISSUE = {
   secondChanceLoad: { label: 'Second-chance load', chip: 'amber' }
 };
 
-// bad: new clashes or overloads, or not enough seats (needs "Move anyway"). warn: only heavier days. ok: nothing new.
-const rate = (o) => (o.newClashes > 0 || o.newOverloads > 0 || !o.roomFit ? 'bad' : o.newBackToBack > 0 || o.newSecondChanceLoad > 0 ? 'warn' : 'ok');
+// Students who would still have a clash / be over the daily limit there without it counting as new: they already had
+// one and the move only swaps it for another (clashes and overloads count everyone with the problem at that place;
+// the new... counts only those whose problem grows). The server allows such a move without confirm, but it fixes nothing.
+const stillClashing = (o) => (o.isCurrent ? 0 : Math.max(0, (o.clashes || 0) - (o.newClashes || 0)));
+const stillOver = (o) => (o.isCurrent ? 0 : Math.max(0, (o.overloads || 0) - (o.newOverloads || 0)));
+
+// bad: any clash or student over the limit there, or not enough seats (only new ones need "Move anyway").
+// warn: only heavier days. ok: nothing.
+const rate = (o) =>
+  o.newClashes > 0 || o.newOverloads > 0 || stillClashing(o) > 0 || stillOver(o) > 0 || !o.roomFit
+    ? 'bad'
+    : o.newBackToBack > 0 || o.newSecondChanceLoad > 0
+      ? 'warn'
+      : 'ok';
 
 // The short text in a grid cell.
 function cellText(o) {
   if (o.isCurrent) return ['Here now', o.clashes ? plural(o.clashes, 'clash', 'clashes') : null];
   const lines = [];
   if (o.newClashes) lines.push(`${o.newClashes} would clash`);
+  if (stillClashing(o)) lines.push(`${stillClashing(o)} still clash`);
   if (o.newOverloads) lines.push(`${o.newOverloads} over limit`);
+  if (stillOver(o)) lines.push(`${stillOver(o)} still over limit`);
   if (!o.roomFit) lines.push('No seats');
   if (lines.length === 0 && o.newBackToBack) lines.push(`${o.newBackToBack} back to back`);
   if (lines.length === 0 && o.newSecondChanceLoad) lines.push(`${o.newSecondChanceLoad} second-chance load`);
@@ -61,7 +76,9 @@ function impactLines(o, exam, maxPerDay) {
   const soft = [];
   const good = [];
   if (o.newClashes) bad.push(`${plural(o.newClashes, 'student', 'students')} would now have two exams at once.`);
+  if (stillClashing(o)) bad.push(`${plural(stillClashing(o), 'student', 'students')} would still have two exams at once there: the move swaps their clash for another one.`);
   if (o.newOverloads) bad.push(`${plural(o.newOverloads, 'student', 'students')} would have more than ${maxPerDay} exams that day.`);
+  if (stillOver(o)) bad.push(`${plural(stillOver(o), 'student', 'students')} would still have more than ${maxPerDay} exams that day.`);
   if (o.seatsFree < 0) bad.push(`Not enough seats: ${seats(-o.seatsFree)} more students than free seats in that session.`);
   else if (!o.roomFit) bad.push('Not enough seats in the session its second-chance sitting would move to.');
   if (o.newBackToBack) soft.push(`${plural(o.newBackToBack, 'student', 'students')} would have exams back to back.`);
