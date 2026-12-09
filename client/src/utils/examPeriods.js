@@ -2,6 +2,8 @@
 // server/services/ExamPeriodService.js, checked in the browser first so the Administrator sees every problem before
 // saving. The server checks them again. Dates are "YYYY-MM-DD", times "HH:mm".
 
+import { clock12 } from './appointments.js';
+
 export const KINDS = ['Midterm', 'Final'];
 export const MAX_PERIOD_DAYS = 60;
 export const MAX_HOLIDAYS = 30;
@@ -9,6 +11,11 @@ export const MAX_HOLIDAY_LABEL = 60;
 export const MAX_SESSIONS = 6;
 export const MAX_SESSION_LABEL = 40;
 export const MAX_EXAMS_PER_DAY = 4;
+export const DAY_START = '08:00';
+export const DAY_END = '21:00';
+export const MIN_SESSION_MINUTES = 30;
+export const MAX_SESSION_MINUTES = 240;
+export const MIN_BREAK_MINUTES = 30;
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,6 +32,7 @@ const dayTime = (day) => Date.parse(`${day}T00:00:00.000Z`);
 export const weekdayOf = (day) => WEEKDAYS[new Date(dayTime(day)).getUTCDay()];
 export const isFriday = (day) => new Date(dayTime(day)).getUTCDay() === 5;
 export const termDay = (value) => (value ? String(value).slice(0, 10) : '');
+const minutesOf = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 const collapse = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');
 
 // The exam days: every day from start to end, without Fridays and holidays. [] when the dates are not usable.
@@ -111,11 +119,18 @@ export function validatePeriod(form, { term, other = null, kinds = null, isEdit 
     if (!TIME.test(s.endTime || '')) e.endTime = 'Choose the end time.';
     if (e.startTime || e.endTime) wellFormed = false;
     else if (s.startTime >= s.endTime) e.endTime = 'It must end after it starts.';
+    else if (s.startTime < DAY_START) e.startTime = `Start at ${clock12(DAY_START)} or later.`;
+    else if (s.endTime > DAY_END) e.endTime = `End by ${clock12(DAY_END)}.`;
+    else if (minutesOf(s.endTime) - minutesOf(s.startTime) < MIN_SESSION_MINUTES) e.endTime = `A session is at least ${MIN_SESSION_MINUTES} minutes.`;
+    else if (minutesOf(s.endTime) - minutesOf(s.startTime) > MAX_SESSION_MINUTES) e.endTime = `A session is at most ${MAX_SESSION_MINUTES / 60} hours.`;
     if (collapse(s.label).length > MAX_SESSION_LABEL) e.label = `At most ${MAX_SESSION_LABEL} characters.`;
     if (s.kind === 'SecondChance' && !secondChance) e.kind = 'Second-chance sessions belong in a Winter or Spring Final only.';
     const prev = form.sessions[i - 1];
-    if (!e.startTime && prev && TIME.test(prev.endTime || '') && s.startTime < prev.endTime) {
-      e.row = `It starts at ${s.startTime}, before session ${i} ends at ${prev.endTime}. Sessions go in time order without overlapping.`;
+    if (!e.startTime && prev && TIME.test(prev.endTime || '') && minutesOf(s.startTime) < minutesOf(prev.endTime) + MIN_BREAK_MINUTES) {
+      e.row =
+        s.startTime < prev.endTime
+          ? `It starts at ${clock12(s.startTime)}, before session ${i} ends at ${clock12(prev.endTime)}.`
+          : `Session ${i} ends at ${clock12(prev.endTime)}. Leave at least ${MIN_BREAK_MINUTES} minutes before this one starts.`;
     }
     errors.sessions[i] = e;
   });
