@@ -5,6 +5,7 @@ import PageHead from '../../components/ui/PageHead.jsx';
 import Field from '../../components/ui/Field.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import DateField from '../../components/s3/DateField.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import '../../components/s3/s3.css';
@@ -14,7 +15,6 @@ import { examPeriodsApi } from '../../services/examPeriodsApi.js';
 import { academicTermsApi } from '../../services/academicTermsApi.js';
 import {
   EMPTY_FORM,
-  MAX_EXAMS_PER_DAY,
   MAX_HOLIDAYS,
   MAX_SESSIONS,
   SESSION_KIND_LABEL,
@@ -30,17 +30,29 @@ import {
   weekdayOf
 } from '../../utils/examPeriods.js';
 
-// Exam timetabling, screen 2 (Administrator): create a term's Midterm or Final exam period, or change one
-// (/admin/exams/periods/:periodId/edit). Picking the term and kind fills in that season's default sessions
-// (GET /examPeriods/defaults). The same rules as the server are checked as you type. Changing a Published period,
+// Exam timetabling, screen 2 (Coordinator only): create a term's Midterm or Final exam period
+// (/coordinator/exams/new), or change one (/coordinator/exams/:periodId/edit). Both go one step at a time, like the
+// other step-by-step forms (Back / Next): term and kind (fixed when editing), dates, holidays, daily sessions, then a
+// check of everything before Create or Save. A new period allows 2 exams per student per day; editing keeps its limit.
+// Picking the term and kind fills in that season's default sessions (GET /examPeriods/defaults). The same rules as the server are checked as you type. Changing a Published period,
 // or a change that takes scheduled exams off the timetable, asks first and is then sent with confirm: true.
 // A Draft period can be deleted here.
 
-const LIST = '/admin/exams/periods';
+const LIST = '/coordinator/exams';
 const termLabel = (t) => `${t.season} ${t.year}`;
 const SESSION_DEFAULT_LABEL = { Midterm: 'Midterm Exam', Final: 'Final Exam' };
 const defaultLabel = (periodKind, sessionKind) => (sessionKind === 'SecondChance' ? 'Second chance MT' : SESSION_DEFAULT_LABEL[periodKind] || 'Exam');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const dmy = (day) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}/${day.slice(0, 4)}`;
+// The create steps. owns(id): whether an error-summary field id (see errorList) belongs to the step.
+const STEPS = [
+  { title: 'Term and kind', first: 'pf-term', owns: (id) => id === 'pf-term' || id === 'pf-kind' },
+  { title: 'Dates', first: 'pf-start', owns: (id) => id === 'pf-start' || id === 'pf-end' },
+  { title: 'Holidays', first: 'pf-hol-add', owns: (id) => id.startsWith('pf-hol-') },
+  { title: 'Daily sessions', first: 'pf-ses-0-start', owns: (id) => id.startsWith('pf-ses-') },
+  // The daily limit is not asked for: a new period starts at 2 exams per student per day, and editing keeps it.
+  { title: 'Check and create', first: 'pf-check', owns: () => false }
+];
 const prettyDay = (day) => `${weekdayOf(day)} ${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
 
 export default function ExamPeriodFormPage() {
@@ -56,7 +68,6 @@ export default function ExamPeriodFormPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [kinds, setKinds] = useState(null); // { allowed, existing } for the chosen term (create only)
   const [form, setForm] = useState(EMPTY_FORM);
-  const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmSave, setConfirmSave] = useState(''); // the server's 409 reason, while asking to confirm
@@ -65,6 +76,8 @@ export default function ExamPeriodFormPage() {
   const [deleteError, setDeleteError] = useState('');
   const [defaultsError, setDefaultsError] = useState('');
   const summaryRef = useRef(null);
+  const [step, setStep] = useState(0);
+  const [triedStep, setTriedStep] = useState({}); // the steps Next was pressed on
 
   // Terms (for each term's dates and season), every period (for the other period of the term), and the period edited.
   useEffect(() => {
@@ -117,8 +130,7 @@ export default function ExamPeriodFormPage() {
       const d = await examPeriodsApi.defaults(termId, kind);
       setForm((prev) => ({
         ...prev,
-        sessions: (d.sessions || []).map((s) => ({ label: s.label || '', kind: s.kind, startTime: s.startTime, endTime: s.endTime })),
-        maxExamsPerDay: String(d.maxExamsPerDay ?? 2)
+        sessions: (d.sessions || []).map((s) => ({ label: s.label || '', kind: s.kind, startTime: s.startTime, endTime: s.endTime }))
       }));
     } catch (err) {
       setDefaultsError(err.message);
@@ -139,7 +151,7 @@ export default function ExamPeriodFormPage() {
   const unsaved = useUnsavedChanges(form, 'this exam period');
   const days = examDays(form.startDate, form.endDate, form.holidays);
   const secondChanceAllowed = hasSecondChance(term?.season, form.kind);
-  const show = (text) => (tried ? text : undefined);
+  const ready = isEdit || Boolean(form.termId && form.kind && !errors.kind);
 
   const set = (name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -152,7 +164,7 @@ export default function ExamPeriodFormPage() {
   const removeRow = (list, i) => setForm((prev) => ({ ...prev, [list]: prev[list].filter((_, j) => j !== i) }));
   const setSessionKind = (i, kind) => {
     const s = form.sessions[i];
-    // A label still at the old kind's default follows the new kind; a label the admin typed stays.
+    // A label still at the old kind's default follows the new kind; a label the coordinator typed stays.
     const label = !s.label || s.label === defaultLabel(form.kind, s.kind) ? defaultLabel(form.kind, kind) : s.label;
     setRow('sessions', i, { kind, label });
   };
@@ -207,16 +219,34 @@ export default function ExamPeriodFormPage() {
     }
   };
 
-  const submit = (event) => {
+  // One step at a time (create and edit). Next checks only this step; the last step checks them all and opens the
+  // first with a problem.
+  const goStep = (n, focusId = STEPS[n].first) => {
+    setStep(n);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => document.getElementById(focusId)?.focus({ preventScroll: true }), 0);
+  };
+  const submitStep = (event) => {
     event.preventDefault();
     if (submitting) return;
-    setTried(true);
     setServerError('');
-    if (isEdit && changeCount === 0) return;
-    if (problems.length) {
+    setTriedStep((prev) => ({ ...prev, [step]: true }));
+    const bad = problems.filter((p) => STEPS[step].owns(p.id));
+    if (bad.length || (step === 0 && !ready)) {
       setTimeout(() => summaryRef.current?.focus(), 0);
       return;
     }
+    if (step < STEPS.length - 1) {
+      goStep(step + 1);
+      return;
+    }
+    const firstBad = STEPS.findIndex((st) => problems.some((p) => st.owns(p.id)));
+    if (firstBad >= 0) {
+      setTriedStep((prev) => ({ ...prev, [firstBad]: true }));
+      goStep(firstBad, problems.find((p) => STEPS[firstBad].owns(p.id)).id);
+      return;
+    }
+    if (isEdit && changeCount === 0) return;
     save(false);
   };
 
@@ -232,7 +262,6 @@ export default function ExamPeriodFormPage() {
     }
   };
 
-  const reason = !tried ? '' : isEdit && changeCount === 0 ? 'No changes to save yet.' : problems.length ? 'Fix the problems above first.' : '';
   const loadFailed = (isEdit && saved.status === 'error') || terms.status === 'error';
   const notFound = isEdit && saved.status === 'error' && (saved.error?.status === 404 || saved.error?.status === 400);
   const loading = (isEdit && saved.status === 'loading') || terms.status === 'loading';
@@ -272,7 +301,201 @@ export default function ExamPeriodFormPage() {
     );
   } else {
     const termOptions = [...terms.data].sort((a, b) => String(b.termStart).localeCompare(String(a.termStart)));
-    const ready = isEdit || (form.termId && form.kind && !errors.kind);
+    // Each section, with its errors shown once `sh` is true (Save pressed when editing, Next pressed on the step when creating).
+    const err = (sh, text) => (sh ? text : undefined);
+    const termRange = term?.termStart ? ` (${String(term.termStart).slice(0, 10)} to ${String(term.termEnd).slice(0, 10)})` : '';
+    const HELP = {
+      term: isEdit ? 'These cannot change. To use another term or kind, delete this Draft period and create a new one.' : 'Summer terms have a Final only: it carries the midterm too.',
+      dates: `Inside the ${term?.label || 'chosen'} term${termRange}. Fridays are never exam days.`,
+      holidays: 'Days inside the period with no exams, like Arafat Day. The timetable shows them as labelled empty days.',
+      sessions: `The same every exam day, in time order.${
+        secondChanceAllowed ? ' Second-chance sessions hold the midterms of students who missed one, on the same day as that course’s final.' : ' Exams are placed in Exam sessions.'
+      }`
+    };
+
+    const defaultsAlert = defaultsError && (
+      <div className="alert" role="alert" style={{ margin: '0 20px' }}>
+        <i className="ic ic-warn lg" aria-hidden="true" />
+        <span>{defaultsError}</span>
+      </div>
+    );
+
+    const termSec = (sh) => (
+      <div className="tf-sec">
+        <div>
+          <h2>Term and kind</h2>
+          <p>{HELP.term}</p>
+        </div>
+        {isEdit ? (
+          <dl className="dl">
+            <dt>Term</dt>
+            <dd>{period.academicTerm?.label}</dd>
+            <dt>Kind</dt>
+            <dd>{period.kind}</dd>
+          </dl>
+        ) : (
+          <div className="g2">
+            <Field id="pf-term" label="Term" as="select" value={form.termId} onChange={(e) => chooseTerm(e.target.value)} error={err(sh, errors.termId)}>
+              <option value="">Choose a term</option>
+              {termOptions.map((t) => (
+                <option key={t._id} value={t._id}>
+                  {termLabel(t)}
+                </option>
+              ))}
+            </Field>
+            <Field
+              id="pf-kind"
+              label="Kind"
+              as="select"
+              value={form.kind}
+              onChange={(e) => chooseKind(e.target.value)}
+              disabled={!kinds}
+              help={!form.termId ? 'Choose the term first.' : kinds?.existing.length ? `${term?.label} already has: ${kinds.existing.join(' and ')}.` : undefined}
+              error={err(sh, errors.kind)}
+            >
+              <option value="">Choose Midterm or Final</option>
+              {(kinds?.allowed || []).map((k) => (
+                <option key={k} value={k} disabled={kinds.existing.includes(k)}>
+                  {k}
+                  {kinds.existing.includes(k) ? ' (already exists)' : ''}
+                </option>
+              ))}
+            </Field>
+          </div>
+        )}
+      </div>
+    );
+
+    const datesSec = (sh) => (
+      <div className="tf-sec">
+        <div>
+          <h2>Dates</h2>
+          <p>{HELP.dates}</p>
+        </div>
+        <div className="col" style={{ gap: 10 }}>
+          <div className="g2">
+            <DateField id="pf-start" label="First day" value={form.startDate} onChange={(v) => set('startDate', v)} error={err(sh, errors.startDate || errors.period)} />
+            <DateField id="pf-end" label="Last day" value={form.endDate} onChange={(v) => set('endDate', v)} error={err(sh, errors.endDate)} />
+          </div>
+          {days.length > 0 && (
+            <p className="pf-days" aria-live="polite">
+              {plural(days.length, 'exam day', 'exam days')}: {prettyDay(days[0])} to {prettyDay(days[days.length - 1])}, without Fridays
+              {form.holidays.length ? ' and holidays' : ''}.
+            </p>
+          )}
+        </div>
+      </div>
+    );
+
+    const holidaysSec = (sh) => (
+      <div className="tf-sec">
+        <div>
+          <h2>Holidays</h2>
+          <p>{HELP.holidays}</p>
+        </div>
+        <div className="pf-rows">
+          {form.holidays.map((h, i) => (
+            <div className="pf-row hol" key={i}>
+              <DateField id={`pf-hol-${i}-date`} label={`Holiday ${i + 1}`} value={h.date} onChange={(v) => setRow('holidays', i, { date: v })} error={err(sh, errors.holidays[i]?.date)} />
+              <Field
+                id={`pf-hol-${i}-label`}
+                label="Name"
+                value={h.label}
+                onChange={(e) => setRow('holidays', i, { label: e.target.value })}
+                placeholder="Arafat Day"
+                autoComplete="off"
+                error={err(sh, errors.holidays[i]?.label)}
+              />
+              <button type="button" className="btn" onClick={() => removeRow('holidays', i)} aria-label={`Remove holiday ${i + 1}`}>
+                <i className="ic ic-x" aria-hidden="true" />
+                Remove
+              </button>
+            </div>
+          ))}
+          <div>
+            <button type="button" id="pf-hol-add" className="btn" onClick={addHoliday} disabled={form.holidays.length >= MAX_HOLIDAYS}>
+              <i className="ic ic-plus" aria-hidden="true" />
+              Add holiday
+            </button>
+            {err(sh, errors.holidaysList) && <p className="msg-err">{errors.holidaysList}</p>}
+          </div>
+        </div>
+      </div>
+    );
+
+    const sessionsSec = (sh) => (
+      <div className="tf-sec">
+        <div>
+          <h2>Daily sessions</h2>
+          <p>{HELP.sessions}</p>
+        </div>
+        <div className="pf-rows">
+          {form.sessions.map((s, i) => {
+            const e = sh ? errors.sessions[i] || {} : {};
+            return (
+              <div className="pf-row ses" key={i}>
+                <Field id={`pf-ses-${i}-start`} label={`Session ${i + 1} starts`} type="time" value={s.startTime} onChange={(ev) => setRow('sessions', i, { startTime: ev.target.value })} error={e.startTime} />
+                <Field id={`pf-ses-${i}-end`} label="Ends" type="time" value={s.endTime} onChange={(ev) => setRow('sessions', i, { endTime: ev.target.value })} error={e.endTime} />
+                <Field id={`pf-ses-${i}-kind`} label="Kind" as="select" value={s.kind} onChange={(ev) => setSessionKind(i, ev.target.value)} error={e.kind}>
+                  <option value="Exam">{SESSION_KIND_LABEL.Exam}</option>
+                  {(secondChanceAllowed || s.kind === 'SecondChance') && <option value="SecondChance">{SESSION_KIND_LABEL.SecondChance}</option>}
+                </Field>
+                <Field
+                  id={`pf-ses-${i}-label`}
+                  label="Label (optional)"
+                  value={s.label}
+                  onChange={(ev) => setRow('sessions', i, { label: ev.target.value })}
+                  placeholder={defaultLabel(form.kind, s.kind)}
+                  autoComplete="off"
+                  error={e.label}
+                />
+                <button type="button" className="btn" onClick={() => removeRow('sessions', i)} aria-label={`Remove session ${i + 1}`}>
+                  <i className="ic ic-x" aria-hidden="true" />
+                  Remove
+                </button>
+                {e.row && <p className="msg-err pf-row-err">{e.row}</p>}
+              </div>
+            );
+          })}
+          <div className="row wrap" style={{ gap: 10 }}>
+            <button type="button" id="pf-ses-add" className="btn" onClick={addSession} disabled={form.sessions.length >= MAX_SESSIONS}>
+              <i className="ic ic-plus" aria-hidden="true" />
+              Add session
+            </button>
+            <button type="button" className="btn" onClick={() => loadDefaultSessions(form.termId || period?.academicTerm?._id, form.kind)}>
+              <i className="ic ic-clock" aria-hidden="true" />
+              Use the {term?.season} {form.kind} defaults
+            </button>
+          </div>
+          {err(sh, errors.sessionsList) && <p className="msg-err">{errors.sessionsList}</p>}
+        </div>
+      </div>
+    );
+
+    // Create and Edit: the same steps, one at a time.
+    const cur = STEPS[step];
+    const titleOf = (n) => (isEdit && n === STEPS.length - 1 ? 'Check and save' : STEPS[n].title);
+    const last = step === STEPS.length - 1;
+    const sh = Boolean(triedStep[step]);
+    const stepProblems = sh ? problems.filter((p) => cur.owns(p.id)) : [];
+    const stepReason = !sh
+      ? ''
+      : step === 0 && !ready && stepProblems.length === 0
+        ? 'Wait for the term’s sessions to load.'
+        : stepProblems.length
+          ? 'Fix the problems above first.'
+          : last && isEdit && changeCount === 0
+            ? 'No changes to save yet.'
+            : '';
+    const exams = form.sessions.filter((x) => x.kind === 'Exam').length;
+    const summary = [
+      HELP.term,
+      HELP.dates,
+      `${HELP.holidays} Optional: press Next to skip.`,
+      `${plural(exams, 'exam session', 'exam sessions')}${form.sessions.length > exams ? ` + ${form.sessions.length - exams} second-chance` : ''} a day. ${HELP.sessions}`,
+      isEdit ? 'Check the period, then save. Press Back to change anything.' : 'Check what you chose, then create the period. Press Back to change anything.'
+    ][step];
+
     body = (
       <>
         {isEdit && period.status === 'Published' && (
@@ -281,192 +504,61 @@ export default function ExamPeriodFormPage() {
             This period is published: students already see its timetable. Saving a change sends it back to Generated, to publish again.
           </div>
         )}
-        <ErrorSummary ref={summaryRef} fieldErrors={tried ? problems : []} messages={[serverError]} />
-        <form className="win" id="pform" onSubmit={submit} {...unsaved.formProps} noValidate aria-label={isEdit ? `Edit ${periodName(period)}` : 'New exam period'}>
-          <div className="win-t wt">
-            <span className="t">Exam period</span>
+        <ErrorSummary ref={summaryRef} fieldErrors={stepProblems} messages={[serverError]} />
+        <div className="win wz">
+          <div className="wz-head">
+            <StepHead at={step} total={STEPS.length} title={titleOf(step)} summary={summary} />
           </div>
-
-          <div className="tf-sec">
-            <div>
-              <h2>Term and kind</h2>
-              <p>{isEdit ? 'These cannot change. To use another term or kind, delete this Draft period and create a new one.' : 'Summer terms have a Final only: it carries the midterm too.'}</p>
+          <form id="pform" onSubmit={submitStep} {...unsaved.formProps} noValidate aria-label={isEdit ? `Edit ${periodName(period)}` : 'New exam period'}>
+            <div className="wz-body wz-solo">
+              {step === 0 && termSec(sh)}
+              {step === 1 && datesSec(sh)}
+              {step === 2 && holidaysSec(sh)}
+              {step === 3 && sessionsSec(sh)}
+              {step === 4 && (
+                <div className="tf-sec">
+                  <div />
+                  <dl className="dl" id="pf-check" tabIndex={-1} aria-label={isEdit ? 'The period as it will be saved' : 'What you chose'}>
+                    <dt>Period</dt>
+                    <dd>{isEdit ? `${period.academicTerm?.label} ${period.kind}` : `${term?.label} ${form.kind}`}</dd>
+                    <dt>Dates</dt>
+                    <dd>
+                      {form.startDate && form.endDate ? `${dmy(form.startDate)} to ${dmy(form.endDate)} · ${plural(days.length, 'exam day', 'exam days')}` : 'Not chosen yet'}
+                    </dd>
+                    <dt>Holidays</dt>
+                    <dd>{form.holidays.length ? form.holidays.map((h) => `${h.label || 'Holiday'} (${h.date ? dmy(h.date) : 'no date'})`).join(', ') : 'None'}</dd>
+                    <dt>Sessions</dt>
+                    <dd>
+                      {form.sessions.length
+                        ? form.sessions.map((x) => `${x.startTime || '?'}–${x.endTime || '?'} ${x.label || defaultLabel(form.kind, x.kind)}`).join(' · ')
+                        : 'None yet'}
+                    </dd>
+                    {isEdit && (
+                      <>
+                        <dt>Changes</dt>
+                        <dd>{changeCount ? `${plural(changeCount, 'change', 'changes')} not saved` : 'None yet'}</dd>
+                      </>
+                    )}
+                  </dl>
+                </div>
+              )}
             </div>
-            {isEdit ? (
-              <dl className="dl">
-                <dt>Term</dt>
-                <dd>{period.academicTerm?.label}</dd>
-                <dt>Kind</dt>
-                <dd>{period.kind}</dd>
-              </dl>
-            ) : (
-              <div className="g2">
-                <Field id="pf-term" label="Term" as="select" value={form.termId} onChange={(e) => chooseTerm(e.target.value)} error={show(errors.termId)}>
-                  <option value="">Choose a term</option>
-                  {termOptions.map((t) => (
-                    <option key={t._id} value={t._id}>
-                      {termLabel(t)}
-                    </option>
-                  ))}
-                </Field>
-                <Field
-                  id="pf-kind"
-                  label="Kind"
-                  as="select"
-                  value={form.kind}
-                  onChange={(e) => chooseKind(e.target.value)}
-                  disabled={!kinds}
-                  help={!form.termId ? 'Choose the term first.' : kinds?.existing.length ? `${term?.label} already has: ${kinds.existing.join(' and ')}.` : undefined}
-                  error={show(errors.kind)}
-                >
-                  <option value="">Choose Midterm or Final</option>
-                  {(kinds?.allowed || []).map((k) => (
-                    <option key={k} value={k} disabled={kinds.existing.includes(k)}>
-                      {k}
-                      {kinds.existing.includes(k) ? ' (already exists)' : ''}
-                    </option>
-                  ))}
-                </Field>
-              </div>
-            )}
-          </div>
-
-          {defaultsError && (
-            <div className="alert" role="alert" style={{ margin: '0 20px' }}>
-              <i className="ic ic-warn lg" aria-hidden="true" />
-              <span>{defaultsError}</span>
-            </div>
-          )}
-
-          {ready && (
-            <>
-              <div className="tf-sec">
-                <div>
-                  <h2>Dates</h2>
-                  <p>Inside the {term?.label} term{term?.termStart ? ` (${String(term.termStart).slice(0, 10)} to ${String(term.termEnd).slice(0, 10)})` : ''}. Fridays are never exam days.</p>
-                </div>
-                <div className="col" style={{ gap: 10 }}>
-                  <div className="g2">
-                    <DateField id="pf-start" label="First day" value={form.startDate} onChange={(v) => set('startDate', v)} error={show(errors.startDate || errors.period)} />
-                    <DateField id="pf-end" label="Last day" value={form.endDate} onChange={(v) => set('endDate', v)} error={show(errors.endDate)} />
-                  </div>
-                  {days.length > 0 && (
-                    <p className="pf-days" aria-live="polite">
-                      {plural(days.length, 'exam day', 'exam days')}: {prettyDay(days[0])} to {prettyDay(days[days.length - 1])}, without Fridays
-                      {form.holidays.length ? ' and holidays' : ''}.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="tf-sec">
-                <div>
-                  <h2>Holidays</h2>
-                  <p>Days inside the period with no exams, like Arafat Day. The timetable shows them as labelled empty days.</p>
-                </div>
-                <div className="pf-rows">
-                  {form.holidays.map((h, i) => (
-                    <div className="pf-row hol" key={i}>
-                      <DateField id={`pf-hol-${i}-date`} label={`Holiday ${i + 1}`} value={h.date} onChange={(v) => setRow('holidays', i, { date: v })} error={show(errors.holidays[i]?.date)} />
-                      <Field
-                        id={`pf-hol-${i}-label`}
-                        label="Name"
-                        value={h.label}
-                        onChange={(e) => setRow('holidays', i, { label: e.target.value })}
-                        placeholder="Arafat Day"
-                        autoComplete="off"
-                        error={show(errors.holidays[i]?.label)}
-                      />
-                      <button type="button" className="btn" onClick={() => removeRow('holidays', i)} aria-label={`Remove holiday ${i + 1}`}>
-                        <i className="ic ic-x" aria-hidden="true" />
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                  <div>
-                    <button type="button" id="pf-hol-add" className="btn" onClick={addHoliday} disabled={form.holidays.length >= MAX_HOLIDAYS}>
-                      <i className="ic ic-plus" aria-hidden="true" />
-                      Add holiday
-                    </button>
-                    {show(errors.holidaysList) && <p className="msg-err">{errors.holidaysList}</p>}
-                  </div>
-                </div>
-              </div>
-
-              <div className="tf-sec">
-                <div>
-                  <h2>Daily sessions</h2>
-                  <p>
-                    The same every exam day, in time order.
-                    {secondChanceAllowed
-                      ? ' Second-chance sessions hold the midterms of students who missed one, on the same day as that course’s final.'
-                      : ' Exams are placed in Exam sessions.'}
-                  </p>
-                </div>
-                <div className="pf-rows">
-                  {form.sessions.map((s, i) => {
-                    const e = tried ? errors.sessions[i] || {} : {};
-                    return (
-                      <div className="pf-row ses" key={i}>
-                        <Field id={`pf-ses-${i}-start`} label={`Session ${i + 1} starts`} type="time" value={s.startTime} onChange={(ev) => setRow('sessions', i, { startTime: ev.target.value })} error={e.startTime} />
-                        <Field id={`pf-ses-${i}-end`} label="Ends" type="time" value={s.endTime} onChange={(ev) => setRow('sessions', i, { endTime: ev.target.value })} error={e.endTime} />
-                        <Field id={`pf-ses-${i}-kind`} label="Kind" as="select" value={s.kind} onChange={(ev) => setSessionKind(i, ev.target.value)} error={e.kind}>
-                          <option value="Exam">{SESSION_KIND_LABEL.Exam}</option>
-                          {(secondChanceAllowed || s.kind === 'SecondChance') && <option value="SecondChance">{SESSION_KIND_LABEL.SecondChance}</option>}
-                        </Field>
-                        <Field
-                          id={`pf-ses-${i}-label`}
-                          label="Label (optional)"
-                          value={s.label}
-                          onChange={(ev) => setRow('sessions', i, { label: ev.target.value })}
-                          placeholder={defaultLabel(form.kind, s.kind)}
-                          autoComplete="off"
-                          error={e.label}
-                        />
-                        <button type="button" className="btn" onClick={() => removeRow('sessions', i)} aria-label={`Remove session ${i + 1}`}>
-                          <i className="ic ic-x" aria-hidden="true" />
-                          Remove
-                        </button>
-                        {e.row && <p className="msg-err pf-row-err">{e.row}</p>}
-                      </div>
-                    );
-                  })}
-                  <div className="row wrap" style={{ gap: 10 }}>
-                    <button type="button" id="pf-ses-add" className="btn" onClick={addSession} disabled={form.sessions.length >= MAX_SESSIONS}>
-                      <i className="ic ic-plus" aria-hidden="true" />
-                      Add session
-                    </button>
-                    <button type="button" className="btn" onClick={() => loadDefaultSessions(form.termId || period?.academicTerm?._id, form.kind)}>
-                      <i className="ic ic-clock" aria-hidden="true" />
-                      Use the {term?.season} {form.kind} defaults
-                    </button>
-                  </div>
-                  {show(errors.sessionsList) && <p className="msg-err">{errors.sessionsList}</p>}
-                </div>
-              </div>
-
-              <div className="tf-sec">
-                <div>
-                  <h2>Limit</h2>
-                  <p>The most {form.kind === 'Final' ? 'finals' : 'midterms'} one student may sit in a day. Second-chance sittings do not count towards it.</p>
-                </div>
-                <div className="g2">
-                  <Field
-                    id="pf-max"
-                    label="Exams per student per day"
-                    inputMode="numeric"
-                    value={form.maxExamsPerDay}
-                    onChange={(e) => set('maxExamsPerDay', e.target.value.replace(/\D/g, '').slice(0, 1))}
-                    help={`From 1 to ${MAX_EXAMS_PER_DAY}. The usual rule is 2.`}
-                    error={show(errors.maxExamsPerDay)}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-        </form>
+            {step === 0 && defaultsAlert}
+          </form>
+        </div>
 
         <div className="formbar">
+          {step === 0 ? (
+            <button type="button" className="btn" onClick={() => unsaved.guard(() => navigate(backTo))}>
+              <i className="ic ic-left" aria-hidden="true" />
+              {isEdit ? 'Cancel' : 'Back to exam periods'}
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => goStep(step - 1)} aria-label={`Back to step ${step}, ${titleOf(step - 1)}`}>
+              <i className="ic ic-left" aria-hidden="true" />
+              Back
+            </button>
+          )}
           {isEdit && changeCount > 0 && (
             <span className="dirty">
               <b>{changeCount}</b>
@@ -474,22 +566,35 @@ export default function ExamPeriodFormPage() {
             </span>
           )}
           <span className="sp" />
-          <button type="button" className="btn" onClick={() => unsaved.guard(() => navigate(backTo))}>
-            Cancel
-          </button>
-          {reason && (
+          {stepReason && (
             <span className="why" id="pf-why">
               <i className="ic ic-warn" aria-hidden="true" />
-              {reason}
+              {stepReason}
             </span>
           )}
-          <button type="submit" form="pform" className="btn pri" disabled={submitting || !ready} aria-describedby={reason ? 'pf-why' : undefined}>
-            <i className="ic ic-check" aria-hidden="true" />
-            {submitting ? 'Saving…' : isEdit ? 'Save period' : 'Create period'}
+          <button
+            type="submit"
+            form="pform"
+            className="btn pri"
+            disabled={submitting}
+            aria-describedby={stepReason ? 'pf-why' : undefined}
+            aria-label={last ? undefined : `Next: step ${step + 2}, ${titleOf(step + 1)}`}
+          >
+            {last ? (
+              <>
+                <i className="ic ic-check" aria-hidden="true" />
+                {isEdit ? (submitting ? 'Saving…' : 'Save period') : submitting ? 'Creating…' : 'Create period'}
+              </>
+            ) : (
+              <>
+                Next
+                <i className="ic ic-fwd" aria-hidden="true" />
+              </>
+            )}
           </button>
         </div>
 
-        {isEdit && (
+        {isEdit && step === 0 && (
           <section className="win" aria-labelledby="pf-del-title">
             <div className="win-t wt">
               <span className="t" id="pf-del-title">
@@ -532,12 +637,12 @@ export default function ExamPeriodFormPage() {
   return (
     <Shell
       onBack={unsaved.guard}
-      path={['ADMINISTRATOR', 'EXAMS', 'EXAM_PERIODS', isEdit ? 'EDIT_PERIOD' : 'NEW_PERIOD']}
+      path={['COORDINATOR', 'EXAMS', 'EXAM_PERIODS', isEdit ? 'EDIT_PERIOD' : 'NEW_PERIOD']}
       backTo={backTo}
       help={
         isEdit
-          ? 'Change the dates, holidays, sessions or limit and save. Only what you change is sent.'
-          : 'Pick the term and the kind, then the dates. The sessions start from the season’s usual ones.'
+          ? 'The same steps as creating: go through them with Next, change what you need, and save on the last step. Only what you change is sent.'
+          : 'One step at a time: the term and kind, the dates, any holidays, the daily sessions (they start from the season’s usual ones), then a last check.'
       }
     >
       <div className="s3">
@@ -551,7 +656,7 @@ export default function ExamPeriodFormPage() {
                     period.examCounts?.noExam ? `, ${period.examCounts.noExam} with no exam` : ''
                   }.`
                 : 'Change an exam period.'
-              : 'Create a term’s Midterm or Final exam period. Its exams are added from the term’s published offerings.'
+              : 'Create a term’s Midterm or Final exam period in five short steps. Its exams are added from the term’s published offerings.'
           }
         />
         {body}

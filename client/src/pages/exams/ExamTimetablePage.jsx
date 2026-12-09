@@ -15,16 +15,17 @@ import { saveFile } from '../../utils/saveFile.js';
 
 // Exam timetabling, screen 3 (Administrator, Coordinator): one exam period's timetable, laid out like the printed
 // schedules: a block per exam day (holidays as labelled empty days), the daily sessions across the top with their
-// label ("Final Exam", "Second chance MT"), and in each cell one line per group: "<group> - <course name> <code>".
+// label ("Final Exam", "Second chance MT"), and in each cell one card per exam: "<code> <course name>", then its
+// groups in short form ("CS & DMET · Sem 3").
 // The major / semester filter gives the per-semester sheets; it works on the loaded timetable with the same rule as
 // the server (an exam shows when one of its groups matches), and the PDF download sends it to the server.
-// Administrator: Edit, Generate, Publish, and mark a course as having no exam. Coordinator: view, download, and move or
-// place an exam (screen 5). Both see an exam's move history.
+// Coordinator: Edit, Generate, Publish, mark a course as having no exam, and move or place an exam (screen 5).
+// Administrator: view and download only. Both see an exam's move history.
 //   /admin/exams/periods/:periodId   ·   /coordinator/exams/:periodId
 
 const VIEWERS = {
-  administrator: { segment: 'ADMINISTRATOR', list: '/admin/exams/periods', canManage: true, canMove: false },
-  coordinator: { segment: 'COORDINATOR', list: '/coordinator/exams', canManage: false, canMove: true }
+  coordinator: { segment: 'COORDINATOR', list: '/coordinator/exams', canManage: true, canMove: true },
+  administrator: { segment: 'ADMINISTRATOR', list: '/admin/exams/periods', canManage: false, canMove: false }
 };
 const MAJORS = [
   { value: 'CS', label: 'Computer Science' },
@@ -49,15 +50,32 @@ const matches = (groups, { major, semester }) =>
 const shownGroups = (groups, filter) => (filter.major || filter.semester ? groups.filter((g) => matches([g], filter)) : groups);
 const roomCodes = (rooms) => rooms.map((r) => r.room?.code).filter(Boolean).join(', ');
 
+// Groups in short form, majors that share a semester together: "CS & DMET · Sem 3", "CS · Sem 1 | DMET · Sem 2".
+const shortGroups = (groups) => {
+  const bySemester = new Map();
+  groups.forEach((g) => bySemester.set(g.semester, [...(bySemester.get(g.semester) || []), g.major]));
+  return [...bySemester]
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([semester, majors]) => `${majors.join(' & ')} · Sem ${semester}`)
+    .join(' | ');
+};
+
+// The course once (code in bold, then its name), and the groups that sit it on one short line under it.
+// Hovering shows the groups' full names.
 function ExamLines({ item, filter }) {
   const groups = shownGroups(item.groups, filter);
-  const name = `${item.course?.courseName || ''} ${item.course?.courseCode || ''}`.trim();
-  if (groups.length === 0) return <span className="et-line">{name}</span>;
-  return groups.map((g) => (
-    <span className="et-line" key={`${g.major}-${g.semester}`}>
-      {g.label} - {name}
-    </span>
-  ));
+  return (
+    <>
+      <span className="et-line">
+        <b className="et-code">{item.course?.courseCode}</b> {item.course?.courseName}
+      </span>
+      {groups.length > 0 && (
+        <span className="et-groups" title={groups.map((g) => g.label).join(', ')}>
+          {shortGroups(groups)}
+        </span>
+      )}
+    </>
+  );
 }
 
 export default function ExamTimetablePage() {
@@ -152,6 +170,9 @@ export default function ExamTimetablePage() {
   const examCount = data ? data.days.reduce((n, d) => n + d.sessions.reduce((m, s) => m + s.items.filter((i) => i.type === 'Exam' && matches(i.groups, filter)).length, 0), 0) : 0;
   const unplaced = data ? data.unplaced.filter((u) => matches(u.groups, filter)) : [];
   const noExam = data ? data.noExam.filter((u) => matches(u.groups, filter)) : [];
+  // No exam at all (placed, unplaced or marked no exam): the term has no published offerings, so there is nothing to place.
+  const noExams = Boolean(data) && data.unplaced.length === 0 && data.noExam.length === 0 && data.days.every((d) => d.sessions.every((s) => !s.items.some((i) => i.type === 'Exam')));
+  const termName = period?.academicTerm?.label || 'This term';
 
   const download = async () => {
     setDownloading(true);
@@ -182,7 +203,9 @@ export default function ExamTimetablePage() {
       if (which === 'generate') {
         const { stats } = await examPeriodsApi.generate(periodId, { keepPinned, ...(confirm ? { confirm: true } : {}) });
         setToast(
-          `Timetable generated: ${plural(stats.placed, 'exam', 'exams')} placed${stats.unplaced ? `, ${stats.unplaced} unplaced` : ''}${stats.clashes ? `, ${plural(stats.clashes, 'clash', 'clashes')}` : ', no clashes'}${
+          stats.placed === 0 && !stats.unplaced
+            ? `Nothing to place: ${termName} has no published course offerings, so this period has no exams yet.`
+            : `Timetable generated: ${plural(stats.placed, 'exam', 'exams')} placed${stats.unplaced ? `, ${stats.unplaced} unplaced` : ''}${stats.clashes ? `, ${plural(stats.clashes, 'clash', 'clashes')}` : ', no clashes'}${
             stats.pinnedKept ? `; ${stats.pinnedKept} moved by a coordinator kept in place` : ''
           }.`
         );
@@ -201,7 +224,7 @@ export default function ExamTimetablePage() {
     }
   };
 
-  // Administrator: a course with no exam (a bachelor project), or back to needing one.
+  // Coordinator: a course with no exam (a bachelor project), or back to needing one.
   const setExamStatus = async (examId, status, confirm = false) => {
     setBusy(true);
     setActionError('');
@@ -259,10 +282,20 @@ export default function ExamTimetablePage() {
     const sessions = period.sessions;
     body = (
       <>
-        {period.status === 'Draft' && (
+        {noExams ? (
           <div className="notice" role="note">
             <i className="ic ic-warn" aria-hidden="true" />
-            {viewer.canManage ? 'Nothing is placed yet. Generate the timetable to place every exam and give it rooms.' : 'The Administrator has not generated this timetable yet.'}
+            <span>
+              <b>No exams to place.</b> {termName} has no published course offerings, and a period gets one exam per published offering.{' '}
+              {viewer.canManage
+                ? 'Once the Administrator publishes the term’s offerings, press Generate again: it adds their exams and places them.'
+                : 'Publish the term’s offerings under Offerings, then the Coordinator generates the timetable again.'}
+            </span>
+          </div>
+        ) : period.status === 'Draft' && (
+          <div className="notice" role="note">
+            <i className="ic ic-warn" aria-hidden="true" />
+            {viewer.canManage ? 'Nothing is placed yet. Generate the timetable to place every exam and give it rooms.' : 'The Coordinator has not generated this timetable yet.'}
           </div>
         )}
         {actionError && !dialog && !selected && (
@@ -452,7 +485,7 @@ export default function ExamTimetablePage() {
             </div>
             <div className="win-b col">
               {noExam.length === 0 ? (
-                <p className="mut u-m-0">Every course has an exam. Mark a course without one (like a bachelor project) from its exam or the unplaced list.</p>
+                <p className="mut u-m-0">{viewer.canManage ? 'Every course has an exam. Mark a course without one (like a bachelor project) from its exam or the unplaced list.' : 'Every course has an exam.'}</p>
               ) : (
                 noExam.map((u) => (
                   <div key={u._id} className="et-li">
@@ -483,8 +516,8 @@ export default function ExamTimetablePage() {
       backTo={viewer.list}
       help={
         viewer.canManage
-          ? 'Generate places every exam and gives it rooms. Check the counts at the top, then publish so students see their exams.'
-          : 'Each cell lists the exams of that session, one line per group. Pick an exam to see its rooms and issues, and to move it.'
+          ? 'Generate places every exam and gives it rooms. Check the counts at the top, pick an exam to move it, then publish so students see their exams.'
+          : 'Each cell lists the exams of that session, one line per group. Pick an exam to see its rooms, issues and move history.'
       }
     >
       <div className="s3">
@@ -512,7 +545,7 @@ export default function ExamTimetablePage() {
                 </button>
                 {viewer.canManage && (
                   <>
-                    <Link className="btn" to={`/admin/exams/periods/${periodId}/edit`} state={{ back: location.pathname }}>
+                    <Link className="btn" to={`${viewer.list}/${periodId}/edit`} state={{ back: location.pathname }}>
                       <i className="ic ic-file" aria-hidden="true" />
                       Edit
                     </Link>
@@ -536,6 +569,11 @@ export default function ExamTimetablePage() {
       {dialog === 'generate' && period && (
         <Modal title={period.status === 'Draft' ? 'Generate the timetable' : 'Generate the timetable again'} icon="grid" onClose={() => !busy && setDialog(null)} busy={busy}>
           <p className="u-m-0">
+            {noExams && (
+              <b>
+                {termName} has no published course offerings yet, so there are no exams to place.{' '}
+              </b>
+            )}
             Every exam is placed in a session so that no student has two at once or more than {period.maxExamsPerDay} in a day, and gets rooms by seats. Exams that cannot be placed are listed as
             unplaced.
           </p>

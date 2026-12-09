@@ -288,7 +288,31 @@ export default function App() {
           </RequireRole>
         }
       />
-      {/* Exam timetabling, screen 2: the exam periods (Administrator) */}
+      {/* Exam timetabling, screen 2: the exam periods (the Coordinator creates and changes them; the Administrator views) */}
+      <Route
+        path="/coordinator/exams"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamPeriodsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/new"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamPeriodFormPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/coordinator/exams/:periodId/edit"
+        element={
+          <RequireRole roles={['coordinator']}>
+            <ExamPeriodFormPage />
+          </RequireRole>
+        }
+      />
       <Route
         path="/admin/exams/periods"
         element={
@@ -297,36 +321,12 @@ export default function App() {
           </RequireRole>
         }
       />
-      <Route
-        path="/admin/exams/periods/new"
-        element={
-          <RequireRole roles={['administrator']}>
-            <ExamPeriodFormPage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/admin/exams/periods/:periodId/edit"
-        element={
-          <RequireRole roles={['administrator']}>
-            <ExamPeriodFormPage />
-          </RequireRole>
-        }
-      />
-      {/* Exam timetabling, screen 3: a period's timetable (Administrator manages it; the Coordinator sees it) */}
+      {/* Exam timetabling, screen 3: a period's timetable (the Coordinator manages it; the Administrator views it) */}
       <Route
         path="/admin/exams/periods/:periodId"
         element={
           <RequireRole roles={['administrator']}>
             <ExamTimetablePage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/coordinator/exams"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <ExamPeriodsPage />
           </RequireRole>
         }
       />

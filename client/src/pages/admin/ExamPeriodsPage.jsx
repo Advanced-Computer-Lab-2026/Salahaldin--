@@ -14,10 +14,10 @@ import { getRoleKey } from '../../config/navigation.js';
 import { STATUS_CHIP, examDays, periodName } from '../../utils/examPeriods.js';
 import { formatDate } from '../../utils/formatDate.js';
 
-// Exam timetabling, screen 2 (Administrator): every term's Midterm and Final exam periods. Search, filter by term and
+// Exam timetabling, screen 2 (Coordinator): every term's Midterm and Final exam periods. Search, filter by term and
 // status, page; open a period to see its timetable (screen 3), where Edit changes it. The list lives in the address.
-// The Coordinator gets the same list read-only at /coordinator/exams.
-//   /admin/exams/periods   ·   new: /admin/exams/periods/new   ·   edit: /admin/exams/periods/:periodId/edit
+// Only the Coordinator creates and changes periods; the Administrator gets the same list read-only at /admin/exams/periods.
+//   /coordinator/exams   ·   new: /coordinator/exams/new   ·   edit: /coordinator/exams/:periodId/edit
 
 const FILTER_KEYS = ['search', 'status', 'term'];
 const STATUS_VIEWS = [
@@ -30,10 +30,10 @@ const STATUS_VIEWS = [
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const dateRange = (p) => `${formatDate(`${p.startDate}T00:00:00.000Z`)} – ${formatDate(`${p.endDate}T00:00:00.000Z`)}`;
 
-// Administrator: the periods to manage. Coordinator: the same list, read-only, leading to each timetable.
+// Coordinator: the periods to manage. Administrator: the same list, read-only, leading to each timetable.
 const VIEWERS = {
-  administrator: { segment: 'ADMINISTRATOR', base: '/admin/exams/periods', canManage: true },
-  coordinator: { segment: 'COORDINATOR', base: '/coordinator/exams', canManage: false }
+  coordinator: { segment: 'COORDINATOR', base: '/coordinator/exams', canManage: true },
+  administrator: { segment: 'ADMINISTRATOR', base: '/admin/exams/periods', canManage: false }
 };
 
 export default function ExamPeriodsPage() {
@@ -132,7 +132,7 @@ export default function ExamPeriodsPage() {
           }
           actions={
             viewer.canManage && (
-              <button type="button" className="btn pri" onClick={() => navigate('/admin/exams/periods/new')}>
+              <button type="button" className="btn pri" onClick={() => navigate(`${viewer.base}/new`)}>
                 <i className="ic ic-plus" aria-hidden="true" />
                 New exam period
               </button>
@@ -197,7 +197,7 @@ export default function ExamPeriodsPage() {
                   <S3State title="No exam periods yet">
                     {viewer.canManage
                       ? "Create a term's Midterm or Final period with New exam period, then generate its timetable."
-                      : 'The Administrator has not created any exam period yet.'}
+                      : 'The Coordinator has not created any exam period yet.'}
                   </S3State>
                 ) : (
                   <S3State
