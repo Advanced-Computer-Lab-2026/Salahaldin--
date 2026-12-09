@@ -586,7 +586,8 @@ export default function StudentAppointmentsPage() {
             <p className="help u-m-0 ap-one">You can have one appointment at a time. Book another once this one is over, cancelled or declined.</p>
           )}
 
-          <PastList rows={past} />
+          {/* While booking (or moving a request) the page shows only the booking steps. */}
+          {!showBooker && <PastList rows={past} />}
         </div>
       )}
 
