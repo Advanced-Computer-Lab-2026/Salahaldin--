@@ -193,8 +193,8 @@ export const MENUS = {
             { label: 'Advisors', to: '/coordinator/people/advisors' }
           ]
         },
-        // Exam timetabling: the periods' timetables (screen 3); the clash report and moves join here next.
-        { label: 'Exam timetables', to: '/coordinator/exams', icon: 'clock' },
+        // Exam timetabling: the Coordinator creates the exam periods and generates, fixes and publishes their timetables.
+        { label: 'Exam periods', to: '/coordinator/exams', icon: 'clock' },
         {
           label: 'Schedule templates',
           to: '/coordinator/templates',
@@ -253,10 +253,10 @@ export const MENUS = {
       ]
     },
     {
-      // Exam timetabling. The timetable of a period joins this group in the next screen.
+      // Exam timetabling. The Administrator manages the exam rooms and views the exam timetables (read-only).
       group: 'Exams',
       items: [
-        { label: 'Exam periods', to: '/admin/exams/periods', icon: 'cal' },
+        { label: 'Exam timetables', to: '/admin/exams/periods', icon: 'cal' },
         { label: 'Exam rooms', to: '/admin/exams/rooms', icon: 'grid' }
       ]
     },

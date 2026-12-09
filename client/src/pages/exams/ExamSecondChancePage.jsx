@@ -21,11 +21,12 @@ import { STATUS_CHIP, hasSecondChance, periodName } from '../../utils/examPeriod
 // missed the course's midterm sit it on the final's day, in the second-chance session paired with the final's session.
 // Find a student by name or ID and add them, with an optional reason; take them off again. Only Final periods of
 // Winter and Spring terms have second-chance midterms. The server checks the student is enrolled in the course.
+// Only the Coordinator adds and removes students; the Administrator sees the list read-only.
 //   /admin/exams/periods/:periodId/exams/:examId/second-chance   ·   /coordinator/exams/:periodId/exams/:examId/second-chance
 
 const VIEWERS = {
-  administrator: { segment: 'ADMINISTRATOR', list: '/admin/exams/periods', canMove: false },
-  coordinator: { segment: 'COORDINATOR', list: '/coordinator/exams', canMove: true }
+  coordinator: { segment: 'COORDINATOR', list: '/coordinator/exams', canEdit: true },
+  administrator: { segment: 'ADMINISTRATOR', list: '/admin/exams/periods', canEdit: false }
 };
 const MAX_REASON = 200;
 const RESULTS = 8;
@@ -173,10 +174,10 @@ export default function ExamSecondChancePage() {
         {data.finalStatus === 'NoExam' && (
           <div className="notice" role="note">
             <i className="ic ic-warn" aria-hidden="true" />
-            {code} has no exam in this period, so nobody can be added. The Administrator can give it an exam again from the timetable.
+            {code} has no exam in this period, so nobody can be added. The Coordinator can give it an exam again from the timetable.
           </div>
         )}
-        {published && data.finalStatus !== 'NoExam' && (
+        {viewer.canEdit && published && data.finalStatus !== 'NoExam' && (
           <div className="notice" role="note">
             <i className="ic ic-warn" aria-hidden="true" />
             This timetable is published: a student you add is notified of their sitting straight away.
@@ -199,7 +200,7 @@ export default function ExamSecondChancePage() {
           </dl>
         </section>
 
-        {data.finalStatus !== 'NoExam' && (
+        {viewer.canEdit && data.finalStatus !== 'NoExam' && (
           <section className="win" aria-labelledby="sc-add">
             <div className="win-t wt">
               <span className="t" id="sc-add">
@@ -289,7 +290,7 @@ export default function ExamSecondChancePage() {
             </span>
           </div>
           {data.students.length === 0 ? (
-            <S3State title="Nobody yet">Nobody sits the {code} midterm again. Add a student who missed it above.</S3State>
+            <S3State title="Nobody yet">Nobody sits the {code} midterm again.{viewer.canEdit ? ' Add a student who missed it above.' : ''}</S3State>
           ) : (
             <div className="tbl tt sc-tbl">
               <div className="th" role="row">
@@ -317,18 +318,20 @@ export default function ExamSecondChancePage() {
                       </div>
                     </div>
                     <div className="sc-act">
-                      <button
-                        type="button"
-                        className="btn sm dan"
-                        onClick={() => {
-                          setRemoveError('');
-                          setRemoving(s);
-                        }}
-                        aria-label={`Take ${s.fullName || 'this student'} off the list`}
-                      >
-                        <i className="ic ic-x" aria-hidden="true" />
-                        Remove
-                      </button>
+                      {viewer.canEdit && (
+                        <button
+                          type="button"
+                          className="btn sm dan"
+                          onClick={() => {
+                            setRemoveError('');
+                            setRemoving(s);
+                          }}
+                          aria-label={`Take ${s.fullName || 'this student'} off the list`}
+                        >
+                          <i className="ic ic-x" aria-hidden="true" />
+                          Remove
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -344,7 +347,11 @@ export default function ExamSecondChancePage() {
     <Shell
       path={[viewer.segment, 'EXAMS', 'SECOND_CHANCE']}
       backTo={location.state?.back || timetableTo}
-      help="Add each student who missed this course's midterm. They sit it on the final's day, in the paired second-chance session."
+      help={
+        viewer.canEdit
+          ? "Add each student who missed this course's midterm. They sit it on the final's day, in the paired second-chance session."
+          : "The students who missed this course's midterm. They sit it on the final's day, in the paired second-chance session."
+      }
     >
       <div className="s3">
         <PageHead
@@ -358,7 +365,7 @@ export default function ExamSecondChancePage() {
                   <i className="ic ic-cal" aria-hidden="true" />
                   Timetable
                 </Link>
-                {viewer.canMove && allowed && data.finalStatus !== 'NoExam' && (
+                {viewer.canEdit && allowed && data.finalStatus !== 'NoExam' && (
                   <Link className="btn" to={`${timetableTo}/exams/${examId}/move`} state={{ back: location.pathname }}>
                     <i className="ic ic-grid" aria-hidden="true" />
                     {data.finalStatus === 'Scheduled' ? 'Move its final' : 'Place its final'}

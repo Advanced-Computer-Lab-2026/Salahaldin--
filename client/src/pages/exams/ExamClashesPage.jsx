@@ -18,8 +18,8 @@ import { STATUS_CHIP, periodName } from '../../utils/examPeriods.js';
 //   /admin/exams/periods/:periodId/clashes   ·   /coordinator/exams/:periodId/clashes   ·   ?type=&q=&page=&per=
 
 const VIEWERS = {
-  administrator: { segment: 'ADMINISTRATOR', base: '/admin/exams/periods', canManage: true, canMove: false },
-  coordinator: { segment: 'COORDINATOR', base: '/coordinator/exams', canManage: false, canMove: true }
+  coordinator: { segment: 'COORDINATOR', base: '/coordinator/exams', canManage: true, canMove: true },
+  administrator: { segment: 'ADMINISTRATOR', base: '/admin/exams/periods', canManage: false, canMove: false }
 };
 
 // Each tab: the report list it shows, the summary count it uses, and how its problem reads.
@@ -217,7 +217,7 @@ export default function ExamClashesPage() {
           <div className="notice" role="note">
             <i className="ic ic-warn" aria-hidden="true" />
             Enrolments changed since the timetable was generated. These counts use the current enrolments
-            {viewer.canManage ? '; generate again to place the exams by them.' : '; the Administrator can generate it again.'}
+            {viewer.canManage ? '; generate again to place the exams by them.' : '; the Coordinator can generate it again.'}
           </div>
         )}
         {period.status === 'Draft' && (

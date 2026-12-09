@@ -226,6 +226,15 @@
   overflow-wrap: anywhere;
 }
 
+.s3 .et-code {
+  white-space: nowrap;
+}
+
+.s3 .et-groups {
+  display: block;
+  font-size: 15px;
+}
+
 .s3 .et-meta {
   display: block;
   color: var(--muted);
