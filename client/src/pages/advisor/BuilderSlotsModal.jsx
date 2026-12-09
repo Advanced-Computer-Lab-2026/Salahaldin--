@@ -5,6 +5,7 @@ import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 import { SHORT_DAY, dayMonth } from '../../utils/swap.js';
 import EmptyState from '../../components/ui/EmptyState.jsx';
+import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 import './BuilderSlotsModal.css';
 
 const TYPES = ['Lecture', 'Tutorial', 'Lab'];
@@ -49,7 +50,9 @@ function slotError(err, type, groupNumber, name, removing) {
   return { title: removing ? `Could not remove the ${lc}` : `Could not save the ${lc}`, text: cleanMessage(message), reload: err.status === 409 };
 }
 
-export default function BuilderSlotsModal({ studentId, termId, course, name, locked, lockedText, pending, requestTo, onChanged, onReloadDraft, onClose }) {
+// week: the draft's chosen sessions (BuilderCourses.jsx slotSessions), shown above the groups so the schedule stays in
+// sight while picking; a group picked but not assigned yet replaces this course's lecture, tutorial or lab in it.
+export default function BuilderSlotsModal({ studentId, termId, course, name, week = [], locked, lockedText, pending, requestTo, onChanged, onReloadDraft, onClose }) {
   const [view, setView] = useState({ status: 'loading', groups: [], error: '' });
   const [loadKey, setLoadKey] = useState(0);
   const [picks, setPicks] = useState({});
@@ -57,6 +60,7 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
   const [removing, setRemoving] = useState('');
   const [busy, setBusy] = useState('');
   const [open, setOpen] = useState({});
+  const [showWeek, setShowWeek] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,6 +94,28 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
   const lecture = assigned.Lecture;
   const hasLectures = types.includes('Lecture');
   const heldParts = ['Tutorial', 'Lab'].filter((type) => assigned[type]);
+
+  // The week with every picked (not yet assigned) group in place of this course's current one of that type.
+  const previewTypes = types.filter((type) => picks[type] != null && picks[type] !== assigned[type]?.groupNumber);
+  const shownWeek = [
+    ...week.filter((w) => !(String(w.courseId) === String(course.id) && previewTypes.includes(w.type))),
+    ...previewTypes.flatMap((type) => {
+      const g = groups.find((x) => x.type === type && x.groupNumber === picks[type]);
+      return (g?.sessions || []).map((x, i) => ({
+        key: `preview-${type}-${g.groupNumber}-${x.slotId || i}`,
+        courseId: course.id,
+        type,
+        code: course.code,
+        name: course.name,
+        room: x.room,
+        day: x.day,
+        startTime: x.startTime,
+        endTime: x.endTime,
+        groupNumber: g.groupNumber,
+        preview: true
+      }));
+    })
+  ];
 
   const send = async (type, body, message, removal = false) => {
     setBusy(type);
@@ -307,6 +333,25 @@ export default function BuilderSlotsModal({ studentId, termId, course, name, loc
   return (
     <Modal title={`Slots for ${course.code}${course.name ? ` · ${course.name}` : ''}`} icon="cal" onClose={onClose} busy={Boolean(busy)} className="bsm-wide">
       <span className="bsm-intro">{locked ? lockedText : 'Pick a group, then assign it. Tutorials and labs come from the lecture group you choose.'}</span>
+      <section className={`bsm-week ${showWeek ? '' : 'shut'}`.trim()} aria-label={`${name}'s week`}>
+        <div className="bsm-h">
+          <button type="button" className="fh" aria-expanded={showWeek} onClick={() => setShowWeek((v) => !v)}>
+            <span className="fbx" aria-hidden="true">
+              {showWeek ? '−' : '+'}
+            </span>
+            <span className="ftx">
+              <h3>{name}&apos;s week</h3>
+              <span className="fsum">{previewTypes.length ? 'The group you picked is outlined and tagged New, not saved yet' : 'The draft as it is now'}</span>
+            </span>
+          </button>
+        </div>
+        {showWeek &&
+          (shownWeek.length ? (
+            <WeeklyCalendar compact label={`${name}'s week${previewTypes.length ? ', with the picked group' : ''}`} sessions={shownWeek} />
+          ) : (
+            <p className="mut u-m-0">No lecture, tutorial or lab is chosen yet.</p>
+          ))}
+      </section>
       {view.status === 'loading' && (
         <p className="px" role="status">
           Loading

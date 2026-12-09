@@ -84,6 +84,22 @@
   outline-offset: 2px;
 }
 
+/* Not saved yet (the slot picker's choice). */
+.wk-s.wk-prev {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.wk-new {
+  margin-left: 6px;
+  padding: 1px 5px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 8px/1.4 var(--px);
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 .wk-n {
   font-size: 16px;
   line-height: 1.05;

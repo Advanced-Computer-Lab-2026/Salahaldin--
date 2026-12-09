@@ -163,7 +163,7 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
 }
 
 // Every chosen lecture, tutorial and lab of the draft's courses, for the timetable (a course can have two labs).
-function slotSessions(courses) {
+export function slotSessions(courses) {
   return courses.flatMap((course) => {
     const chosen = (course.sessions || []).length ? course.sessions : Object.values(course.parts || {});
     return chosen

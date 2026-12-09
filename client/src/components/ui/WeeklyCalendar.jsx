@@ -44,6 +44,7 @@ function clusters(list) {
 }
 
 // onPick (optional): each class becomes a button that calls onPick(session), e.g. to change its slot.
+// A session with preview: true is one not saved yet (the slot picker's choice): it is outlined and tagged "New".
 export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [], compact = false, onPick, pickLabel }) {
   const periods = PERIODS.map((p) => ({ ...p, start: minutes(p.startTime), end: minutes(p.endTime) }));
   const timed = sessions
@@ -108,6 +109,7 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
                         <b>
                           {s.code}
                           {clash ? ' · Clash' : ''}
+                          {s.preview && <span className="wk-new">New</span>}
                         </b>
                         {!compact && s.name && <span className="wk-n">{s.name}</span>}
                         <span className="wk-m">{[groupText(s), s.room].filter(Boolean).join(' · ')}</span>
@@ -118,7 +120,7 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
                       <button
                         key={s.key}
                         type="button"
-                        className="wk-s wk-pick"
+                        className={`wk-s wk-pick${s.preview ? ' wk-prev' : ''}`}
                         aria-haspopup="dialog"
                         aria-label={pickLabel ? pickLabel(s) : `${s.code} ${groupText(s)}`}
                         onClick={() => onPick(s)}
@@ -126,7 +128,7 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
                         {body}
                       </button>
                     ) : (
-                      <span key={s.key} className="wk-s">
+                      <span key={s.key} className={`wk-s${s.preview ? ' wk-prev' : ''}`}>
                         {body}
                       </span>
                     );
