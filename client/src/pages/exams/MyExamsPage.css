@@ -1,0 +1,98 @@
+/* My exams (exam timetabling, screen 7). Only theme tokens and the shared s3 classes. */
+
+.s3 .me-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .me-bar .cap {
+  margin: 0;
+}
+
+/* Midterms / Finals. */
+.s3 .me-kinds {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.s3 .me-kinds .btn.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.s3 .me-next {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--tut);
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+  font-size: 19px;
+}
+
+/* One block per exam day. */
+.s3 .me-dh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--paper-2);
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+  font: 400 11px/1.6 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .me-dh.past {
+  color: var(--muted);
+}
+
+.s3 .tt.me {
+  --cols: 130px minmax(0, 1fr) minmax(0, 0.6fr);
+}
+
+.s3 .tt.me .tr {
+  min-height: 56px;
+}
+
+.s3 .tt.me .tr.me-bad {
+  background: #ffd9ce;
+}
+
+.s3 .me-course {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.s3 .me-calb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  font-size: 19px;
+}
+
+.s3 .me-calb p {
+  flex: 1 1 320px;
+}
+
+@media (max-width: 860px) {
+  .s3 .tt.me .tr {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+
+  .s3 .tt.me .tr > * {
+    grid-area: auto;
+  }
+}

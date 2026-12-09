@@ -31,6 +31,7 @@ import ExamClashesPage from './pages/exams/ExamClashesPage.jsx';
 import ExamMovePage from './pages/exams/ExamMovePage.jsx';
 import ExamHistoryPage from './pages/exams/ExamHistoryPage.jsx';
 import ExamSecondChancePage from './pages/exams/ExamSecondChancePage.jsx';
+import MyExamsPage from './pages/exams/MyExamsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
 import ImportCoursesPage from './pages/admin/ImportCoursesPage.jsx';
@@ -393,6 +394,23 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <ExamSecondChancePage />
+          </RequireRole>
+        }
+      />
+      {/* Exam timetabling, screen 7: my exams (Normal and Advising Students) */}
+      <Route
+        path="/student/exams"
+        element={
+          <RequireRole roles={['normalStudent']}>
+            <MyExamsPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/advising/exams"
+        element={
+          <RequireRole roles={['advisingStudent']}>
+            <MyExamsPage />
           </RequireRole>
         }
       />

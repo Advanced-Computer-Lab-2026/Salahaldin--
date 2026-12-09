@@ -58,6 +58,7 @@ export const MENUS = {
             { label: 'Registered courses', to: '/student/schedule#registered-courses', match: ['/student/schedule/courses'] }
           ]
         },
+        { label: 'My exams', to: '/student/exams', icon: 'file' }, // exam timetabling, screen 7
         {
           label: 'Group swap',
           to: '/student/swap',
@@ -91,6 +92,7 @@ export const MENUS = {
             { label: 'Slot changes', to: '/advising/schedule#slot-changes' }
           ]
         },
+        { label: 'My exams', to: '/advising/exams', icon: 'file' }, // exam timetabling, screen 7
         {
           label: 'Academic history',
           to: '/advising/history',
