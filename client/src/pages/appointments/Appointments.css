@@ -44,6 +44,48 @@
   grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1.2fr) 190px max-content;
 }
 
+/* My appointments (two or more): the header and every row share the table's columns (subgrid), so the columns line
+   up whatever buttons a row has. */
+.ap-mrow {
+  grid-template-columns: 240px minmax(0, 1fr) 210px max-content;
+}
+
+@media (min-width: 1101px) {
+  .ap-mtbl.tbl {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr) 210px max-content;
+    column-gap: 28px;
+  }
+
+  .ap-mtbl > .th,
+  .ap-mtbl > .ap-mrow-w,
+  .ap-mrow-w > .tr {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .ap-mtbl > .ap-mrow-w {
+    display: grid;
+  }
+
+  .ap-mrow-w > .ap-prow-x {
+    grid-column: 1 / -1;
+  }
+}
+
+.ap-mrow .ap-when,
+.ap-mrow .ap-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ap-mrow-x {
+  gap: 10px;
+}
+
+.ap-mrow-w:last-child .tr,
 .ap-prow-w:last-child .tr {
   border-bottom: 0;
 }
@@ -168,15 +210,6 @@
 
 /* ---- My appointment -------------------------------------------------------------------------------------- */
 
-.ap-mine {
-  gap: 16px;
-}
-
-.ap-mine-h {
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .ap-topicline {
   display: flex;
   gap: 10px;
@@ -188,24 +221,6 @@
   font: 400 9px/1 var(--px);
   text-transform: uppercase;
   flex: none;
-}
-
-.ap-mine-a {
-  gap: 10px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.ap-hist > summary {
-  cursor: pointer;
-  font: 400 11px/1.4 var(--px);
-  text-transform: uppercase;
-  padding: 6px 0;
-  width: max-content;
-}
-
-.ap-hist[open] > summary {
-  margin-bottom: 12px;
 }
 
 /* ---- Booking --------------------------------------------------------------------------------------------- */
@@ -693,17 +708,21 @@
   .ap-tbl .th.ap-row,
   .ap-tbl .tr.ap-row,
   .ap-tbl .th.ap-prow,
-  .ap-tbl .tr.ap-prow {
+  .ap-tbl .tr.ap-prow,
+  .ap-tbl .th.ap-mrow,
+  .ap-tbl .tr.ap-mrow {
     min-width: 0;
   }
 
   .ap-row,
-  .ap-prow {
+  .ap-prow,
+  .ap-mrow {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .ap-tbl .th.ap-row,
-  .ap-tbl .th.ap-prow {
+  .ap-tbl .th.ap-prow,
+  .ap-tbl .th.ap-mrow {
     display: none;
   }
 
@@ -719,7 +738,8 @@
   }
 
   .ap-row,
-  .ap-prow {
+  .ap-prow,
+  .ap-mrow {
     grid-template-columns: minmax(0, 1fr);
   }
 

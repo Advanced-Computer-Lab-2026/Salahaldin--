@@ -55304,7 +55304,7 @@
               ]
             },
             {
-              "name": "Duplicate booking is rejected while pending",
+              "name": "Same host again is rejected while pending",
               "request": {
                 "method": "POST",
                 "header": [
@@ -55317,7 +55317,8 @@
                   "mode": "raw",
                   "raw": "{\n  \"hostId\": \"{{apHostId}}\",\n  \"startAt\": \"{{apAppointmentStartAt}}\"\n}"
                 },
-                "url": "{{baseUrl}}/appointments"
+                "url": "{{baseUrl}}/appointments",
+                "description": "409: a student can have one active appointment with each host. A different host is fine (folder 5)."
               },
               "event": [
                 {
@@ -55325,7 +55326,8 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Second active request rejected', () => pm.response.to.have.status(409));"
+                      "pm.test('Second request with the same host rejected', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include('already have a pending request with'));"
                     ]
                   }
                 }
@@ -55815,7 +55817,9 @@
                       "pm.test('The CSEN 701 lecturer and TA are listed', () => { pm.expect(lecturer).to.exist; pm.expect(ta).to.exist; });",
                       "pm.test('Each instructor names the course they teach me', () => [lecturer, ta].forEach(h => pm.expect(h.courses.map(c => c.courseCode)).to.include('CSEN 701')));",
                       "pm.test('Advisor and Coordinator come before instructors', () => { const order = hosts.map(h => ['Advisor', 'Coordinator', 'Instructor'].indexOf(h.role)); pm.expect(order).to.eql([...order].sort((a, b) => a - b)); });",
-                      "if (lecturer) pm.collectionVariables.set('apLecturerId', lecturer.id);"
+                      "if (lecturer) pm.collectionVariables.set('apLecturerId', lecturer.id);",
+                      "const coordinator = hosts.find(h => h.role === 'Coordinator');",
+                      "if (coordinator) pm.collectionVariables.set('apInCoordinatorId', coordinator.id);"
                     ]
                   }
                 }
@@ -55881,6 +55885,123 @@
                       "const a = pm.response.json().data || {};",
                       "pm.test('Pending with the lecturer', () => { pm.expect(a.status).to.eql('Pending'); pm.expect(a.host.id).to.eql(pm.collectionVariables.get('apLecturerId')); });",
                       "if (a.id) pm.collectionVariables.set('apInAppointmentId', a.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Same lecturer again -> 409 (one appointment per person)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apLecturerId}}\",\n  \"startAt\": \"{{apInStartAt}}\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments",
+                "description": "409: the student already has an active request with this lecturer."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says why', () => pm.expect(pm.response.json().error).to.include('already have a pending request with'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Free times with the Coordinator",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/appointments/availability?hostId={{apInCoordinatorId}}&from={{apInFrom}}&to={{apInTo}}",
+                "description": "Picks a Coordinator time that doesn't overlap the lecturer request, for the next request."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Availability returned', () => pm.response.to.have.status(200));",
+                      "const slots = pm.response.json().data;",
+                      "const taken = { start: Date.parse(pm.collectionVariables.get('apInStartAt')) };",
+                      "const free = slots.find(s => Math.abs(Date.parse(s.startAt) - taken.start) >= 2 * 60 * 60 * 1000);",
+                      "pm.test('A Coordinator time away from the lecturer request', () => pm.expect(free).to.exist);",
+                      "if (free) pm.collectionVariables.set('apInCoordStartAt', free.startAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Book the Coordinator too -> 201 (a different person)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"hostId\": \"{{apInCoordinatorId}}\",\n  \"startAt\": \"{{apInCoordStartAt}}\",\n  \"note\": \"A question for the Coordinator\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments",
+                "description": "201: a pending request with the lecturer does not stop a request with someone else."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Request created', () => pm.response.to.have.status(201));",
+                      "const a = pm.response.json().data || {};",
+                      "pm.test('Pending with the Coordinator', () => { pm.expect(a.status).to.eql('Pending'); pm.expect(a.host.id).to.eql(pm.collectionVariables.get('apInCoordinatorId')); });",
+                      "if (a.id) pm.collectionVariables.set('apInCoordAppointmentId', a.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Withdraw the Coordinator request (so the folder can run again)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Postman clean-up: withdrawn by the student.\"\n}"
+                },
+                "url": "{{baseUrl}}/appointments/{{apInCoordAppointmentId}}/withdraw",
+                "description": "The student withdraws the Coordinator request; the lecturer request stays."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Withdrawn', () => pm.response.to.have.status(200));",
+                      "pm.test('Status Cancelled', () => pm.expect(pm.response.json().data.status).to.eql('Cancelled'));"
                     ]
                   }
                 }

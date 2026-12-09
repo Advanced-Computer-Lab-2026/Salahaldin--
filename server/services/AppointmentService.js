@@ -2,6 +2,8 @@
  * Appointment booking, approval, cancellation and audit behavior.
  * Students book a published one-to-one Cairo-time slot; a host's office-hours
  * document atomically reserves it while the request is Pending or Approved.
+ * A student can have active appointments with several hosts, but only one with
+ * each host, and never two at overlapping times.
  * Hosts: the Coordinator (any student), an Advising Student's assigned Advisor,
  * and (Sprint 3) an Instructor, for the students they teach this term.
  */
@@ -241,19 +243,43 @@ async function findMyAppointment(user, appointmentId, roles = STUDENT_ROLES) {
   throw httpError(403, "You are not allowed to access appointments.");
 }
 
+// One active appointment per host: refuse a second one with the same person (except the appointment being moved).
+async function assertNoActiveWith(studentId, host, exceptId = null) {
+  const query = { student: studentId, host: host._id, isActive: true };
+  if (exceptId) query._id = { $ne: exceptId };
+  const current = await Appointment.findOne(query).lean();
+  if (!current) return;
+  if (current.status === "Pending") {
+    throw httpError(409, `You already have a pending request with ${host.fullName}. Reschedule or withdraw it instead of creating another one.`);
+  }
+  throw httpError(409, `You already have an appointment with ${host.fullName}. You can book them again after it is completed or cancelled.`);
+}
+
+// A student can't be in two meetings at once: refuse a time that overlaps another of their active appointments.
+async function assertNoOverlap(studentId, slot, exceptId = null, byStudent = true) {
+  const query = { student: studentId, isActive: true, startAt: { $lt: new Date(slot.endAt) }, endAt: { $gt: new Date(slot.startAt) } };
+  if (exceptId) query._id = { $ne: exceptId };
+  const other = await Appointment.findOne(query).populate("host", "fullName").lean();
+  if (!other) return;
+  const who = other.host?.fullName || "another host";
+  throw httpError(
+    409,
+    byStudent
+      ? `You already have an appointment with ${who} at that time. Pick another time.`
+      : `The student already has an appointment with ${who} at that time. Pick another time.`
+  );
+}
+
 async function requestAppointment(student, input) {
   const hostId = input?.hostId;
   const host = await assertStudentMayBookWith(student, hostId);
   const startAt = parseStartAt(input?.startAt);
   const note = cleanText(input?.note, "note", 1000);
   await closePastAppointments(new Date(), student._id);
-  const current = await Appointment.findOne({ student: student._id, isActive: true }).lean();
-  if (current) {
-    if (current.status === "Pending") throw httpError(409, "You already have a pending request. Reschedule or withdraw it instead of creating another appointment.");
-    throw httpError(409, "You already have an active approved appointment. You can book again after it is completed or cancelled.");
-  }
+  await assertNoActiveWith(student._id, host);
 
   const slot = await OfficeHoursService.findSlot(host._id, startAt.toISOString());
+  await assertNoOverlap(student._id, slot);
   const appointmentId = new mongoose.Types.ObjectId();
   await OfficeHoursService.reserveSlot(host._id, slot.revision, {
     date: slot.date,
@@ -277,7 +303,7 @@ async function requestAppointment(student, input) {
     }]);
   } catch (error) {
     await OfficeHoursService.releaseSlot(host._id, appointmentId);
-    if (error?.code === 11000) throw httpError(409, "You already have an active appointment request.");
+    if (error?.code === 11000) throw httpError(409, `You already have an active appointment with ${host.fullName}.`);
     throw error;
   }
   await appointment.populate([
@@ -298,6 +324,7 @@ async function moveReservation(appointment, nextHost, nextSlot, action, actor, m
   };
   const same = asId(previous.host) === asId(nextHost._id) && previous.startAt.getTime() === new Date(nextSlot.startAt).getTime();
   if (same) throw httpError(409, "Choose a different appointment time.");
+  await assertNoOverlap(appointment.student, nextSlot, appointment._id, asId(actor) === asId(appointment.student));
   await OfficeHoursService.reserveSlot(nextHost._id, nextSlot.revision, {
     date: nextSlot.date,
     startAt: new Date(nextSlot.startAt),
@@ -316,6 +343,7 @@ async function moveReservation(appointment, nextHost, nextSlot, action, actor, m
     await appointment.save();
   } catch (error) {
     await OfficeHoursService.releaseSlot(nextHost._id, appointment._id, nextSlot.startAt);
+    if (error?.code === 11000) throw httpError(409, `You already have an active appointment with ${nextHost.fullName}.`);
     throw error;
   }
   await OfficeHoursService.releaseSlot(oldHostId, appointment._id, previous.startAt);
@@ -347,6 +375,7 @@ async function reschedulePending(student, appointmentId, input) {
   if (appointment.status !== "Pending") throw httpError(409, "Only a pending appointment request can be rescheduled by the student.");
   const hostId = input?.hostId || appointment.host;
   const host = await assertStudentMayBookWith(student, hostId);
+  await assertNoActiveWith(student._id, host, appointment._id);
   const startAt = parseStartAt(input?.startAt);
   const slot = await OfficeHoursService.findSlot(host._id, startAt.toISOString());
   return moveReservation(appointment, host, slot, "StudentRescheduledPendingRequest", student._id);

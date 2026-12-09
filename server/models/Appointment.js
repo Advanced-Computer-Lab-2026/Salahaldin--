@@ -39,9 +39,21 @@ const appointmentSchema = new Schema(
   { timestamps: true, optimisticConcurrency: true }
 );
 
-// Exactly one pending or approved appointment per student at a time. A pending request can be moved or withdrawn;
-// terminal records stay in the collection so both parties can see appointment history.
-appointmentSchema.index({ student: 1 }, { unique: true, partialFilterExpression: { isActive: true } });
+// At most one pending or approved appointment per student with each host: a student can meet several people, but
+// not book the same person twice. A pending request can be moved or withdrawn; terminal records stay in the
+// collection so both parties can see appointment history.
+appointmentSchema.index({ student: 1, host: 1 }, { unique: true, partialFilterExpression: { isActive: true } });
 appointmentSchema.index({ host: 1, startAt: 1 });
+
+// The old rule allowed one active appointment per student in total, with a unique index on { student: 1 }. Mongoose
+// creates new indexes but never drops old ones, so server.js calls this once at startup to remove it; it does
+// nothing when the index is already gone.
+appointmentSchema.statics.dropOnePerStudentIndex = async function dropOnePerStudentIndex() {
+  const indexes = await this.collection.indexes().catch(() => []);
+  const old = indexes.find((index) => index.unique && JSON.stringify(index.key) === JSON.stringify({ student: 1 }));
+  if (!old) return false;
+  await this.collection.dropIndex(old.name);
+  return true;
+};
 
 module.exports = mongoose.model("Appointment", appointmentSchema);

@@ -6,9 +6,8 @@ import EmptyState from '../../components/ui/EmptyState.jsx';
 import StepHead from '../../components/ui/StepHead.jsx';
 import NoteField from '../../components/ui/NoteField.jsx';
 import Toast from '../../components/ui/Toast.jsx';
-import NextBox from '../../components/paper/NextBox.jsx';
 import SlotBoard, { WEEKS_AHEAD, firstWeek } from '../../components/appointments/SlotBoard.jsx';
-import { ActionModal, AddToCalendar, AppointmentStub, History, LoadFailed, Loading, StatusChip } from '../../components/appointments/AppointmentBits.jsx';
+import { ActionModal, AddToCalendar, History, LoadFailed, Loading, StatusChip } from '../../components/appointments/AppointmentBits.jsx';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { appointmentsApi } from '../../services/appointmentsApi.js';
@@ -53,9 +52,18 @@ const hostTitle = (host) => {
 // short however many there are.
 const HOST_GROUPS = [
   { label: 'Advising', has: (h) => h.role !== 'Instructor', keepOrder: true },
-  { label: 'Lecturers', has: (h) => h.role === 'Instructor' && h.teachingRole === 'Lecturer' },
-  { label: 'TAs', has: (h) => h.role === 'Instructor' && h.teachingRole === 'TA' },
-  { label: 'Instructors', has: (h) => h.role === 'Instructor' && h.teachingRole !== 'Lecturer' && h.teachingRole !== 'TA' }
+  {
+    label: 'Lecturers',
+    has: (h) => h.role === 'Instructor' && h.teachingRole === 'Lecturer'
+  },
+  {
+    label: 'TAs',
+    has: (h) => h.role === 'Instructor' && h.teachingRole === 'TA'
+  },
+  {
+    label: 'Instructors',
+    has: (h) => h.role === 'Instructor' && h.teachingRole !== 'Lecturer' && h.teachingRole !== 'TA'
+  }
 ];
 const hostOption = (host) => {
   if (host.role === 'Coordinator') return `${host.fullName} (Coordinator)`;
@@ -64,8 +72,9 @@ const hostOption = (host) => {
   return codes.length ? `${host.fullName} · ${codes.join(', ')}` : host.fullName;
 };
 
-// One dropdown of everyone the student can book; the step summary above it shows the picked person's office.
-function HostPicker({ hosts, value, onChange, disabled }) {
+// One dropdown of everyone the student can book; the step summary above it shows the picked person's office. People
+// the student already has an appointment with stay in the list, greyed out: one appointment per person at a time.
+function HostPicker({ hosts, taken, value, onChange, disabled }) {
   const byName = (a, b) => String(a.fullName).localeCompare(String(b.fullName));
   return (
     <div className="field ap-host-pick">
@@ -78,8 +87,9 @@ function HostPicker({ hosts, value, onChange, disabled }) {
           return (
             <optgroup key={group.label} label={group.label}>
               {list.map((host) => (
-                <option key={host.id} value={String(host.id)}>
+                <option key={host.id} value={String(host.id)} disabled={taken.has(String(host.id))}>
                   {hostOption(host)}
+                  {taken.has(String(host.id)) ? ' · already booked' : ''}
                 </option>
               ))}
             </optgroup>
@@ -92,9 +102,11 @@ function HostPicker({ hosts, value, onChange, disabled }) {
 
 // One step at a time, like the preferences form: who (only when there is a choice), when, and, for a new request,
 // what it is about. Back / Next at the bottom; the last step sends it.
-function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
+// taken: ids of the people the student already has an active appointment with (not counting the one being moved).
+function Booker({ hosts, taken, advising, moving, onDone, onStopMoving, onClose }) {
   const advisor = hosts.find((host) => host.role === 'Advisor');
-  const [hostId, setHostId] = useState(() => String(moving?.host?.id || advisor?.id || hosts[0]?.id || ''));
+  const firstFree = (list) => list.find((host) => host && !taken.has(String(host.id)));
+  const [hostId, setHostId] = useState(() => String(moving?.host?.id || firstFree([advisor, ...hosts])?.id || ''));
   const [weekFrom, setWeekFrom] = useState(firstWeek);
   const [selected, setSelected] = useState(null);
   const [topic, setTopic] = useState('');
@@ -129,7 +141,12 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
         }
       })
       .catch((err) => {
-        if (err.name !== 'AbortError') setFree({ status: 'error', slots: [], error: cleanMessage(err.message) });
+        if (err.name !== 'AbortError')
+          setFree({
+            status: 'error',
+            slots: [],
+            error: cleanMessage(err.message)
+          });
       });
     return () => controller.abort();
   }, [hostId, freeKey]);
@@ -140,10 +157,15 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
   }, [free.slots, weekFrom]);
 
   const fullNote = [topic, note.trim()].filter(Boolean).join(note.trim() ? ': ' : '');
-  const firstFree = free.slots[0];
+  const earliestSlot = free.slots[0];
 
-  const steps = [...(hosts.length > 1 ? ['who'] : []), 'when', ...(moving ? [] : ['what'])];
-  const TITLES = { who: 'Who do you want to meet?', when: moving ? 'Pick a new time' : 'Pick a free time', what: 'What is it about?' };
+  const freeHosts = hosts.filter((h) => !taken.has(String(h.id))).length;
+  const steps = [...(freeHosts > 1 ? ['who'] : []), 'when', ...(moving ? [] : ['what'])];
+  const TITLES = {
+    who: 'Who do you want to meet?',
+    when: moving ? 'Pick a new time' : 'Pick a free time',
+    what: 'What is it about?'
+  };
   const at = Math.min(step, steps.length - 1);
   const current = steps[at];
   const last = at === steps.length - 1;
@@ -162,7 +184,11 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
     const head = document.querySelector('.ph');
     const cover = head && getComputedStyle(head).position === 'sticky' ? head.getBoundingClientRect().height : 0;
     const top = card.getBoundingClientRect().top;
-    if (top < cover) window.scrollTo({ top: window.scrollY + top - cover - 12, behavior: 'smooth' });
+    if (top < cover)
+      window.scrollTo({
+        top: window.scrollY + top - cover - 12,
+        behavior: 'smooth'
+      });
   };
 
   const pickHost = (id) => {
@@ -215,8 +241,8 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
   }[current];
 
   const earliest =
-    current === 'when' && firstFree && free.status === 'ready' && weekStart(firstFree.date) !== weekFrom ? (
-      <button type="button" className="btn sm" onClick={() => setWeekFrom(weekStart(firstFree.date))}>
+    current === 'when' && earliestSlot && free.status === 'ready' && weekStart(earliestSlot.date) !== weekFrom ? (
+      <button type="button" className="btn sm" onClick={() => setWeekFrom(weekStart(earliestSlot.date))}>
         Earliest free time →
       </button>
     ) : null;
@@ -228,7 +254,7 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
 
         {current === 'who' && (
           <div className="col ap-step">
-            <HostPicker hosts={hosts} value={hostId} onChange={pickHost} disabled={busy} />
+            <HostPicker hosts={hosts} taken={taken} value={hostId} onChange={pickHost} disabled={busy} />
             {advising && !advisor && (
               <p className="help u-m-0">Your advisor hasn't published office hours yet, so they are not in the list.</p>
             )}
@@ -342,6 +368,11 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
               Keep current time
             </button>
           )}
+          {!moving && onClose && (
+            <button type="button" className="btn" onClick={onClose} disabled={busy}>
+              Cancel
+            </button>
+          )}
           <span className="sp" />
           {last ? (
             <button type="submit" className="btn pri" disabled={busy}>
@@ -359,66 +390,83 @@ function Booker({ hosts, advising, moving, onDone, onStopMoving }) {
   );
 }
 
-// --- My current appointment ----------------------------------------------------------------------------------
+// --- My active appointments (one per person) -----------------------------------------------------------------
 
-function MyAppointment({ appointment, onMove, onWithdraw, onAskCancel }) {
-  const host = appointment.host || {};
-  const name = firstName(host) || 'Your host';
-  const status = appointment.status;
+// The active appointments: one card, one row each (when, who, status, what you can do). The topic, calendar
+// link and history open under a row with Details, so the card stays short.
+function MyAppointments({ rows, onMove, onWithdraw, onAskCancel }) {
+  const [open, setOpen] = useState('');
   return (
-    <Window id="current" title="My appointment" icon="clock" bodyClassName="win-b col ap-mine">
-      <div className="row ap-mine-h">
-        <StatusChip status={status} />
-        <span className="mut">Requested {requestedText(appointment.createdAt)}</span>
+    <Window id="current" title={`My appointments · ${rows.length}`} icon="clock" bodyClassName="win-b ap-wb">
+      <div className="tbl ap-tbl ap-mtbl" role="table" aria-label="My appointments">
+        <div className="th ap-mrow" role="row">
+          <span role="columnheader">When</span>
+          <span role="columnheader">With</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader" className="num">
+            Actions
+          </span>
+        </div>
+        {rows.map((row) => {
+          const id = String(row.id);
+          const host = row.host || {};
+          const [day, time] = whenText(row).split(' · '); // "Sat 12 Dec" and "12:00–12:30 PM", on two lines
+          return (
+            <div key={id} className="ap-mrow-w">
+              <div className="tr ap-mrow" role="row">
+                <span role="cell" className="ap-when">
+                  <b>{day}</b>
+                  <span>{time}</span>
+                  <span className="sub">{row.officeLocation}</span>
+                </span>
+                <span role="cell" className="ap-who">
+                  <span className="nm">{host.fullName}</span>
+                  <span className="sub">{hostTitle(host)}</span>
+                </span>
+                <span role="cell">
+                  <StatusChip status={row.status} />
+                </span>
+                <span role="cell" className="ap-acts">
+                  {row.status === 'Pending' && (
+                    <>
+                      <button type="button" className="btn sm" onClick={() => onMove(row)}>
+                        Change time
+                      </button>
+                      <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => onWithdraw(row)}>
+                        Withdraw…
+                      </button>
+                    </>
+                  )}
+                  {row.status === 'Approved' && (
+                    <button type="button" className="btn sm out-dan" aria-haspopup="dialog" onClick={() => onAskCancel(row)}>
+                      Ask to cancel…
+                    </button>
+                  )}
+                  <button type="button" className="btn sm" aria-expanded={open === id} onClick={() => setOpen(open === id ? '' : id)}>
+                    {open === id ? 'Hide' : 'Details'}
+                  </button>
+                </span>
+              </div>
+              {open === id && (
+                <div className="ap-prow-x col ap-mrow-x">
+                  <span className="mut">
+                    Requested {requestedText(row.createdAt)}
+                    {row.status === 'CancellationRequested' ? ` · you asked to cancel; it stays booked until ${firstName(host) || 'the host'} answers` : ''}
+                  </span>
+                  {row.note && (
+                    <p className="ap-topicline u-m-0">
+                      <small>Topic</small>
+                      {row.note}
+                    </p>
+                  )}
+                  {(row.status === 'Approved' || row.status === 'CancellationRequested') && <AddToCalendar appointment={row} />}
+                  <History appointment={row} />
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-      <AppointmentStub appointment={appointment} withLabel={hostTitle(host)} withName={host.fullName} withSub={host.gucEmail} showUntil />
-      {appointment.note && (
-        <p className="ap-topicline u-m-0">
-          <small>Topic</small>
-          {appointment.note}
-        </p>
-      )}
-
-      {status === 'Pending' && (
-        <NextBox turn={false} icon="clock">
-          Waiting for {name} to approve it. Until then you can move it to another time or withdraw it.
-        </NextBox>
-      )}
-      {status === 'Approved' && (
-        <NextBox turn={false} icon="check">
-          Confirmed. You and {name} get a reminder the day before.
-        </NextBox>
-      )}
-      {status === 'CancellationRequested' && (
-        <NextBox turn={false} icon="clock">
-          You asked to cancel. It stays booked until {name} answers.
-        </NextBox>
-      )}
-
-      <div className="row ap-mine-a">
-        {status === 'Pending' && (
-          <>
-            <button type="button" className="btn" onClick={onMove}>
-              <i className="ic ic-clock" aria-hidden="true" />
-              Change time
-            </button>
-            <button type="button" className="btn out-dan" aria-haspopup="dialog" onClick={onWithdraw}>
-              Withdraw…
-            </button>
-          </>
-        )}
-        {(status === 'Approved' || status === 'CancellationRequested') && <AddToCalendar appointment={appointment} small={false} />}
-        {status === 'Approved' && (
-          <button type="button" className="btn out-dan u-ml-auto" aria-haspopup="dialog" onClick={onAskCancel}>
-            Ask to cancel…
-          </button>
-        )}
-      </div>
-
-      <details className="ap-hist">
-        <summary>History</summary>
-        <History appointment={appointment} />
-      </details>
     </Window>
   );
 }
@@ -493,8 +541,9 @@ export default function StudentAppointmentsPage() {
   const advising = roleKey === 'advisingStudent';
   const mine = useLoad((signal) => appointmentsApi.mine({ signal }), []);
   const hosts = useLoad((signal) => appointmentsApi.hosts({ signal }), []);
-  const [moving, setMoving] = useState(false);
-  const [acting, setActing] = useState(''); // 'withdraw' | 'cancel'
+  const [movingId, setMovingId] = useState(''); // the pending request whose time is being changed
+  const [booking, setBooking] = useState(false); // "Book another appointment" was pressed
+  const [acting, setActing] = useState(null); // { kind: 'withdraw' | 'cancel', appointment }
   const [toast, setToast] = useState('');
   const closeToast = useCallback(() => setToast(''), []);
 
@@ -503,11 +552,24 @@ export default function StudentAppointmentsPage() {
     const rows = Array.isArray(mine.data) ? mine.data : [];
     return rows.map((a) => {
       const known = hostList.find((h) => String(h.id) === String(a.host?.id ?? a.host?._id));
-      return known?.teachingRole ? { ...a, host: { ...a.host, teachingRole: known.teachingRole, courses: known.courses } } : a;
+      return known?.teachingRole
+        ? {
+            ...a,
+            host: {
+              ...a.host,
+              teachingRole: known.teachingRole,
+              courses: known.courses
+            }
+          }
+        : a;
     });
   }, [mine.data, hostList]);
-  const current = list.find((a) => isActive(a)) || null;
-  const past = list.filter((a) => a !== current).sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)));
+  // A student can have one active appointment with each person, so several at once with different people.
+  const active = list.filter((a) => isActive(a)).sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
+  const past = list.filter((a) => !isActive(a)).sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)));
+  const hostKey = (a) => String(a.host?.id ?? a.host?._id ?? '');
+  const taken = new Set(active.map(hostKey));
+  const moving = active.find((a) => String(a.id) === movingId && a.status === 'Pending') || null;
   const ready = mine.status === 'ready';
 
   const reload = () => {
@@ -515,9 +577,16 @@ export default function StudentAppointmentsPage() {
     hosts.reload();
   };
 
+  const startMoving = (appointment) => {
+    setBooking(false);
+    setMovingId(String(appointment.id));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const done = (saved, kind) => {
-    setMoving(false);
-    setActing('');
+    setMovingId('');
+    setBooking(false);
+    setActing(null);
     const who = saved?.host?.fullName || 'the host';
     const when = saved ? whenText(saved) : '';
     setToast(
@@ -537,19 +606,44 @@ export default function StudentAppointmentsPage() {
     ? advising
       ? 'Meet your advisor or the coordinator in their office hours'
       : 'Meet the coordinator in their office hours'
-    : current
-      ? `${current.status === 'Approved' ? 'Confirmed' : current.status === 'Pending' ? 'Requested' : 'Cancelling'}: ${whenText(current)} with ${current.host?.fullName}`
-      : 'No upcoming appointment';
+    : active.length === 1
+      ? `${active[0].status === 'Approved' ? 'Confirmed' : active[0].status === 'Pending' ? 'Requested' : 'Cancelling'}: ${whenText(active[0])} with ${active[0].host?.fullName}`
+      : active.length > 1
+        ? `${active.length} upcoming appointments · next: ${whenText(active[0])} with ${active[0].host?.fullName}`
+        : 'No upcoming appointment';
 
   const noHosts = hosts.status === 'ready' && hostList.length === 0;
-  const showBooker = ready && hosts.status === 'ready' && hostList.length > 0 && (!current || (moving && current.status === 'Pending'));
+  const canBookMore = hostList.some((h) => !taken.has(String(h.id)));
+  // The booking steps: straight away with no appointment, otherwise after "Book another appointment".
+  const wantsBooker = !moving && (active.length === 0 || booking);
+  const showBooker = ready && hosts.status === 'ready' && canBookMore && wantsBooker;
+  // With appointments on screen and no booking steps open: "Book another appointment" sits in the page head, top right.
+  const showMore = ready && active.length > 0 && !moving && !booking && hosts.status === 'ready';
 
   return (
     <Shell
       path={[advising ? 'ADVISING_STUDENT' : 'NORMAL_STUDENT', 'APPOINTMENTS']}
-      help={`Book office hours ${advising ? 'with your advisor or the coordinator' : 'with the coordinator'}. One appointment at a time, at least ${NOTICE_HOURS} hours ahead.`}
+      help={`Book office hours ${advising ? 'with your advisor or the coordinator' : 'with the coordinator'}. One appointment with each person at a time, at least ${NOTICE_HOURS} hours ahead.`}
     >
-      <PageHead title="Appointments" subtitle={subtitle} />
+      <PageHead
+        title="Appointments"
+        subtitle={subtitle}
+        actions={
+          showMore && canBookMore ? (
+            <button
+              type="button"
+              className="btn pri"
+              onClick={() => {
+                setBooking(true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              <i className="ic ic-plus" aria-hidden="true" />
+              Book another appointment
+            </button>
+          ) : null
+        }
+      />
 
       {mine.status === 'loading' && (
         <Window title="My appointment" icon="clock">
@@ -560,17 +654,36 @@ export default function StudentAppointmentsPage() {
 
       {ready && (
         <div className="col ap-page">
-          {current && !moving && (
-            <MyAppointment appointment={current} onMove={() => setMoving(true)} onWithdraw={() => setActing('withdraw')} onAskCancel={() => setActing('cancel')} />
+          {/* While booking another appointment the page shows only the booking steps, not the ones already made. */}
+          {/* Booking another, or moving a request, shows only those steps. Every active appointment is a row of the
+              My appointments card, however many there are. */}
+          {moving && hosts.status === 'ready' && (
+            <Booker
+              key={`move-${moving.id}`}
+              hosts={hostList}
+              taken={new Set([...taken].filter((id) => id !== hostKey(moving)))}
+              advising={advising}
+              moving={moving}
+              onDone={done}
+              onStopMoving={() => setMovingId('')}
+            />
+          )}
+          {!booking && !moving && active.length > 0 && (
+            <MyAppointments
+              rows={active}
+              onMove={startMoving}
+              onWithdraw={(row) => setActing({ kind: 'withdraw', appointment: row })}
+              onAskCancel={(row) => setActing({ kind: 'cancel', appointment: row })}
+            />
           )}
 
-          {hosts.status === 'loading' && !current && (
+          {wantsBooker && hosts.status === 'loading' && (
             <Window title="Book an appointment" icon="plus">
               <Loading what="who you can book" />
             </Window>
           )}
-          {hosts.status === 'error' && !current && <LoadFailed what="who you can book" error={hosts.error} onRetry={hosts.reload} />}
-          {noHosts && !current && (
+          {wantsBooker && hosts.status === 'error' && <LoadFailed what="who you can book" error={hosts.error} onRetry={hosts.reload} />}
+          {wantsBooker && noHosts && (
             <Window title="Book an appointment" icon="plus">
               <EmptyState mood="asleep" title="No office hours yet">
                 {advising
@@ -580,58 +693,84 @@ export default function StudentAppointmentsPage() {
             </Window>
           )}
           {showBooker && (
-            <Booker key={moving ? `move-${current.id}` : 'new'} hosts={hostList} advising={advising} moving={moving ? current : null} onDone={done} onStopMoving={() => setMoving(false)} />
-          )}
-          {current && !moving && (
-            <p className="help u-m-0 ap-one">You can have one appointment at a time. Book another once this one is over, cancelled or declined.</p>
+            <Booker
+              key="new"
+              hosts={hostList}
+              taken={taken}
+              advising={advising}
+              moving={null}
+              onDone={done}
+              onClose={active.length ? () => setBooking(false) : null}
+            />
           )}
 
-          <PastList rows={past} />
+          {/* With everyone booked the head has no "Book another appointment", so say why. */}
+          {showMore && !canBookMore && (
+            <p className="help u-m-0 ap-one">You have an appointment with everyone you can book. Book again once one is over, cancelled or declined.</p>
+          )}
+
+          {/* While booking (or moving a request) the page shows only the booking steps. */}
+          {!showBooker && !moving && <PastList rows={past} />}
         </div>
       )}
 
-      {acting === 'withdraw' && current && (
+      {acting?.kind === 'withdraw' && (
         <ActionModal
           title="Withdraw this request?"
           icon="x"
-          intro={`${whenText(current)} with ${current.host?.fullName}.`}
+          intro={`${whenText(acting.appointment)} with ${acting.appointment.host?.fullName}.`}
           messageLabel="Message to the host"
           placeholder="Optional, e.g. My question was answered by email"
           happens={[
-            { kind: 'n', text: 'The request is withdrawn and the time is free for others' },
-            { kind: 'd', text: `${firstName(current.host) || 'The host'} is notified` },
-            { kind: 'y', text: 'You can book a new time straight away' }
+            {
+              kind: 'n',
+              text: 'The request is withdrawn and the time is free for others'
+            },
+            {
+              kind: 'd',
+              text: `${firstName(acting.appointment.host) || 'The host'} is notified`
+            },
+            {
+              kind: 'y',
+              text: `You can book ${firstName(acting.appointment.host) || 'them'} again straight away`
+            }
           ]}
           confirmLabel="Withdraw request"
           busyLabel="Withdrawing…"
           danger
           onConfirm={async (message) => {
-            const saved = await appointmentsApi.withdraw(current.id, message || undefined);
+            const saved = await appointmentsApi.withdraw(acting.appointment.id, message || undefined);
             done(saved, 'withdrawn');
           }}
-          onClose={() => setActing('')}
+          onClose={() => setActing(null)}
         />
       )}
-      {acting === 'cancel' && current && (
+      {acting?.kind === 'cancel' && (
         <ActionModal
           title="Ask to cancel?"
           icon="x"
-          intro={`${whenText(current)} with ${current.host?.fullName} is confirmed, so ${firstName(current.host) || 'the host'} decides.`}
+          intro={`${whenText(acting.appointment)} with ${acting.appointment.host?.fullName} is confirmed, so ${firstName(acting.appointment.host) || 'the host'} decides.`}
           messageLabel="Why are you cancelling?"
           placeholder="Optional, e.g. I have a lab that day"
           happens={[
-            { kind: 'w', text: `${firstName(current.host) || 'The host'} accepts or declines the cancellation` },
+            {
+              kind: 'w',
+              text: `${firstName(acting.appointment.host) || 'The host'} accepts or declines the cancellation`
+            },
             { kind: 'd', text: 'Until then the appointment stays booked' },
-            { kind: 'y', text: 'If accepted, you can book a new time' }
+            {
+              kind: 'y',
+              text: `If accepted, you can book ${firstName(acting.appointment.host) || 'them'} again`
+            }
           ]}
           confirmLabel="Ask to cancel"
           busyLabel="Sending…"
           danger
           onConfirm={async (message) => {
-            const saved = await appointmentsApi.askToCancel(current.id, message || undefined);
+            const saved = await appointmentsApi.askToCancel(acting.appointment.id, message || undefined);
             done(saved, 'cancel');
           }}
-          onClose={() => setActing('')}
+          onClose={() => setActing(null)}
         />
       )}
       <Toast message={toast} onClose={closeToast} />
