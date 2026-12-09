@@ -36,42 +36,6 @@
   font-size: 19px;
 }
 
-/* One block per exam day. */
-.s3 .me-dh {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 14px;
-  background: var(--paper-2);
-  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
-  font: 400 11px/1.6 var(--px);
-  text-transform: uppercase;
-}
-
-.s3 .me-dh.past {
-  color: var(--muted);
-}
-
-.s3 .tt.me {
-  --cols: 130px minmax(0, 1fr) minmax(0, 0.6fr);
-}
-
-.s3 .tt.me .tr {
-  min-height: 56px;
-}
-
-.s3 .tt.me .tr.me-bad {
-  background: #ffd9ce;
-}
-
-.s3 .me-course {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .s3 .me-calb {
   display: flex;
   flex-wrap: wrap;
@@ -84,15 +48,4 @@
 
 .s3 .me-calb p {
   flex: 1 1 320px;
-}
-
-@media (max-width: 860px) {
-  .s3 .tt.me .tr {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: none;
-  }
-
-  .s3 .tt.me .tr > * {
-    grid-area: auto;
-  }
 }

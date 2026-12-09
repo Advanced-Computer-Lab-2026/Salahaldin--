@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import '../../components/s3/s3.css';
-import './ExamClashesPage.css';
+import ExamWeekBoard from '../../components/exams/ExamWeekBoard.jsx';
 import './MyExamsPage.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
@@ -14,8 +14,9 @@ import { saveFile } from '../../utils/saveFile.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 
-// Exam timetabling, screen 7 (Normal and Advising Students): my own exams of the published exam timetable, by day:
-// time, course, "Final exam" / "Second chance midterm", rooms, and my own warnings (two at once, too many in a day).
+// Exam timetabling, screen 7 (Normal and Advising Students): my own exams of the published exam timetable, as a week
+// laid out like Book an appointment (a row per day, a column per sitting time; ExamWeekBoard): course, rooms,
+// "Second chance midterm" where it is one, and my own warnings (two at once, too many in a day).
 // Midterms / Finals switch (?kind=); without it the server shows the Final when published, else the Midterm. Before
 // publishing the API answers 404, shown as an empty state. Download as a PDF, and add the sittings to Google Calendar
 // (connecting the calendar itself stays on My schedule, req 116).
@@ -73,15 +74,7 @@ export default function MyExamsPage() {
   const shownKind = period?.kind || kind || '';
   const filter = period ? { academicTerm: data.academicTerm._id, kind: period.kind } : { kind };
 
-  // The sittings by day, and the next one from today.
-  const days = useMemo(() => {
-    const map = new Map();
-    (data?.exams || []).forEach((e) => {
-      if (!map.has(e.date)) map.set(e.date, { date: e.date, weekday: e.weekday, rows: [] });
-      map.get(e.date).rows.push(e);
-    });
-    return [...map.values()];
-  }, [data]);
+  // The next sitting from today.
   const today = cairoToday();
   const next = (data?.exams || []).find((e) => e.date >= today);
   const synced = period ? cal.examSyncs.find((s) => String(s.examPeriod) === String(period._id)) : null;
@@ -219,38 +212,7 @@ export default function MyExamsPage() {
           {data.exams.length === 0 ? (
             <S3State title="No exams">You have no exams in this period.</S3State>
           ) : (
-            days.map((d) => (
-              <div key={d.date} className="me-day">
-                <h3 className={`me-dh${d.date < today ? ' past' : ''}`}>
-                  {d.weekday} {dayText(d.date)}
-                  {d.rows.some((r) => r.flags.overloadDay) && <span className="chip amber">Too many exams</span>}
-                </h3>
-                <div className="tbl tt me">
-                  <div className="tt-body">
-                    {d.rows.map((e) => (
-                      <div className={`tr${e.flags.clash ? ' me-bad' : ''}`} key={`${e.examId}-${e.type}`}>
-                        <div className="tt-nm">
-                          <b>
-                            {e.startTime}–{e.endTime}
-                          </b>
-                        </div>
-                        <div className="me-course">
-                          <b>{e.course?.courseCode}</b> {e.course?.courseName}
-                          <span className="et-tags">
-                            <span className={`chip ${e.type === 'SecondChance' ? 'blue' : ''}`.trim()}>{e.label}</span>
-                            {e.flags.clash && <span className="chip red">Same time as another exam</span>}
-                          </span>
-                        </div>
-                        <div className="tt-dl">
-                          <span className="tt-k">Rooms</span>
-                          <div>{e.rooms.length ? e.rooms.join(', ') : 'Rooms not set yet'}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))
+            <ExamWeekBoard key={period._id} exams={data.exams} today={today} focusDate={next?.date} />
           )}
         </section>
 
