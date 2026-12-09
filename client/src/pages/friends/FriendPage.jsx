@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -184,6 +184,34 @@ function ComparePane({ title, timetable, reason, label }) {
   );
 }
 
+// The two timetables side by side get the same row heights: each day's row is as tall as the taller of the two, so
+// the days line up and both grids are the same size. Measured again when the width changes.
+function useSameRows(ref, deps) {
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return undefined;
+    const sync = () => {
+      const grids = [...box.querySelectorAll('.wk.wkt')];
+      grids.forEach((g) => (g.style.gridTemplateRows = ''));
+      if (grids.length < 2) return;
+      const rows = grids.map((g) => getComputedStyle(g).gridTemplateRows.split(' ').map(parseFloat));
+      const count = Math.max(...rows.map((r) => r.length));
+      const tallest = Array.from({ length: count }, (_, i) => Math.max(...rows.map((r) => r[i] || 0)));
+      grids.forEach((g) => (g.style.gridTemplateRows = tallest.map((h) => `${Math.ceil(h)}px`).join(' ')));
+    };
+    sync();
+    let width = box.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (box.clientWidth === width) return;
+      width = box.clientWidth;
+      sync();
+    });
+    watch.observe(box);
+    return () => watch.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+}
+
 // Compare with mine: both timetables side by side, then the courses we both take and the time we are both free.
 function CompareTab({ data }) {
   const friend = data.friend || {};
@@ -195,10 +223,12 @@ function CompareTab({ data }) {
   // Only the days with something free, so the card stays short.
   const freeDays = DAYS.map((day) => ({ day, periods: freeByDay.get(day) || [], off: daysOff.includes(day) })).filter((d) => d.off || d.periods.length);
   const both = data.mine && data.theirs;
+  const panes = useRef(null);
+  useSameRows(panes, [data]);
 
   return (
     <>
-      <section className="win fp-cmp" aria-label={`Your timetable and ${first}'s, ${term}`}>
+      <section ref={panes} className="win fp-cmp" aria-label={`Your timetable and ${first}'s, ${term}`}>
         <div className="split2 fp-split">
           <ComparePane title="You" timetable={data.mine} reason={data.reasons?.mine} label={`Your weekly schedule, ${term}`} />
           <div className="sash" aria-hidden="true" />
