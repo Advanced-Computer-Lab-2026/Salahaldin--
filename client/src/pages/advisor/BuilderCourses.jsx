@@ -3,6 +3,7 @@ import { draftSchedulesApi } from '../../services/draftSchedulesApi.js';
 import { SHORT_DAY } from '../../utils/swap.js';
 import { PERIODS } from '../../utils/offerings.js';
 import EmptyState from '../../components/ui/EmptyState.jsx';
+import WeeklyCalendar from '../../components/ui/WeeklyCalendar.jsx';
 
 const TYPES = ['Lecture', 'Tutorial', 'Lab'];
 
@@ -157,6 +158,72 @@ export default function BuilderCourses({ courses, types, label, reasonOf, canCha
         );
       })}
       {courses.length === 0 && !lead && <EmptyState>{empty}</EmptyState>}
+    </div>
+  );
+}
+
+// Every chosen lecture, tutorial and lab of the draft's courses, for the timetable (a course can have two labs).
+function slotSessions(courses) {
+  return courses.flatMap((course) => {
+    const chosen = (course.sessions || []).length ? course.sessions : Object.values(course.parts || {});
+    return chosen
+      .filter((part) => part.day && part.startTime)
+      .map((part, i) => ({
+        key: `${course.id}-${part.type}-${part.slotId || i}`,
+        courseId: course.id,
+        type: part.type,
+        code: course.code,
+        name: course.name,
+        room: part.room,
+        day: part.day,
+        startTime: part.startTime,
+        endTime: part.endTime,
+        groupNumber: part.groupNumber
+      }));
+  });
+}
+
+// "Pick the slots" as a timetable: the draft's week (days and periods, like the GUC timetable), where clicking a class
+// opens its course's slot picker; under it, one button per course, so a course with nothing chosen yet can be opened
+// too, marked with what is still missing.
+export function SlotsTimetable({ courses, types, label, canChange, busy, onSlots, empty }) {
+  if (courses.length === 0) return <EmptyState>{empty}</EmptyState>;
+  const sessions = slotSessions(courses);
+  const byId = new Map(courses.map((course) => [course.id, course]));
+  const verb = canChange ? 'Pick slots' : 'View slots';
+  return (
+    <div className="col sbx-tt" role="group" aria-label={label}>
+      {sessions.length ? (
+        <WeeklyCalendar
+          label={label}
+          sessions={sessions}
+          onPick={(session) => !busy && byId.get(session.courseId) && onSlots(byId.get(session.courseId))}
+          pickLabel={(session) => `${session.code} ${session.type}: ${verb.toLowerCase()} for ${session.code}…`}
+        />
+      ) : (
+        <EmptyState title="Nothing chosen yet">No lecture, tutorial or lab is chosen yet. Pick the slots of each course below.</EmptyState>
+      )}
+      <div className="row sbx-tt-c" role="group" aria-label={`${verb} of a course`}>
+        {courses.map((course) => {
+          const offered = types[course.id];
+          const missing = Array.isArray(offered) ? offered.filter((type) => !course.parts?.[type]) : [];
+          return (
+            <button
+              key={course.id || course.code}
+              type="button"
+              className={`btn sm ${missing.length ? 'sbx-tt-miss' : ''}`.trim()}
+              aria-haspopup="dialog"
+              onClick={() => onSlots(course)}
+              disabled={Boolean(busy)}
+              title={course.name}
+            >
+              {course.code}
+              {missing.length > 0 && <small>{missing.map((type) => type.toLowerCase()).join(', ')} not chosen</small>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="help u-m-0">Click a class in the timetable, or a course above, to {canChange ? 'pick or change' : 'see'} its lecture, tutorial and lab.</p>
     </div>
   );
 }

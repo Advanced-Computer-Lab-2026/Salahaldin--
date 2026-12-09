@@ -658,25 +658,31 @@
   color: var(--tomato);
 }
 
-.sbx-vseg {
-  align-self: center;
-  margin-left: auto;
-  box-shadow: 2px 2px 0 var(--ink);
-  flex: none;
+/* Step 3, Pick the slots, as a timetable (BuilderCourses.jsx SlotsTimetable). */
+.sbx-tt {
+  gap: 12px;
+  min-width: 0;
 }
 
-.sbx-vseg button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: 9px;
+.sbx-tt-c {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.sbx-vseg button .ic {
-  width: 14px;
-  height: 14px;
+.sbx-tt-c .btn {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.sbx-tt-c .btn small {
+  font: 400 15px/1 var(--tx);
+  text-transform: none;
+}
+
+.sbx-tt-c .btn.sbx-tt-miss {
+  border-color: var(--tomato);
+  box-shadow: 2px 2px 0 var(--tomato);
 }
 
 .sbx-split {
@@ -1155,16 +1161,6 @@
 
   .sbx-hl {
     flex-basis: auto;
-  }
-
-  .sbx-vseg {
-    align-self: stretch;
-    display: flex;
-  }
-
-  .sbx-vseg button {
-    flex: 1;
-    justify-content: center;
   }
 
   .sbx-tbl {

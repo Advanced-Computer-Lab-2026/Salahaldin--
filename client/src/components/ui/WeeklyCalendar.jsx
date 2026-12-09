@@ -43,7 +43,8 @@ function clusters(list) {
   return out;
 }
 
-export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [], compact = false }) {
+// onPick (optional): each class becomes a button that calls onPick(session), e.g. to change its slot.
+export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [], compact = false, onPick, pickLabel }) {
   const periods = PERIODS.map((p) => ({ ...p, start: minutes(p.startTime), end: minutes(p.endTime) }));
   const timed = sessions
     .map((s) => ({ ...s, start: minutes(s.startTime), end: minutes(s.endTime) }))
@@ -102,8 +103,8 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
                 <span key={cell.key} className={`${tone} ${place(cell.from, cell.to, row)}`.trim()} role="cell">
                   {cell.items.map((s) => {
                     const offPeriod = !periods.some((p) => p.start === s.start && p.end === s.end);
-                    return (
-                      <span key={s.key} className="wk-s">
+                    const body = (
+                      <>
                         <b>
                           {s.code}
                           {clash ? ' · Clash' : ''}
@@ -111,6 +112,22 @@ export default function WeeklyCalendar({ label = 'Weekly schedule', sessions = [
                         {!compact && s.name && <span className="wk-n">{s.name}</span>}
                         <span className="wk-m">{[groupText(s), s.room].filter(Boolean).join(' · ')}</span>
                         {offPeriod && <span className="wk-t">{`${s.startTime}–${s.endTime}`}</span>}
+                      </>
+                    );
+                    return onPick ? (
+                      <button
+                        key={s.key}
+                        type="button"
+                        className="wk-s wk-pick"
+                        aria-haspopup="dialog"
+                        aria-label={pickLabel ? pickLabel(s) : `${s.code} ${groupText(s)}`}
+                        onClick={() => onPick(s)}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <span key={s.key} className="wk-s">
+                        {body}
                       </span>
                     );
                   })}
