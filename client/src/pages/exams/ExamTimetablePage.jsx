@@ -4,6 +4,7 @@ import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import Toast from '../../components/ui/Toast.jsx';
+import StepHead from '../../components/ui/StepHead.jsx';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import '../../components/s3/s3.css';
 import './ExamTimetablePage.css';
@@ -19,7 +20,9 @@ import { saveFile } from '../../utils/saveFile.js';
 // groups in short form ("CS & DMET · Sem 3").
 // The major / semester filter gives the per-semester sheets; it works on the loaded timetable with the same rule as
 // the server (an exam shows when one of its groups matches), and the PDF download sends it to the server.
-// Coordinator: Edit, Generate, Publish, mark a course as having no exam, and move or place an exam (screen 5).
+// Coordinator: three steps, like the exam period form: 1 Generate, 2 Arrange the exams (drag any exam to any session,
+// or pick it and press Move here; each move is saved at once, with confirm, so nothing is refused), 3 Publish.
+// Also Edit, and mark a course as having no exam.
 // Administrator: view and download only. Both see an exam's move history.
 //   /admin/exams/periods/:periodId   ·   /coordinator/exams/:periodId
 
@@ -31,24 +34,28 @@ const MAJORS = [
   { value: 'CS', label: 'Computer Science' },
   { value: 'DMET', label: 'Digital Media Engineering' }
 ];
-// type: the clash report list each count opens (screen 4).
-const SUMMARY = [
-  { key: 'clashes', type: 'clash', label: 'Clashes', hint: 'Students with two exams at once', hard: true },
-  { key: 'overloads', type: 'overload', label: 'Over the daily limit', hint: 'Students with too many exams in a day', hard: true },
-  { key: 'seatShortfalls', type: 'seats', label: 'Seat shortfalls', hint: 'Sessions with more students than seats', hard: true },
-  { key: 'unplaced', type: 'unplaced', label: 'Unplaced', hint: 'Exams with no day yet', hard: true },
-  { key: 'backToBack', type: 'backToBack', label: 'Back-to-back', hint: 'Students with exams in consecutive sessions', hard: false },
-  { key: 'secondChanceLoad', type: 'secondChanceLoad', label: 'Second-chance load', hint: 'Days over the limit once second chances count', hard: false }
-];
+const STEPS = ['Generate', 'Arrange the exams', 'Publish'];
+// Moves made on the timetable: the server keeps a reason with every move (the exam's history shows it).
+const MOVE_REASON = 'Moved by hand on the timetable';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const seats = (n) => Number(n || 0).toLocaleString('en-US');
 const dayText = (date) => `${Number(date.slice(8, 10))}/${Number(date.slice(5, 7))}/${date.slice(0, 4)}`;
+// The Saturday that starts a date's week (the week runs Saturday to Friday), as YYYY-MM-DD.
+const weekOf = (date) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 1) % 7));
+  return d.toISOString().slice(0, 10);
+};
 // The same rule as the server's filter: no filter, or one of the item's groups matches both parts that are set.
 const matches = (groups, { major, semester }) =>
   (!major && !semester) || groups.some((g) => (!major || g.major === major) && (!semester || g.semester === semester));
 const shownGroups = (groups, filter) => (filter.major || filter.semester ? groups.filter((g) => matches([g], filter)) : groups);
-const roomCodes = (rooms) => rooms.map((r) => r.room?.code).filter(Boolean).join(', ');
+const roomCodes = (rooms) =>
+  rooms
+    .map((r) => r.room?.code)
+    .filter(Boolean)
+    .join(', ');
 
 // Groups in short form, majors that share a semester together: "CS & DMET · Sem 3", "CS · Sem 1 | DMET · Sem 2".
 const shortGroups = (groups) => {
@@ -96,6 +103,11 @@ export default function ExamTimetablePage() {
   const [actionError, setActionError] = useState('');
   const [needsConfirm, setNeedsConfirm] = useState(''); // the server's 409 reason, to send again with confirm
   const [downloading, setDownloading] = useState(false);
+  const [step, setStep] = useState(null); // the Coordinator's step, set once the timetable loads
+  const [picked, setPicked] = useState(null); // the exam being moved: { examId, code, name, from, day, item }
+  const [dropKey, setDropKey] = useState(''); // the session an exam is dragged over
+  const [moving, setMoving] = useState(false);
+  const [week, setWeek] = useState(0); // the week of the timetable on screen
 
   const filter = useMemo(() => {
     const major = MAJORS.some((m) => m.value === params.get('major')) ? params.get('major') : '';
@@ -122,6 +134,57 @@ export default function ExamTimetablePage() {
   const data = view.data;
   const period = data?.period;
   const reload = () => setReloadKey((k) => k + 1);
+
+  // Open on Generate while nothing is placed, otherwise on Arrange.
+  useEffect(() => {
+    if (step === null && period) setStep(period.status === 'Draft' ? 0 : 1);
+  }, [step, period]);
+  const goStep = (n) => {
+    setPicked(null);
+    setActionError('');
+    setStep(n);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  useEffect(() => {
+    if (!picked) return undefined;
+    const onKey = (e) => e.key === 'Escape' && !moving && setPicked(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [picked, moving]);
+
+  const openDetails = (item, date, session) => {
+    setActionError('');
+    setNeedsConfirm('');
+    setSelected({ item, date, session });
+  };
+  const pickItem = (item, day, session) =>
+    setPicked({ examId: item.examId, code: item.course?.courseCode, name: item.course?.courseName, from: { date: day.date, session }, day, item });
+
+  // Move the picked exam to a session. confirm: true, so a move that adds a clash is still made: the clash report
+  // shows it afterwards.
+  const moveTo = async (day, session) => {
+    if (!picked || moving) return;
+    if (picked.from && picked.from.date === day.date && picked.from.session === session) {
+      setPicked(null);
+      return;
+    }
+    const what = picked;
+    setMoving(true);
+    setActionError('');
+    try {
+      await examPeriodsApi.move(periodId, what.examId, { date: day.date, session, reason: MOVE_REASON, confirm: true });
+      const ses = period.sessions[session];
+      setToast(
+        `${what.code} ${what.from ? 'moved' : 'placed'} on ${day.weekday} ${dayText(day.date)}, ${ses?.startTime}–${ses?.endTime}.${period.status === 'Published' ? ' Its students were notified.' : ''}`
+      );
+      setPicked(null);
+      reload();
+    } catch (err) {
+      setActionError(`${what.code} could not be moved. ${err.message}`);
+    } finally {
+      setMoving(false);
+    }
+  };
   const reportTo = (type) => `${viewer.list}/${periodId}/clashes${type ? `?type=${type}` : ''}`;
   // Screen 5: an exam's move page (Coordinator) and its history (both). Back comes here, with the filter kept.
   const examTo = (examId, page) => `${viewer.list}/${periodId}/exams/${examId}/${page}`;
@@ -132,6 +195,11 @@ export default function ExamTimetablePage() {
   const focusExam = params.get('exam');
   useEffect(() => {
     if (!focusExam || !data) return;
+    // The Coordinator sees the timetable on step 2: go there first, then look for the exam.
+    if (viewer.canManage && step !== 1) {
+      if (step !== null) setStep(1);
+      return;
+    }
     const next = new URLSearchParams(params);
     next.delete('exam');
     setParams(next, { replace: true });
@@ -139,6 +207,7 @@ export default function ExamTimetablePage() {
       for (const s of d.sessions) {
         const item = s.items.find((i) => i.examId === focusExam && i.type === 'Exam');
         if (item) {
+          setWeek(Math.max(weekOfDate(d.date), 0));
           setSelected({ item, date: d, session: s.session });
           setTimeout(() => document.querySelector(`[data-exam="${focusExam}"]`)?.scrollIntoView({ block: 'center', inline: 'center' }), 0);
           return;
@@ -151,12 +220,28 @@ export default function ExamTimetablePage() {
       row.classList.add('et-flash');
     } else setToast('That exam is not on the timetable any more.');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusExam, data]);
+  }, [focusExam, data, step]);
+
+  // The timetable a week at a time: the period's days grouped by week, Saturday to Friday.
+  const weeks = useMemo(() => {
+    const list = [];
+    data?.days.forEach((d) => {
+      const start = weekOf(d.date);
+      if (list.at(-1)?.start !== start) list.push({ start, days: [] });
+      list.at(-1).days.push(d);
+    });
+    return list;
+  }, [data]);
+  const weekAt = Math.min(week, Math.max(weeks.length - 1, 0));
+  const shownWeek = weeks[weekAt];
+  const weekOfDate = (date) => weeks.findIndex((w) => w.days.some((d) => d.date === date));
 
   // The semesters that have exams in this period, for the filter.
   const semesters = useMemo(() => {
     const set = new Set();
-    data?.days.forEach((d) => d.sessions.forEach((s) => s.items.forEach((i) => i.groups.forEach((g) => (!filter.major || g.major === filter.major) && set.add(g.semester)))));
+    data?.days.forEach((d) =>
+      d.sessions.forEach((s) => s.items.forEach((i) => i.groups.forEach((g) => (!filter.major || g.major === filter.major) && set.add(g.semester))))
+    );
     data?.unplaced.forEach((u) => u.groups.forEach((g) => set.add(g.semester)));
     return [...set].sort((a, b) => a - b);
   }, [data, filter.major]);
@@ -167,11 +252,11 @@ export default function ExamTimetablePage() {
     setParams(next, { replace: true });
   };
   const filtered = Boolean(filter.major || filter.semester);
-  const examCount = data ? data.days.reduce((n, d) => n + d.sessions.reduce((m, s) => m + s.items.filter((i) => i.type === 'Exam' && matches(i.groups, filter)).length, 0), 0) : 0;
-  const unplaced = data ? data.unplaced.filter((u) => matches(u.groups, filter)) : [];
-  const noExam = data ? data.noExam.filter((u) => matches(u.groups, filter)) : [];
-  // No exam at all (placed, unplaced or marked no exam): the term has no published offerings, so there is nothing to place.
-  const noExams = Boolean(data) && data.unplaced.length === 0 && data.noExam.length === 0 && data.days.every((d) => d.sessions.every((s) => !s.items.some((i) => i.type === 'Exam')));
+  const examCount = data
+    ? data.days.reduce((n, d) => n + d.sessions.reduce((m, s) => m + s.items.filter((i) => i.type === 'Exam' && matches(i.groups, filter)).length, 0), 0)
+    : 0;
+  // The term has no published course offerings: a period gets one exam per offering, so there is nothing to generate.
+  const noExams = Boolean(data) && !period?.publishedOfferings;
   const termName = period?.academicTerm?.label || 'This term';
 
   const download = async () => {
@@ -206,15 +291,20 @@ export default function ExamTimetablePage() {
           stats.placed === 0 && !stats.unplaced
             ? `Nothing to place: ${termName} has no published course offerings, so this period has no exams yet.`
             : `Timetable generated: ${plural(stats.placed, 'exam', 'exams')} placed${stats.unplaced ? `, ${stats.unplaced} unplaced` : ''}${stats.clashes ? `, ${plural(stats.clashes, 'clash', 'clashes')}` : ', no clashes'}${
-            stats.pinnedKept ? `; ${stats.pinnedKept} moved by a coordinator kept in place` : ''
-          }.`
+                stats.pinnedKept ? `; ${stats.pinnedKept} moved by a coordinator kept in place` : ''
+              }.`
         );
       } else {
         const { notified, period: published } = await examPeriodsApi.publish(periodId, confirm ? { confirm: true } : {});
-        setToast(`Published as V${published?.revision ?? ''}. ${plural(notified, 'student was', 'students were')} notified.`);
+        // Done: back to the exam periods, which shows this message.
+        navigate(viewer.list, {
+          state: { toast: `${periodName(period)} published as V${published?.revision ?? ''}. ${plural(notified, 'student was', 'students were')} notified.` }
+        });
+        return;
       }
       setDialog(null);
       setNeedsConfirm('');
+      if (which === 'generate') setStep(1);
       reload();
     } catch (err) {
       if (err.status === 409 && !confirm && /confirm: true/.test(err.message)) setNeedsConfirm(err.message.replace(/ Send confirm: true[^.]*\./, ''));
@@ -243,7 +333,6 @@ export default function ExamTimetablePage() {
   };
 
   const notFound = view.status === 'error' && [400, 404].includes(view.error?.status);
-  const kpi = (key) => data?.summary?.[key] ?? 0;
 
   let body;
   if (notFound) {
@@ -280,231 +369,375 @@ export default function ExamTimetablePage() {
     );
   } else {
     const sessions = period.sessions;
-    body = (
-      <>
-        {noExams ? (
-          <div className="notice" role="note">
-            <i className="ic ic-warn" aria-hidden="true" />
+    // Arranging (the Coordinator's step 2): drag an exam to another session, or pick it and press Move here.
+    const arranging = viewer.canMove && step === 1;
+
+    const notices = noExams ? (
+      <div className="notice" role="note">
+        <i className="ic ic-warn" aria-hidden="true" />
+        <span>
+          <b>No exams yet.</b> {termName} has no published course offerings.
+        </span>
+      </div>
+    ) : (
+      period.status === 'Draft' &&
+      !viewer.canManage && (
+        <div className="notice" role="note">
+          <i className="ic ic-warn" aria-hidden="true" />
+          The Coordinator has not generated this timetable yet.
+        </div>
+      )
+    );
+    const errorBox = actionError && !dialog && !selected && (
+      <div className="alert" role="alert">
+        <i className="ic ic-warn lg" aria-hidden="true" />
+        <span>{actionError}</span>
+      </div>
+    );
+
+    const grid = (
+      <section className="win" aria-labelledby="et-grid">
+        <div className="win-t wt">
+          <span className="t" id="et-grid">
+            Timetable
+          </span>
+        </div>
+        <div className="et-bar">
+          <div className="field">
+            <label htmlFor="et-major">Major</label>
+            <select id="et-major" value={filter.major} onChange={(e) => setFilter('major', e.target.value)}>
+              <option value="">Every major</option>
+              {MAJORS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="et-sem">Semester</label>
+            <select id="et-sem" value={filter.semester || ''} onChange={(e) => setFilter('semester', e.target.value)}>
+              <option value="">Every semester</option>
+              {semesters.map((n) => (
+                <option key={n} value={n}>
+                  Semester {n}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span className="sp" />
+          <span className="cap" aria-live="polite">
             <span>
-              <b>No exams to place.</b> {termName} has no published course offerings, and a period gets one exam per published offering.{' '}
-              {viewer.canManage
-                ? 'Once the Administrator publishes the term’s offerings, press Generate again: it adds their exams and places them.'
-                : 'Publish the term’s offerings under Offerings, then the Coordinator generates the timetable again.'}
+              {plural(examCount, 'exam', 'exams')} on {plural(data.days.filter((d) => !d.holiday).length, 'day', 'days')}
+              {filtered ? ' for this filter' : ''}
             </span>
-          </div>
-        ) : period.status === 'Draft' && (
-          <div className="notice" role="note">
-            <i className="ic ic-warn" aria-hidden="true" />
-            {viewer.canManage ? 'Nothing is placed yet. Generate the timetable to place every exam and give it rooms.' : 'The Coordinator has not generated this timetable yet.'}
-          </div>
-        )}
-        {actionError && !dialog && !selected && (
-          <div className="alert" role="alert">
-            <i className="ic ic-warn lg" aria-hidden="true" />
-            <span>{actionError}</span>
-          </div>
-        )}
+          </span>
+          {filtered && (
+            <button type="button" className="btn sm" onClick={() => setParams({}, { replace: true })}>
+              <i className="ic ic-x" aria-hidden="true" />
+              Clear filter
+            </button>
+          )}
+        </div>
 
-        <section className="win" aria-labelledby="et-sum">
-          <div className="win-t wt">
-            <span className="t" id="et-sum">
-              Check
-            </span>
-          </div>
-          {/* Each count opens the clash report on that list (screen 4). */}
-          <div className="et-kpis">
-            {SUMMARY.map((k) => (
-              <Link
-                key={k.key}
-                to={reportTo(k.type)}
-                className={`et-kpi et-kpi-link${kpi(k.key) > 0 ? (k.hard ? ' bad' : ' warn') : ''}`}
-                aria-label={`${kpi(k.key)} ${k.label.toLowerCase()}: open the clash report`}
-              >
-                <b>{kpi(k.key)}</b>
-                <span>{k.label}</span>
-                <small>{k.hint}</small>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="win" aria-labelledby="et-grid">
-          <div className="win-t wt">
-            <span className="t" id="et-grid">
-              Timetable
-            </span>
-          </div>
-          <div className="et-bar">
-            <div className="field">
-              <label htmlFor="et-major">Major</label>
-              <select id="et-major" value={filter.major} onChange={(e) => setFilter('major', e.target.value)}>
-                <option value="">Every major</option>
-                {MAJORS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="et-sem">Semester</label>
-              <select id="et-sem" value={filter.semester || ''} onChange={(e) => setFilter('semester', e.target.value)}>
-                <option value="">Every semester</option>
-                {semesters.map((n) => (
-                  <option key={n} value={n}>
-                    Semester {n}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <span className="sp" />
-            <span className="cap" aria-live="polite">
+        {weeks.length > 0 && (
+          <div className="et-weeks">
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => setWeek(weekAt - 1)}
+              onDragEnter={() => weekAt > 0 && setWeek(weekAt - 1)}
+              disabled={weekAt === 0}
+              aria-label="Previous week"
+            >
+              <i className="ic ic-left" aria-hidden="true" />
+              Previous week
+            </button>
+            <span className="et-wk" aria-live="polite">
+              <b>
+                Week {weekAt + 1} of {weeks.length}
+              </b>
               <span>
-                {plural(examCount, 'exam', 'exams')} on {plural(data.days.filter((d) => !d.holiday).length, 'day', 'days')}
-                {filtered ? ' for this filter' : ''}
+                {dayText(shownWeek.days[0].date)} to {dayText(shownWeek.days.at(-1).date)}
               </span>
             </span>
-            {filtered && (
-              <button type="button" className="btn sm" onClick={() => setParams({}, { replace: true })}>
-                <i className="ic ic-x" aria-hidden="true" />
-                Clear filter
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => setWeek(weekAt + 1)}
+              onDragEnter={() => weekAt < weeks.length - 1 && setWeek(weekAt + 1)}
+              disabled={weekAt >= weeks.length - 1}
+              aria-label="Next week"
+            >
+              Next week
+              <i className="ic ic-fwd" aria-hidden="true" />
+            </button>
           </div>
+        )}
 
-          <div className="et-scroll" tabIndex={0} aria-label="Exam timetable, scrolls sideways on small screens">
-            <div className="et-grid" style={{ '--sessions': sessions.length }} role="table" aria-label={`${periodName(period)} exam timetable`}>
-              <div className="et-row et-head" role="row">
-                <div className="et-day" role="columnheader">
-                  Day
-                </div>
-                {sessions.map((s, i) => (
-                  <div key={i} className={`et-sh${s.kind === 'SecondChance' ? ' sc' : ''}`} role="columnheader">
-                    <b>
-                      {s.startTime}–{s.endTime}
-                    </b>
-                    <span>{s.label}</span>
-                  </div>
-                ))}
+        {arranging &&
+          (picked ? (
+            <div className="et-movebar" role="status">
+              <span>
+                <b>
+                  Moving {picked.code} {picked.name}
+                </b>
+                {moving ? ' · saving…' : ': drop it on any session, or press Move here in one.'}
+              </span>
+              <span className="sp" />
+              {picked.item && (
+                <button type="button" className="btn sm" onClick={() => openDetails(picked.item, picked.day, picked.from.session)} disabled={moving}>
+                  Details
+                </button>
+              )}
+              <button type="button" className="btn sm" onClick={() => setPicked(null)} disabled={moving}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <p className="et-hint">
+              Drag any exam to another session to move it there, or click it and press Move here. To move it to another week, click it, change the week, then
+              press Move here. Each move is saved at once.
+            </p>
+          ))}
+
+        {/* A week: the days across the top, the daily sessions down the side. It fits the page, so no scrolling. */}
+        <div
+          className="et-grid wkv"
+          style={{ '--days': shownWeek?.days.length || 1 }}
+          role="table"
+          aria-label={`${periodName(period)} exam timetable, week ${weekAt + 1}`}
+        >
+          <div className="et-row" role="row">
+            <div className="et-corner" role="columnheader" style={{ gridColumn: 1, gridRow: 1 }}>
+              Session
+            </div>
+            {(shownWeek?.days || []).map((d, di) => (
+              <div key={d.date} className={`et-dh${d.holiday ? ' hol' : ''}`} role="columnheader" style={{ gridColumn: di + 2, gridRow: 1 }}>
+                <b>{d.weekday}</b>
+                <span>{dayText(d.date)}</span>
               </div>
-              {data.days.map((d) => (
-                <div key={d.date} className={`et-row${d.holiday ? ' hol' : ''}`} role="row">
-                  <div className="et-day" role="rowheader">
-                    <b>{d.weekday}</b>
-                    <span>{dayText(d.date)}</span>
-                  </div>
-                  {d.holiday ? (
-                    <div className="et-holiday" role="cell">
+            ))}
+          </div>
+          {sessions.map((ses, si) => (
+            <div key={si} className="et-row" role="row">
+              <div className={`et-sh${ses.kind === 'SecondChance' ? ' sc' : ''}`} role="rowheader" style={{ gridColumn: 1, gridRow: si + 2 }}>
+                <b>
+                  {ses.startTime}–{ses.endTime}
+                </b>
+                <span>{ses.label}</span>
+              </div>
+              {(shownWeek?.days || []).map((d, di) => {
+                // A holiday is one cell down the whole day.
+                if (d.holiday)
+                  return si === 0 ? (
+                    <div key={d.date} className="et-holiday" role="cell" style={{ gridColumn: di + 2, gridRow: `2 / span ${sessions.length}` }}>
                       <i className="ic ic-no" aria-hidden="true" />
                       {d.holiday}: no exams
                     </div>
-                  ) : (
-                    d.sessions.map((s) => {
-                      const items = s.items.filter((i) => matches(i.groups, filter));
+                  ) : null;
+                const s = d.sessions.find((x) => x.session === si);
+                if (!s) return null;
+                const items = s.items.filter((i) => matches(i.groups, filter));
+                const key = `${d.date}|${s.session}`;
+                const here = picked?.from && picked.from.date === d.date && picked.from.session === s.session;
+                const target = arranging && picked && !here;
+                return (
+                  <div
+                    key={d.date}
+                    style={{ gridColumn: di + 2, gridRow: si + 2 }}
+                    className={`et-cell${s.kind === 'SecondChance' ? ' sc' : ''}${target ? ' drop' : ''}${dropKey === key ? ' over' : ''}`}
+                    role="cell"
+                    onDragOver={
+                      target
+                        ? (e) => {
+                            e.preventDefault();
+                            if (dropKey !== key) setDropKey(key);
+                          }
+                        : undefined
+                    }
+                    onDragLeave={target ? () => setDropKey((k) => (k === key ? '' : k)) : undefined}
+                    onDrop={
+                      target
+                        ? (e) => {
+                            e.preventDefault();
+                            setDropKey('');
+                            moveTo(d, s.session);
+                          }
+                        : undefined
+                    }
+                  >
+                    {items.map((item) => {
+                      const canDrag = arranging && item.type === 'Exam' && !moving;
+                      const isPicked = picked?.examId === item.examId && item.type === 'Exam';
                       return (
-                        <div key={s.session} className={`et-cell${s.kind === 'SecondChance' ? ' sc' : ''}`} role="cell">
-                          {items.map((item) => (
-                            <button
-                              type="button"
-                              key={`${item.type}-${item.examId}`}
-                              data-exam={item.type === 'Exam' ? item.examId : undefined}
-                              className={`et-item${item.type === 'SecondChance' ? ' sc' : ''}${item.issues?.clashes || item.issues?.overloads ? ' bad' : ''}`}
-                              onClick={() => {
-                                setActionError('');
-                                setNeedsConfirm('');
-                                setSelected({ item, date: d, session: s.session });
-                              }}
-                              aria-label={`${item.course?.courseCode} ${item.type === 'SecondChance' ? 'second-chance midterm' : 'exam'}, ${plural(item.studentCount, 'student', 'students')}: details`}
-                            >
-                              <ExamLines item={item} filter={filter} />
-                              <span className="et-meta">
-                                {plural(item.studentCount, 'student', 'students')}
-                                {item.rooms.length > 0 && ` · ${roomCodes(item.rooms)}`}
-                              </span>
-                              <span className="et-tags">
-                                {item.type === 'SecondChance' && <span className="chip blue">Second chance</span>}
-                                {item.pinned && <span className="chip">Moved</span>}
-                                {item.issues?.clashes > 0 && <span className="chip red">{plural(item.issues.clashes, 'clash', 'clashes')}</span>}
-                                {item.issues?.overloads > 0 && <span className="chip amber">{item.issues.overloads} over limit</span>}
-                              </span>
-                            </button>
-                          ))}
-                          <span className={`et-seats${s.seatsUsed > s.seatsAvailable ? ' bad' : ''}`}>
-                            {seats(s.seatsUsed)} / {seats(s.seatsAvailable)} seats
+                        <button
+                          type="button"
+                          key={`${item.type}-${item.examId}`}
+                          data-exam={item.type === 'Exam' ? item.examId : undefined}
+                          draggable={canDrag}
+                          onDragStart={
+                            canDrag
+                              ? (e) => {
+                                  e.dataTransfer.effectAllowed = 'move';
+                                  e.dataTransfer.setData('text/plain', item.examId);
+                                  pickItem(item, d, s.session);
+                                }
+                              : undefined
+                          }
+                          onDragEnd={canDrag ? () => setDropKey('') : undefined}
+                          className={`et-item${item.type === 'SecondChance' ? ' sc' : ''}${item.issues?.clashes ? ' bad' : ''}${canDrag ? ' drag' : ''}${isPicked ? ' picked' : ''}`}
+                          onClick={() => {
+                            if (!arranging || item.type !== 'Exam') {
+                              openDetails(item, d, s.session);
+                              return;
+                            }
+                            if (isPicked) setPicked(null);
+                            else pickItem(item, d, s.session);
+                          }}
+                          aria-pressed={arranging && item.type === 'Exam' ? isPicked : undefined}
+                          aria-label={`${item.course?.courseCode} ${item.type === 'SecondChance' ? 'second-chance midterm' : 'exam'}, ${plural(item.studentCount, 'student', 'students')}: ${
+                            arranging && item.type === 'Exam' ? (isPicked ? 'picked, choose a session' : 'pick it to move it') : 'details'
+                          }`}
+                        >
+                          <ExamLines item={item} filter={filter} />
+                          <span className="et-meta">
+                            {plural(item.studentCount, 'student', 'students')}
+                            {item.rooms.length > 0 && ` · ${roomCodes(item.rooms)}`}
                           </span>
-                        </div>
+                          <span className="et-tags">
+                            {item.type === 'SecondChance' && <span className="chip blue">Second chance</span>}
+                            {item.pinned && <span className="chip">Moved</span>}
+                            {item.issues?.clashes > 0 && <span className="chip red">{plural(item.issues.clashes, 'clash', 'clashes')}</span>}
+                          </span>
+                        </button>
                       );
-                    })
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <div className="et-lists">
-          <section className="win" aria-labelledby="et-unp">
-            <div className="win-t wt">
-              <span className="t" id="et-unp">
-                Unplaced ({unplaced.length})
-              </span>
-            </div>
-            <div className="win-b col">
-              {unplaced.length === 0 ? (
-                <p className="mut u-m-0">{period.status === 'Draft' ? 'Every exam waits for the first generation.' : 'Every exam has a day and a session.'}</p>
-              ) : (
-                unplaced.map((u) => (
-                  <div key={u._id} className="et-li" data-unplaced={u._id}>
-                    <div>
-                      <ExamLines item={u} filter={filter} />
-                      <span className="et-meta">
-                        {plural(u.studentCount, 'student', 'students')}
-                        {u.unplacedReason ? ` · ${u.unplacedReason}` : ''}
-                      </span>
-                    </div>
-                    {viewer.canMove && (
-                      <Link className="btn sm" to={examTo(u._id, 'move')} state={backHere}>
-                        Place it
-                      </Link>
-                    )}
-                    {viewer.canManage && (
-                      <button type="button" className="btn sm" disabled={busy} onClick={() => setSelected({ unplaced: u })}>
-                        No exam?
+                    })}
+                    {target && (
+                      <button type="button" className="btn sm et-here" onClick={() => moveTo(d, s.session)} disabled={moving}>
+                        Move here
                       </button>
                     )}
+                    <span className={`et-seats${s.seatsUsed > s.seatsAvailable ? ' bad' : ''}`}>
+                      {seats(s.seatsUsed)} / {seats(s.seatsAvailable)} seats
+                    </span>
                   </div>
-                ))
-              )}
+                );
+              })}
             </div>
-          </section>
-          <section className="win" aria-labelledby="et-nox">
-            <div className="win-t wt">
-              <span className="t" id="et-nox">
-                No exam ({noExam.length})
-              </span>
-            </div>
-            <div className="win-b col">
-              {noExam.length === 0 ? (
-                <p className="mut u-m-0">{viewer.canManage ? 'Every course has an exam. Mark a course without one (like a bachelor project) from its exam or the unplaced list.' : 'Every course has an exam.'}</p>
-              ) : (
-                noExam.map((u) => (
-                  <div key={u._id} className="et-li">
-                    <div>
-                      <ExamLines item={u} filter={filter} />
-                    </div>
-                    {viewer.canManage && (
-                      <button type="button" className="btn sm" disabled={busy} onClick={() => setSelected({ noExam: u })}>
-                        Needs an exam
-                      </button>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+          ))}
         </div>
-      </>
+      </section>
     );
+
+    if (!viewer.canManage) {
+      // The Administrator: the timetable to read and download.
+      body = (
+        <>
+          {notices}
+          {errorBox}
+          {grid}
+        </>
+      );
+    } else {
+      const at = step ?? 0;
+      const placedAll = data.days.reduce((n, d) => n + d.sessions.reduce((m, s) => m + s.items.filter((i) => i.type === 'Exam').length, 0), 0);
+      const generated = period.status !== 'Draft';
+      const summary = [
+        generated
+          ? `${plural(placedAll, 'exam', 'exams')} placed${data.unplaced.length ? `, ${data.unplaced.length} unplaced` : ''}.`
+          : 'Nothing is placed yet.',
+        'Drag exams wherever you want them. Moves save at once.',
+        period.status === 'Published' ? 'Published. Moves you make now reach the students straight away.' : 'Publish so students see their exams.'
+      ][at];
+      const stepReason = at === 0 && !generated ? 'Generate the timetable first.' : '';
+
+      body = (
+        <>
+          {notices}
+          {errorBox}
+          <div className="win wz">
+            <div className="wz-head">
+              <StepHead at={at} total={STEPS.length} title={STEPS[at]} summary={summary} />
+            </div>
+            {at === 0 && (
+              <div className="wz-body wz-solo">
+                <div className="tf-sec">
+                  <div />
+                  <div className="col et-step">
+                    <p className="u-m-0">
+                      Generate places every exam in a session so that no student has two at once or more than {period.maxExamsPerDay} in a day, and gives each
+                      exam rooms by seats. Afterwards you can move any exam to any session.
+                    </p>
+                    {generated && (
+                      <p className="u-m-0">
+                        It is generated: {plural(placedAll, 'exam is', 'exams are')} placed{data.unplaced.length ? ` and ${data.unplaced.length} unplaced` : ''}
+                        . Generating again places them from scratch; you can keep the ones you moved.
+                      </p>
+                    )}
+                    <div>
+                      <button type="button" className={`btn${generated ? '' : ' pri'}`} onClick={() => openDialog('generate')} disabled={noExams}>
+                        <i className="ic ic-grid" aria-hidden="true" />
+                        {generated ? 'Generate again' : 'Generate'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            {at === 2 && (
+              <div className="wz-body wz-solo">
+                <div className="tf-sec">
+                  <div />
+                  <div className="col et-step">
+                    <p className="u-m-0">
+                      {period.status === 'Published'
+                        ? `Published as V${period.revision}: students see their exams. A move now tells its students where the exam went.`
+                        : 'Publishing notifies every student with an exam in this period and shows them their own exam schedule.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {at === 1 && grid}
+
+          <div className="formbar">
+            {at === 0 ? (
+              <Link className="btn" to={viewer.list}>
+                <i className="ic ic-left" aria-hidden="true" />
+                Back to exam periods
+              </Link>
+            ) : (
+              <button type="button" className="btn" onClick={() => goStep(at - 1)} aria-label={`Back to step ${at}, ${STEPS[at - 1]}`}>
+                <i className="ic ic-left" aria-hidden="true" />
+                Back
+              </button>
+            )}
+            <span className="sp" />
+            {at < STEPS.length - 1 ? (
+              <button
+                type="button"
+                className="btn pri"
+                onClick={() => goStep(at + 1)}
+                disabled={Boolean(stepReason)}
+                title={stepReason || undefined}
+                aria-label={`Next: step ${at + 2}, ${STEPS[at + 1]}`}
+              >
+                Next
+                <i className="ic ic-fwd" aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="button" className="btn pri" onClick={() => openDialog('publish')} disabled={period.status !== 'Generated'}>
+                <i className="ic ic-up" aria-hidden="true" />
+                {period.status === 'Published' ? `Published · V${period.revision}` : 'Publish'}
+              </button>
+            )}
+          </div>
+        </>
+      );
+    }
   }
 
   // The exam a status change is about, from whichever list it was picked in.
@@ -516,7 +749,7 @@ export default function ExamTimetablePage() {
       backTo={viewer.list}
       help={
         viewer.canManage
-          ? 'Generate places every exam and gives it rooms. Check the counts at the top, pick an exam to move it, then publish so students see their exams.'
+          ? 'Three steps: generate the timetable, move any exam wherever you want (drag it, or click it and press Move here), then check the clash report and publish.'
           : 'Each cell lists the exams of that session, one line per group. Pick an exam to see its rooms, issues and move history.'
       }
     >
@@ -531,33 +764,29 @@ export default function ExamTimetablePage() {
               </span>
             ) : undefined
           }
-          subtitle={period ? `${dayText(period.startDate)} to ${dayText(period.endDate)} · at most ${period.maxExamsPerDay} per student per day` : 'One exam period’s timetable.'}
+          subtitle={
+            period
+              ? `${dayText(period.startDate)} to ${dayText(period.endDate)} · at most ${period.maxExamsPerDay} per student per day`
+              : 'One exam period’s timetable.'
+          }
           actions={
             period && (
               <div className="row wrap" style={{ gap: 8, justifyContent: 'flex-end' }}>
-                <Link className="btn" to={reportTo()}>
-                  <i className="ic ic-warn" aria-hidden="true" />
-                  Clash report
-                </Link>
+                {!viewer.canManage && (
+                  <Link className="btn" to={reportTo()}>
+                    <i className="ic ic-warn" aria-hidden="true" />
+                    Clash report
+                  </Link>
+                )}
                 <button type="button" className="btn" onClick={download} disabled={downloading}>
                   <i className="ic ic-down" aria-hidden="true" />
                   {downloading ? 'Preparing PDF…' : filtered ? 'Download this sheet' : 'Download PDF'}
                 </button>
                 {viewer.canManage && (
-                  <>
-                    <Link className="btn" to={`${viewer.list}/${periodId}/edit`} state={{ back: location.pathname }}>
-                      <i className="ic ic-file" aria-hidden="true" />
-                      Edit
-                    </Link>
-                    <button type="button" className="btn" onClick={() => openDialog('generate')}>
-                      <i className="ic ic-grid" aria-hidden="true" />
-                      {period.status === 'Draft' ? 'Generate' : 'Generate again'}
-                    </button>
-                    <button type="button" className="btn pri" onClick={() => openDialog('publish')} disabled={period.status !== 'Generated'}>
-                      <i className="ic ic-up" aria-hidden="true" />
-                      {period.status === 'Published' ? 'Published' : 'Publish'}
-                    </button>
-                  </>
+                  <Link className="btn" to={`${viewer.list}/${periodId}/edit`} state={{ back: location.pathname }}>
+                    <i className="ic ic-file" aria-hidden="true" />
+                    Edit
+                  </Link>
                 )}
               </div>
             )
@@ -567,15 +796,15 @@ export default function ExamTimetablePage() {
       </div>
 
       {dialog === 'generate' && period && (
-        <Modal title={period.status === 'Draft' ? 'Generate the timetable' : 'Generate the timetable again'} icon="grid" onClose={() => !busy && setDialog(null)} busy={busy}>
+        <Modal
+          title={period.status === 'Draft' ? 'Generate the timetable' : 'Generate the timetable again'}
+          icon="grid"
+          onClose={() => !busy && setDialog(null)}
+          busy={busy}
+        >
           <p className="u-m-0">
-            {noExams && (
-              <b>
-                {termName} has no published course offerings yet, so there are no exams to place.{' '}
-              </b>
-            )}
-            Every exam is placed in a session so that no student has two at once or more than {period.maxExamsPerDay} in a day, and gets rooms by seats. Exams that cannot be placed are listed as
-            unplaced.
+            Every exam is placed in a session so that no student has two at once or more than {period.maxExamsPerDay} in a day, and gets rooms by seats. Exams
+            that cannot be placed are listed as unplaced.
           </p>
           {period.status !== 'Draft' && (
             <label className="et-check">
@@ -614,11 +843,6 @@ export default function ExamTimetablePage() {
           <p className="u-m-0">
             Every student with an exam in this period is notified and sees their own exam schedule. This becomes version V{(period.revision || 0) + 1}.
           </p>
-          {kpi('clashes') + kpi('overloads') > 0 && (
-            <p className="u-m-0">
-              The timetable still has {plural(kpi('clashes'), 'clash', 'clashes')} and {kpi('overloads')} over the daily limit.
-            </p>
-          )}
           {needsConfirm && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
@@ -646,7 +870,13 @@ export default function ExamTimetablePage() {
 
       {selected && period && (
         <Modal
-          title={selected.item ? `${selected.item.course?.courseCode} ${selected.item.type === 'SecondChance' ? 'second-chance midterm' : 'exam'}` : selected.noExam ? 'Give it an exam again?' : 'Mark as having no exam?'}
+          title={
+            selected.item
+              ? `${selected.item.course?.courseCode} ${selected.item.type === 'SecondChance' ? 'second-chance midterm' : 'exam'}`
+              : selected.noExam
+                ? 'Give it an exam again?'
+                : 'Mark as having no exam?'
+          }
           icon="file"
           onClose={() => !busy && setSelected(null)}
           busy={busy}
@@ -661,7 +891,8 @@ export default function ExamTimetablePage() {
               <dd>{selected.item.groups.map((g) => g.label).join(', ') || '—'}</dd>
               <dt>When</dt>
               <dd>
-                {selected.date.weekday} {dayText(selected.date.date)}, {period.sessions[selected.session]?.startTime}–{period.sessions[selected.session]?.endTime} ({period.sessions[selected.session]?.label})
+                {selected.date.weekday} {dayText(selected.date.date)}, {period.sessions[selected.session]?.startTime}–
+                {period.sessions[selected.session]?.endTime} ({period.sessions[selected.session]?.label})
               </dd>
               <dt>Students</dt>
               <dd>{selected.item.studentCount}</dd>
@@ -669,17 +900,11 @@ export default function ExamTimetablePage() {
               <dd>{selected.item.rooms.length ? selected.item.rooms.map((r) => `${r.room?.code} (${r.seats})`).join(', ') : 'None yet'}</dd>
               {selected.item.type === 'Exam' && (
                 <>
-                  <dt>Issues</dt>
+                  <dt>Clashes</dt>
                   <dd>
-                    {selected.item.issues?.clashes || selected.item.issues?.overloads || selected.item.issues?.backToBack
-                      ? [
-                          selected.item.issues.clashes && plural(selected.item.issues.clashes, 'student has another exam at the same time', 'students have another exam at the same time'),
-                          selected.item.issues.overloads && plural(selected.item.issues.overloads, 'student is over the daily limit', 'students are over the daily limit'),
-                          selected.item.issues.backToBack && plural(selected.item.issues.backToBack, 'student has exams back to back', 'students have exams back to back')
-                        ]
-                          .filter(Boolean)
-                          .join('; ')
-                      : 'None'}
+                    {selected.item.issues?.clashes
+                      ? plural(selected.item.issues.clashes, 'student has another exam at the same time', 'students have another exam at the same time')
+                      : 'No clash'}
                   </dd>
                   {selected.item.pinned && (
                     <>
@@ -730,10 +955,26 @@ export default function ExamTimetablePage() {
                 History
               </Link>
             )}
-            {viewer.canMove && selected.item && (
+            {/* An exam is moved on the timetable itself (step 2); a second-chance sitting moves with its final. */}
+            {viewer.canMove && selected.item?.type === 'Exam' && (
+              <button
+                type="button"
+                className="btn pri"
+                onClick={() => {
+                  const { item, date, session } = selected;
+                  setSelected(null);
+                  setStep(1);
+                  pickItem(item, date, session);
+                }}
+              >
+                <i className="ic ic-grid" aria-hidden="true" />
+                Move
+              </button>
+            )}
+            {viewer.canMove && selected.item?.type === 'SecondChance' && (
               <Link className="btn pri" to={examTo(selected.item.examId, 'move')} state={backHere}>
                 <i className="ic ic-grid" aria-hidden="true" />
-                {selected.item.type === 'SecondChance' ? 'Move its final' : 'Move'}
+                Move its final
               </Link>
             )}
             {viewer.canManage && statusTarget && (
