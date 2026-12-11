@@ -194,7 +194,7 @@ export const MENUS = {
           ]
         },
         // Exam timetabling: the Coordinator creates the exam periods and generates, fixes and publishes their timetables.
-        { label: 'Exam periods', to: '/coordinator/exams', icon: 'clock' },
+        { label: 'Exam periods', to: '/coordinator/exams', icon: 'exam' },
         {
           label: 'Schedule templates',
           to: '/coordinator/templates',
