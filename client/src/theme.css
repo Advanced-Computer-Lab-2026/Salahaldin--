@@ -258,6 +258,9 @@ a:hover {
 .ic-id {
   --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M1 2h14v12H1zM3 4v8h10V4z'/><path d='M4 5h3v3H4zM4 9h3v2H4zM8 5h4v1H8zM8 7h4v1H8zM8 9h3v1H8z'/></svg>");
 }
+.ic-exam {
+  --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M2 2h12v13H2zM3 4h10v10H3z'/><path d='M5 0h6v3H5zM4 8h2v2H4zM6 10h2v2H6zM8 8h2v2H8zM10 6h2v2h-2z'/></svg>");
+}
 
 .win {
   position: relative;

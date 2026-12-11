@@ -11,6 +11,7 @@ import './ExamClashesPage.css';
 import './ExamMovePage.css';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
+import { clock12, range12 } from '../../utils/appointments.js';
 import { STATUS_CHIP, periodName } from '../../utils/examPeriods.js';
 import ExamMoveHistory from './ExamMoveHistory.jsx';
 
@@ -164,7 +165,7 @@ export default function ExamMovePage() {
   const reasonError = tried && !reasonText ? 'Say why the exam moves, for the history and the students.' : '';
   const option = preview.data?.option || (target && grid?.byKey.get(keyOf(target.date, target.session)));
   const placing = exam?.status !== 'Scheduled';
-  const when = (o) => `${o.weekday || weekday(o.date)} ${dayText(o.date)}, ${o.startTime}–${o.endTime}`;
+  const when = (o) => `${o.weekday || weekday(o.date)} ${dayText(o.date)}, ${range12(o.startTime, o.endTime)}`;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -178,8 +179,7 @@ export default function ExamMovePage() {
     setBusy(true);
     try {
       await examPeriodsApi.move(periodId, examId, { date: target.date, session: target.session, reason: reasonText, ...(needsConfirm ? { confirm: true } : {}) });
-      const told = period.status === 'Published' ? ' Its students were notified.' : '';
-      navigate(`${timetableTo}?exam=${examId}`, { state: { toast: `${exam.courseCode} ${placing ? 'placed on' : 'moved to'} ${when(option)}.${told}` } });
+      navigate(`${timetableTo}?exam=${examId}`, { state: { toast: `${exam.courseCode} ${placing ? 'placed on' : 'moved to'} ${when(option)}.` } });
     } catch (err) {
       if (err.status === 409 && /confirm: true/.test(err.message)) {
         setNeedsConfirm(err.message.replace(/ Send confirm: true[^.]*\./, ''));
@@ -225,17 +225,24 @@ export default function ExamMovePage() {
         Working out every place this exam could go…
       </p>
     );
+  } else if (period.status === 'Published') {
+    body = (
+      <S3State
+        title="This timetable is published"
+        action={
+          <Link className="btn" to={timetableTo}>
+            Back to the timetable
+          </Link>
+        }
+      >
+        Students already see it, so its exams can't move any more.
+      </S3State>
+    );
   } else {
     const lines = option ? impactLines(option, exam, period.maxExamsPerDay) : null;
     const hard = option && rate(option) === 'bad';
     body = (
       <>
-        {period.status === 'Published' && (
-          <div className="notice" role="note">
-            <i className="ic ic-warn" aria-hidden="true" />
-            This timetable is published. Its students are notified of the move, and the timetable becomes a new version.
-          </div>
-        )}
         <ErrorSummary
           ref={summaryRef}
           fieldErrors={[
@@ -280,7 +287,7 @@ export default function ExamMovePage() {
                 {grid.sessions.map((s) => (
                   <div key={s.index} className="et-sh" role="columnheader">
                     <b>
-                      {s.startTime}–{s.endTime}
+                      {range12(s.startTime, s.endTime)}
                     </b>
                     <span>{s.label}</span>
                   </div>
@@ -310,7 +317,7 @@ export default function ExamMovePage() {
                             className={`mv-opt ${o.isCurrent ? 'cur' : rate(o)}${picked ? ' on' : ''}`}
                             disabled={o.isCurrent}
                             aria-pressed={o.isCurrent ? undefined : picked}
-                            aria-label={`${weekday(date)} ${dayText(date)} ${s.startTime}: ${cellText(o).filter(Boolean).join(', ')}`}
+                            aria-label={`${weekday(date)} ${dayText(date)} ${clock12(s.startTime)}: ${cellText(o).filter(Boolean).join(', ')}`}
                             onClick={() => pick(o)}
                           >
                             <b>{first}</b>
@@ -468,7 +475,7 @@ export default function ExamMovePage() {
 
   const where = exam
     ? exam.status === 'Scheduled'
-      ? `Now ${weekday(exam.date)} ${dayText(exam.date)} at ${exam.startTime}`
+      ? `Now ${weekday(exam.date)} ${dayText(exam.date)} at ${clock12(exam.startTime)}`
       : 'Not placed yet'
     : null;
 

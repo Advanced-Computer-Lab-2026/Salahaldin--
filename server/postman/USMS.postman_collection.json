@@ -1966,6 +1966,22 @@
     {
       "key": "epExamId",
       "value": ""
+    },
+    {
+      "key": "epEmptyTermId",
+      "value": ""
+    },
+    {
+      "key": "epEmptyPeriodId",
+      "value": ""
+    },
+    {
+      "key": "epExamDate",
+      "value": ""
+    },
+    {
+      "key": "epExamSession",
+      "value": ""
     }
   ],
   "item": [
@@ -54026,7 +54042,7 @@
                       "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                       "const periods = pm.response.json().data;",
                       "pm.test('The seeded Winter 2026 Midterm and Final are there', () => { pm.expect(periods.map((p) => p.kind)).to.include('Midterm'); pm.expect(periods.map((p) => p.kind)).to.include('Final'); });",
-                      "const final = periods.find((p) => p.kind === 'Final') || periods[0];",
+                      "const final = periods.find((p) => p.kind === 'Midterm' && p.status === 'Published') || periods[0];",
                       "pm.collectionVariables.set('epPeriodId', final._id);",
                       "pm.collectionVariables.set('epTermId', final.academicTerm._id || final.academicTerm);"
                     ]
@@ -54045,7 +54061,7 @@
                     "examPeriods"
                   ]
                 },
-                "description": "200 -> every period, newest term first. Saves the Final's id (epPeriodId) and its term (epTermId) for the requests below."
+                "description": "200 -> every period, newest term first. Saves the published Winter 2026 Midterm's id (epPeriodId) and its term (epTermId) for the requests below. The seeded Final is a Draft, left for the evaluation to generate."
               }
             },
             {
@@ -54059,7 +54075,9 @@
                       "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                       "const exams = pm.response.json().data.exams || pm.response.json().data;",
                       "pm.test('A list of exams', () => pm.expect(exams).to.be.an('array').that.is.not.empty);",
-                      "pm.collectionVariables.set('epExamId', exams[0]._id);"
+                      "pm.collectionVariables.set('epExamId', exams[0]._id);",
+                      "pm.collectionVariables.set('epExamDate', exams[0].date);",
+                      "pm.collectionVariables.set('epExamSession', String(exams[0].session));"
                     ]
                   }
                 }
@@ -54210,6 +54228,184 @@
               }
             },
             {
+              "name": "Change a published period, even with confirm -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"maxExamsPerDay\": 3,\n  \"confirm\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Generate a published period, even with confirm -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/generate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}",
+                    "generate"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"confirm\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Move an exam of a published period -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/exams/{{epExamId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}",
+                    "exams",
+                    "{{epExamId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{epExamDate}}\",\n  \"session\": {{epExamSession}},\n  \"reason\": \"Postman check\",\n  \"confirm\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Mark an exam of a published period as no exam -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/exams/{{epExamId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}",
+                    "exams",
+                    "{{epExamId}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"NoExam\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Delete a period that is not Draft -> 409",
               "event": [
                 {
@@ -54279,6 +54475,156 @@
                     }
                   }
                 }
+              }
+            },
+            {
+              "name": "Find Winter 2027 (no course offerings)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const term = pm.response.json().data.find((t) => t.season === 'Winter' && t.year === 2027);",
+                      "pm.test('Winter 2027 exists', () => pm.expect(term).to.be.an('object'));",
+                      "pm.collectionVariables.set('epEmptyTermId', term._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/academicTerms",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "academicTerms"
+                  ]
+                },
+                "description": "The seed gives Winter 2027 no course offerings. Saves its id (epEmptyTermId)."
+              }
+            },
+            {
+              "name": "Create a Winter 2027 Final (for the next request)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('It is a Draft with no exams', () => { pm.expect(d.status).to.eql('Draft'); });",
+                      "pm.collectionVariables.set('epEmptyPeriodId', d._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"academicTerm\": \"{{epEmptyTermId}}\",\n  \"kind\": \"Final\",\n  \"startDate\": \"2028-01-15\",\n  \"endDate\": \"2028-01-27\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "A throwaway period, deleted two requests below. Saves its id (epEmptyPeriodId). If an earlier run stopped before the delete, it already exists (409): reseed, or delete it by hand."
+              }
+            },
+            {
+              "name": "Generate a period whose term has no published offerings -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says there is nothing to generate', () => pm.expect(pm.response.json().error).to.include('no published course offerings'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epEmptyPeriodId}}/generate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epEmptyPeriodId}}",
+                    "generate"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "A period gets one exam per published offering of its term, so with none the Coordinator cannot generate it."
+              }
+            },
+            {
+              "name": "Delete the Winter 2027 Final",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 or 204', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epEmptyPeriodId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epEmptyPeriodId}}"
+                  ]
+                },
+                "description": "Removes the throwaway period, so the folder can run again."
               }
             },
             {
@@ -54475,7 +54821,7 @@
                       "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                       "const periods = pm.response.json().data;",
                       "pm.test('The seeded Winter 2026 Midterm and Final are there', () => { pm.expect(periods.map((p) => p.kind)).to.include('Midterm'); pm.expect(periods.map((p) => p.kind)).to.include('Final'); });",
-                      "const final = periods.find((p) => p.kind === 'Final') || periods[0];",
+                      "const final = periods.find((p) => p.kind === 'Midterm' && p.status === 'Published') || periods[0];",
                       "pm.collectionVariables.set('epPeriodId', final._id);",
                       "pm.collectionVariables.set('epTermId', final.academicTerm._id || final.academicTerm);"
                     ]
@@ -54494,7 +54840,7 @@
                     "examPeriods"
                   ]
                 },
-                "description": "200 -> every period, newest term first. Saves the Final's id (epPeriodId) and its term (epTermId) for the requests below."
+                "description": "200 -> every period, newest term first. Saves the published Winter 2026 Midterm's id (epPeriodId) and its term (epTermId) for the requests below. The seeded Final is a Draft, left for the evaluation to generate."
               }
             },
             {
@@ -54506,7 +54852,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                      "pm.test('The Final', () => pm.expect(pm.response.json().data.kind).to.eql('Final'));"
+                      "pm.test('The published Midterm', () => { pm.expect(pm.response.json().data.kind).to.eql('Midterm'); pm.expect(pm.response.json().data.status).to.eql('Published'); });"
                     ]
                   }
                 }

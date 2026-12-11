@@ -7,6 +7,7 @@ import Field from '../../components/ui/Field.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import StepHead from '../../components/ui/StepHead.jsx';
+import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import SessionWeek from './SessionWeek.jsx';
 import PeriodCalendar from './PeriodCalendar.jsx';
 import { range12, toClock, toMinutes } from '../../utils/appointments.js';
@@ -40,8 +41,8 @@ import {
 // (/coordinator/exams/new), or change one (/coordinator/exams/:periodId/edit). Both go one step at a time, like the
 // other step-by-step forms (Back / Next): term and kind (fixed when editing), dates, holidays, daily sessions, then a
 // check of everything before Create or Save. A new period allows 2 exams per student per day; editing keeps its limit.
-// Picking the term and kind fills in that season's default sessions (GET /examPeriods/defaults). The same rules as the server are checked as you type. Changing a Published period,
-// or a change that takes scheduled exams off the timetable, asks first and is then sent with confirm: true.
+// Picking the term and kind fills in that season's default sessions (GET /examPeriods/defaults). The same rules as the server are checked as you type. A change that takes scheduled
+// exams off the timetable asks first and is then sent with confirm: true. A Published period can't be changed.
 // A Draft period can be deleted here.
 
 const LIST = '/coordinator/exams';
@@ -201,9 +202,7 @@ export default function ExamPeriodFormPage() {
         navigate(backTo, {
           replace: true,
           state: {
-            toast: `${periodName(updated || period)} was updated.${unplaced > 0 ? ` ${plural(unplaced, 'exam was', 'exams were')} taken off the timetable.` : ''}${
-              period.status === 'Published' && updated?.status !== 'Published' ? ' Publish it again so students see the change.' : ''
-            }`
+            toast: `${periodName(updated || period)} was updated.${unplaced > 0 ? ` ${plural(unplaced, 'exam was', 'exams were')} taken off the timetable.` : ''}`
           }
         });
       } else {
@@ -320,6 +319,20 @@ export default function ExamPeriodFormPage() {
       <p className="px" role="status">
         Loading…
       </p>
+    );
+  } else if (isEdit && period?.status === 'Published') {
+    body = (
+      <S3State
+        title="This period is published"
+        action={
+          <button type="button" className="btn" onClick={() => navigate(backTo)}>
+            <i className="ic ic-left" aria-hidden="true" />
+            Back
+          </button>
+        }
+      >
+        Students already see its timetable, so its dates, holidays and sessions can't change any more.
+      </S3State>
     );
   } else {
     const termOptions = [...terms.data].sort((a, b) => String(b.termStart).localeCompare(String(a.termStart)));
@@ -569,12 +582,6 @@ export default function ExamPeriodFormPage() {
 
     body = isEdit ? (
       <>
-        {period.status === 'Published' && (
-          <div className="notice" role="note">
-            <i className="ic ic-warn" aria-hidden="true" />
-            This period is published: students already see its timetable. Saving a change sends it back to Generated, to publish again.
-          </div>
-        )}
         {summaryBox}
         <form id="pform" className="col" style={{ gap: 16 }} onSubmit={submitStep} {...unsaved.formProps} noValidate aria-label={`Edit ${periodName(period)}`}>
           <section className="win" aria-labelledby="pf-dates-title">
@@ -599,6 +606,21 @@ export default function ExamPeriodFormPage() {
             <i className="ic ic-left" aria-hidden="true" />
             Cancel
           </button>
+          {period && (
+            <button
+              type="button"
+              className="btn out-dan"
+              disabled={period.status !== 'Draft'}
+              title={period.status !== 'Draft' ? `Only a Draft can be deleted. This period is ${period.status}.` : undefined}
+              onClick={() => {
+                setDeleteError('');
+                setConfirmDelete(true);
+              }}
+            >
+              <i className="ic ic-x" aria-hidden="true" />
+              {period.status === 'Draft' ? 'Delete period' : 'Delete: only a Draft'}
+            </button>
+          )}
           {changeCount > 0 && (
             <details className="pf-changes">
               <summary>
@@ -618,41 +640,6 @@ export default function ExamPeriodFormPage() {
           {why}
           {saveButton('Save period', 'Saving…')}
         </div>
-        {period && (
-          <section className="win" aria-labelledby="pf-del-title">
-            <div className="win-t wt">
-              <span className="t" id="pf-del-title">
-                Delete
-              </span>
-            </div>
-            <div className="tf-sec">
-              <div>
-                <h2>Delete this period</h2>
-                <p>Only while it is a Draft: once a timetable is generated, the period stays.</p>
-              </div>
-              <div className="col" style={{ gap: 10, alignItems: 'flex-start' }}>
-                {period.status === 'Draft' ? (
-                  <>
-                    <span>Deleting removes the period and its {plural(period.examCounts?.total ?? 0, 'exam', 'exams')}. This cannot be undone.</span>
-                    <button
-                      type="button"
-                      className="btn dan"
-                      onClick={() => {
-                        setDeleteError('');
-                        setConfirmDelete(true);
-                      }}
-                    >
-                      <i className="ic ic-x" aria-hidden="true" />
-                      Delete period
-                    </button>
-                  </>
-                ) : (
-                  <span className="mut">This period is {period.status}, so it cannot be deleted.</span>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
       </>
     ) : (
       <>
@@ -744,7 +731,6 @@ export default function ExamPeriodFormPage() {
         <Modal title="Save this change?" icon="warn" onClose={() => !submitting && setConfirmSave('')} busy={submitting}>
           <p className="u-m-0">{confirmSave.replace(/ Send confirm: true[^.]*\./, '')}</p>
           <ul style={{ margin: 0, paddingLeft: 22 }}>
-            {period?.status === 'Published' && <li>The period goes back to Generated, and needs publishing again before students see the change.</li>}
             <li>If the change removes a day or a session, the exams placed there are taken off the timetable, to place again.</li>
           </ul>
           <div className="row">
@@ -762,10 +748,13 @@ export default function ExamPeriodFormPage() {
 
       {confirmDelete && period && (
         <Modal title={`Delete ${periodName(period)}?`} icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
-          <p className="u-m-0">
-            The {period.kind} period of {period.academicTerm?.label} and its {plural(period.examCounts?.total ?? 0, 'exam', 'exams')} are removed. This cannot be undone. You can create it again
-            afterwards.
-          </p>
+          <WhatHappens
+            items={[
+              { kind: 'n', text: `The ${period.kind} period of ${period.academicTerm?.label} is removed.` },
+              { kind: 'n', text: `Its ${plural(period.examCounts?.total ?? 0, 'exam is', 'exams are')} removed with it. This cannot be undone.` },
+              { kind: 'd', text: 'You can create the period again afterwards.' }
+            ]}
+          />
           {deleteError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />

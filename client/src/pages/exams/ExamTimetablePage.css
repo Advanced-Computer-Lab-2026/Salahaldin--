@@ -1,6 +1,7 @@
 /* Exam timetable (exam timetabling, screen 3). Only theme tokens and the shared s3 classes. */
 
 /* The checks at the top: one tile per count; hard problems in red, soft ones in amber. */
+/* Count boxes: the clash report's tabs (ExamClashesPage) use them. */
 .s3 .et-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -58,6 +59,69 @@
 }
 
 /* An unplaced exam opened from the clash report is marked for a moment. */
+/* Coordinator steps (Generate, Arrange the exams, Check and publish). */
+.s3 .et-step {
+  gap: 14px;
+  font-size: 19px;
+}
+
+/* Arranging: the hint over the grid, and the bar while an exam is picked. */
+.s3 .et-hint {
+  margin: 0;
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 18px;
+  border-bottom: 2px dashed rgba(27, 26, 46, 0.15);
+}
+
+.s3 .et-movebar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: var(--amber);
+  border-top: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  font-size: 19px;
+}
+
+.s3 .et-movebar .sp {
+  flex: 1;
+}
+
+.s3 .et-item.drag,
+.s3 .et-li.drag {
+  cursor: grab;
+  -webkit-user-drag: element;
+}
+
+.s3 .et-item.picked,
+.s3 .et-li.picked {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+  background: var(--tut, #fff3d6);
+}
+
+/* A session the picked exam can go to; .over while it is dragged over it. */
+.s3 .et-cell.drop {
+  background: rgba(240, 168, 48, 0.08);
+}
+
+.s3 .et-cell.over {
+  background: rgba(240, 168, 48, 0.28);
+  outline: 3px dashed var(--ink);
+  outline-offset: -3px;
+}
+
+.s3 .et-here {
+  align-self: flex-start;
+  border-style: dashed;
+}
+
 .s3 .et-li.et-flash {
   background: var(--tut);
   outline: 3px solid var(--amber);
@@ -79,6 +143,30 @@
 
 .s3 .et-bar .cap {
   margin: 0;
+}
+
+/* One week at a time: Previous week, the week shown, Next week. */
+.s3 .et-weeks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .et-wk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-size: 18px;
+}
+
+.s3 .et-wk b {
+  font-family: var(--pixel);
+  font-size: 15px;
+  text-transform: uppercase;
 }
 
 /* The grid: a day column, then one column per daily session. It scrolls sideways when the screen is too narrow. */
@@ -261,6 +349,85 @@
   color: var(--tomato);
 }
 
+/* The week view: days across the top, sessions down the side, sized to fit the page (no scrolling). */
+.s3 .et-grid.wkv {
+  display: grid;
+  grid-template-columns: 104px repeat(var(--days), minmax(0, 1fr));
+}
+
+.s3 .et-grid.wkv .et-row {
+  display: contents;
+}
+
+.s3 .et-grid.wkv .et-corner,
+.s3 .et-grid.wkv .et-dh {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 16px;
+}
+
+.s3 .et-grid.wkv .et-corner,
+.s3 .et-grid.wkv .et-dh b {
+  font: 400 11px/1.5 var(--px);
+  text-transform: uppercase;
+}
+
+.s3 .et-grid.wkv .et-dh span {
+  opacity: 0.85;
+}
+
+.s3 .et-grid.wkv .et-sh {
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--paper-2);
+  border-right: 2px solid rgba(27, 26, 46, 0.18);
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+  font-size: 15px;
+}
+
+.s3 .et-grid.wkv .et-sh b {
+  font: 400 10px/1.5 var(--px);
+}
+
+.s3 .et-grid.wkv .et-sh.sc span {
+  color: #a86a00;
+}
+
+.s3 .et-grid.wkv .et-cell {
+  padding: 6px;
+  gap: 6px;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+.s3 .et-grid.wkv .et-holiday {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
+}
+
+/* Narrow columns: smaller exam cards, and long codes may wrap. */
+.s3 .et-grid.wkv .et-item {
+  padding: 6px;
+  font-size: 15px;
+}
+
+.s3 .et-grid.wkv .et-code {
+  white-space: normal;
+}
+
+.s3 .et-grid.wkv .et-groups,
+.s3 .et-grid.wkv .et-meta,
+.s3 .et-grid.wkv .et-seats {
+  font-size: 13px;
+}
+
 /* Unplaced and no-exam lists, side by side when there is room. */
 .s3 .et-lists {
   display: grid;
@@ -287,4 +454,36 @@
   gap: 10px;
   align-items: center;
   font-size: 19px;
+}
+
+/* Tags on the narrow week-view cards. */
+.s3 .et-grid.wkv .et-tags .chip {
+  max-width: 100%;
+  padding: 1px 5px;
+  font-size: 9px;
+  white-space: normal;
+}
+
+.s3 .et-grid.wkv .et-tags .chip::before {
+  display: none;
+}
+
+/* Exams with no session yet, above the week while arranging: pick or drag one onto a session. */
+.s3 .et-unplaced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 2px dashed var(--ink);
+  background: var(--paper-3);
+}
+
+.s3 .et-unplaced-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.s3 .et-unplaced .et-item {
+  width: 240px;
 }

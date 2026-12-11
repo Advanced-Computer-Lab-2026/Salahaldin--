@@ -5,9 +5,8 @@
  * once the Coordinator publishes it. Each publish adds 1 to the period's revision (the "V3" printed on the
  * timetable) and tells every student who sits something in the period, second-chance students included.
  *
- * After a publish, a move or a second-chance list change keeps the period Published and adds 1 to the revision
- * (ExamPeriodService.bumpPublishedRevision); only the students of that exam are told. A confirmed period edit, NoExam
- * change or regenerate sends it back to Generated, and it must be published again.
+ * After a publish the period is locked (ExamPeriodService.PUBLISHED_LOCKED): its dates, sessions, exams and
+ * second-chance lists can't change any more.
  *
  * Deliverable: publish(periodId, { confirm }), studentsOfPeriod(ctx).
  */

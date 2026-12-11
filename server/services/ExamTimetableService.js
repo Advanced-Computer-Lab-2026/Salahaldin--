@@ -23,7 +23,7 @@ const Room = require("../models/Room");
 const User = require("../models/User");
 const CourseOffering = require("../models/CourseOffering");
 const { rosterByOffering } = require("./EnrolmentService");
-const { examDays, dayKey, weekdayOf, groupLabel, syncExams, UNPLACED } = require("./ExamPeriodService");
+const { examDays, dayKey, weekdayOf, groupLabel, syncExams, UNPLACED, PUBLISHED_LOCKED } = require("./ExamPeriodService");
 const { evaluate, placement, slotKey } = require("./ExamConflictService");
 const { placeExams } = require("./ExamPlacementService");
 const { assignRooms } = require("./ExamRoomService");
@@ -49,11 +49,12 @@ async function loadPeriodContext(periodId) {
     .populate("secondChance.rooms.room", "code building")
     .lean();
   const offeringIds = exams.map((exam) => exam.offering?._id).filter(Boolean);
-  const [rosters, rooms] = await Promise.all([
+  const [rosters, rooms, publishedOfferings] = await Promise.all([
     offeringIds.length > 0 ? rosterByOffering(period.academicTerm._id, offeringIds) : new Map(),
     Room.find({ isActive: { $ne: false } }).select("code building capacity").lean(),
+    CourseOffering.countDocuments({ academicTerm: period.academicTerm._id, publicationStatus: "Published" }),
   ]);
-  return { period, term: period.academicTerm, exams, rosters, rooms, seatsAvailable: rooms.reduce((n, room) => n + room.capacity, 0) };
+  return { period, term: period.academicTerm, exams, rosters, rooms, publishedOfferings, seatsAvailable: rooms.reduce((n, room) => n + room.capacity, 0) };
 }
 
 const evaluateContext = (ctx) => evaluate({ period: ctx.period, exams: ctx.exams, rosters: ctx.rosters, seatsAvailable: ctx.seatsAvailable });
@@ -67,7 +68,7 @@ const byCourseCode = (a, b) => String(a.course?.courseCode || "").localeCompare(
 const matches = (groups, { major, semester } = {}) =>
   (!major && !semester) || groups.some((g) => (!major || g.major === major) && (!semester || g.semester === semester));
 
-function periodSummary({ period, term }) {
+function periodSummary({ period, term, publishedOfferings = 0 }) {
   return {
     _id: period._id,
     kind: period.kind,
@@ -78,6 +79,8 @@ function periodSummary({ period, term }) {
     maxExamsPerDay: period.maxExamsPerDay,
     academicTerm: { _id: term._id, season: term.season, year: term.year, label: `${term.season} ${term.year}` },
     sessions: period.sessions.map(({ label, kind, startTime, endTime }) => ({ label, kind, startTime, endTime })),
+    // The term's published course offerings: a period gets one exam per offering, so with none there is nothing to generate.
+    publishedOfferings,
   };
 }
 
@@ -235,14 +238,17 @@ function planGeneration(ctx, { keepPinned = true } = {}) {
 
 // POST /examPeriods/:id/generate. Brings the exams in step with the term's published offerings (adds missing ones,
 // deletes those whose offering is no longer published), places them, assigns rooms, saves every exam and marks the
-// period Generated. A Published period needs confirm: true and goes back to Generated (publish again to show it).
+// period Generated. A Published period can't be generated again (409).
 // Returns null when the period does not exist, else { stats }.
-async function generate(periodId, { keepPinned = true, confirm = false } = {}) {
-  const period = await ExamPeriod.findById(periodId).select("status academicTerm").lean();
-  if (!period) return null;
-  if (period.status === "Published" && !confirm) {
-    throw httpError(409, "This period is published, so students already see its timetable. Send confirm: true to generate it again; it then needs publishing again.");
+async function generate(periodId, { keepPinned = true } = {}) {
+  const found = await ExamPeriod.findById(periodId).select("status academicTerm").populate("academicTerm", "season year").lean();
+  if (!found) return null;
+  const term = found.academicTerm;
+  const period = { ...found, academicTerm: term._id };
+  if ((await CourseOffering.countDocuments({ academicTerm: term._id, publicationStatus: "Published" })) === 0) {
+    throw httpError(409, `${term.season} ${term.year} has no published course offerings, so there are no exams to generate. Publish the term's offerings first.`);
   }
+  if (period.status === "Published") throw httpError(409, PUBLISHED_LOCKED);
 
   const added = await syncExams(period);
   const published = await CourseOffering.find({ academicTerm: period.academicTerm, publicationStatus: "Published" }).distinct("_id");

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { range12 } from '../../utils/appointments.js';
 import { S3State } from '../../components/s3/FloppyFace.jsx';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
 
@@ -14,7 +15,7 @@ function Place({ place }) {
   if (!place) return <div className="mut">Not placed</div>;
   return (
     <div>
-      {place.weekday} {dayText(place.date)}, {place.startTime}–{place.endTime}
+      {place.weekday} {dayText(place.date)}, {range12(place.startTime, place.endTime)}
       {place.rooms?.length > 0 && <div className="cr-sub">{place.rooms.filter(Boolean).join(', ')}</div>}
     </div>
   );

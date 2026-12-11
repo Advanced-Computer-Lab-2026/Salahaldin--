@@ -10,15 +10,14 @@
  *   Spring   yes              yes                               yes, in the Final period
  *   Summer   no               yes (carries the midterm too)     no
  *
- * Every function but syncExams and bumpPublishedRevision is pure, so the timetable, generator and second-chance steps reuse them.
+ * Every function but syncExams is pure, so the timetable, generator and second-chance steps reuse them.
  *
  * Deliverable: allowedKinds, hasSecondChance, defaultSessions, defaultSessionLabel, sessionLayoutProblems, pairSession,
  * toExamDay, dayKey, weekdayOf, isFriday, examDays, groupLabel, dayLabel, sittingLabel, displacedExams, UNPLACED, syncExams,
- * bumpPublishedRevision.
+ * PUBLISHED_LOCKED.
  */
 
 const CourseOffering = require("../models/CourseOffering");
-const ExamPeriod = require("../models/ExamPeriod");
 const Exam = require("../models/Exam");
 
 const KINDS_BY_SEASON = { Winter: ["Midterm", "Final"], Spring: ["Midterm", "Final"], Summer: ["Final"] };
@@ -175,12 +174,8 @@ async function syncExams(period) {
   return missing.length;
 }
 
-// A change students can see in a Published period (a move, a second-chance list change) adds 1 to its revision, so
-// the printed timetable's version changes. Returns the new revision, or null when the period is not Published.
-async function bumpPublishedRevision(periodId) {
-  const period = await ExamPeriod.findOneAndUpdate({ _id: periodId, status: "Published" }, { $inc: { revision: 1 } }, { new: true }).select("revision").lean();
-  return period ? period.revision : null;
-}
+// A Published period is final: its dates, sessions, exams and second-chance lists can't change any more (409).
+const PUBLISHED_LOCKED = "This period is published, so its timetable can't change.";
 
 module.exports = {
   allowedKinds,
@@ -200,5 +195,5 @@ module.exports = {
   displacedExams,
   UNPLACED,
   syncExams,
-  bumpPublishedRevision,
+  PUBLISHED_LOCKED,
 };

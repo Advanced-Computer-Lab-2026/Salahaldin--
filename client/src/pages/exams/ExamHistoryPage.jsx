@@ -10,6 +10,7 @@ import './ExamMovePage.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
+import { range12 } from '../../utils/appointments.js';
 import { periodName } from '../../utils/examPeriods.js';
 import ExamMoveHistory from './ExamMoveHistory.jsx';
 
@@ -96,7 +97,7 @@ export default function ExamHistoryPage() {
   const where =
     exam &&
     (exam.status === 'Scheduled'
-      ? `Now ${exam.weekday} ${dayText(exam.date)}, ${exam.startTime}–${exam.endTime}`
+      ? `Now ${exam.weekday} ${dayText(exam.date)}, ${range12(exam.startTime, exam.endTime)}`
       : exam.status === 'NoExam'
         ? 'Has no exam in this period'
         : 'Not placed now');
@@ -115,7 +116,7 @@ export default function ExamHistoryPage() {
                   Timetable
                 </Link>
                 {viewer.canMove && exam.status !== 'NoExam' && (
-                  <Link className="btn pri" to={`${timetableTo}/exams/${examId}/move`} state={{ back: location.pathname }}>
+                  <Link className="btn pri" to={`${timetableTo}?move=${examId}`}>
                     <i className="ic ic-clock" aria-hidden="true" />
                     {exam.status === 'Scheduled' ? 'Move it' : 'Place it'}
                   </Link>

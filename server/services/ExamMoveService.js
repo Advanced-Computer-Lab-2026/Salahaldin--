@@ -9,7 +9,7 @@
  * with confirmation, logged). The move is only applied if the exam is still where it was when the impact was worked
  * out, so a stale preview is never applied. A moved exam is pinned (a regenerate keeps it there), the rooms of its old
  * and new session are assigned again, the second-chance sittings are paired again, and an ExamChangeLog is written.
- * In a Published period the move adds 1 to the revision and that exam's students are told (step 7).
+ * A Published period can't change, so its exams can't move (409).
  *
  * Deliverable: moveOptions, previewMove, moveExam, history.
  */
@@ -18,12 +18,11 @@ const mongoose = require("mongoose");
 const Exam = require("../models/Exam");
 const ExamChangeLog = require("../models/ExamChangeLog");
 const User = require("../models/User");
-const { dayKey, weekdayOf, examDays, pairSession, sittingLabel, bumpPublishedRevision } = require("./ExamPeriodService");
+const { dayKey, weekdayOf, examDays, PUBLISHED_LOCKED } = require("./ExamPeriodService");
 const { impactOfMove, slotOptions, slotKey } = require("./ExamConflictService");
 const { loadPeriodContext } = require("./ExamTimetableService");
 const { assignRooms } = require("./ExamRoomService");
 const { repairSecondChance } = require("./ExamSecondChanceService");
-const { notifyExamMoved, notifySecondChanceMoved } = require("./NotificationService");
 
 const MAX_REASON = 200;
 const AFFECTED_CAP = 100;
@@ -122,30 +121,13 @@ function readReason(reason) {
   return text;
 }
 
-// A move in a Published period: 1 more revision, and the exam's students are told where it went. Students on its
-// second-chance list are told where their sitting went instead.
-async function tellStudents(ctx, exam, roster, from, target) {
-  await bumpPublishedRevision(ctx.period._id);
-  const sessions = ctx.period.sessions;
-  const courseCode = exam.course?.courseCode || "Your";
-  const examLabel = `${ctx.period.kind.toLowerCase()} exam`;
-  const secondChance = new Set((exam.secondChance?.students || []).map((entry) => String(entry.student)));
-  const others = [...(roster || [])].map(String).filter((id) => !secondChance.has(id));
-  const to = sittingLabel(target.date, sessions[target.session]?.startTime);
-  await notifyExamMoved(others, { courseCode, examLabel, from: from ? sittingLabel(from.date, sessions[from.session]?.startTime) : null, to });
-  if (secondChance.size > 0) {
-    const sitting = pairSession(sessions, target.session);
-    const when = sitting === null ? to : sittingLabel(target.date, sessions[sitting]?.startTime);
-    await notifySecondChanceMoved([...secondChance], { courseCode, to: when });
-  }
-}
-
 // PATCH .../exams/:examId { date, session, reason, confirm? }.
 // Returns { moved: true, examId, impact } or, when it needs confirm, { moved: false, impact, message } (send 409).
 async function moveExam(periodId, examId, { date, session, reason, confirm }, by) {
   const text = readReason(reason);
   const { ctx, exam } = await load(periodId, examId);
   const target = readTarget(ctx, date, session);
+  if (ctx.period.status === "Published") throw httpError(409, PUBLISHED_LOCKED);
   const from = exam.status === "Scheduled" && exam.date ? { date: dayKey(exam.date), session: exam.session } : null;
   if (from && from.date === target.date && from.session === target.session) throw httpError(400, "The exam already sits in that session.");
 
@@ -184,7 +166,6 @@ async function moveExam(periodId, examId, { date, session, reason, confirm }, by
     confirmed: hard,
     reason: text,
   });
-  if (ctx.period.status === "Published") await tellStudents(ctx, exam, roster, from, target);
   return { moved: true, examId: exam._id, impact };
 }
 

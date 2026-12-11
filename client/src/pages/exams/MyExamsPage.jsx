@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { clock12 } from '../../utils/appointments.js';
+import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
@@ -10,6 +11,7 @@ import './MyExamsPage.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { examSchedulesApi } from '../../services/examSchedulesApi.js';
+import { calendarIntegrationApi, isGoogleConsentUrl } from '../../services/calendarIntegrationApi.js';
 import { saveFile } from '../../utils/saveFile.js';
 import { formatDateTime } from '../../utils/formatDate.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
@@ -19,12 +21,17 @@ import { cleanMessage } from '../../utils/cleanMessage.js';
 // "Second chance midterm" where it is one, and my own warnings (two at once, too many in a day).
 // Midterms / Finals switch (?kind=); without it the server shows the Final when published, else the Midterm. Before
 // publishing the API answers 404, shown as an empty state. Download as a PDF, and add the sittings to Google Calendar
-// (connecting the calendar itself stays on My schedule, req 116).
+// (connecting the calendar goes through Google, which returns to My schedule; that page sends the student back here).
 //   /student/exams   ·   /advising/exams
 
 const VIEWERS = {
-  normalStudent: { segment: 'STUDENT', schedule: '/student/schedule' },
-  advisingStudent: { segment: 'ADVISING', schedule: '/advising/schedule' }
+  normalStudent: { segment: 'STUDENT' },
+  advisingStudent: { segment: 'ADVISING' }
+};
+const RETURNS = {
+  connected: 'Google Calendar connected. Press Add to Google Calendar to add your exams.',
+  denied: 'You cancelled on Google, so nothing was connected.',
+  error: 'Google did not complete the connection. Try again.'
 };
 const KINDS = [
   { value: 'Midterm', label: 'Midterms' },
@@ -68,6 +75,30 @@ export default function MyExamsPage() {
       .catch((err) => err.name !== 'AbortError' && setCal({ status: 'unknown', connected: false, examSyncs: [] }));
     return () => controller.abort();
   }, []);
+
+  const calendarResult = params.get('calendar');
+  useEffect(() => {
+    if (!calendarResult) return;
+    setToast(RETURNS[calendarResult] || RETURNS.error);
+    const nextParams = new URLSearchParams(params);
+    nextParams.delete('calendar');
+    setParams(nextParams, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calendarResult]);
+
+  const connect = async () => {
+    setBusy('connect');
+    setProblem(null);
+    try {
+      const res = await calendarIntegrationApi.connectUrl();
+      if (!isGoogleConsentUrl(res?.url)) throw new Error('The server did not give a Google sign-in address. Try again later.');
+      sessionStorage.setItem('calendarReturn', window.location.pathname);
+      window.location.assign(res.url);
+    } catch (err) {
+      setProblem({ title: 'Could not open Google', message: err.message });
+      setBusy('');
+    }
+  };
 
   const data = view.data; // kept while another kind loads
   const period = data?.period;
@@ -206,7 +237,7 @@ export default function MyExamsPage() {
             <p className="me-next">
               <i className="ic ic-clock" aria-hidden="true" />
               Next: <b>{next.course?.courseCode}</b> {next.label.toLowerCase()},{' '}
-              {next.date === today ? 'today' : daysBetween(today, next.date) === 1 ? 'tomorrow' : `in ${daysBetween(today, next.date)} days`} at {next.startTime}
+              {next.date === today ? 'today' : daysBetween(today, next.date) === 1 ? 'tomorrow' : `in ${daysBetween(today, next.date)} days`} at {clock12(next.startTime)}
             </p>
           )}
           {data.exams.length === 0 ? (
@@ -214,40 +245,6 @@ export default function MyExamsPage() {
           ) : (
             <ExamWeekBoard key={period._id} exams={data.exams} today={today} focusDate={next?.date} />
           )}
-        </section>
-
-        <section className="win" aria-labelledby="me-cal">
-          <div className="win-t wt">
-            <span className="t" id="me-cal">
-              Google Calendar
-            </span>
-          </div>
-          <div className="me-calb">
-            {cal.status === 'loading' ? (
-              <p className="u-m-0">Checking your Google Calendar…</p>
-            ) : cal.connected ? (
-              <>
-                <p className="u-m-0">
-                  {synced
-                    ? `Added ${formatDateTime(synced.syncedAt)}${synced.revision ? ` (version V${synced.revision})` : ''}. Adding again replaces those events.`
-                    : 'Your calendar is connected. Add one event for each of these exams.'}
-                  {outdated && <b> The timetable changed since: add them again to update your calendar.</b>}
-                </p>
-                <button type="button" className={`btn ${outdated || !synced ? 'pri' : ''}`.trim()} onClick={sync} disabled={busy !== '' || data.exams.length === 0}>
-                  <i className="ic ic-cal" aria-hidden="true" />
-                  {busy === 'sync' ? 'Adding…' : synced ? 'Add again' : 'Add to Google Calendar'}
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="u-m-0">Connect your Google Calendar on My schedule first, then come back here to add your exams.</p>
-                <Link className="btn" to={viewer.schedule}>
-                  <i className="ic ic-cal" aria-hidden="true" />
-                  Connect on My schedule
-                </Link>
-              </>
-            )}
-          </div>
         </section>
       </>
     );
@@ -265,10 +262,39 @@ export default function MyExamsPage() {
           }
           actions={
             data && (
-              <button type="button" className="btn" onClick={download} disabled={busy !== '' || data.exams.length === 0}>
-                <i className="ic ic-down" aria-hidden="true" />
-                {busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF'}
-              </button>
+              <div className="me-acts">
+                <button type="button" className="btn" onClick={download} disabled={busy !== '' || data.exams.length === 0}>
+                  <i className="ic ic-down" aria-hidden="true" />
+                  {busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF'}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={cal.connected ? sync : connect}
+                  disabled={busy !== '' || cal.status === 'loading' || (cal.connected && data.exams.length === 0)}
+                  title={
+                    cal.connected
+                      ? synced
+                        ? `Added ${formatDateTime(synced.syncedAt)}. Adding again replaces those events.`
+                        : 'Adds one event for each of these exams.'
+                      : "You sign in on Google's own page."
+                  }
+                >
+                  <i className="ic ic-cal" aria-hidden="true" />
+                  {cal.status === 'loading'
+                    ? 'Checking Google…'
+                    : busy === 'connect'
+                      ? 'Opening Google…'
+                      : busy === 'sync'
+                        ? 'Adding…'
+                        : !cal.connected
+                          ? 'Connect Google Calendar'
+                          : synced
+                            ? 'Add again to Google'
+                            : 'Add to Google Calendar'}
+                </button>
+                {outdated && <small className="me-out">The timetable changed: add again.</small>}
+              </div>
             )
           }
         />
