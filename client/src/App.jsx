@@ -30,7 +30,6 @@ import ExamTimetablePage from './pages/exams/ExamTimetablePage.jsx';
 import ExamClashesPage from './pages/exams/ExamClashesPage.jsx';
 import ExamMovePage from './pages/exams/ExamMovePage.jsx';
 import ExamHistoryPage from './pages/exams/ExamHistoryPage.jsx';
-import ExamSecondChancePage from './pages/exams/ExamSecondChancePage.jsx';
 import MyExamsPage from './pages/exams/MyExamsPage.jsx';
 import CoursesPage from './pages/admin/CoursesPage.jsx';
 import CourseFormPage from './pages/admin/CourseFormPage.jsx';
@@ -377,23 +376,6 @@ export default function App() {
         element={
           <RequireRole roles={['administrator']}>
             <ExamHistoryPage />
-          </RequireRole>
-        }
-      />
-      {/* Exam timetabling, screen 6: an exam's second-chance midterm list (Administrator, Coordinator) */}
-      <Route
-        path="/coordinator/exams/:periodId/exams/:examId/second-chance"
-        element={
-          <RequireRole roles={['coordinator']}>
-            <ExamSecondChancePage />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/admin/exams/periods/:periodId/exams/:examId/second-chance"
-        element={
-          <RequireRole roles={['administrator']}>
-            <ExamSecondChancePage />
           </RequireRole>
         }
       />

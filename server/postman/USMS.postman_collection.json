@@ -1982,6 +1982,18 @@
     {
       "key": "epExamSession",
       "value": ""
+    },
+    {
+      "key": "epFinalId",
+      "value": ""
+    },
+    {
+      "key": "epFinalSessions",
+      "value": ""
+    },
+    {
+      "key": "epFinalExamId",
+      "value": ""
     }
   ],
   "item": [
@@ -53982,7 +53994,7 @@
     },
     {
       "name": "examPeriods",
-      "description": "Exam timetabling (/api/examPeriods, req TBD (exams)): who can change exam periods. The Coordinator owns them (create, change, delete a Draft, generate, publish, mark a course NoExam, move exams, second-chance lists); the Administrator can only view them. Needs the seed's Winter 2026 Midterm and Final. Nothing here writes to the database.",
+      "description": "Exam timetabling (/api/examPeriods, req TBD (exams)): who can change exam periods. The Coordinator owns them (create, change, delete a Draft, generate, publish, mark a course NoExam, move exams); the Administrator can only view them. Needs the seed's Winter 2026 Midterm and Final. Second-chance midterms have no lists: each placed final of a Winter or Spring Final has one on the same day, at 08:30 for an 11:00 final and 18:00 for a 14:30 final. Nothing here writes to the database.",
       "item": [
         {
           "name": "Coordinator owns exam periods",
@@ -54671,6 +54683,156 @@
               }
             },
             {
+              "name": "Find the Winter 2026 Final",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const final = pm.response.json().data.find((p) => p.kind === 'Final' && String(p.academicTerm._id || p.academicTerm) === pm.collectionVariables.get('epTermId'));",
+                      "pm.test('The term has a Final', () => pm.expect(final).to.be.an('object'));",
+                      "pm.collectionVariables.set('epFinalId', final._id);",
+                      "pm.collectionVariables.set('epFinalSessions', JSON.stringify(final.sessions));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "The Final's exams",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const exams = pm.response.json().data;",
+                      "pm.test('A list of exams', () => pm.expect(exams).to.be.an('array').that.is.not.empty);",
+                      "pm.test('No exam carries a second-chance list', () => exams.forEach((e) => pm.expect(e).to.not.have.property('secondChanceCount')));",
+                      "pm.collectionVariables.set('epFinalExamId', exams[0]._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epFinalId}}/exams",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epFinalId}}",
+                    "exams"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "A final's second chance is fixed: 11:00 -> 08:30, 14:30 -> 18:00",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "const sessions = JSON.parse(pm.collectionVariables.get('epFinalSessions'));",
+                      "const { options } = pm.response.json().data;",
+                      "pm.test('Every place has a second-chance session', () => options.forEach((o) => pm.expect(o.secondChanceSession).to.be.a('number')));",
+                      "pm.test('It starts at 08:30 for an 11:00 final and at 18:00 for a 14:30 final', () => {",
+                      "  options.forEach((o) => {",
+                      "    const want = o.startTime === '11:00' ? '08:30' : o.startTime === '14:30' ? '18:00' : null;",
+                      "    pm.expect(want, `a final at ${o.startTime}`).to.not.equal(null);",
+                      "    pm.expect(sessions[o.secondChanceSession].startTime).to.equal(want);",
+                      "  });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epFinalId}}/exams/{{epFinalExamId}}/options",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epFinalId}}",
+                    "exams",
+                    "{{epFinalExamId}}",
+                    "options"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "The second-chance list routes are gone -> 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epFinalId}}/exams/{{epFinalExamId}}/secondChance",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epFinalId}}",
+                    "exams",
+                    "{{epFinalExamId}}",
+                    "secondChance"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student\": \"0123456789abcdef01234567\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Mark an exam with a bad status -> 400",
               "event": [
                 {
@@ -54708,51 +54870,6 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"status\": \"Cancelled\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Add a second-chance student with no student -> 400",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 400', () => pm.response.to.have.status(400));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/exams/{{epExamId}}/secondChance",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "examPeriods",
-                    "{{epPeriodId}}",
-                    "exams",
-                    "{{epExamId}}",
-                    "secondChance"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"reason\": \"Postman check\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -55342,83 +55459,6 @@
                       "language": "json"
                     }
                   }
-                }
-              }
-            },
-            {
-              "name": "Add a second-chance student -> 403",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/exams/{{epExamId}}/secondChance",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "examPeriods",
-                    "{{epPeriodId}}",
-                    "exams",
-                    "{{epExamId}}",
-                    "secondChance"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"student\": \"0123456789abcdef01234567\",\n  \"reason\": \"Postman check\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Remove a second-chance student -> 403",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 403', () => pm.response.to.have.status(403));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "DELETE",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/exams/{{epExamId}}/secondChance/0123456789abcdef01234567",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "examPeriods",
-                    "{{epPeriodId}}",
-                    "exams",
-                    "{{epExamId}}",
-                    "secondChance",
-                    "0123456789abcdef01234567"
-                  ]
                 }
               }
             }

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { clock12 } from '../../utils/appointments.js';
 import { useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -17,8 +16,8 @@ import { formatDateTime } from '../../utils/formatDate.js';
 import { cleanMessage } from '../../utils/cleanMessage.js';
 
 // Exam timetabling, screen 7 (Normal and Advising Students): my own exams of the published exam timetable, as a week
-// laid out like Book an appointment (a row per day, a column per sitting time; ExamWeekBoard): course, rooms,
-// "Second chance midterm" where it is one, and my own warnings (two at once, too many in a day).
+// laid out like Book an appointment (a row per day, a column per sitting time; ExamWeekBoard): course, rooms, when a
+// final's second-chance midterm is (Winter and Spring Finals), and my own warnings (two at once, too many in a day).
 // Midterms / Finals switch (?kind=); without it the server shows the Final when published, else the Midterm. Before
 // publishing the API answers 404, shown as an empty state. Download as a PDF, and add the sittings to Google Calendar
 // (connecting the calendar goes through Google, which returns to My schedule; that page sends the student back here).
@@ -42,7 +41,6 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const dayText = (date) => `${Number(date.slice(8, 10))}/${Number(date.slice(5, 7))}/${date.slice(0, 4)}`;
 // Today in Cairo as YYYY-MM-DD, to find the next exam.
 const cairoToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
-const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 
 export default function MyExamsPage() {
   const { user } = useAuth();
@@ -105,7 +103,7 @@ export default function MyExamsPage() {
   const shownKind = period?.kind || kind || '';
   const filter = period ? { academicTerm: data.academicTerm._id, kind: period.kind } : { kind };
 
-  // The next sitting from today.
+  // The next sitting from today: the board opens on its week.
   const today = cairoToday();
   const next = (data?.exams || []).find((e) => e.date >= today);
   const synced = period ? cal.examSyncs.find((s) => String(s.examPeriod) === String(period._id)) : null;
@@ -229,17 +227,9 @@ export default function MyExamsPage() {
             {kindSwitch}
             <span className="sp" />
             <span className="cap">
-              {plural(summary.exams, 'exam', 'exams')}
-              {summary.secondChance ? ` + ${plural(summary.secondChance, 'second-chance midterm', 'second-chance midterms')}` : ''} · {dayText(period.startDate)} to {dayText(period.endDate)}
+              {plural(summary.exams, 'exam', 'exams')} · {dayText(period.startDate)} to {dayText(period.endDate)}
             </span>
           </div>
-          {next && (
-            <p className="me-next">
-              <i className="ic ic-clock" aria-hidden="true" />
-              Next: <b>{next.course?.courseCode}</b> {next.label.toLowerCase()},{' '}
-              {next.date === today ? 'today' : daysBetween(today, next.date) === 1 ? 'tomorrow' : `in ${daysBetween(today, next.date)} days`} at {clock12(next.startTime)}
-            </p>
-          )}
           {data.exams.length === 0 ? (
             <S3State title="No exams">You have no exams in this period.</S3State>
           ) : (

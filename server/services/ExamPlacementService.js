@@ -8,16 +8,14 @@
  *   - no student has two exams in the same date + session;
  *   - no student has more than maxExamsPerDay exams in a day;
  *   - the session's students fit in the active rooms' seats (rooms are pools several exams can share, so the total
- *     is the only seat limit);
- *   - a student on two second-chance lists never gets both sittings in the same SecondChance session (each sitting
- *     goes in the SecondChance session paired with its final's session, on the final's day).
+ *     is the only seat limit).
+ * Second-chance midterms need no placing: each one follows its final (same day, paired session, same rooms).
  * Preferences among the allowed sessions (lower cost wins; ties go to the earlier session):
  *   - fewer students with exams in neighbouring Exam sessions of a day (back to back)   x WEIGHTS.backToBack
  *   - fewer students with another exam that day                                         x WEIGHTS.sameDay
  *   - fewer other exams of the same major + semester that day                          x WEIGHTS.sameGroupDay
  *   - fewer exams already in that session                                               x WEIGHTS.crowd
  *   - big exams a little earlier in the period                                          x WEIGHTS.early
- *   - fewer students over maxExamsPerDay once second-chance sittings are counted        x WEIGHTS.secondChanceLoad
  *
  * How: pinned exams stay where they are (when keepPinned and their day and session still exist); NoExam exams are
  * left out. The rest are placed hardest first (fewest sessions still open, then most exams sharing students, then
@@ -28,9 +26,9 @@
  * Deliverable: placeExams({ period, exams, rosters, seatsAvailable, keepPinned }), WEIGHTS, REASONS.
  */
 
-const { examDays, dayKey, pairSession } = require("./ExamPeriodService");
+const { examDays, dayKey } = require("./ExamPeriodService");
 
-const WEIGHTS = { backToBack: 10, sameDay: 3, sameGroupDay: 5, crowd: 1, early: 0.001, secondChanceLoad: 3 };
+const WEIGHTS = { backToBack: 10, sameDay: 3, sameGroupDay: 5, crowd: 1, early: 0.001 };
 const REASONS = { clash: "No clash-free session", seats: "Not enough seats in any free session" };
 const MAX_ROUNDS = 3;
 const EPSILON = 1e-9;
@@ -38,8 +36,7 @@ const EPSILON = 1e-9;
 const idOf = (value) => String(value?._id ?? value);
 const byCode = (a, b) => a.code.localeCompare(b.code, "en", { numeric: true, sensitivity: "base" }) || a.id.localeCompare(b.id);
 
-// exams: [{ _id, offering (id or { _id, eligibleGroups }), course?: { courseCode }, status, date, session, pinned,
-//          secondChance?: { students: [{ student }] } }]
+// exams: [{ _id, offering (id or { _id, eligibleGroups }), course?: { courseCode }, status, date, session, pinned }]
 // rosters: Map offeringId -> Set<studentId>. Returns { placements: [{ examId, status: "Scheduled", date, session,
 // pinned } | { examId, status: "Unplaced", unplacedReason }] } for every exam that is not NoExam.
 function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = true }) {
@@ -48,7 +45,6 @@ function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = t
   const examSessions = period.sessions.map((s, i) => (s.kind === "Exam" ? i : -1)).filter((i) => i >= 0);
   const slots = days.flatMap((date, day) => examSessions.map((session, pos) => ({ date, session, day, pos, key: `${date}|${session}` })));
   const slotByKey = new Map(slots.map((slot) => [slot.key, slot]));
-  const pairOf = new Map(examSessions.map((session) => [session, pairSession(period.sessions, session)]));
 
   const list = exams
     .filter((exam) => exam.status !== "NoExam")
@@ -57,8 +53,6 @@ function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = t
       return {
         id: idOf(exam._id),
         roster,
-        rosterSet: new Set(roster),
-        scStudents: [...new Set((exam.secondChance?.students || []).map((entry) => idOf(entry.student)))],
         size: roster.length,
         groups: (exam.offering?.eligibleGroups || []).map((g) => `${g.major}|${g.semester}`),
         code: exam.course?.courseCode || "",
@@ -86,29 +80,13 @@ function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = t
     }
   }
 
-  // Exams whose second-chance lists share students (their sittings must not share a SecondChance session).
-  const scNeighbours = new Map(list.map((x) => [x.id, new Set()]));
-  const scExamsOfStudent = new Map();
-  for (const x of list) {
-    for (const student of x.scStudents) {
-      if (!scExamsOfStudent.has(student)) scExamsOfStudent.set(student, []);
-      scExamsOfStudent.get(student).push(x.id);
-    }
-  }
-  for (const ids of scExamsOfStudent.values()) {
-    for (const a of ids) for (const b of ids) if (a !== b) scNeighbours.get(a).add(b);
-  }
-
   // The timetable being built.
   const at = new Map(); // examId -> slot
   const inSlot = new Map(); // slotKey -> count of exams
   const seats = new Map(); // slotKey -> students
   const studentDay = new Map(); // "student|date" -> exams that day
   const groupDay = new Map(); // "major|semester|date" -> exams that day
-  const scDay = new Map(); // "student|date" -> second-chance sittings that day
-  let scPlaced = 0;
   const bump = (map, key, by) => map.set(key, (map.get(key) || 0) + by);
-  const sitsSecondChance = (x, slot) => x.scStudents.length > 0 && pairOf.get(slot.session) !== null;
 
   function place(x, slot) {
     at.set(x.id, slot);
@@ -116,10 +94,6 @@ function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = t
     bump(seats, slot.key, x.size);
     for (const student of x.roster) bump(studentDay, `${student}|${slot.date}`, 1);
     for (const group of x.groups) bump(groupDay, `${group}|${slot.date}`, 1);
-    if (sitsSecondChance(x, slot)) {
-      for (const student of x.scStudents) bump(scDay, `${student}|${slot.date}`, 1);
-      scPlaced += x.scStudents.length;
-    }
   }
   function remove(x) {
     const slot = at.get(x.id);
@@ -128,10 +102,6 @@ function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = t
     bump(seats, slot.key, -x.size);
     for (const student of x.roster) bump(studentDay, `${student}|${slot.date}`, -1);
     for (const group of x.groups) bump(groupDay, `${group}|${slot.date}`, -1);
-    if (sitsSecondChance(x, slot)) {
-      for (const student of x.scStudents) bump(scDay, `${student}|${slot.date}`, -1);
-      scPlaced -= x.scStudents.length;
-    }
     return slot;
   }
 
@@ -142,13 +112,6 @@ function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = t
     }
     for (const student of x.roster) {
       if ((studentDay.get(`${student}|${slot.date}`) || 0) >= maxPerDay) return "clash";
-    }
-    if (sitsSecondChance(x, slot)) {
-      const pair = pairOf.get(slot.session);
-      for (const other of scNeighbours.get(x.id)) {
-        const there = at.get(other);
-        if (there && there.date === slot.date && pairOf.get(there.session) === pair) return "clash";
-      }
     }
     if ((seats.get(slot.key) || 0) + x.size > seatsAvailable) return "seats";
     return null;
@@ -166,32 +129,7 @@ function placeExams({ period, exams, rosters, seatsAvailable = 0, keepPinned = t
     for (const group of x.groups) total += WEIGHTS.sameGroupDay * (groupDay.get(`${group}|${slot.date}`) || 0);
     total += WEIGHTS.crowd * (inSlot.get(slot.key) || 0);
     total += WEIGHTS.early * x.size * slot.day;
-    if (scPlaced > 0 || x.scStudents.length > 0) total += WEIGHTS.secondChanceLoad * newSecondChanceLoad(x, slot);
     return total;
-  }
-
-  // Students who would go over maxExamsPerDay only once second-chance sittings are counted, because x sits here.
-  function newSecondChanceLoad(x, slot) {
-    const sitting = sitsSecondChance(x, slot) ? new Set(x.scStudents) : null;
-    let count = 0;
-    const consider = (student) => {
-      const finals = studentDay.get(`${student}|${slot.date}`) || 0;
-      const sc = scDay.get(`${student}|${slot.date}`) || 0;
-      const newFinals = finals + (x.rosterSet.has(student) ? 1 : 0);
-      const newSc = sc + (sitting?.has(student) ? 1 : 0);
-      const before = finals <= maxPerDay && finals + sc > maxPerDay;
-      const after = newFinals <= maxPerDay && newFinals + newSc > maxPerDay;
-      if (after && !before) count++;
-    };
-    if (scPlaced > 0) {
-      // Any of x's students may already have a second-chance sitting that day.
-      for (const student of x.roster) consider(student);
-      for (const student of x.scStudents) if (!x.rosterSet.has(student)) consider(student);
-    } else {
-      // No sittings placed yet: only x's own second-chance students can go over.
-      for (const student of x.scStudents) consider(student);
-    }
-    return count;
   }
 
   // The cheapest allowed slot: { slot, cost }, or { reason } when none is allowed.

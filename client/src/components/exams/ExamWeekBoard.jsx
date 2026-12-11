@@ -10,10 +10,10 @@ const sittingKey = (e) => `${e.startTime}-${e.endTime}`;
 
 // A student's exams laid out like the week of free times in "Book an appointment": one GUC week at a time (Saturday to
 // Thursday, and Friday only when an exam falls on it), a row per day, and a column per sitting time the student has an
-// exam at. Each exam sits in its day and time as a card: course, rooms, and a marker when it clashes. Earlier / Later
-// move between the weeks of the exam period.
+// exam at. Each exam sits in its day and time as a card: course, rooms, when its second-chance midterm is (a Winter or
+// Spring final), and a marker when it clashes. Earlier / Later move between the weeks of the exam period.
 //   exams: [{ examId, type, label, course: { courseCode, courseName }, date, session, startTime, endTime, rooms,
-//             flags: { clash, overloadDay } }]   (GET /api/examSchedules/mine)
+//             secondChance: { startTime, endTime } | null, flags: { clash, overloadDay } }]   (GET /api/examSchedules/mine)
 //   today: "YYYY-MM-DD" in Cairo
 //   focusDate: the day whose week opens first (the next exam)
 // Give it a new `key` when the exam list is replaced (another period), so it opens on the right week again.
@@ -100,16 +100,18 @@ export default function ExamWeekBoard({ exams, today, focusDate, label = 'My exa
                     <div
                       key={c.key}
                       role="cell"
-                      className={`ap-cell ${here.length ? `has ${past ? 'ew-done' : ''}` : past ? 'past' : 'none'}`.replace(/\s+/g, ' ').trim()}
+                      className={`ap-cell ${here.length ? 'has ew-plain' : 'past'}`}
                       style={{ gridColumn: i + 2, gridRow: row }}
                     >
                       {here.map((e) => (
                         <div key={`${e.examId}-${e.type}`} className={`ap-slot ew-exam${e.flags?.clash ? ' clash' : ''}`}>
                           <b>{e.course?.courseCode}</b>
                           <span className="ew-name">{e.course?.courseName}</span>
-                          {e.type === 'SecondChance' && <span className="ew-tag">{e.label}</span>}
                           {e.flags?.clash && <span className="ew-tag bad">Clash</span>}
                           <small>{e.rooms?.length ? e.rooms.join(', ') : 'Rooms not set yet'}</small>
+                          {e.secondChance && (
+                            <small className="ew-sc">Missed the midterm? Second chance {range12(e.secondChance.startTime, e.secondChance.endTime)}, same day</small>
+                          )}
                         </div>
                       ))}
                     </div>

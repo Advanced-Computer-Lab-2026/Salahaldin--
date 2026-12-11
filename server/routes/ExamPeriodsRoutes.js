@@ -7,7 +7,8 @@
  *
  * router.use(authenticate) makes every route below require a logged-in session. The Coordinator owns exam periods:
  * creates, changes and deletes them, generates and publishes timetables, marks courses that have no exam, moves exams
- * (seeing the impact first) and manages second-chance midterm lists. The Administrator can only look: every GET below
+ * (seeing the impact first). Second-chance midterms need no managing: each final has one, at a fixed time that day.
+ * The Administrator can only look: every GET below
  * except /defaults (which only feeds the create form) is open to them, and every change is Coordinator only.
  *
  * Keep literal paths above parameterised ones (/:id), because Express matches routes in declaration order.
@@ -34,9 +35,6 @@ router.get("/:id/timetable/download", authorize("Coordinator", "Administrator"),
 router.get("/:id/timetable", authorize("Coordinator", "Administrator"), controller.getTimetable); // req TBD (exams) — The timetable grid (?major=&semester=).
 router.get("/:id/clashes", authorize("Coordinator", "Administrator"), controller.getClashes); // req TBD (exams) — The clash report (?type=).
 router.get("/:id/exams", authorize("Coordinator", "Administrator"), controller.listExams); // req TBD (exams) — The period's exams (?status=).
-router.get("/:id/exams/:examId/secondChance", authorize("Coordinator", "Administrator"), controller.getSecondChance); // req TBD (exams) — An exam's second-chance sitting and students.
-router.post("/:id/exams/:examId/secondChance", authorize("Coordinator"), controller.addSecondChanceStudent); // req TBD (exams) — Add a student who missed the midterm.
-router.delete("/:id/exams/:examId/secondChance/:studentId", authorize("Coordinator"), controller.removeSecondChanceStudent); // req TBD (exams) — Take a student off the list.
 router.get("/:id/exams/:examId/options", authorize("Coordinator", "Administrator"), controller.getMoveOptions); // req TBD (exams) — Every place the exam could move to, with its impact.
 router.get("/:id/exams/:examId/preview", authorize("Coordinator", "Administrator"), controller.previewMove); // req TBD (exams) — One move in detail (?date=&session=).
 router.get("/:id/exams/:examId/history", authorize("Coordinator", "Administrator"), controller.getExamHistory); // req TBD (exams) — The exam's moves.

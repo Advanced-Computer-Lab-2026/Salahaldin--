@@ -22,8 +22,8 @@
  *     removes them first and creates the current ones: no duplicates, and a reopened schedule is picked up.
  *   - Term dates are stored as midnight UTC of the calendar day (the team's convention), so their UTC date is the day.
  *   - A student who removed the access on Google gets "connect again" (409); the stored tokens are dropped.
- *   - Exams (exam timetabling, step 7): syncExams adds one single event (no repeat) per exam and second-chance
- *     midterm of a published timetable, at its session's time in Africa/Cairo, tagged usms "exam". Each exam period
+ *   - Exams (exam timetabling, step 7): syncExams adds one single event (no repeat) per exam of a published
+ *     timetable (a final's second-chance midterm time is in its description), at its session's time in Africa/Cairo, tagged usms "exam". Each exam period
  *     keeps its own list of event ids, so syncing the Final again replaces only the Final's events. Disconnecting
  *     removes the class events and every period's exam events.
  */
@@ -217,6 +217,7 @@ function buildExamEvent(row, data) {
   const description = [
     `Course: ${code}${name ? ` – ${name}` : ""}`,
     `Exam: ${row.label}`,
+    ...(row.secondChance ? [`Missed the midterm? Second chance the same day, ${row.secondChance.startTime}–${row.secondChance.endTime}`] : []),
     `Time: ${[row.weekday, day].filter(Boolean).join(" ")} ${startsAt}–${endsAt}`,
     rooms.length ? `Room${rooms.length === 1 ? "" : "s"}: ${rooms.join(", ")}` : "Rooms: to be announced",
     `${academicTerm.label || ""} ${period.kind || ""} exam timetable, version V${period.revision ?? 0}`.trim(),

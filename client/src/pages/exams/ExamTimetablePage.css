@@ -300,8 +300,23 @@
   outline-offset: 2px;
 }
 
-.s3 .et-item.sc {
+/* Second-chance midterms are one-line cards (code and name, cut short if long), so their rows stay short. */
+.s3 .et-grid.wkv .et-cell.sc {
+  gap: 4px;
+}
+
+.s3 .et-item.sc,
+.s3 .et-grid.wkv .et-item.sc {
+  padding: 4px 6px;
   border-style: dashed;
+  box-shadow: none;
+  font-size: 14px;
+}
+
+.s3 .et-item.sc .et-sc-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .s3 .et-item.bad {

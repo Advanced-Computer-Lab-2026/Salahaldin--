@@ -20,7 +20,6 @@ const ExamPeriod = require("../models/ExamPeriod");
 const Exam = require("../models/Exam");
 const rules = require("../services/ExamPeriodService");
 const timetable = require("../services/ExamTimetableService");
-const secondChance = require("../services/ExamSecondChanceService");
 const moves = require("../services/ExamMoveService");
 const publishing = require("../services/ExamPublishService");
 const PdfService = require("../services/PdfService");
@@ -273,7 +272,6 @@ function formatExam(exam, period) {
     studentCount: exam.studentCount ?? null,
     unplacedReason: exam.unplacedReason ?? null,
     pinned: Boolean(exam.pinned),
-    secondChanceCount: exam.secondChance?.students?.length || 0,
   };
 }
 
@@ -419,8 +417,6 @@ async function updatePeriod(req, res) {
   if (displaced.length > 0) {
     await Exam.updateMany({ _id: { $in: displaced.map((exam) => exam._id) } }, { $set: rules.UNPLACED("Its day or session was removed from the period") });
   }
-  // The sessions may have changed: pair every second-chance sitting again and give it rooms.
-  await secondChance.repairSecondChance(period._id);
   await rules.syncExams(period);
   res.json({ success: true, data: await periodDetail(period._id), error: null });
 }
@@ -440,7 +436,7 @@ async function deletePeriod(req, res) {
 
 // GET /api/examPeriods/:id/exams?status= — req TBD (exams) — the period's exams, by course code.
 // 200 -> [{ _id, course, offering, groups: [{ major, semester, label }], status, date, weekday, session, startTime,
-//           endTime, rooms, studentCount, unplacedReason, pinned, secondChanceCount }]
+//           endTime, rooms, studentCount, unplacedReason, pinned }]
 // 400 invalid id or status · 404 period not found.
 async function listExams(req, res) {
   const id = readId(req.params.id, "exam period");
@@ -459,7 +455,7 @@ async function listExams(req, res) {
 // project, say), or give it back an exam to place. Either way it leaves the timetable until the next generate.
 // Body: { status: "NoExam" | "Unplaced" }.
 // 200 -> the exam (as in GET /:id/exams) · 400 invalid ids or status · 404 period or exam not found
-// · 409 the period is Published (it can't change), or students are on the exam's second-chance list.
+// · 409 the period is Published (it can't change).
 async function setExamStatus(req, res) {
   const periodId = readId(req.params.id, "exam period");
   const examId = readId(req.params.examId, "exam");
@@ -468,16 +464,11 @@ async function setExamStatus(req, res) {
 
   const period = await ExamPeriod.findById(periodId).select("status sessions").lean();
   if (!period) throw httpError(404, "Exam period not found");
-  const exam = await Exam.findOne({ _id: examId, examPeriod: periodId }).select("status secondChance").lean();
+  const exam = await Exam.findOne({ _id: examId, examPeriod: periodId }).select("status").lean();
   if (!exam) throw httpError(404, "Exam not found in this period");
   if (period.status === "Published") throw httpError(409, rules.PUBLISHED_LOCKED);
-  const secondChanceStudents = exam.secondChance?.students?.length || 0;
-  if (body.status === "NoExam" && secondChanceStudents > 0) {
-    throw httpError(409, `${secondChanceStudents} student(s) are on this exam's second-chance list. Remove them first.`);
-  }
 
   await Exam.updateOne({ _id: exam._id }, { $set: { ...rules.UNPLACED(null), status: body.status } });
-  await secondChance.repairSecondChance(period._id); // the sittings left in that session share its rooms again
   const [updated] = await findExams({ _id: exam._id });
   res.json({ success: true, data: formatExam(updated, period), error: null });
 }
@@ -517,9 +508,9 @@ async function getTimetable(req, res) {
 }
 
 // GET /api/examPeriods/:id/clashes?type= — req TBD (exams) — the clash report, from the live rosters.
-// type: clash | overload | backToBack | secondChanceLoad | unplaced | seats (only that list; the summary always).
-// 200 -> { summary: { clashes, overloads, backToBack, secondChanceLoad, unplaced, seatShortfalls,
-//          rostersChangedSinceGeneration }, clashes, overloads, backToBack, secondChanceLoad, unplaced, seatShortfalls }
+// type: clash | overload | backToBack | unplaced | seats (only that list; the summary always).
+// 200 -> { summary: { clashes, overloads, backToBack, unplaced, seatShortfalls, rostersChangedSinceGeneration },
+//          clashes, overloads, backToBack, unplaced, seatShortfalls }
 // 400 invalid id or type · 404 not found.
 async function getClashes(req, res) {
   const { type } = req.query;
@@ -553,8 +544,8 @@ async function generatePeriod(req, res) {
 }
 
 // POST /api/examPeriods/:id/publish — req TBD (exams) — show the timetable to students: the period becomes Published,
-// its revision goes up by 1, and every student with an exam or a second-chance sitting in it is notified. After that
-// the period is locked: edits, generating, moves, NoExam changes and second-chance changes get 409. Body: { confirm? }.
+// its revision goes up by 1, and every student with an exam in it is notified. After that the period is locked:
+// edits, generating, moves and NoExam changes get 409. Body: { confirm? }.
 // 200 -> { period (as GET /:id), notified } · 400 invalid id or confirm · 404 not found · 409 the period is Draft or
 // already Published, or exams are Unplaced and confirm isn't true.
 async function publishPeriod(req, res) {
@@ -579,39 +570,12 @@ async function downloadTimetable(req, res) {
   res.send(pdf);
 }
 
-// GET /api/examPeriods/:id/exams/:examId/secondChance — req TBD (exams) — an exam's second-chance midterm sitting and
-// the students on its list.
-// 200 -> { examId, course, finalStatus, date, weekday, session, label, startTime, endTime, rooms, students: [{ _id,
-//          fullName, studentId, reason, addedAt, addedBy }] }   date..endTime are null while the final is not placed.
-// 400 invalid ids · 404 period or exam not found.
-async function getSecondChance(req, res) {
-  res.json({ success: true, data: await secondChance.secondChanceView(req.params.id, req.params.examId), error: null });
-}
-
-// POST /api/examPeriods/:id/exams/:examId/secondChance — req TBD (exams) — put a student who missed the midterm on the
-// list: they sit it on the final's day, in the paired second-chance session. Body: { student, reason? (200 chars) }.
-// 200 -> as GET · 400 invalid ids, not a Winter/Spring Final, the course has no exam, not a student, not enrolled in
-// the course · 404 period, exam or student not found · 409 the period is Published, or already on the list.
-async function addSecondChanceStudent(req, res) {
-  const body = req.body || {};
-  const data = await secondChance.addStudent(req.params.id, req.params.examId, body.student, req.user._id, body.reason);
-  res.json({ success: true, data, error: null });
-}
-
-// DELETE /api/examPeriods/:id/exams/:examId/secondChance/:studentId — req TBD (exams) — take a student off the list.
-// 200 -> as GET · 400 invalid ids · 404 period or exam not found, or the student is not on the list
-// · 409 the period is Published.
-async function removeSecondChanceStudent(req, res) {
-  const data = await secondChance.removeStudent(req.params.id, req.params.examId, req.params.studentId);
-  res.json({ success: true, data, error: null });
-}
-
 // GET /api/examPeriods/:id/exams/:examId/options — req TBD (exams) — every place the exam could move to (exam day x
 // Exam session) with what the move would do, for the live grid ("12 students would now clash").
-// 200 -> { exam: { _id, courseCode, courseName, status, date, session, startTime, pinned, studentCount,
-//          secondChanceCount }, options: [{ date, weekday, session, startTime, endTime, secondChanceSession, isCurrent,
-//          clashes, newClashes, resolvedClashes, overloads, newOverloads, resolvedOverloads, newBackToBack,
-//          resolvedBackToBack, newSecondChanceLoad, roomFit, seatsFree }] }
+// 200 -> { exam: { _id, courseCode, courseName, status, date, session, startTime, pinned, studentCount },
+//          options: [{ date, weekday, session, startTime, endTime, secondChanceSession, isCurrent, clashes, newClashes,
+//          resolvedClashes, overloads, newOverloads, resolvedOverloads, newBackToBack, resolvedBackToBack, roomFit,
+//          seatsFree }] }   secondChanceSession: where its second-chance midterm would sit (Winter/Spring Finals).
 // 400 invalid ids or a NoExam exam · 404 period or exam not found.
 async function getMoveOptions(req, res) {
   res.json({ success: true, data: await moves.moveOptions(req.params.id, req.params.examId), error: null });
@@ -626,7 +590,8 @@ async function previewMove(req, res) {
 }
 
 // PATCH /api/examPeriods/:id/exams/:examId — req TBD (exams) — move an exam (or place an Unplaced one by hand). Its
-// second-chance sitting follows; it is pinned so a regenerate keeps it; rooms of both sessions are assigned again;
+// second-chance midterm follows (same day, paired session, its rooms); it is pinned so a regenerate keeps it; rooms
+// of both sessions are assigned again;
 // the move is logged. Body: { date, session, reason (required, 200 chars), confirm? }.
 // 200 -> { exam (as in GET /:id/exams), impact }
 // 400 invalid ids or fields, not an exam day or Exam session, already there, a NoExam exam · 404 not found
@@ -654,5 +619,5 @@ async function getExamHistory(req, res) {
 module.exports = {
   getDefaults, listPeriods, getPeriod, createPeriod, updatePeriod, deletePeriod, listExams, setExamStatus, getTimetable, getClashes,
   publishPeriod, downloadTimetable,
-  generatePeriod, getSecondChance, addSecondChanceStudent, removeSecondChanceStudent, getMoveOptions, previewMove, moveExam, getExamHistory,
+  generatePeriod, getMoveOptions, previewMove, moveExam, getExamHistory,
 };

@@ -1,8 +1,9 @@
 /**
  * models/Exam.js
  *
- * One course offering's exam in one exam period: when it sits (date + session), in which rooms, and, for a Final in
- * Winter or Spring, its second-chance midterm sitting. Exam timetabling (Sprint 3, new requirement, req TBD (exams)).
+ * One course offering's exam in one exam period: when it sits (date + session) and in which rooms. Exam timetabling
+ * (Sprint 3, new requirement, req TBD (exams)). A Winter or Spring Final's second-chance midterm is not stored: it
+ * always sits on the final's day, in the paired SecondChance session, in the final's rooms (ExamConflictService.placement).
  * Not in the Backend Data Model doc yet: add it there.
  *
  * A period gets one exam per published offering of its term when it is created; each starts Unplaced. The generator
@@ -30,14 +31,6 @@ const examSchema = new Schema(
     status: { type: String, enum: ["Scheduled", "Unplaced", "NoExam"], default: "Unplaced" },
     unplacedReason: String, // "No clash-free session", "Not enough seats in any free session"
     pinned: { type: Boolean, default: false }, // set by a Coordinator move; regenerating keeps it where it is
-    // added — req TBD (exams): the second-chance midterm sitting, Final periods of Winter and Spring terms only
-    secondChance: {
-      students: [
-        { _id: false, student: { type: Schema.Types.ObjectId, ref: "User" }, addedBy: { type: Schema.Types.ObjectId, ref: "User" }, addedAt: Date, reason: String },
-      ],
-      session: Number, // the SecondChance session paired with this exam's session; null when there are no students
-      rooms: [roomShare],
-    },
   },
   { timestamps: true }
 );

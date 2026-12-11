@@ -10,7 +10,9 @@
  * studentCount stored on an exam is the roster size at the last generate or move; the report flags when it differs.
  *
  * generate() (step 4) places every exam (ExamPlacementService), gives each session's exams their rooms
- * (ExamRoomService), pairs and seats the second-chance sittings (ExamSecondChanceService, step 5) and saves the result. planGeneration() is the same work without saving, so it can be checked
+ * (ExamRoomService) and saves the result. Each final's second-chance midterm (Winter and Spring Finals) needs nothing
+ * more: it sits on the final's day, in the paired SecondChance session, in the final's rooms. planGeneration() is the
+ * same work without saving, so it can be checked
  * on real rosters without writing.
  *
  * Deliverable: loadPeriodContext(periodId), evaluateContext(ctx), buildTimetable(ctx, evaluation, filter),
@@ -27,14 +29,13 @@ const { examDays, dayKey, weekdayOf, groupLabel, syncExams, UNPLACED, PUBLISHED_
 const { evaluate, placement, slotKey } = require("./ExamConflictService");
 const { placeExams } = require("./ExamPlacementService");
 const { assignRooms } = require("./ExamRoomService");
-const { planSecondChance } = require("./ExamSecondChanceService");
 
 function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-const REPORT_TYPES = ["clash", "overload", "backToBack", "secondChanceLoad", "unplaced", "seats"];
-const LIST_OF_TYPE = { clash: "clashes", overload: "overloads", backToBack: "backToBack", secondChanceLoad: "secondChanceLoad", unplaced: "unplaced", seats: "seatShortfalls" };
+const REPORT_TYPES = ["clash", "overload", "backToBack", "unplaced", "seats"];
+const LIST_OF_TYPE = { clash: "clashes", overload: "overloads", backToBack: "backToBack", unplaced: "unplaced", seats: "seatShortfalls" };
 const NO_ISSUES = { clashes: 0, overloads: 0, backToBack: 0 };
 
 // The period (with its term), its exams (course, groups, rooms), the live rosters and the active rooms.
@@ -46,7 +47,6 @@ async function loadPeriodContext(periodId) {
     .populate("course", "courseCode courseName")
     .populate("offering", "eligibleGroups")
     .populate("rooms.room", "code building")
-    .populate("secondChance.rooms.room", "code building")
     .lean();
   const offeringIds = exams.map((exam) => exam.offering?._id).filter(Boolean);
   const [rosters, rooms, publishedOfferings] = await Promise.all([
@@ -110,8 +110,9 @@ function buildTimetable(ctx, evaluation, filter = {}) {
       rooms: roomsOf(exam.rooms),
       issues: evaluation.examIssues.get(examId) || NO_ISSUES,
     });
+    // Its second-chance midterm: same day, the paired session, the final's rooms. Nobody is listed for it.
     if (where.secondChanceSession !== null) {
-      put(where.secondChanceSession, { type: "SecondChance", ...base, studentCount: exam.secondChance.students.length, rooms: roomsOf(exam.secondChance.rooms) });
+      put(where.secondChanceSession, { type: "SecondChance", ...base, studentCount: null, rooms: roomsOf(exam.rooms) });
     }
   }
 
@@ -157,7 +158,7 @@ function buildTimetable(ctx, evaluation, filter = {}) {
 // (fullName, studentId), looked up only for the students the lists mention.
 async function buildClashReport(ctx, evaluation, type) {
   const wanted = type ? [LIST_OF_TYPE[type]] : Object.values(LIST_OF_TYPE);
-  const studentLists = ["clashes", "overloads", "backToBack", "secondChanceLoad"].filter((list) => wanted.includes(list));
+  const studentLists = ["clashes", "overloads", "backToBack"].filter((list) => wanted.includes(list));
   const ids = [...new Set(studentLists.flatMap((list) => evaluation[list].map((row) => row.student)))];
   const users = new Map((ids.length ? await User.find({ _id: { $in: ids } }).select("fullName studentId").lean() : []).map((u) => [String(u._id), u]));
   const who = (id) => ({ _id: id, fullName: users.get(id)?.fullName ?? null, studentId: users.get(id)?.studentId ?? null });
@@ -171,7 +172,6 @@ async function buildClashReport(ctx, evaluation, type) {
     clashes: () => evaluation.clashes.map((row) => ({ student: who(row.student), date: row.date, session: row.session, exams: row.exams.map(ref) })).sort(byPlaceThenName),
     overloads: () => evaluation.overloads.map((row) => ({ student: who(row.student), date: row.date, exams: row.exams.map(ref) })).sort(byPlaceThenName),
     backToBack: () => evaluation.backToBack.map((row) => ({ student: who(row.student), date: row.date, exams: row.exams.map(ref) })).sort(byPlaceThenName),
-    secondChanceLoad: () => evaluation.secondChanceLoad.map((row) => ({ student: who(row.student), date: row.date, sittings: row.sittings.map(ref) })).sort(byPlaceThenName),
     unplaced: () =>
       evaluation.unplaced
         .map(({ examId, unplacedReason }) => ({ _id: examId, courseCode: courseCodes.get(examId), unplacedReason }))
@@ -215,7 +215,7 @@ function planGeneration(ctx, { keepPinned = true } = {}) {
   }
 
   const placementById = new Map(placements.map((p) => [p.examId, p]));
-  const placed = ctx.exams.map((exam) => {
+  const exams = ctx.exams.map((exam) => {
     const p = placementById.get(String(exam._id));
     if (!p) return exam; // NoExam
     if (p.status === "Scheduled") {
@@ -224,14 +224,6 @@ function planGeneration(ctx, { keepPinned = true } = {}) {
     return { ...exam, status: "Unplaced", date: null, session: null, pinned: false, unplacedReason: p.unplacedReason, rooms: [], studentCount: studentCount(exam) };
   });
 
-  // Each final's second-chance sitting: the paired SecondChance session on the final's day, with its own rooms.
-  const secondChance = planSecondChance(ctx.period, placed, ctx.rooms);
-  for (const s of secondChance.shortfalls) roomShortfalls.push(s);
-  const exams = placed.map((exam) => {
-    const sc = exam.secondChance || {};
-    const a = secondChance.assignments.get(String(exam._id)) || { session: null, rooms: [] };
-    return exam.status === "NoExam" ? exam : { ...exam, secondChance: { ...sc, students: sc.students || [], session: a.session, rooms: a.rooms } };
-  });
   const evaluation = evaluate({ period: ctx.period, exams, rosters: ctx.rosters, seatsAvailable: ctx.seatsAvailable });
   return { placements, rooms, roomShortfalls, exams, evaluation };
 }
@@ -263,7 +255,7 @@ async function generate(periodId, { keepPinned = true } = {}) {
     .map((exam) => {
       const set =
         exam.status === "Scheduled"
-          ? { status: "Scheduled", date: exam.date, session: exam.session, pinned: exam.pinned, unplacedReason: null, rooms: exam.rooms, "secondChance.session": exam.secondChance.session, "secondChance.rooms": exam.secondChance.rooms }
+          ? { status: "Scheduled", date: exam.date, session: exam.session, pinned: exam.pinned, unplacedReason: null, rooms: exam.rooms }
           : UNPLACED(exam.unplacedReason);
       return { updateOne: { filter: { _id: exam._id }, update: { $set: { ...set, studentCount: exam.studentCount } } } };
     });

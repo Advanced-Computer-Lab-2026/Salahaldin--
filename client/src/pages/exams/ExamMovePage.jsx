@@ -36,8 +36,7 @@ const keyOf = (date, session) => `${date}|${session}`;
 const ISSUE = {
   clash: { label: 'Clash', chip: 'red' },
   overload: { label: 'Over the limit', chip: 'red' },
-  backToBack: { label: 'Back to back', chip: 'amber' },
-  secondChanceLoad: { label: 'Second-chance load', chip: 'amber' }
+  backToBack: { label: 'Back to back', chip: 'amber' }
 };
 
 // Students who would still have a clash / be over the daily limit there without it counting as new: they already had
@@ -51,7 +50,7 @@ const stillOver = (o) => (o.isCurrent ? 0 : Math.max(0, (o.overloads || 0) - (o.
 const rate = (o) =>
   o.newClashes > 0 || o.newOverloads > 0 || stillClashing(o) > 0 || stillOver(o) > 0 || !o.roomFit
     ? 'bad'
-    : o.newBackToBack > 0 || o.newSecondChanceLoad > 0
+    : o.newBackToBack > 0
       ? 'warn'
       : 'ok';
 
@@ -65,7 +64,6 @@ function cellText(o) {
   if (stillOver(o)) lines.push(`${stillOver(o)} still over limit`);
   if (!o.roomFit) lines.push('No seats');
   if (lines.length === 0 && o.newBackToBack) lines.push(`${o.newBackToBack} back to back`);
-  if (lines.length === 0 && o.newSecondChanceLoad) lines.push(`${o.newSecondChanceLoad} second-chance load`);
   if (lines.length === 0) lines.push('Clear');
   if (o.resolvedClashes) lines.push(`fixes ${o.resolvedClashes}`);
   return lines;
@@ -81,20 +79,12 @@ function impactLines(o, exam, maxPerDay) {
   if (o.newOverloads) bad.push(`${plural(o.newOverloads, 'student', 'students')} would have more than ${maxPerDay} exams that day.`);
   if (stillOver(o)) bad.push(`${plural(stillOver(o), 'student', 'students')} would still have more than ${maxPerDay} exams that day.`);
   if (o.seatsFree < 0) bad.push(`Not enough seats: ${seats(-o.seatsFree)} more students than free seats in that session.`);
-  else if (!o.roomFit) bad.push('Not enough seats in the session its second-chance sitting would move to.');
   if (o.newBackToBack) soft.push(`${plural(o.newBackToBack, 'student', 'students')} would have exams back to back.`);
-  if (o.newSecondChanceLoad) soft.push(`${plural(o.newSecondChanceLoad, 'student', 'students')} would have a heavy day once second-chance midterms count.`);
   if (o.resolvedClashes) good.push(`${plural(o.resolvedClashes, 'student', 'students')} would no longer have two exams at once.`);
   if (o.resolvedOverloads) good.push(`${plural(o.resolvedOverloads, 'student', 'students')} would no longer be over the daily limit.`);
   if (o.resolvedBackToBack) good.push(`${plural(o.resolvedBackToBack, 'student', 'students')} would no longer have exams back to back.`);
   if (o.roomFit) good.push(`Fits: ${seats(o.seatsFree)} seats left in that session after it.`);
-  if (exam.secondChanceCount > 0) {
-    good.push(
-      o.secondChanceSession === null
-        ? 'Its second-chance sitting has no paired session there.'
-        : `Its second-chance sitting (${plural(exam.secondChanceCount, 'student', 'students')}) moves with it to the same day.`
-    );
-  }
+  if (o.secondChanceSession !== null && o.secondChanceSession !== undefined) good.push('Its second-chance midterm moves with it, to the same day and rooms.');
   return { bad, soft, good };
 }
 
@@ -491,7 +481,7 @@ export default function ExamMovePage() {
           chip={period ? <span className={`chip ${STATUS_CHIP[period.status] || ''}`.trim()}>{periodName(period)}</span> : undefined}
           subtitle={
             exam
-              ? `${exam.courseName || ''} · ${where} · ${plural(exam.studentCount, 'student', 'students')}${exam.secondChanceCount ? ` + ${exam.secondChanceCount} second chance` : ''}`
+              ? `${exam.courseName || ''} · ${where} · ${plural(exam.studentCount, 'student', 'students')}`
               : 'Pick a new session for one exam.'
           }
           actions={
