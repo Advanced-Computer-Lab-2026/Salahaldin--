@@ -545,7 +545,8 @@ async function getClashes(req, res) {
 // Body: { keepPinned?: true (Coordinator-moved exams stay where they are), confirm? }.
 // 200 -> { period (as GET /:id), stats: { placed, unplaced, clashes, overloads, backToBack, noExam, pinnedKept,
 //          seatShortfalls, examsAdded, examsRemoved } }
-// 400 invalid id, keepPinned or confirm · 404 not found · 409 the period is Published and confirm isn't true.
+// 400 invalid id, keepPinned or confirm · 404 not found · 409 the term has no published course offerings (nothing to
+// generate), or the period is Published and confirm isn't true.
 async function generatePeriod(req, res) {
   const id = readId(req.params.id, "exam period");
   const body = req.body || {};

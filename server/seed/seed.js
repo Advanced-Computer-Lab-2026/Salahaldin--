@@ -34,16 +34,18 @@
  *   - Academic terms from Winter 2025 to Winter 2027; Winter 2026 is the
  *     current term (req 16-17).
  *   - Clash-free course offerings with lecture/tutorial/lab slots for Spring
- *     2026 and Winter 2026. Spring 2027 is deliberately left empty so req 24
- *     (duplicate offerings) can be tested. One offering is unpublished (req 27),
+ *     2026, Winter 2026 and Spring 2027 (published, so a Spring 2027 exam period
+ *     can be generated; nobody has a Spring 2027 schedule yet). Copying offerings
+ *     into Spring 2027 (req 24) then skips every course; Summer and Winter 2027
+ *     stay empty. One offering is unpublished (req 27),
  *     one tutorial has exactly 1 seat left and one is full (req 76-78, 48).
  *   - The 28 real exam rooms (exam timetabling): Exam Hall 1-3, C7.01, C7.02,
  *     D1.001-D1.003 and H1-H20, 3,250 exam seats in all, plus one inactive room.
  *   - Winter 2026 exam periods with the default sessions and an exam for every
  *     published Winter 2026 offering: the Midterm (7-19 Nov 2026) generated and
- *     Published (V1); the Final (16-28 Jan 2027, 25 January a holiday) generated,
- *     not published, with Karim Nabil on CSEN 913's second-chance list and
- *     DMET 902 moved into CSEN 913's session, so he has a clash to fix.
+ *     Published (V1), with no clash (the seed checks it); the Final (16-28 Jan
+ *     2027, 25 January a holiday) left a Draft with every exam unplaced, so the
+ *     Coordinator generates and publishes it live in the evaluation.
  *   - Standard schedule templates and Normal Student schedules, plus open,
  *     completed, withdrawn and expired swap requests (req 28-39).
  *   - Advising schedules, preferences, slot-change, mandatory-removal,
@@ -605,7 +607,8 @@ const TERMS = {
   // deadline-gated actions (req 35-40, 57) still work during the Sprint 1 (mid-Oct), Sprint 2 (late Nov)
   // and Sprint 3 (mid-Dec) evaluations. To demo "blocked after the deadline", move it into the past with req 17.
   W26: term(2026, "Winter", { termStart: at("2026-09-12"), termEnd: at("2027-01-30"), teachingStart: at("2026-09-19"), teachingEnd: at("2026-12-31"), advisingDeadline: at("2026-12-20"), normalSwapDeadline: at("2026-12-20") }),
-  // Future terms: no offerings yet (Spring 2027 is the target for req 24 duplication tests).
+  // Future terms. Spring 2027 has published offerings (so its exams can be generated) but no schedules yet; Summer and
+  // Winter 2027 have no offerings.
   S27: term(2027, "Spring", { termStart: at("2027-02-06"), termEnd: at("2027-06-19"), teachingStart: at("2027-02-13"), teachingEnd: at("2027-05-27"), advisingDeadline: at("2027-02-25"), normalSwapDeadline: at("2027-03-02") }),
   U27: term(2027, "Summer", { termStart: at("2027-07-03"), termEnd: at("2027-08-28"), teachingStart: at("2027-07-10"), teachingEnd: at("2027-08-19"), advisingDeadline: at("2027-07-08"), normalSwapDeadline: at("2027-07-13") }),
   W27: term(2027, "Winter", { termStart: at("2027-09-11"), termEnd: at("2028-01-29"), teachingStart: at("2027-09-18"), teachingEnd: at("2027-12-30"), advisingDeadline: at("2027-10-14"), normalSwapDeadline: at("2027-10-19") }),
@@ -848,7 +851,8 @@ const EXAM_ROOMS = [
 
 // Exam timetabling: Winter 2026's two exam periods, inserted as Draft with the default sessions: four 2-hour midterm
 // sessions a day; the finals' two 3-hour sessions between two second-chance midterm sessions. Fridays are never exam
-// days. Their exams (one per published offering) are added in seed() below, then buildExamScenario() generates both.
+// days. Their exams (one per published offering) are added in seed() below, then buildExamScenario() generates and
+// publishes the Midterm; the Final stays a Draft.
 const EXAM_PERIODS = [
   { _id: oid(), academicTerm: TERMS.W26._id, kind: "Midterm", startDate: at("2026-11-07"), endDate: at("2026-11-19"),
     excludedDates: [], sessions: defaultSessions("Winter", "Midterm"), maxExamsPerDay: 2, status: "Draft" },
@@ -859,8 +863,10 @@ const EXAM_PERIODS = [
 
 buildOfferings("S26", "Spring");
 buildOfferings("W26", "Winter");
+buildOfferings("S27", "Spring");
 spreadRoomsAndInstructors("S26");
 spreadRoomsAndInstructors("W26");
+spreadRoomsAndInstructors("S27");
 
 // Sprint 3: an Instructor account for every lecturer and TA name the offerings use, so each can log in and see their
 // schedule, tutorial groups and students (services/InstructorService.js matches the account to offerings by name).
@@ -1378,7 +1384,7 @@ const notifications = [
   notify(S.S10, "ScheduleReopened", "Your schedule was reopened: DE 202 must be added.", false, "2026-09-27T10:00:00Z"),
   notify(A.A5, "AdvisorAssigned", "Layla Mahmoud is now one of your advising students.", true, "2026-09-01T10:00:00Z"),
   notify(A.A1, "DeadlineReminder", "The advising deadline is 20 Dec 2026. Mariam Adel's schedule is still a draft.", false, "2026-09-30T08:00:00Z"),
-  notify(ADMIN, "OfferingsMissing", "Spring 2027 has no course offerings yet. Create them or duplicate them from Spring 2026.", false, "2026-09-30T09:00:00Z"),
+  notify(ADMIN, "OfferingsMissing", "Summer 2027 has no course offerings yet. Create them or duplicate them from a previous term.", false, "2026-09-30T09:00:00Z"),
   notify(ADMIN, "TermCreated", "Winter 2027 was added to the academic calendar.", true, "2026-09-10T09:00:00Z"),
   notify(normal.N07, "SwapRequestAvailable", "A whole-schedule swap request matching your group is open.", false, "2026-09-25T10:00:00Z"),
   notify(normal.N06, "SwapCompleted", "Your swap is complete. You are now in group 2.", true, "2026-09-23T12:30:00Z"),
@@ -1494,42 +1500,24 @@ async function buildDemoPlans() {
   }
 }
 
-// Exam timetabling: the demo scenario, built with the real services (the generator, the second-chance list and a
-// Coordinator's move), so its rooms, pins and change log are exactly what the app itself would write.
-//   - Midterm (7-19 Nov 2026, over): generated and Published (V1) on 25 Oct; its students were told then.
-//   - Final (16-28 Jan 2027): generated, not published yet. Karim Nabil (S9, DMET 9, Processed schedule) is on CSEN 913's
-//     second-chance list, and the Coordinator moved DMET 902 into CSEN 913's session, so that day he has two finals at
-//     once and then the second-chance midterm: one clash and one second-chance overload, his alone (no one else takes
-//     both courses). Moving either exam out fixes it; then the Coordinator publishes the Final.
+// Exam timetabling: the demo scenario, built with the real services (the generator), so its rooms are exactly what the
+// app itself would write.
+//   - Midterm (7-19 Nov 2026, over): generated and Published (V1) on 25 Oct; its students were told then. No clash: the
+//     seed stops with an error if it has one.
+//   - Final (16-28 Jan 2027): left a Draft, every exam Unplaced. The Coordinator generates and publishes it in the
+//     evaluation, and then its students see their final exams (Winter 2026 is the current term).
 async function buildExamScenario() {
-  const { generate, loadPeriodContext } = require("../services/ExamTimetableService");
-  const { addStudent } = require("../services/ExamSecondChanceService");
-  const { moveExam } = require("../services/ExamMoveService");
+  const { generate, loadPeriodContext, evaluateContext } = require("../services/ExamTimetableService");
   const { studentsOfPeriod } = require("../services/ExamPublishService");
-  const [midterm, final] = EXAM_PERIODS;
-  const examOf = async (periodId, code) => {
-    const exam = await Exam.findOne({ examPeriod: periodId, course: course(code)._id }).lean();
-    if (!exam || exam.status !== "Scheduled") throw new Error(`Exam scenario: ${code} has no place in the generated Final (status ${exam?.status ?? "missing"}).`);
-    return exam;
-  };
+  const [midterm] = EXAM_PERIODS;
 
   await generate(midterm._id);
   await ExamPeriod.updateOne({ _id: midterm._id }, { $set: { status: "Published", revision: 1, generatedAt: at("2026-10-20T10:00:00Z"), publishedAt: at("2026-10-25T10:00:00Z") } });
+  const { summary } = evaluateContext(await loadPeriodContext(midterm._id));
+  if (summary.clashes > 0) throw new Error(`Exam scenario: the Midterm has ${summary.clashes} clashes; it should have none.`);
   const midtermStudents = studentsOfPeriod(await loadPeriodContext(midterm._id));
   await Notification.insertMany(midtermStudents.map((id) => notify({ _id: id }, "ExamTimetablePublished", "Your Winter 2026 midterm exam timetable is published.", true, "2026-10-25T10:00:00Z")));
-
-  await generate(final._id);
-  const cs913 = await examOf(final._id, "CSEN 913");
-  await addStudent(final._id, cs913._id, advising.S9._id, COORDINATOR._id, "Missed the midterm: medical excuse");
-  const dmet902 = await examOf(final._id, "DMET 902");
-  const target = { date: cs913.date.toISOString().slice(0, 10), session: cs913.session };
-  const moved = await moveExam(final._id, dmet902._id, { ...target, reason: "Instructor away on the original date", confirm: true }, COORDINATOR._id);
-  if (!moved.moved || moved.impact.newClashes !== 1) throw new Error(`Exam scenario: the DMET 902 move should clash for Karim Nabil alone (${JSON.stringify(moved.impact)}).`);
-  // Fixed dates, like the rest of the seed's history.
-  await ExamPeriod.updateOne({ _id: final._id }, { $set: { generatedAt: at("2026-11-30T10:00:00Z") } });
-  await Exam.collection.updateOne({ _id: cs913._id }, { $set: { "secondChance.students.$[].addedAt": at("2026-11-25T10:00:00Z") } });
-  await ExamChangeLog.collection.updateMany({ examPeriod: final._id }, { $set: { createdAt: at("2026-12-01T10:00:00Z"), updatedAt: at("2026-12-01T10:00:00Z") } });
-  console.log(`  Exam scenario: Midterm published (${midtermStudents.length} students told); Final generated, DMET 902 moved onto CSEN 913 (${target.date}, session ${target.session}) -> Karim Nabil clashes.`);
+  console.log(`  Exam scenario: Midterm published (${midtermStudents.length} students told, no clashes); Final left a Draft for the evaluation.`);
 }
 
 async function seed() {
