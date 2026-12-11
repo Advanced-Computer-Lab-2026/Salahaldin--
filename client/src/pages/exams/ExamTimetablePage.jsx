@@ -135,6 +135,11 @@ export default function ExamTimetablePage() {
   const data = view.data;
   const period = data?.period;
   const reload = () => setReloadKey((k) => k + 1);
+  // A Published timetable is final: nobody can edit, generate, move or mark exams any more, so the Coordinator reads it
+  // like the Administrator does.
+  const locked = period?.status === 'Published';
+  const canEdit = viewer.canManage && !locked;
+  const canMove = viewer.canMove && !locked;
 
   // Open on Generate while nothing is placed, otherwise on Arrange.
   useEffect(() => {
@@ -177,7 +182,7 @@ export default function ExamTimetablePage() {
       await examPeriodsApi.move(periodId, what.examId, { date: day.date, session, reason: MOVE_REASON, confirm: true });
       const ses = period.sessions[session];
       setToast(
-        `${what.code} ${what.from ? 'moved' : 'placed'} on ${day.weekday} ${dayText(day.date)}, ${range12(ses?.startTime, ses?.endTime)}.${period.status === 'Published' ? ' Its students were notified.' : ''}`
+        `${what.code} ${what.from ? 'moved' : 'placed'} on ${day.weekday} ${dayText(day.date)}, ${range12(ses?.startTime, ses?.endTime)}.`
       );
       setPicked(null);
       reload();
@@ -199,7 +204,7 @@ export default function ExamTimetablePage() {
   useEffect(() => {
     if (!focusExam || !data) return;
     // The Coordinator sees the timetable on step 2: go there first, then look for the exam.
-    if (viewer.canManage && step !== 1) {
+    if (canEdit && step !== 1) {
       if (step !== null) setStep(1);
       return;
     }
@@ -212,7 +217,7 @@ export default function ExamTimetablePage() {
         const item = s.items.find((i) => i.examId === focusExam && i.type === 'Exam');
         if (item) {
           setWeek(Math.max(weekOfDate(d.date), 0));
-          if (moveExam && viewer.canMove) pickItem(item, d, s.session);
+          if (moveExam && canMove) pickItem(item, d, s.session);
           else setSelected({ item, date: d, session: s.session });
           setTimeout(() => document.querySelector(`[data-exam="${focusExam}"]`)?.scrollIntoView({ block: 'center', inline: 'center' }), 0);
           return;
@@ -220,7 +225,7 @@ export default function ExamTimetablePage() {
       }
     }
     const waiting = data.unplaced.find((u) => u._id === focusExam);
-    if (waiting && moveExam && viewer.canMove) {
+    if (waiting && moveExam && canMove) {
       pickUnplaced(waiting);
       setTimeout(() => document.querySelector(`[data-unplaced="${focusExam}"]`)?.scrollIntoView({ block: 'center' }), 0);
       return;
@@ -382,13 +387,20 @@ export default function ExamTimetablePage() {
   } else {
     const sessions = period.sessions;
     // Arranging (the Coordinator's step 2): drag an exam to another session, or pick it and press Move here.
-    const arranging = viewer.canMove && step === 1;
+    const arranging = canMove && step === 1;
 
     const notices = noExams ? (
       <div className="notice" role="note">
         <i className="ic ic-warn" aria-hidden="true" />
         <span>
           <b>No exams yet.</b> {termName} has no published course offerings.
+        </span>
+      </div>
+    ) : locked && viewer.canManage ? (
+      <div className="notice" role="note">
+        <i className="ic ic-check" aria-hidden="true" />
+        <span>
+          <b>Published as V{period.revision}.</b> Students see this timetable, so it can't change any more.
         </span>
       </div>
     ) : (
@@ -678,8 +690,8 @@ export default function ExamTimetablePage() {
       </section>
     );
 
-    if (!viewer.canManage) {
-      // The Administrator: the timetable to read and download.
+    if (!canEdit) {
+      // The Administrator, or a Published timetable: the timetable to read and download.
       body = (
         <>
           {notices}
@@ -696,7 +708,7 @@ export default function ExamTimetablePage() {
           ? `${plural(placedAll, 'exam', 'exams')} placed${data.unplaced.length ? `, ${data.unplaced.length} unplaced` : ''}.`
           : 'Nothing is placed yet.',
         'Drag exams wherever you want them. Moves save at once.',
-        period.status === 'Published' ? 'Published. Moves you make now reach the students straight away.' : 'Publish so students see their exams.'
+        'Publish so students see their exams. After that the timetable can’t change.'
       ][at];
       const stepReason = at === 0 && !generated ? 'Generate the timetable first.' : '';
 
@@ -739,9 +751,8 @@ export default function ExamTimetablePage() {
                   <div />
                   <div className="col et-step">
                     <p className="u-m-0">
-                      {period.status === 'Published'
-                        ? `Published as V${period.revision}: students see their exams. A move now tells its students where the exam went.`
-                        : 'Publishing notifies every student with an exam in this period and shows them their own exam schedule.'}
+                      Publishing notifies every student with an exam in this period and shows them their own exam schedule. Once published, the
+                      timetable is locked: no more moves, edits or generating.
                     </p>
                   </div>
                 </div>
@@ -779,7 +790,7 @@ export default function ExamTimetablePage() {
             ) : (
               <button type="button" className="btn pri" onClick={() => openDialog('publish')} disabled={period.status !== 'Generated'}>
                 <i className="ic ic-up" aria-hidden="true" />
-                {period.status === 'Published' ? `Published · V${period.revision}` : 'Publish'}
+                Publish
               </button>
             )}
           </div>
@@ -796,8 +807,8 @@ export default function ExamTimetablePage() {
       path={[viewer.segment, 'EXAMS', 'TIMETABLE']}
       backTo={viewer.list}
       help={
-        viewer.canManage
-          ? 'Three steps: generate the timetable, move any exam wherever you want (drag it, or click it and press Move here), then check the clash report and publish.'
+        canEdit
+          ? 'Three steps: generate the timetable, move any exam wherever you want (drag it, or click it and press Move here), then publish. A published timetable can’t change.'
           : 'Each cell lists the exams of that session, one line per group. Pick an exam to see its rooms, issues and move history.'
       }
     >
@@ -830,7 +841,7 @@ export default function ExamTimetablePage() {
                   <i className="ic ic-down" aria-hidden="true" />
                   {downloading ? 'Preparing PDF…' : filtered ? 'Download this sheet' : 'Download PDF'}
                 </button>
-                {viewer.canManage && (
+                {canEdit && (
                   <Link className="btn" to={`${viewer.list}/${periodId}/edit`} state={{ back: location.pathname }}>
                     <i className="ic ic-file" aria-hidden="true" />
                     Edit
@@ -860,7 +871,6 @@ export default function ExamTimetablePage() {
               Keep the exams a coordinator moved where they are
             </label>
           )}
-          {period.status === 'Published' && <p className="u-m-0">This timetable is published: students already see it. It then needs publishing again.</p>}
           {needsConfirm && (
             <div className="alert warn" role="status">
               <i className="ic ic-warn lg" aria-hidden="true" />
@@ -878,7 +888,7 @@ export default function ExamTimetablePage() {
               Cancel
             </button>
             <span className="sp" />
-            <button type="button" className="btn pri" onClick={() => run('generate', Boolean(needsConfirm) || period.status === 'Published')} disabled={busy}>
+            <button type="button" className="btn pri" onClick={() => run('generate', Boolean(needsConfirm))} disabled={busy}>
               <i className="ic ic-grid" aria-hidden="true" />
               {busy ? 'Generating…' : needsConfirm ? 'Generate anyway' : 'Generate'}
             </button>
@@ -889,7 +899,7 @@ export default function ExamTimetablePage() {
       {dialog === 'publish' && period && (
         <Modal title={`Publish ${periodName(period)} exams?`} icon="up" onClose={() => !busy && setDialog(null)} busy={busy}>
           <p className="u-m-0">
-            Every student with an exam in this period is notified and sees their own exam schedule. This becomes version V{(period.revision || 0) + 1}.
+            Every student with an exam in this period is notified and sees their own exam schedule. After this the timetable can’t change any more.
           </p>
           {needsConfirm && (
             <div className="alert warn" role="status">
@@ -1003,7 +1013,7 @@ export default function ExamTimetablePage() {
               </Link>
             )}
             {/* An exam is moved on the timetable itself (step 2); a second-chance sitting moves with its final. */}
-            {viewer.canMove && selected.item?.type === 'Exam' && (
+            {canMove && selected.item?.type === 'Exam' && (
               <button
                 type="button"
                 className="btn pri"
@@ -1018,7 +1028,7 @@ export default function ExamTimetablePage() {
                 Move
               </button>
             )}
-            {viewer.canMove && selected.item?.type === 'SecondChance' && (
+            {canMove && selected.item?.type === 'SecondChance' && (
               <button
                 type="button"
                 className="btn pri"
@@ -1033,7 +1043,7 @@ export default function ExamTimetablePage() {
                 Move its final
               </button>
             )}
-            {viewer.canManage && statusTarget && (
+            {canEdit && statusTarget && (
               <button
                 type="button"
                 className={`btn ${selected.noExam ? 'ok' : 'dan'}`}

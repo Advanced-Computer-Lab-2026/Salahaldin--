@@ -1974,6 +1974,14 @@
     {
       "key": "epEmptyPeriodId",
       "value": ""
+    },
+    {
+      "key": "epExamDate",
+      "value": ""
+    },
+    {
+      "key": "epExamSession",
+      "value": ""
     }
   ],
   "item": [
@@ -54067,7 +54075,9 @@
                       "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                       "const exams = pm.response.json().data.exams || pm.response.json().data;",
                       "pm.test('A list of exams', () => pm.expect(exams).to.be.an('array').that.is.not.empty);",
-                      "pm.collectionVariables.set('epExamId', exams[0]._id);"
+                      "pm.collectionVariables.set('epExamId', exams[0]._id);",
+                      "pm.collectionVariables.set('epExamDate', exams[0].date);",
+                      "pm.collectionVariables.set('epExamSession', String(exams[0].session));"
                     ]
                   }
                 }
@@ -54209,6 +54219,184 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Change a published period, even with confirm -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"maxExamsPerDay\": 3,\n  \"confirm\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Generate a published period, even with confirm -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/generate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}",
+                    "generate"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"confirm\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Move an exam of a published period -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/exams/{{epExamId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}",
+                    "exams",
+                    "{{epExamId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"{{epExamDate}}\",\n  \"session\": {{epExamSession}},\n  \"reason\": \"Postman check\",\n  \"confirm\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Mark an exam of a published period as no exam -> 409",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                      "pm.test('Says a published period can\\'t change', () => pm.expect(pm.response.json().error).to.include('published'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/examPeriods/{{epPeriodId}}/exams/{{epExamId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "examPeriods",
+                    "{{epPeriodId}}",
+                    "exams",
+                    "{{epExamId}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"NoExam\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

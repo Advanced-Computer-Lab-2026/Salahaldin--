@@ -382,8 +382,7 @@ async function createPeriod(req, res) {
 // change. Scheduled exams whose day or session the change removes become Unplaced, but only with confirm: true.
 // Also adds exams for offerings published since the period was created.
 // 200 -> period (as GET /:id) · 400 invalid id or fields, nothing to update, term or kind sent · 404 not found
-// · 409 the period is Published, or the change would unplace exams, and confirm isn't true. A confirmed change to a
-// Published period sends it back to Generated.
+// · 409 the period is Published (it can't change), or the change would unplace exams and confirm isn't true.
 async function updatePeriod(req, res) {
   const id = readId(req.params.id, "exam period");
   const body = req.body || {};
@@ -408,9 +407,7 @@ async function updatePeriod(req, res) {
   const input = readPeriodInput({ ...current, ...Object.fromEntries(sent.map((field) => [field, body[field]])) }, term, period.kind);
   await checkOrderWithOtherPeriod(term._id, period.kind, input);
 
-  if (period.status === "Published" && !confirm) {
-    throw httpError(409, "This period is published, so students already see its timetable. Send confirm: true to change it; it then goes back to Generated and needs publishing again.");
-  }
+  if (period.status === "Published") throw httpError(409, rules.PUBLISHED_LOCKED);
   const scheduled = await Exam.find({ examPeriod: period._id, status: "Scheduled" }).select("status date session").lean();
   const displaced = rules.displacedExams(scheduled, period.sessions, input);
   if (displaced.length > 0 && !confirm) {
@@ -418,9 +415,7 @@ async function updatePeriod(req, res) {
     throw httpError(409, `${count} on a day or in a session this change removes. Send confirm: true to unplace them.`);
   }
 
-  // A confirmed change to a Published period takes it back to Generated: students see it again once it is republished.
-  const status = period.status === "Published" ? { status: "Generated" } : {};
-  await ExamPeriod.updateOne({ _id: period._id }, { $set: { ...input, ...status } }, { runValidators: true });
+  await ExamPeriod.updateOne({ _id: period._id }, { $set: input }, { runValidators: true });
   if (displaced.length > 0) {
     await Exam.updateMany({ _id: { $in: displaced.map((exam) => exam._id) } }, { $set: rules.UNPLACED("Its day or session was removed from the period") });
   }
@@ -462,31 +457,26 @@ async function listExams(req, res) {
 
 // PATCH /api/examPeriods/:id/exams/:examId/status — req TBD (exams) — mark a course as having no exam (a bachelor
 // project, say), or give it back an exam to place. Either way it leaves the timetable until the next generate.
-// Body: { status: "NoExam" | "Unplaced", confirm? }.
+// Body: { status: "NoExam" | "Unplaced" }.
 // 200 -> the exam (as in GET /:id/exams) · 400 invalid ids or status · 404 period or exam not found
-// · 409 the period is Published and confirm isn't true (with confirm it goes back to Generated), or students are on
-// the exam's second-chance list.
+// · 409 the period is Published (it can't change), or students are on the exam's second-chance list.
 async function setExamStatus(req, res) {
   const periodId = readId(req.params.id, "exam period");
   const examId = readId(req.params.examId, "exam");
   const body = req.body || {};
   if (!["NoExam", "Unplaced"].includes(body.status)) throw httpError(400, "status must be NoExam or Unplaced");
-  const confirm = readConfirm(body);
 
   const period = await ExamPeriod.findById(periodId).select("status sessions").lean();
   if (!period) throw httpError(404, "Exam period not found");
   const exam = await Exam.findOne({ _id: examId, examPeriod: periodId }).select("status secondChance").lean();
   if (!exam) throw httpError(404, "Exam not found in this period");
-  if (period.status === "Published" && !confirm) {
-    throw httpError(409, "This period is published, so students already see its timetable. Send confirm: true to change it; it then goes back to Generated and needs publishing again.");
-  }
+  if (period.status === "Published") throw httpError(409, rules.PUBLISHED_LOCKED);
   const secondChanceStudents = exam.secondChance?.students?.length || 0;
   if (body.status === "NoExam" && secondChanceStudents > 0) {
     throw httpError(409, `${secondChanceStudents} student(s) are on this exam's second-chance list. Remove them first.`);
   }
 
   await Exam.updateOne({ _id: exam._id }, { $set: { ...rules.UNPLACED(null), status: body.status } });
-  if (period.status === "Published") await ExamPeriod.updateOne({ _id: period._id }, { $set: { status: "Generated" } });
   await secondChance.repairSecondChance(period._id); // the sittings left in that session share its rooms again
   const [updated] = await findExams({ _id: exam._id });
   res.json({ success: true, data: formatExam(updated, period), error: null });
@@ -542,15 +532,14 @@ async function getClashes(req, res) {
 // POST /api/examPeriods/:id/generate — req TBD (exams) — build the timetable: place every exam so no student has two
 // at once or more than maxExamsPerDay in a day and every session fits the active rooms' seats, give each session's
 // exams their rooms, save, and mark the period Generated. An exam that can't be placed is left Unplaced with a reason.
-// Body: { keepPinned?: true (Coordinator-moved exams stay where they are), confirm? }.
+// Body: { keepPinned?: true (Coordinator-moved exams stay where they are) }.
 // 200 -> { period (as GET /:id), stats: { placed, unplaced, clashes, overloads, backToBack, noExam, pinnedKept,
 //          seatShortfalls, examsAdded, examsRemoved } }
-// 400 invalid id, keepPinned or confirm · 404 not found · 409 the term has no published course offerings (nothing to
-// generate), or the period is Published and confirm isn't true.
+// 400 invalid id or keepPinned · 404 not found · 409 the term has no published course offerings (nothing to
+// generate), or the period is Published (it can't change).
 async function generatePeriod(req, res) {
   const id = readId(req.params.id, "exam period");
   const body = req.body || {};
-  const confirm = readConfirm(body);
   let keepPinned = true;
   if (body.keepPinned !== undefined) {
     if (body.keepPinned !== true && body.keepPinned !== false && body.keepPinned !== "true" && body.keepPinned !== "false") {
@@ -558,15 +547,14 @@ async function generatePeriod(req, res) {
     }
     keepPinned = body.keepPinned === true || body.keepPinned === "true";
   }
-  const result = await timetable.generate(id, { keepPinned, confirm });
+  const result = await timetable.generate(id, { keepPinned });
   if (!result) throw httpError(404, "Exam period not found");
   res.json({ success: true, data: { period: await periodDetail(id), stats: result.stats }, error: null });
 }
 
 // POST /api/examPeriods/:id/publish — req TBD (exams) — show the timetable to students: the period becomes Published,
-// its revision goes up by 1, and every student with an exam or a second-chance sitting in it is notified. After that,
-// moves and second-chance changes stay live (and add 1 to the revision); a confirmed edit, NoExam change or regenerate
-// sends it back to Generated. Body: { confirm? }.
+// its revision goes up by 1, and every student with an exam or a second-chance sitting in it is notified. After that
+// the period is locked: edits, generating, moves, NoExam changes and second-chance changes get 409. Body: { confirm? }.
 // 200 -> { period (as GET /:id), notified } · 400 invalid id or confirm · 404 not found · 409 the period is Draft or
 // already Published, or exams are Unplaced and confirm isn't true.
 async function publishPeriod(req, res) {
@@ -603,7 +591,7 @@ async function getSecondChance(req, res) {
 // POST /api/examPeriods/:id/exams/:examId/secondChance — req TBD (exams) — put a student who missed the midterm on the
 // list: they sit it on the final's day, in the paired second-chance session. Body: { student, reason? (200 chars) }.
 // 200 -> as GET · 400 invalid ids, not a Winter/Spring Final, the course has no exam, not a student, not enrolled in
-// the course · 404 period, exam or student not found · 409 already on the list.
+// the course · 404 period, exam or student not found · 409 the period is Published, or already on the list.
 async function addSecondChanceStudent(req, res) {
   const body = req.body || {};
   const data = await secondChance.addStudent(req.params.id, req.params.examId, body.student, req.user._id, body.reason);
@@ -611,7 +599,8 @@ async function addSecondChanceStudent(req, res) {
 }
 
 // DELETE /api/examPeriods/:id/exams/:examId/secondChance/:studentId — req TBD (exams) — take a student off the list.
-// 200 -> as GET · 400 invalid ids · 404 period or exam not found, or the student is not on the list.
+// 200 -> as GET · 400 invalid ids · 404 period or exam not found, or the student is not on the list
+// · 409 the period is Published.
 async function removeSecondChanceStudent(req, res) {
   const data = await secondChance.removeStudent(req.params.id, req.params.examId, req.params.studentId);
   res.json({ success: true, data, error: null });
@@ -642,7 +631,7 @@ async function previewMove(req, res) {
 // 200 -> { exam (as in GET /:id/exams), impact }
 // 400 invalid ids or fields, not an exam day or Exam session, already there, a NoExam exam · 404 not found
 // · 409 { data: { impact } } the move creates new clashes or overloads, or doesn't fit the seats, and confirm isn't
-//   true (decision D2) · 409 someone else changed the exam meanwhile.
+//   true (decision D2) · 409 the period is Published · 409 someone else changed the exam meanwhile.
 async function moveExam(req, res) {
   const body = req.body || {};
   const result = await moves.moveExam(req.params.id, req.params.examId, { ...body, confirm: readConfirm(body) }, req.user._id);

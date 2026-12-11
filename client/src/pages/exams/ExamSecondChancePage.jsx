@@ -91,6 +91,8 @@ export default function ExamSecondChancePage() {
   const reasonText = reason.trim();
   const reasonTooLong = reasonText.length > MAX_REASON;
   const published = period?.status === 'Published';
+  // A Published timetable can't change, so its lists are read-only.
+  const canEdit = viewer.canEdit && !published;
 
   const add = async (student) => {
     if (reasonTooLong) return;
@@ -100,7 +102,7 @@ export default function ExamSecondChancePage() {
       const next = await examPeriodsApi.addSecondChance(periodId, examId, { student: student.id, ...(reasonText ? { reason: reasonText } : {}) });
       setView((prev) => ({ ...prev, data: next }));
       setReason('');
-      setToast(`${student.fullName} added to the ${code} second-chance list.${published ? ' They were notified.' : ''}`);
+      setToast(`${student.fullName} added to the ${code} second-chance list.`);
     } catch (err) {
       setAddError({ id: student.id, text: err.message });
     } finally {
@@ -178,10 +180,10 @@ export default function ExamSecondChancePage() {
             {code} has no exam in this period, so nobody can be added. The Coordinator can give it an exam again from the timetable.
           </div>
         )}
-        {viewer.canEdit && published && data.finalStatus !== 'NoExam' && (
+        {viewer.canEdit && published && (
           <div className="notice" role="note">
-            <i className="ic ic-warn" aria-hidden="true" />
-            This timetable is published: a student you add is notified of their sitting straight away.
+            <i className="ic ic-check" aria-hidden="true" />
+            This timetable is published, so this list can't change any more.
           </div>
         )}
 
@@ -201,7 +203,7 @@ export default function ExamSecondChancePage() {
           </dl>
         </section>
 
-        {viewer.canEdit && data.finalStatus !== 'NoExam' && (
+        {canEdit && data.finalStatus !== 'NoExam' && (
           <section className="win" aria-labelledby="sc-add">
             <div className="win-t wt">
               <span className="t" id="sc-add">
@@ -291,7 +293,7 @@ export default function ExamSecondChancePage() {
             </span>
           </div>
           {data.students.length === 0 ? (
-            <S3State title="Nobody yet">Nobody sits the {code} midterm again.{viewer.canEdit ? ' Add a student who missed it above.' : ''}</S3State>
+            <S3State title="Nobody yet">Nobody sits the {code} midterm again.{canEdit ? ' Add a student who missed it above.' : ''}</S3State>
           ) : (
             <div className="tbl tt sc-tbl">
               <div className="th" role="row">
@@ -319,7 +321,7 @@ export default function ExamSecondChancePage() {
                       </div>
                     </div>
                     <div className="sc-act">
-                      {viewer.canEdit && (
+                      {canEdit && (
                         <button
                           type="button"
                           className="btn sm dan"
@@ -349,7 +351,7 @@ export default function ExamSecondChancePage() {
       path={[viewer.segment, 'EXAMS', 'SECOND_CHANCE']}
       backTo={location.state?.back || timetableTo}
       help={
-        viewer.canEdit
+        canEdit
           ? "Add each student who missed this course's midterm. They sit it on the final's day, in the paired second-chance session."
           : "The students who missed this course's midterm. They sit it on the final's day, in the paired second-chance session."
       }
@@ -366,7 +368,7 @@ export default function ExamSecondChancePage() {
                   <i className="ic ic-cal" aria-hidden="true" />
                   Timetable
                 </Link>
-                {viewer.canEdit && allowed && data.finalStatus !== 'NoExam' && (
+                {canEdit && allowed && data.finalStatus !== 'NoExam' && (
                   <Link className="btn" to={`${timetableTo}?move=${examId}`}>
                     <i className="ic ic-grid" aria-hidden="true" />
                     {data.finalStatus === 'Scheduled' ? 'Move its final' : 'Place its final'}

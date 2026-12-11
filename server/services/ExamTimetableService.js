@@ -23,7 +23,7 @@ const Room = require("../models/Room");
 const User = require("../models/User");
 const CourseOffering = require("../models/CourseOffering");
 const { rosterByOffering } = require("./EnrolmentService");
-const { examDays, dayKey, weekdayOf, groupLabel, syncExams, UNPLACED } = require("./ExamPeriodService");
+const { examDays, dayKey, weekdayOf, groupLabel, syncExams, UNPLACED, PUBLISHED_LOCKED } = require("./ExamPeriodService");
 const { evaluate, placement, slotKey } = require("./ExamConflictService");
 const { placeExams } = require("./ExamPlacementService");
 const { assignRooms } = require("./ExamRoomService");
@@ -238,9 +238,9 @@ function planGeneration(ctx, { keepPinned = true } = {}) {
 
 // POST /examPeriods/:id/generate. Brings the exams in step with the term's published offerings (adds missing ones,
 // deletes those whose offering is no longer published), places them, assigns rooms, saves every exam and marks the
-// period Generated. A Published period needs confirm: true and goes back to Generated (publish again to show it).
+// period Generated. A Published period can't be generated again (409).
 // Returns null when the period does not exist, else { stats }.
-async function generate(periodId, { keepPinned = true, confirm = false } = {}) {
+async function generate(periodId, { keepPinned = true } = {}) {
   const found = await ExamPeriod.findById(periodId).select("status academicTerm").populate("academicTerm", "season year").lean();
   if (!found) return null;
   const term = found.academicTerm;
@@ -248,9 +248,7 @@ async function generate(periodId, { keepPinned = true, confirm = false } = {}) {
   if ((await CourseOffering.countDocuments({ academicTerm: term._id, publicationStatus: "Published" })) === 0) {
     throw httpError(409, `${term.season} ${term.year} has no published course offerings, so there are no exams to generate. Publish the term's offerings first.`);
   }
-  if (period.status === "Published" && !confirm) {
-    throw httpError(409, "This period is published, so students already see its timetable. Send confirm: true to generate it again; it then needs publishing again.");
-  }
+  if (period.status === "Published") throw httpError(409, PUBLISHED_LOCKED);
 
   const added = await syncExams(period);
   const published = await CourseOffering.find({ academicTerm: period.academicTerm, publicationStatus: "Published" }).distinct("_id");

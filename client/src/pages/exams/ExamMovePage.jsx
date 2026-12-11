@@ -179,8 +179,7 @@ export default function ExamMovePage() {
     setBusy(true);
     try {
       await examPeriodsApi.move(periodId, examId, { date: target.date, session: target.session, reason: reasonText, ...(needsConfirm ? { confirm: true } : {}) });
-      const told = period.status === 'Published' ? ' Its students were notified.' : '';
-      navigate(`${timetableTo}?exam=${examId}`, { state: { toast: `${exam.courseCode} ${placing ? 'placed on' : 'moved to'} ${when(option)}.${told}` } });
+      navigate(`${timetableTo}?exam=${examId}`, { state: { toast: `${exam.courseCode} ${placing ? 'placed on' : 'moved to'} ${when(option)}.` } });
     } catch (err) {
       if (err.status === 409 && /confirm: true/.test(err.message)) {
         setNeedsConfirm(err.message.replace(/ Send confirm: true[^.]*\./, ''));
@@ -226,17 +225,24 @@ export default function ExamMovePage() {
         Working out every place this exam could go…
       </p>
     );
+  } else if (period.status === 'Published') {
+    body = (
+      <S3State
+        title="This timetable is published"
+        action={
+          <Link className="btn" to={timetableTo}>
+            Back to the timetable
+          </Link>
+        }
+      >
+        Students already see it, so its exams can't move any more.
+      </S3State>
+    );
   } else {
     const lines = option ? impactLines(option, exam, period.maxExamsPerDay) : null;
     const hard = option && rate(option) === 'bad';
     body = (
       <>
-        {period.status === 'Published' && (
-          <div className="notice" role="note">
-            <i className="ic ic-warn" aria-hidden="true" />
-            This timetable is published. Its students are notified of the move, and the timetable becomes a new version.
-          </div>
-        )}
         <ErrorSummary
           ref={summaryRef}
           fieldErrors={[

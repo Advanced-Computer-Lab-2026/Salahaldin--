@@ -9,7 +9,7 @@
  * Pairing: the SecondChance session closest in time to the final's session (the gap between them), the earlier one
  * on a tie. With the default Final sessions, an 11:00 final pairs with 08:30 and a 14:30 final with 18:00.
  * Second-chance sittings get rooms like exams (ExamRoomService), per date + SecondChance session.
- * In a Published period a list change adds 1 to the revision and the student is told (step 7).
+ * A Published period can't change, so its lists can't either (409).
  *
  * Deliverable: pairSession (from ExamPeriodService), planSecondChance (pure), repairSecondChance(periodId), secondChanceView(periodId,
  * examId), addStudent(...), removeStudent(...).
@@ -21,8 +21,7 @@ const Exam = require("../models/Exam");
 const Room = require("../models/Room");
 const User = require("../models/User");
 const { rosterByOffering } = require("./EnrolmentService");
-const { hasSecondChance, dayKey, weekdayOf, pairSession, sittingLabel, bumpPublishedRevision } = require("./ExamPeriodService");
-const { notifySecondChanceAdded, notifySecondChanceRemoved } = require("./NotificationService");
+const { hasSecondChance, dayKey, weekdayOf, pairSession, PUBLISHED_LOCKED } = require("./ExamPeriodService");
 const { assignRooms } = require("./ExamRoomService");
 
 const MAX_REASON = 200;
@@ -149,6 +148,7 @@ async function addStudent(periodId, examId, studentId, addedBy, reasonInput) {
   const { period, exam } = await loadPeriodAndExam(periodId, examId);
   requireSecondChancePeriod(period);
   if (exam.status === "NoExam") throw httpError(400, `${exam.course?.courseCode || "This course"} has no exam in this period, so it has no second-chance midterm.`);
+  if (period.status === "Published") throw httpError(409, PUBLISHED_LOCKED);
 
   const student = await User.findById(studentId).select("fullName role").lean();
   if (!student) throw httpError(404, "Student not found");
@@ -165,27 +165,17 @@ async function addStudent(periodId, examId, studentId, addedBy, reasonInput) {
   );
   if (modifiedCount === 0) throw httpError(409, `${student.fullName} is already on the second-chance list for ${exam.course?.courseCode || "this course"}.`);
   await repairSecondChance(period._id);
-  const view = await secondChanceView(periodId, examId);
-  // In a Published timetable the student sees the sitting at once: 1 more revision, and they are told when it is.
-  if (period.status === "Published") {
-    await bumpPublishedRevision(period._id);
-    const when = view.date ? sittingLabel(view.date, view.startTime) : null;
-    await notifySecondChanceAdded(student._id, exam.course?.courseCode || "course", when, view.rooms.map((r) => r.room?.code).filter(Boolean));
-  }
-  return view;
+  return secondChanceView(periodId, examId);
 }
 
 // DELETE .../exams/:examId/secondChance/:studentId.
 async function removeStudent(periodId, examId, studentId) {
   if (!mongoose.isValidObjectId(studentId)) throw httpError(400, "Invalid student id");
   const { period, exam } = await loadPeriodAndExam(periodId, examId);
+  if (period.status === "Published") throw httpError(409, PUBLISHED_LOCKED);
   const { modifiedCount } = await Exam.updateOne({ _id: exam._id }, { $pull: { "secondChance.students": { student: new mongoose.Types.ObjectId(String(studentId)) } } });
   if (modifiedCount === 0) throw httpError(404, "That student is not on this exam's second-chance list.");
   await repairSecondChance(period._id);
-  if (period.status === "Published") {
-    await bumpPublishedRevision(period._id);
-    await notifySecondChanceRemoved(studentId, exam.course?.courseCode || "course");
-  }
   return secondChanceView(periodId, examId);
 }
 
