@@ -11,6 +11,7 @@ import './ExamTimetablePage.css';
 import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
+import { range12 } from '../../utils/appointments.js';
 import { STATUS_CHIP, hasSecondChance, periodName } from '../../utils/examPeriods.js';
 import { saveFile } from '../../utils/saveFile.js';
 
@@ -159,6 +160,7 @@ export default function ExamTimetablePage() {
   };
   const pickItem = (item, day, session) =>
     setPicked({ examId: item.examId, code: item.course?.courseCode, name: item.course?.courseName, from: { date: day.date, session }, day, item });
+  const pickUnplaced = (u) => setPicked({ examId: u._id, code: u.course?.courseCode, name: u.course?.courseName, from: null, day: null, item: null });
 
   // Move the picked exam to a session. confirm: true, so a move that adds a clash is still made: the clash report
   // shows it afterwards.
@@ -175,7 +177,7 @@ export default function ExamTimetablePage() {
       await examPeriodsApi.move(periodId, what.examId, { date: day.date, session, reason: MOVE_REASON, confirm: true });
       const ses = period.sessions[session];
       setToast(
-        `${what.code} ${what.from ? 'moved' : 'placed'} on ${day.weekday} ${dayText(day.date)}, ${ses?.startTime}–${ses?.endTime}.${period.status === 'Published' ? ' Its students were notified.' : ''}`
+        `${what.code} ${what.from ? 'moved' : 'placed'} on ${day.weekday} ${dayText(day.date)}, ${range12(ses?.startTime, ses?.endTime)}.${period.status === 'Published' ? ' Its students were notified.' : ''}`
       );
       setPicked(null);
       reload();
@@ -192,7 +194,8 @@ export default function ExamTimetablePage() {
 
   // ?exam=<id> (from the clash report): show that exam. A placed exam opens its details; an unplaced one is brought into
   // view in the Unplaced list. The parameter is then dropped, so a reload does not open it again.
-  const focusExam = params.get('exam');
+  const moveExam = params.get('move');
+  const focusExam = params.get('exam') || moveExam;
   useEffect(() => {
     if (!focusExam || !data) return;
     // The Coordinator sees the timetable on step 2: go there first, then look for the exam.
@@ -202,17 +205,25 @@ export default function ExamTimetablePage() {
     }
     const next = new URLSearchParams(params);
     next.delete('exam');
+    next.delete('move');
     setParams(next, { replace: true });
     for (const d of data.days) {
       for (const s of d.sessions) {
         const item = s.items.find((i) => i.examId === focusExam && i.type === 'Exam');
         if (item) {
           setWeek(Math.max(weekOfDate(d.date), 0));
-          setSelected({ item, date: d, session: s.session });
+          if (moveExam && viewer.canMove) pickItem(item, d, s.session);
+          else setSelected({ item, date: d, session: s.session });
           setTimeout(() => document.querySelector(`[data-exam="${focusExam}"]`)?.scrollIntoView({ block: 'center', inline: 'center' }), 0);
           return;
         }
       }
+    }
+    const waiting = data.unplaced.find((u) => u._id === focusExam);
+    if (waiting && moveExam && viewer.canMove) {
+      pickUnplaced(waiting);
+      setTimeout(() => document.querySelector(`[data-unplaced="${focusExam}"]`)?.scrollIntoView({ block: 'center' }), 0);
+      return;
     }
     const row = document.querySelector(`[data-unplaced="${focusExam}"]`);
     if (row) {
@@ -321,6 +332,7 @@ export default function ExamTimetablePage() {
     try {
       await examPeriodsApi.setExamStatus(periodId, examId, { status, ...(confirm ? { confirm: true } : {}) });
       setSelected(null);
+      setPicked((p) => (p?.examId === examId ? null : p));
       setNeedsConfirm('');
       setToast(status === 'NoExam' ? 'Marked as having no exam. It is off the timetable.' : 'It needs an exam again: generate the timetable to place it.');
       reload();
@@ -496,10 +508,46 @@ export default function ExamTimetablePage() {
             </div>
           ) : (
             <p className="et-hint">
-              Drag any exam to another session to move it there, or click it and press Move here. To move it to another week, click it, change the week, then
-              press Move here. Each move is saved at once.
+              Drag any exam, or click it and press Move here, to move it.
             </p>
           ))}
+
+        {arranging && data.unplaced.length > 0 && (
+          <div className="et-unplaced" role="group" aria-label={`Not placed, ${data.unplaced.length}`}>
+            <b className="px">Not placed · {data.unplaced.length}</b>
+            <div className="et-unplaced-list">
+              {data.unplaced
+                .filter((u) => matches(u.groups, filter))
+                .map((u) => {
+                  const isPicked = picked?.examId === u._id;
+                  return (
+                    <button
+                      type="button"
+                      key={u._id}
+                      data-unplaced={u._id}
+                      draggable={!moving}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', u._id);
+                        pickUnplaced(u);
+                      }}
+                      onDragEnd={() => setDropKey('')}
+                      className={`et-item drag${isPicked ? ' picked' : ''}`}
+                      onClick={() => (isPicked ? setPicked(null) : pickUnplaced(u))}
+                      aria-pressed={isPicked}
+                      title={u.unplacedReason || undefined}
+                    >
+                      <ExamLines item={u} filter={filter} />
+                      <span className="et-meta">
+                        {plural(u.studentCount, 'student', 'students')}
+                        {u.unplacedReason ? ` · ${u.unplacedReason}` : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        )}
 
         {/* A week: the days across the top, the daily sessions down the side. It fits the page, so no scrolling. */}
         <div
@@ -523,7 +571,7 @@ export default function ExamTimetablePage() {
             <div key={si} className="et-row" role="row">
               <div className={`et-sh${ses.kind === 'SecondChance' ? ' sc' : ''}`} role="rowheader" style={{ gridColumn: 1, gridRow: si + 2 }}>
                 <b>
-                  {ses.startTime}–{ses.endTime}
+                  {range12(ses.startTime, ses.endTime)}
                 </b>
                 <span>{ses.label}</span>
               </div>
@@ -891,8 +939,7 @@ export default function ExamTimetablePage() {
               <dd>{selected.item.groups.map((g) => g.label).join(', ') || '—'}</dd>
               <dt>When</dt>
               <dd>
-                {selected.date.weekday} {dayText(selected.date.date)}, {period.sessions[selected.session]?.startTime}–
-                {period.sessions[selected.session]?.endTime} ({period.sessions[selected.session]?.label})
+                {selected.date.weekday} {dayText(selected.date.date)}, {range12(period.sessions[selected.session]?.startTime, period.sessions[selected.session]?.endTime)} ({period.sessions[selected.session]?.label})
               </dd>
               <dt>Students</dt>
               <dd>{selected.item.studentCount}</dd>
@@ -972,10 +1019,19 @@ export default function ExamTimetablePage() {
               </button>
             )}
             {viewer.canMove && selected.item?.type === 'SecondChance' && (
-              <Link className="btn pri" to={examTo(selected.item.examId, 'move')} state={backHere}>
+              <button
+                type="button"
+                className="btn pri"
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.set('move', selected.item.examId);
+                  setSelected(null);
+                  setParams(next, { replace: true });
+                }}
+              >
                 <i className="ic ic-grid" aria-hidden="true" />
                 Move its final
-              </Link>
+              </button>
             )}
             {viewer.canManage && statusTarget && (
               <button

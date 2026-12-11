@@ -7,6 +7,7 @@ import Field from '../../components/ui/Field.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import ErrorSummary from '../../components/ui/ErrorSummary.jsx';
 import StepHead from '../../components/ui/StepHead.jsx';
+import WhatHappens from '../../components/paper/WhatHappens.jsx';
 import SessionWeek from './SessionWeek.jsx';
 import PeriodCalendar from './PeriodCalendar.jsx';
 import { range12, toClock, toMinutes } from '../../utils/appointments.js';
@@ -599,6 +600,21 @@ export default function ExamPeriodFormPage() {
             <i className="ic ic-left" aria-hidden="true" />
             Cancel
           </button>
+          {period && (
+            <button
+              type="button"
+              className="btn out-dan"
+              disabled={period.status !== 'Draft'}
+              title={period.status !== 'Draft' ? `Only a Draft can be deleted. This period is ${period.status}.` : undefined}
+              onClick={() => {
+                setDeleteError('');
+                setConfirmDelete(true);
+              }}
+            >
+              <i className="ic ic-x" aria-hidden="true" />
+              {period.status === 'Draft' ? 'Delete period' : 'Delete: only a Draft'}
+            </button>
+          )}
           {changeCount > 0 && (
             <details className="pf-changes">
               <summary>
@@ -618,41 +634,6 @@ export default function ExamPeriodFormPage() {
           {why}
           {saveButton('Save period', 'Saving…')}
         </div>
-        {period && (
-          <section className="win" aria-labelledby="pf-del-title">
-            <div className="win-t wt">
-              <span className="t" id="pf-del-title">
-                Delete
-              </span>
-            </div>
-            <div className="tf-sec">
-              <div>
-                <h2>Delete this period</h2>
-                <p>Only while it is a Draft: once a timetable is generated, the period stays.</p>
-              </div>
-              <div className="col" style={{ gap: 10, alignItems: 'flex-start' }}>
-                {period.status === 'Draft' ? (
-                  <>
-                    <span>Deleting removes the period and its {plural(period.examCounts?.total ?? 0, 'exam', 'exams')}. This cannot be undone.</span>
-                    <button
-                      type="button"
-                      className="btn dan"
-                      onClick={() => {
-                        setDeleteError('');
-                        setConfirmDelete(true);
-                      }}
-                    >
-                      <i className="ic ic-x" aria-hidden="true" />
-                      Delete period
-                    </button>
-                  </>
-                ) : (
-                  <span className="mut">This period is {period.status}, so it cannot be deleted.</span>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
       </>
     ) : (
       <>
@@ -762,10 +743,13 @@ export default function ExamPeriodFormPage() {
 
       {confirmDelete && period && (
         <Modal title={`Delete ${periodName(period)}?`} icon="warn" onClose={() => !deleting && setConfirmDelete(false)} busy={deleting}>
-          <p className="u-m-0">
-            The {period.kind} period of {period.academicTerm?.label} and its {plural(period.examCounts?.total ?? 0, 'exam', 'exams')} are removed. This cannot be undone. You can create it again
-            afterwards.
-          </p>
+          <WhatHappens
+            items={[
+              { kind: 'n', text: `The ${period.kind} period of ${period.academicTerm?.label} is removed.` },
+              { kind: 'n', text: `Its ${plural(period.examCounts?.total ?? 0, 'exam is', 'exams are')} removed with it. This cannot be undone.` },
+              { kind: 'd', text: 'You can create the period again afterwards.' }
+            ]}
+          />
           {deleteError && (
             <div className="alert" role="alert">
               <i className="ic ic-warn lg" aria-hidden="true" />

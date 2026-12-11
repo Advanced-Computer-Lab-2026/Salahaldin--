@@ -96,6 +96,7 @@
 .s3 .et-item.drag,
 .s3 .et-li.drag {
   cursor: grab;
+  -webkit-user-drag: element;
 }
 
 .s3 .et-item.picked,
@@ -465,4 +466,24 @@
 
 .s3 .et-grid.wkv .et-tags .chip::before {
   display: none;
+}
+
+/* Exams with no session yet, above the week while arranging: pick or drag one onto a session. */
+.s3 .et-unplaced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 2px dashed var(--ink);
+  background: var(--paper-3);
+}
+
+.s3 .et-unplaced-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.s3 .et-unplaced .et-item {
+  width: 240px;
 }

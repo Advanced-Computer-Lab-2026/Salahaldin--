@@ -2,10 +2,10 @@
    from OfficeHoursWeek.css and Appointments.css. Only what an exam card needs differs from a free-time button. */
 
 /* An exam is a card, not a button: left-aligned text that wraps, and no hover or press state. */
-/* .ap-cell.has > .ap-slot (Appointments.css) makes a time stretch and centre; an exam card keeps its own height. */
+/* An exam card fills its cell's height, so a row with one taller card has no gaps under the others. */
 .ap-slot.ew-exam,
 .ap-cell.has > .ap-slot.ew-exam {
-  flex: none;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { range12 } from '../../utils/appointments.js';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -124,7 +125,7 @@ export default function ExamSecondChancePage() {
 
   const allowed = period ? hasSecondChance(period.academicTerm?.season, period.kind) : true;
   const sitting =
-    data && (data.date ? `${data.weekday} ${dayText(data.date)}, ${data.startTime}–${data.endTime}` : data.finalStatus === 'Scheduled' ? 'Set once a student is on the list' : 'Not set: its final has no day yet');
+    data && (data.date ? `${data.weekday} ${dayText(data.date)}, ${range12(data.startTime, data.endTime)}` : data.finalStatus === 'Scheduled' ? 'Set once a student is on the list' : 'Not set: its final has no day yet');
   const rooms = data?.rooms?.length ? data.rooms.map((r) => `${r.room?.code || 'Room'} (${r.seats})`).join(', ') : 'None yet';
 
   let body;
@@ -366,7 +367,7 @@ export default function ExamSecondChancePage() {
                   Timetable
                 </Link>
                 {viewer.canEdit && allowed && data.finalStatus !== 'NoExam' && (
-                  <Link className="btn" to={`${timetableTo}/exams/${examId}/move`} state={{ back: location.pathname }}>
+                  <Link className="btn" to={`${timetableTo}?move=${examId}`}>
                     <i className="ic ic-grid" aria-hidden="true" />
                     {data.finalStatus === 'Scheduled' ? 'Move its final' : 'Place its final'}
                   </Link>

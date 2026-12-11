@@ -11,6 +11,7 @@ import './ExamClashesPage.css';
 import './ExamMovePage.css';
 import { useUnsavedChanges } from '../../state/useUnsavedChanges.jsx';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
+import { clock12, range12 } from '../../utils/appointments.js';
 import { STATUS_CHIP, periodName } from '../../utils/examPeriods.js';
 import ExamMoveHistory from './ExamMoveHistory.jsx';
 
@@ -164,7 +165,7 @@ export default function ExamMovePage() {
   const reasonError = tried && !reasonText ? 'Say why the exam moves, for the history and the students.' : '';
   const option = preview.data?.option || (target && grid?.byKey.get(keyOf(target.date, target.session)));
   const placing = exam?.status !== 'Scheduled';
-  const when = (o) => `${o.weekday || weekday(o.date)} ${dayText(o.date)}, ${o.startTime}–${o.endTime}`;
+  const when = (o) => `${o.weekday || weekday(o.date)} ${dayText(o.date)}, ${range12(o.startTime, o.endTime)}`;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -280,7 +281,7 @@ export default function ExamMovePage() {
                 {grid.sessions.map((s) => (
                   <div key={s.index} className="et-sh" role="columnheader">
                     <b>
-                      {s.startTime}–{s.endTime}
+                      {range12(s.startTime, s.endTime)}
                     </b>
                     <span>{s.label}</span>
                   </div>
@@ -310,7 +311,7 @@ export default function ExamMovePage() {
                             className={`mv-opt ${o.isCurrent ? 'cur' : rate(o)}${picked ? ' on' : ''}`}
                             disabled={o.isCurrent}
                             aria-pressed={o.isCurrent ? undefined : picked}
-                            aria-label={`${weekday(date)} ${dayText(date)} ${s.startTime}: ${cellText(o).filter(Boolean).join(', ')}`}
+                            aria-label={`${weekday(date)} ${dayText(date)} ${clock12(s.startTime)}: ${cellText(o).filter(Boolean).join(', ')}`}
                             onClick={() => pick(o)}
                           >
                             <b>{first}</b>
@@ -468,7 +469,7 @@ export default function ExamMovePage() {
 
   const where = exam
     ? exam.status === 'Scheduled'
-      ? `Now ${weekday(exam.date)} ${dayText(exam.date)} at ${exam.startTime}`
+      ? `Now ${weekday(exam.date)} ${dayText(exam.date)} at ${clock12(exam.startTime)}`
       : 'Not placed yet'
     : null;
 

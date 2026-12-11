@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { range12 } from '../../utils/appointments.js';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
@@ -84,7 +85,7 @@ export default function ExamClashesPage() {
   };
 
   const session = (i) => period?.sessions?.[i];
-  const sessionText = (i) => (session(i) ? `${session(i).startTime}–${session(i).endTime}` : `session ${i + 1}`);
+  const sessionText = (i) => (session(i) ? range12(session(i).startTime, session(i).endTime) : `session ${i + 1}`);
   // An exam in a row opens it on the timetable, with its details (and, for the Coordinator, its Move button).
   const examTo = (examId) => `${viewer.base}/${periodId}?exam=${examId}`;
 
@@ -130,7 +131,7 @@ export default function ExamClashesPage() {
               Open on the timetable
             </Link>
             {viewer.canMove && (
-              <Link className="btn sm pri" to={`${viewer.base}/${periodId}/exams/${row._id}/move`} state={{ back: `/coordinator/exams/${periodId}/clashes?type=unplaced` }}>
+              <Link className="btn sm pri" to={`${viewer.base}/${periodId}?move=${row._id}`}>
                 Place it
               </Link>
             )}

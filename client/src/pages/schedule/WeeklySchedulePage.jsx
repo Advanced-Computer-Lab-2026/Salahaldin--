@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Shell from '../../components/ui/Shell.jsx';
 import PageHead from '../../components/ui/PageHead.jsx';
 import Toast from '../../components/ui/Toast.jsx';
@@ -71,6 +71,15 @@ export default function WeeklySchedulePage() {
   const { user } = useAuth();
   const { studentId: paramId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  // Google always returns to My schedule; a connect started on My exams goes back there with the result.
+  useEffect(() => {
+    const result = new URLSearchParams(location.search).get('calendar');
+    const back = sessionStorage.getItem('calendarReturn');
+    if (!result || !back) return;
+    sessionStorage.removeItem('calendarReturn');
+    if (back.startsWith('/') && !back.startsWith('//')) navigate(`${back}?calendar=${encodeURIComponent(result)}`, { replace: true });
+  }, [location.search, navigate]);
   const { isSelf, studentId, student, schedule, isAdvising, failed, loading, error, reload } = useStudentSchedule(paramId);
   const roleKey = getRoleKey(user);
   const staff = STAFF[roleKey];
