@@ -3,10 +3,10 @@
  *
  * Publishing an exam period's timetable (exam timetabling, req TBD (exams), step 7): students see their exams only
  * once the Coordinator publishes it. Each publish adds 1 to the period's revision (the "V3" printed on the
- * timetable) and tells every student who sits something in the period, second-chance students included.
+ * timetable) and tells every student who sits an exam in the period.
  *
- * After a publish the period is locked (ExamPeriodService.PUBLISHED_LOCKED): its dates, sessions, exams and
- * second-chance lists can't change any more.
+ * After a publish the period is locked (ExamPeriodService.PUBLISHED_LOCKED): its dates, sessions and exams can't
+ * change any more.
  *
  * Deliverable: publish(periodId, { confirm }), studentsOfPeriod(ctx).
  */
@@ -23,7 +23,8 @@ function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-// Every student who sits an exam or a second-chance midterm in the period's timetable (live rosters). Pure.
+// Every student who sits an exam in the period's timetable (live rosters). Pure. A second-chance midterm is for
+// students of that same course, so they are all in already.
 function studentsOfPeriod({ period, exams, rosters }) {
   const validDays = new Set(examDays(period).map(dayKey));
   const students = new Set();
@@ -31,7 +32,6 @@ function studentsOfPeriod({ period, exams, rosters }) {
     const where = placement(exam, period, validDays);
     if (!where) continue;
     for (const student of rosters.get(String(exam.offering?._id ?? exam.offering)) || []) students.add(String(student));
-    if (where.secondChanceSession !== null) for (const entry of exam.secondChance.students) students.add(String(entry.student));
   }
   return [...students];
 }

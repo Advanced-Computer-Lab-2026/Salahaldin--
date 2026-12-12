@@ -24,18 +24,6 @@
   color: var(--paper);
 }
 
-.s3 .me-next {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 14px;
-  background: var(--tut);
-  border-bottom: 2px solid rgba(27, 26, 46, 0.18);
-  font-size: 19px;
-}
-
 .s3 .me-acts {
   display: flex;
   flex-direction: column;

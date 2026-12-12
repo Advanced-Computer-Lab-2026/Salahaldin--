@@ -12,13 +12,14 @@ import { useAuth } from '../../state/AuthContext.jsx';
 import { getRoleKey } from '../../config/navigation.js';
 import { examPeriodsApi } from '../../services/examPeriodsApi.js';
 import { range12 } from '../../utils/appointments.js';
-import { STATUS_CHIP, hasSecondChance, periodName } from '../../utils/examPeriods.js';
+import { STATUS_CHIP, periodName } from '../../utils/examPeriods.js';
 import { saveFile } from '../../utils/saveFile.js';
 
 // Exam timetabling, screen 3 (Administrator, Coordinator): one exam period's timetable, laid out like the printed
 // schedules: a block per exam day (holidays as labelled empty days), the daily sessions across the top with their
 // label ("Final Exam", "Second chance MT"), and in each cell one card per exam: "<code> <course name>", then its
-// groups in short form ("CS & DMET · Sem 3").
+// groups in short form ("CS & DMET · Sem 3"). In a Winter or Spring Final every placed final also shows its
+// second-chance midterm: same day, the paired session, its rooms. Nobody is listed for it, so it has no head count.
 // The major / semester filter gives the per-semester sheets; it works on the loaded timetable with the same rule as
 // the server (an exam shows when one of its groups matches), and the PDF download sends it to the server.
 // Coordinator: three steps, like the exam period form: 1 Generate, 2 Arrange the exams (drag any exam to any session,
@@ -656,20 +657,29 @@ export default function ExamTimetablePage() {
                             else pickItem(item, d, s.session);
                           }}
                           aria-pressed={arranging && item.type === 'Exam' ? isPicked : undefined}
-                          aria-label={`${item.course?.courseCode} ${item.type === 'SecondChance' ? 'second-chance midterm' : 'exam'}, ${plural(item.studentCount, 'student', 'students')}: ${
+                          title={item.type === 'SecondChance' ? `${item.course?.courseCode} ${item.course?.courseName || ''}: second-chance midterm${item.rooms.length ? `, ${roomCodes(item.rooms)}` : ''}` : undefined}
+                          aria-label={`${item.course?.courseCode} ${item.type === 'SecondChance' ? 'second-chance midterm, for students who missed the midterm' : `exam, ${plural(item.studentCount, 'student', 'students')}`}: ${
                             arranging && item.type === 'Exam' ? (isPicked ? 'picked, choose a session' : 'pick it to move it') : 'details'
                           }`}
                         >
-                          <ExamLines item={item} filter={filter} />
-                          <span className="et-meta">
-                            {plural(item.studentCount, 'student', 'students')}
-                            {item.rooms.length > 0 && ` · ${roomCodes(item.rooms)}`}
-                          </span>
-                          <span className="et-tags">
-                            {item.type === 'SecondChance' && <span className="chip blue">Second chance</span>}
-                            {item.pinned && <span className="chip">Moved</span>}
-                            {item.issues?.clashes > 0 && <span className="chip red">{plural(item.issues.clashes, 'clash', 'clashes')}</span>}
-                          </span>
+                          {item.type === 'SecondChance' ? (
+                            // A second-chance midterm is a one-line card: code and name (the session row says what it is).
+                            <span className="et-sc-line">
+                              <b className="et-code">{item.course?.courseCode}</b> {item.course?.courseName}
+                            </span>
+                          ) : (
+                            <>
+                              <ExamLines item={item} filter={filter} />
+                              <span className="et-meta">
+                                {plural(item.studentCount, 'student', 'students')}
+                                {item.rooms.length > 0 && ` · ${roomCodes(item.rooms)}`}
+                              </span>
+                              <span className="et-tags">
+                                {item.pinned && <span className="chip">Moved</span>}
+                                {item.issues?.clashes > 0 && <span className="chip red">{plural(item.issues.clashes, 'clash', 'clashes')}</span>}
+                              </span>
+                            </>
+                          )}
                         </button>
                       );
                     })}
@@ -678,9 +688,11 @@ export default function ExamTimetablePage() {
                         Move here
                       </button>
                     )}
-                    <span className={`et-seats${s.seatsUsed > s.seatsAvailable ? ' bad' : ''}`}>
-                      {seats(s.seatsUsed)} / {seats(s.seatsAvailable)} seats
-                    </span>
+                    {s.kind === 'Exam' && (
+                      <span className={`et-seats${s.seatsUsed > s.seatsAvailable ? ' bad' : ''}`}>
+                        {seats(s.seatsUsed)} / {seats(s.seatsAvailable)} seats
+                      </span>
+                    )}
                   </div>
                 );
               })}
@@ -952,9 +964,13 @@ export default function ExamTimetablePage() {
                 {selected.date.weekday} {dayText(selected.date.date)}, {range12(period.sessions[selected.session]?.startTime, period.sessions[selected.session]?.endTime)} ({period.sessions[selected.session]?.label})
               </dd>
               <dt>Students</dt>
-              <dd>{selected.item.studentCount}</dd>
+              <dd>{selected.item.type === 'SecondChance' ? 'Anyone in the course who missed the midterm' : selected.item.studentCount}</dd>
               <dt>Rooms</dt>
-              <dd>{selected.item.rooms.length ? selected.item.rooms.map((r) => `${r.room?.code} (${r.seats})`).join(', ') : 'None yet'}</dd>
+              <dd>
+                {selected.item.rooms.length
+                  ? selected.item.rooms.map((r) => (selected.item.type === 'SecondChance' ? r.room?.code : `${r.room?.code} (${r.seats})`)).join(', ')
+                  : 'None yet'}
+              </dd>
               {selected.item.type === 'Exam' && (
                 <>
                   <dt>Clashes</dt>
@@ -1000,12 +1016,6 @@ export default function ExamTimetablePage() {
               Close
             </button>
             <span className="sp" />
-            {selected.item && hasSecondChance(period.academicTerm?.season, period.kind) && (
-              <Link className="btn" to={examTo(selected.item.examId, 'second-chance')} state={backHere}>
-                <i className="ic ic-users" aria-hidden="true" />
-                Second chance
-              </Link>
-            )}
             {selected.item && (
               <Link className="btn" to={examTo(selected.item.examId, 'history')} state={backHere}>
                 <i className="ic ic-clock" aria-hidden="true" />

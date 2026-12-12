@@ -112,8 +112,8 @@ async function syncSchedule(req, res) {
   });
 }
 
-// POST /api/calendarIntegration/exams/sync — exam timetabling (step 7) — add the student's exams and second-chance
-// midterms of a published exam timetable to their calendar, one event each at the session's time (Africa/Cairo).
+// POST /api/calendarIntegration/exams/sync — exam timetabling (step 7) — add the student's exams of a published exam
+// timetable to their calendar, one event each at the session's time (Africa/Cairo).
 // Body: { academicTerm?, kind? } — the current term, and its Final if published, else its Midterm, by default.
 // Syncing a period again replaces only that period's events.
 // 200 -> { eventsCreated, removed, skipped, syncedAt, revision, period: { _id, kind }, academicTerm }

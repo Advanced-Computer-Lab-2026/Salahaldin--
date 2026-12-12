@@ -8,7 +8,7 @@
  * A move that creates new clashes or overloads, or doesn't fit the seats, needs confirm: true (decision D2: allowed
  * with confirmation, logged). The move is only applied if the exam is still where it was when the impact was worked
  * out, so a stale preview is never applied. A moved exam is pinned (a regenerate keeps it there), the rooms of its old
- * and new session are assigned again, the second-chance sittings are paired again, and an ExamChangeLog is written.
+ * and new session are assigned again, and an ExamChangeLog is written.
  * A Published period can't change, so its exams can't move (409).
  *
  * Deliverable: moveOptions, previewMove, moveExam, history.
@@ -22,7 +22,6 @@ const { dayKey, weekdayOf, examDays, PUBLISHED_LOCKED } = require("./ExamPeriodS
 const { impactOfMove, slotOptions, slotKey } = require("./ExamConflictService");
 const { loadPeriodContext } = require("./ExamTimetableService");
 const { assignRooms } = require("./ExamRoomService");
-const { repairSecondChance } = require("./ExamSecondChanceService");
 
 const MAX_REASON = 200;
 const AFFECTED_CAP = 100;
@@ -61,7 +60,7 @@ function readTarget(ctx, date, session) {
   return { date, session: index };
 }
 
-const examSummary = (ctx, exam, studentCount, secondChanceCount) => {
+const examSummary = (ctx, exam, studentCount) => {
   const s = Number.isInteger(exam.session) ? ctx.period.sessions[exam.session] : null;
   return {
     _id: exam._id,
@@ -73,7 +72,6 @@ const examSummary = (ctx, exam, studentCount, secondChanceCount) => {
     startTime: exam.status === "Scheduled" ? s?.startTime ?? null : null,
     pinned: Boolean(exam.pinned),
     studentCount,
-    secondChanceCount,
   };
 };
 
@@ -81,7 +79,7 @@ const examSummary = (ctx, exam, studentCount, secondChanceCount) => {
 async function moveOptions(periodId, examId) {
   const { ctx, exam } = await load(periodId, examId);
   const result = slotOptions(ctx, exam._id);
-  return { exam: examSummary(ctx, exam, result.studentCount, result.secondChanceCount), options: result.options };
+  return { exam: examSummary(ctx, exam, result.studentCount), options: result.options };
 }
 
 // GET .../exams/:examId/preview?date=&session=: one option, with the students it hurts (named, at most 100).
@@ -96,7 +94,7 @@ async function previewMove(periodId, examId, date, session) {
     .map((row) => ({ _id: row.student, fullName: users.get(row.student)?.fullName ?? null, studentId: users.get(row.student)?.studentId ?? null, issues: row.issues }))
     .sort((a, b) => hardFirst(a) - hardFirst(b) || String(a.fullName || "").localeCompare(String(b.fullName || "")));
   const { affected, ...option } = impact;
-  return { exam: examSummary(ctx, exam, ctx.rosters.get(String(exam.offering?._id ?? exam.offering))?.size || 0, exam.secondChance?.students?.length || 0), option, affectedStudents, affectedCount: affected.length };
+  return { exam: examSummary(ctx, exam, ctx.rosters.get(String(exam.offering?._id ?? exam.offering))?.size || 0), option, affectedStudents, affectedCount: affected.length };
 }
 
 // Gives every exam in these date+session slots its rooms again, and refreshes their student counts.
@@ -149,7 +147,6 @@ async function moveExam(periodId, examId, { date, session, reason, confirm }, by
   if (matchedCount === 0) throw httpError(409, "Someone else changed this exam just now. Reload and try again.");
 
   await reseat(ctx.period._id, [from && slotKey(from.date, from.session), slotKey(target.date, target.session)].filter(Boolean));
-  await repairSecondChance(ctx.period._id);
   const moved = await Exam.findById(exam._id).select("rooms").lean();
   const roomsOf = (list) => (list || []).map(({ room, seats }) => ({ room: room?._id ?? room, seats }));
   await ExamChangeLog.create({
@@ -161,7 +158,7 @@ async function moveExam(periodId, examId, { date, session, reason, confirm }, by
     impact: {
       clashes: impact.clashes, newClashes: impact.newClashes, resolvedClashes: impact.resolvedClashes, overloads: impact.overloads,
       newOverloads: impact.newOverloads, resolvedOverloads: impact.resolvedOverloads, newBackToBack: impact.newBackToBack,
-      newSecondChanceLoad: impact.newSecondChanceLoad, roomFit: impact.roomFit,
+      roomFit: impact.roomFit,
     },
     confirmed: hard,
     reason: text,

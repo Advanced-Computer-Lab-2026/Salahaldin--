@@ -3,15 +3,16 @@
  *
  * Which rooms the sittings of one date + session use (exam timetabling, req TBD (exams)). Pure: no database.
  *
- * A room is a pool of seats: several sittings can share it, and a large sitting is split over several rooms.
+ * Each sitting gets rooms of its own: two exams share a room only when the session has run out of empty rooms.
  *   - Largest sitting first.
- *   - It takes the single room with the fewest free seats that still fits it (so big rooms stay free for big exams).
- *   - If no single room fits, it is split over as few rooms as possible, inside one building when one building has
- *     the seats, else across buildings.
+ *   - It takes the smallest empty room that fits it (so big rooms stay free for big exams).
+ *   - If no single empty room fits, it is split over as few empty rooms as possible, inside one building when one
+ *     building has the seats, else across buildings.
+ *   - Only when the empty rooms cannot seat it does it use the free seats left in rooms other exams already use.
  *   - Room order (for ties): the Exam Halls, then the other non-H rooms (C7.01, C7.02, D1.001-D1.003), then H1-H20,
  *     codes in natural order (H2 before H10).
  *   - Seats it cannot find are returned as a shortfall instead of failing.
- * Only pass active rooms. Sittings are generic, so second-chance sittings (step 5) go through the same function.
+ * Only pass active rooms. A second-chance midterm gets no rooms of its own: it uses its final's.
  *
  * Deliverable: assignRooms(items, rooms), orderRooms(rooms).
  */
@@ -27,6 +28,7 @@ function assignRooms(items, rooms) {
   const ordered = orderRooms(rooms);
   const free = new Map(ordered.map((room) => [String(room._id), room.capacity]));
   const freeOf = (room) => free.get(String(room._id));
+  const used = new Set(); // rooms an exam already sits in
   const assignments = new Map();
   const shortfalls = [];
 
@@ -37,12 +39,18 @@ function assignRooms(items, rooms) {
     const take = (room, seats) => {
       given.push({ room: room._id, seats });
       free.set(String(room._id), freeOf(room) - seats);
+      used.add(String(room._id));
       need -= seats;
     };
 
+    // Empty rooms first; share a room only if the empty ones cannot seat this exam.
+    const empty = ordered.filter((room) => !used.has(String(room._id)));
+    const emptySeats = empty.reduce((sum, room) => sum + freeOf(room), 0);
+    const rooms = emptySeats >= need ? empty : ordered;
+
     if (need > 0) {
       let single = null;
-      for (const room of ordered) {
+      for (const room of rooms) {
         if (freeOf(room) >= need && (!single || freeOf(room) < freeOf(single))) single = room;
       }
       if (single) {
@@ -60,18 +68,18 @@ function assignRooms(items, rooms) {
           }
           return left <= 0 ? count : Infinity;
         };
-        const buildings = [...new Set(ordered.map((room) => room.building || ""))];
+        const buildings = [...new Set(rooms.map((room) => room.building || ""))];
         let pool = null;
         let fewest = Infinity;
         for (const building of buildings) {
-          const list = biggestFirst(ordered.filter((room) => (room.building || "") === building));
+          const list = biggestFirst(rooms.filter((room) => (room.building || "") === building));
           const count = roomsNeeded(list);
           if (count < fewest) {
             fewest = count;
             pool = list;
           }
         }
-        for (const room of pool || biggestFirst(ordered)) {
+        for (const room of pool || biggestFirst(rooms)) {
           if (need <= 0) break;
           take(room, Math.min(need, freeOf(room)));
         }

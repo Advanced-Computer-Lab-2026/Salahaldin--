@@ -6,17 +6,19 @@
  * can all call it as often as they like.
  *
  *   clashes            a student with 2+ sittings in the same date + session              hard
- *   overloads          a student with more than maxExamsPerDay exams in one day           hard (second chances not counted)
+ *   overloads          a student with more than maxExamsPerDay exams in one day           hard
  *   backToBack         a student with exams in two neighbouring Exam sessions of a day    soft (SecondChance sessions in
  *                      between are skipped over: 11:00 then 14:30 is back to back)
- *   secondChanceLoad   over maxExamsPerDay only once second-chance sittings are counted  soft
  *   unplaced           Unplaced exams, and Scheduled ones whose day or session is no longer in the period
- *   seatShortfalls     a session whose sittings need more seats than the active rooms have
+ *   seatShortfalls     a session whose exams need more seats than the active rooms have
+ *
+ * Second-chance midterms (Winter and Spring Finals) have no student list: each placed final has one, on its day, in
+ * the paired SecondChance session, in its own rooms. Nobody knows who will sit it, so it counts in no student's day.
  *
  * Input: evaluate({ period, exams, rosters, seatsAvailable })
  *   period          { startDate, endDate, excludedDates, sessions: [{ kind }], maxExamsPerDay }
- *   exams           [{ _id, offering, status, date, session, unplacedReason?, secondChance?: { students: [{ student }],
- *                   session } }]   offering may be an id or a populated document
+ *   exams           [{ _id, offering, status, date, session, unplacedReason? }]   offering may be an id or a
+ *                   populated document
  *   rosters         Map offeringId -> Set<studentId>   (EnrolmentService.rosterByOffering)
  *   seatsAvailable  seats of all active rooms in one session
  *
@@ -44,10 +46,7 @@ function placement(exam, period, validDays) {
   if (exam.status !== "Scheduled" || !exam.date || !Number.isInteger(exam.session)) return null;
   const date = dayKey(exam.date);
   if (!validDays.has(date) || period.sessions[exam.session]?.kind !== "Exam") return null;
-  const sc = exam.secondChance;
-  const secondChanceSession =
-    sc?.students?.length > 0 && Number.isInteger(sc.session) && period.sessions[sc.session]?.kind === "SecondChance" ? sc.session : null;
-  return { date, session: exam.session, secondChanceSession };
+  return { date, session: exam.session, secondChanceSession: pairSession(period.sessions, exam.session) };
 }
 
 function evaluate({ period, exams, rosters, seatsAvailable = 0 }) {
@@ -79,18 +78,11 @@ function evaluate({ period, exams, rosters, seatsAvailable = 0 }) {
     for (const student of roster) add(student, { examId, date: where.date, session: where.session, type: "Exam" });
     const key = slotKey(where.date, where.session);
     seatsUsed.set(key, (seatsUsed.get(key) || 0) + roster.size);
-    if (where.secondChanceSession !== null) {
-      const students = exam.secondChance.students.map((entry) => idOf(entry.student));
-      for (const student of students) add(student, { examId, date: where.date, session: where.secondChanceSession, type: "SecondChance" });
-      const scKey = slotKey(where.date, where.secondChanceSession);
-      seatsUsed.set(scKey, (seatsUsed.get(scKey) || 0) + students.length);
-    }
   }
 
   const clashes = [];
   const overloads = [];
   const backToBack = [];
-  const secondChanceLoad = [];
   const issues = new Map(); // examId -> { clashes: Set, overloads: Set, backToBack: Set } of students
   const mark = (examId, kind, student) => {
     if (!issues.has(examId)) issues.set(examId, { clashes: new Set(), overloads: new Set(), backToBack: new Set() });
@@ -116,12 +108,10 @@ function evaluate({ period, exams, rosters, seatsAvailable = 0 }) {
     }
     for (const [date, day] of byDay) {
       day.sort(bySession);
-      const finals = day.filter((s) => s.type === "Exam");
+      const finals = day;
       if (finals.length > maxPerDay) {
         overloads.push({ student, date, exams: finals.map(sittingRef) });
         finals.forEach((s) => mark(s.examId, "overloads", student));
-      } else if (day.length > maxPerDay && day.some((s) => s.type === "SecondChance")) {
-        secondChanceLoad.push({ student, date, sittings: day.map(sittingRef) });
       }
       for (let i = 1; i < finals.length; i++) {
         const [a, b] = [finals[i - 1], finals[i]];
@@ -141,7 +131,7 @@ function evaluate({ period, exams, rosters, seatsAvailable = 0 }) {
   }
 
   const byPlace = (a, b) => a.date.localeCompare(b.date) || (a.session ?? 0) - (b.session ?? 0) || a.student?.localeCompare?.(b.student) || 0;
-  [clashes, overloads, backToBack, secondChanceLoad, seatShortfalls].forEach((list) => list.sort(byPlace));
+  [clashes, overloads, backToBack, seatShortfalls].forEach((list) => list.sort(byPlace));
 
   const examIssues = new Map(
     [...issues].map(([examId, sets]) => [examId, { clashes: sets.clashes.size, overloads: sets.overloads.size, backToBack: sets.backToBack.size }])
@@ -151,14 +141,12 @@ function evaluate({ period, exams, rosters, seatsAvailable = 0 }) {
       clashes: clashes.length,
       overloads: overloads.length,
       backToBack: backToBack.length,
-      secondChanceLoad: secondChanceLoad.length,
       unplaced: unplaced.length,
       seatShortfalls: seatShortfalls.length,
     },
     clashes,
     overloads,
     backToBack,
-    secondChanceLoad,
     unplaced,
     seatShortfalls,
     examIssues, // examId -> { clashes, overloads, backToBack } (students affected)
@@ -178,11 +166,9 @@ function moveContext(ctx, examId) {
   period.sessions.forEach((s, i) => s.kind === "Exam" && position.set(i, position.size));
 
   const roster = rosters.get(idOf(exam.offering)) || EMPTY;
-  const scStudents = new Set((exam.secondChance?.students || []).map((entry) => idOf(entry.student)));
-  const students = new Set([...roster, ...scStudents]);
 
   const others = new Map(); // student -> [{ date, session, type }]
-  const seatsUsed = new Map(); // slotKey -> seats used by the other exams and sittings
+  const seatsUsed = new Map(); // slotKey -> seats used by the other exams
   for (const other of exams) {
     if (other === exam || other.status === "NoExam") continue;
     const where = placement(other, period, validDays);
@@ -191,69 +177,53 @@ function moveContext(ctx, examId) {
     const key = slotKey(where.date, where.session);
     seatsUsed.set(key, (seatsUsed.get(key) || 0) + otherRoster.size);
     for (const student of otherRoster) {
-      if (!students.has(student)) continue;
+      if (!roster.has(student)) continue;
       if (!others.has(student)) others.set(student, []);
       others.get(student).push({ date: where.date, session: where.session, type: "Exam" });
     }
-    if (where.secondChanceSession !== null) {
-      const list = other.secondChance.students.map((entry) => idOf(entry.student));
-      const scKey = slotKey(where.date, where.secondChanceSession);
-      seatsUsed.set(scKey, (seatsUsed.get(scKey) || 0) + list.length);
-      for (const student of list) {
-        if (!students.has(student)) continue;
-        if (!others.has(student)) others.set(student, []);
-        others.get(student).push({ date: where.date, session: where.secondChanceSession, type: "SecondChance" });
-      }
-    }
   }
   const current = placement(exam, period, validDays);
-  return { period, exam, validDays, position, roster, scStudents, students, others, seatsUsed, seatsAvailable: ctx.seatsAvailable || 0, current };
+  return { period, exam, validDays, position, roster, others, seatsUsed, seatsAvailable: ctx.seatsAvailable || 0, current };
 }
 
-// One student's problems on one day, counted as evaluate counts them: clashing slots, overloaded (finals over the
-// limit), back-to-back pairs, second-chance load. mine: the moved exam's sittings for this student.
+// One student's problems on one day, counted as evaluate counts them: clashing slots, overloaded (exams over the
+// limit), back-to-back pairs.
 function dayProblems(mc, sittings, date) {
   const day = sittings.filter((s) => s.date === date);
   const bySlot = new Map();
   for (const s of day) bySlot.set(s.session, (bySlot.get(s.session) || 0) + 1);
   const clashes = [...bySlot.values()].filter((n) => n > 1).length;
-  const finals = day.filter((s) => s.type === "Exam").sort((a, b) => a.session - b.session);
+  const finals = [...day].sort((a, b) => a.session - b.session);
   const max = mc.period.maxExamsPerDay || 2;
   const overloaded = finals.length > max ? 1 : 0;
-  const secondChanceLoad = !overloaded && day.length > max && day.some((s) => s.type === "SecondChance") ? 1 : 0;
   let backToBack = 0;
   for (let i = 1; i < finals.length; i++) if (mc.position.get(finals[i].session) - mc.position.get(finals[i - 1].session) === 1) backToBack++;
-  return { clashes, overloaded, backToBack, secondChanceLoad };
+  return { clashes, overloaded, backToBack };
 }
 
-// The moved exam's sittings for one student, if it sits at `where` ({ date, session, secondChanceSession } or null).
-function mySittings(mc, student, where) {
-  if (!where) return [];
-  const mine = [];
-  if (mc.roster.has(student)) mine.push({ date: where.date, session: where.session, type: "Exam", mine: true });
-  if (where.secondChanceSession !== null && mc.scStudents.has(student)) mine.push({ date: where.date, session: where.secondChanceSession, type: "SecondChance", mine: true });
-  return mine;
-}
+// The moved exam's sitting for one of its students, if it sits at `where` ({ date, session } or null).
+const mySittings = (where) => (where ? [{ date: where.date, session: where.session, type: "Exam", mine: true }] : []);
 
 // The impact of putting the exam at { date, session } (date "YYYY-MM-DD", session an Exam session index).
 // { date, weekday, session, startTime, endTime, isCurrent, clashes, newClashes, resolvedClashes, overloads,
-//   newOverloads, resolvedOverloads, newBackToBack, resolvedBackToBack, newSecondChanceLoad, roomFit, seatsFree,
+//   newOverloads, resolvedOverloads, newBackToBack, resolvedBackToBack, roomFit, seatsFree,
 //   affected: [{ student, issues }] (students with a problem involving the exam there) }
+// secondChanceSession: where its second-chance midterm would sit (the paired session), or null.
 function impactAt(mc, date, session, { withStudents = false } = {}) {
-  const target = { date, session, secondChanceSession: mc.scStudents.size > 0 ? pairSession(mc.period.sessions, session) : null };
+  const target = { date, session };
   const days = [...new Set([mc.current?.date, date].filter(Boolean))];
-  const totals = { clashes: 0, newClashes: 0, resolvedClashes: 0, overloads: 0, newOverloads: 0, resolvedOverloads: 0, newBackToBack: 0, resolvedBackToBack: 0, newSecondChanceLoad: 0 };
+  const totals = { clashes: 0, newClashes: 0, resolvedClashes: 0, overloads: 0, newOverloads: 0, resolvedOverloads: 0, newBackToBack: 0, resolvedBackToBack: 0 };
   const affected = [];
-  for (const student of mc.students) {
+  for (const student of mc.roster) {
     const others = mc.others.get(student) || [];
-    const before = [...others, ...mySittings(mc, student, mc.current)];
-    const afterMine = mySittings(mc, student, target);
+    const before = [...others, ...mySittings(mc.current)];
+    const afterMine = mySittings(target);
     const after = [...others, ...afterMine];
     const sum = (sittings) =>
       days.reduce((acc, day) => {
         const p = dayProblems(mc, sittings, day);
-        return { clashes: acc.clashes + p.clashes, overloaded: acc.overloaded + p.overloaded, backToBack: acc.backToBack + p.backToBack, secondChanceLoad: acc.secondChanceLoad + p.secondChanceLoad };
-      }, { clashes: 0, overloaded: 0, backToBack: 0, secondChanceLoad: 0 });
+        return { clashes: acc.clashes + p.clashes, overloaded: acc.overloaded + p.overloaded, backToBack: acc.backToBack + p.backToBack };
+      }, { clashes: 0, overloaded: 0, backToBack: 0 });
     const b = sum(before);
     const a = sum(after);
     if (a.clashes > b.clashes) totals.newClashes++;
@@ -262,7 +232,6 @@ function impactAt(mc, date, session, { withStudents = false } = {}) {
     if (a.overloaded < b.overloaded) totals.resolvedOverloads++;
     if (a.backToBack > b.backToBack) totals.newBackToBack++;
     if (a.backToBack < b.backToBack) totals.resolvedBackToBack++;
-    if (a.secondChanceLoad > b.secondChanceLoad) totals.newSecondChanceLoad++;
 
     // Problems involving the exam at the target: a clash with one of its sittings, or a bad target day.
     const there = dayProblems(mc, after, date);
@@ -273,15 +242,12 @@ function impactAt(mc, date, session, { withStudents = false } = {}) {
       const issues = [];
       if (clash) issues.push("clash");
       if (there.overloaded) issues.push("overload");
-      if (there.backToBack && mc.roster.has(student)) issues.push("backToBack");
-      if (there.secondChanceLoad) issues.push("secondChanceLoad");
+      if (there.backToBack) issues.push("backToBack");
       if (issues.length) affected.push({ student, issues });
     }
   }
   const key = slotKey(date, session);
   const seatsFree = mc.seatsAvailable - (mc.seatsUsed.get(key) || 0) - mc.roster.size;
-  const scKey = target.secondChanceSession === null ? null : slotKey(date, target.secondChanceSession);
-  const scFits = scKey === null || (mc.seatsUsed.get(scKey) || 0) + mc.scStudents.size <= mc.seatsAvailable;
   const s = mc.period.sessions[session];
   return {
     date,
@@ -289,10 +255,10 @@ function impactAt(mc, date, session, { withStudents = false } = {}) {
     session,
     startTime: s?.startTime ?? null,
     endTime: s?.endTime ?? null,
-    secondChanceSession: target.secondChanceSession,
+    secondChanceSession: pairSession(mc.period.sessions, session),
     isCurrent: Boolean(mc.current && mc.current.date === date && mc.current.session === session),
     ...totals,
-    roomFit: seatsFree >= 0 && scFits,
+    roomFit: seatsFree >= 0,
     seatsFree,
     ...(withStudents ? { affected } : {}),
   };
@@ -319,7 +285,7 @@ function slotOptions(ctx, examId) {
       if (s.kind === "Exam") options.push(impactAt(mc, date, i));
     });
   }
-  return { current: mc.current, studentCount: mc.roster.size, secondChanceCount: mc.scStudents.size, options };
+  return { current: mc.current, studentCount: mc.roster.size, options };
 }
 
 module.exports = { evaluate, placement, slotKey, NOT_IN_PERIOD, impactOfMove, slotOptions };

@@ -6,10 +6,11 @@
  * published yet", which the page shows as an empty state.
  *
  * The rows come from the live rosters, like the Coordinator's grid: a course the student dropped after the publish
- * is gone from their list. A student on a final's second-chance list gets two rows for that course on the same day:
- * the final and the second-chance midterm. Each row carries the student's own flags, by the same rules as the clash
- * report: `clash` (another of their sittings in the same session) and `overloadDay` (more finals that day than the
- * period allows). Students see room codes only, not seat counts.
+ * is gone from their list. In a Winter or Spring Final every final row also says when its second-chance midterm is
+ * (secondChance: same day, the paired session, the same rooms), for a student who missed that course's midterm.
+ * Nobody is listed for it, so it is not a row of its own. Each row carries the student's own flags, by the same rules
+ * as the clash report: `clash` (another of their exams in the same session) and `overloadDay` (more exams that day
+ * than the period allows). Students see room codes only, not seat counts.
  *
  * Deliverable: studentSittings(ctx, studentId) (pure), forStudent(student, { academicTerm, kind }, options), LABELS.
  */
@@ -24,6 +25,7 @@ const { getCurrentTerm } = require("./WorkflowStatusService");
 
 const KINDS = ["Midterm", "Final"];
 const LABELS = { Midterm: "Midterm exam", Final: "Final exam", SecondChance: "Second chance midterm" };
+const sessionTimes = (period, session) => ({ startTime: period.sessions[session]?.startTime ?? null, endTime: period.sessions[session]?.endTime ?? null });
 const NOT_PUBLISHED = "Exam timetable not published yet";
 
 function httpError(statusCode, message) {
@@ -32,37 +34,34 @@ function httpError(statusCode, message) {
 
 const codesOf = (rooms) => (rooms || []).map(({ room }) => room?.code).filter(Boolean);
 
-// The student's sittings in the period, sorted by date then time:
-// [{ examId, type: "Exam" | "SecondChance", label, course: { courseCode, courseName }, date, weekday, session,
-//    startTime, endTime, rooms: [code], flags: { clash, overloadDay } }]. Pure: ctx is { period, exams, rosters }.
+// The student's exams in the period, sorted by date then time:
+// [{ examId, type: "Exam", label, course: { courseCode, courseName }, date, weekday, session, startTime, endTime,
+//    rooms: [code], secondChance: { session, label, startTime, endTime, rooms: [code] } | null,
+//    flags: { clash, overloadDay } }]. Pure: ctx is { period, exams, rosters }.
 function studentSittings({ period, exams, rosters }, studentId) {
   const me = String(studentId);
   const validDays = new Set(examDays(period).map(dayKey));
   const rows = [];
-  const row = (exam, type, date, session, rooms) => {
-    const s = period.sessions[session];
-    rows.push({
-      examId: exam._id,
-      type,
-      label: type === "SecondChance" ? LABELS.SecondChance : LABELS[period.kind],
-      course: exam.course ? { courseCode: exam.course.courseCode, courseName: exam.course.courseName } : null,
-      date,
-      weekday: weekdayOf(`${date}T00:00:00.000Z`),
-      session,
-      startTime: s?.startTime ?? null,
-      endTime: s?.endTime ?? null,
-      rooms: codesOf(rooms),
-      flags: { clash: false, overloadDay: false },
-    });
-  };
   for (const exam of exams) {
     const where = placement(exam, period, validDays);
     if (!where) continue;
     const roster = rosters.get(String(exam.offering?._id ?? exam.offering));
-    if (roster?.has(me)) row(exam, "Exam", where.date, where.session, exam.rooms);
-    if (where.secondChanceSession !== null && exam.secondChance.students.some((entry) => String(entry.student) === me)) {
-      row(exam, "SecondChance", where.date, where.secondChanceSession, exam.secondChance.rooms);
-    }
+    if (!roster?.has(me)) continue;
+    const rooms = codesOf(exam.rooms);
+    const sc = where.secondChanceSession;
+    rows.push({
+      examId: exam._id,
+      type: "Exam",
+      label: LABELS[period.kind],
+      course: exam.course ? { courseCode: exam.course.courseCode, courseName: exam.course.courseName } : null,
+      date: where.date,
+      weekday: weekdayOf(`${where.date}T00:00:00.000Z`),
+      session: where.session,
+      ...sessionTimes(period, where.session),
+      rooms,
+      secondChance: sc === null ? null : { session: sc, label: LABELS.SecondChance, ...sessionTimes(period, sc), rooms },
+      flags: { clash: false, overloadDay: false },
+    });
   }
 
   const perSlot = new Map();
@@ -113,7 +112,7 @@ async function forStudent(student, query = {}, { notPublished = 404 } = {}) {
     exams,
     summary: {
       exams: exams.filter((r) => r.type === "Exam").length,
-      secondChance: exams.filter((r) => r.type === "SecondChance").length,
+      secondChance: exams.filter((r) => r.secondChance).length, // finals that have a second-chance midterm
       clashes: exams.filter((r) => r.flags.clash).length,
       overloadDays: new Set(exams.filter((r) => r.flags.overloadDay).map((r) => r.date)).size,
     },

@@ -29,15 +29,7 @@ const TYPES = [
   { key: 'overload', list: 'overloads', count: 'overloads', label: 'Over the daily limit', hard: true, what: 'Students with more exams in one day than the period allows.' },
   { key: 'seats', list: 'seatShortfalls', count: 'seatShortfalls', label: 'Seat shortfalls', hard: true, what: 'Sessions with more students than active room seats.' },
   { key: 'unplaced', list: 'unplaced', count: 'unplaced', label: 'Unplaced', hard: true, what: 'Exams with no day and session.' },
-  { key: 'backToBack', list: 'backToBack', count: 'backToBack', label: 'Back-to-back', hard: false, what: 'Students with exams in consecutive sessions of a day. Allowed, but best kept low.' },
-  {
-    key: 'secondChanceLoad',
-    list: 'secondChanceLoad',
-    count: 'secondChanceLoad',
-    label: 'Second-chance load',
-    hard: false,
-    what: 'Students over the daily limit once their second-chance midterms count. Allowed, but heavy for them.'
-  }
+  { key: 'backToBack', list: 'backToBack', count: 'backToBack', label: 'Back-to-back', hard: false, what: 'Students with exams in consecutive sessions of a day. Allowed, but best kept low.' }
 ];
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -94,7 +86,7 @@ export default function ExamClashesPage() {
     if (!q) return list;
     const needle = q.toLowerCase();
     return list.filter((row) => {
-      const text = [row.student?.fullName, row.student?.studentId, row.courseCode, ...(row.exams || row.sittings || []).map((e) => e.courseCode)].filter(Boolean).join(' ').toLowerCase();
+      const text = [row.student?.fullName, row.student?.studentId, row.courseCode, ...(row.exams || []).map((e) => e.courseCode)].filter(Boolean).join(' ').toLowerCase();
       return text.includes(needle);
     });
   }, [report, tab, q]);
@@ -105,9 +97,8 @@ export default function ExamClashesPage() {
 
   const examChips = (refs) =>
     refs.map((e, i) => (
-      <Link key={`${e._id}-${e.type || ''}-${i}`} className={`chip ${e.type === 'SecondChance' ? 'blue' : ''} cr-ex`.trim()} to={examTo(e._id)} aria-label={`Open ${e.courseCode} on the timetable`}>
+      <Link key={`${e._id}-${i}`} className="chip cr-ex" to={examTo(e._id)} aria-label={`Open ${e.courseCode} on the timetable`}>
         {e.courseCode || 'Exam'}
-        {e.type === 'SecondChance' ? ' (second chance)' : ''}
       </Link>
     ));
 
@@ -167,13 +158,13 @@ export default function ExamClashesPage() {
           {weekday(row.date)} {dayText(row.date)}
           {type === 'clash' && <small className="cr-sub">{sessionText(row.session)}</small>}
         </div>
-        <div className="cr-exams">{examChips(row.exams || row.sittings || [])}</div>
+        <div className="cr-exams">{examChips(row.exams || [])}</div>
       </div>
     );
   };
 
   const headers =
-    type === 'unplaced' ? ['Course', 'Why', ''] : type === 'seats' ? ['Session', 'Students and seats', 'Short by'] : ['Student', type === 'clash' ? 'Session' : 'Day', type === 'secondChanceLoad' ? 'Sittings' : 'Exams'];
+    type === 'unplaced' ? ['Course', 'Why', ''] : type === 'seats' ? ['Session', 'Students and seats', 'Short by'] : ['Student', type === 'clash' ? 'Session' : 'Day', 'Exams'];
 
   const notFound = view.status === 'error' && [400, 404].includes(view.error?.status);
 

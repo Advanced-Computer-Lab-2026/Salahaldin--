@@ -18,8 +18,8 @@
   line-height: 1.15;
 }
 
-.ap-slot.ew-exam:hover {
-  background: var(--tut);
+.ap-cell.has.ew-plain .ap-slot.ew-exam:hover {
+  background: var(--paper-3);
 }
 
 .ap-slot.ew-exam b {
@@ -35,7 +35,14 @@
   font-size: 17px;
 }
 
-/* Only what differs between exams is said on the card: a second-chance sitting, or a clash. */
+/* When a final's second-chance midterm is, for a student who missed that midterm. */
+.ap-slot.ew-exam .ew-sc {
+  margin-top: 2px;
+  font-size: 15px;
+  opacity: 0.8;
+}
+
+/* Only what differs between exams is said on the card: a clash. */
 .ew-tag {
   align-self: flex-start;
   margin-top: 2px;
@@ -58,19 +65,19 @@
   box-shadow: 2px 2px 0 var(--tomato);
 }
 
-/* An exam that has passed stays in its place, quieter. */
-.ap-cell.has.ew-done {
+/* Every exam, passed or not, is a cream card in a grey frame, and empty cells are plain (the day says Passed). */
+.ap-cell.has.ew-plain {
   background: var(--paper-2);
   box-shadow: inset 0 0 0 3px rgba(27, 26, 46, 0.35);
 }
 
-.ap-cell.has.ew-done .ap-slot.ew-exam {
+.ap-cell.has.ew-plain .ap-slot.ew-exam {
   background: var(--paper-3);
   color: var(--muted);
   box-shadow: none;
 }
 
-.ap-cell.has.ew-done .ap-slot.ew-exam.clash {
+.ap-cell.has.ew-plain .ap-slot.ew-exam.clash {
   background: var(--red);
   color: var(--ink);
 }

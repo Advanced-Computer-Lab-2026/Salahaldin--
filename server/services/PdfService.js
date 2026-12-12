@@ -628,32 +628,32 @@ const timeRange = (start, end) => (start && end ? `${start}–${end}` : show(sta
 const roomCodes = (rooms) => (rooms || []).map((r) => (typeof r === "string" ? r : r.room?.code)).filter(Boolean).join(", ");
 const courseText = (course) => printable(`${show(course?.courseCode)} ${course?.courseName || ""}`);
 
-// A student's exams of a published timetable (ExamScheduleService.forStudent's result): one row per sitting, by date
-// then time, flagged rows shaded.
+// A student's exams of a published timetable (ExamScheduleService.forStudent's result): one row per exam, by date
+// then time, flagged rows shaded. A final with a second-chance midterm says when it is, under its label.
 function buildExamSchedulePdf(data) {
   const student = data.student || {};
   const period = data.period || {};
   const term = data.academicTerm?.label || "";
   const exams = data.exams || [];
-  const finals = exams.filter((r) => r.type === "Exam").length;
-  const secondChance = exams.length - finals;
+  const finals = exams.length;
   return renderDocument("Exam schedule", {
     layout: "landscape",
     term: `${term} ${show(period.kind)}`,
     keys: [["STUDENT", show(student.studentId)], ["PERIOD", `${term} ${show(period.kind)}`], ["VERSION", `V${period.revision ?? 0}`]],
   }, (doc) => {
     const counts = exams.length
-      ? `${finals} ${finals === 1 ? "exam" : "exams"}${secondChance ? ` + ${secondChance} second-chance ${secondChance === 1 ? "midterm" : "midterms"}` : ""}`
+      ? `${finals} ${finals === 1 ? "exam" : "exams"}`
       : "No exams in this timetable";
     const y = pageHead(doc, doc.page.margins.top, `My ${String(period.kind || "").toLowerCase()} exams`,
       factsLine([printable(student.fullName), `Student ID ${show(student.studentId)}`, `${term} ${show(period.kind)} period ${show(period.startDate)} to ${show(period.endDate)}`, counts]));
     const rows = exams.map((r) => {
       const notes = [r.flags?.clash && "Clash: another sitting at this time", r.flags?.overloadDay && "More exams this day than allowed"].filter(Boolean);
+      const secondChance = r.secondChance ? `Missed the midterm? Second chance ${timeRange(r.secondChance.startTime, r.secondChance.endTime)}` : null;
       return {
         date: examDayText(r.date),
         time: timeRange(r.startTime, r.endTime),
         course: courseText(r.course),
-        type: [r.label, ...notes].join("\n"),
+        type: [r.label, secondChance, ...notes].filter(Boolean).join("\n"),
         rooms: roomCodes(r.rooms) || "To be announced",
         highlight: notes.length > 0,
       };

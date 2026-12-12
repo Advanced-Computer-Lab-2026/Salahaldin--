@@ -39,9 +39,11 @@ export const examPeriodsApi = {
    * Screen 3, the timetable (Administrator, Coordinator).
    * GET /:id/timetable?major=&semester= -> { period: { _id, kind, status, revision, startDate, endDate, maxExamsPerDay,
    *     academicTerm: { _id, season, year, label }, sessions }, summary: { clashes, overloads, backToBack,
-   *     secondChanceLoad, unplaced, seatShortfalls }, days: [{ date, weekday, holiday, sessions: [{ session, kind,
+   *     unplaced, seatShortfalls }, days: [{ date, weekday, holiday, sessions: [{ session, kind,
    *     seatsUsed, seatsAvailable, items: [{ type: "Exam" | "SecondChance", examId, course, groups: [{ major, semester,
    *     label }], studentCount, pinned?, rooms: [{ room: { _id, code, building }, seats }], issues? }] }] }],
+   *     A "SecondChance" item is a final's second-chance midterm: same day, paired session, the final's rooms, and
+   *     studentCount null (nobody is listed for it).
    *     unplaced: [{ _id, course, groups, studentCount, unplacedReason }], noExam: [{ _id, course, groups }] }
    *   Fridays are left out of days; holidays have a label and no sessions. The filter keeps items with a matching group.
    * GET /:id/timetable/download?major=&semester=  the timetable as a PDF
@@ -49,8 +51,7 @@ export const examPeriodsApi = {
    *     overloads, backToBack, noExam, pinnedKept, seatShortfalls, examsAdded, examsRemoved } }; 409 Published without confirm
    * POST /:id/publish { confirm? } (Administrator) -> { period, notified }; 409 Draft, already Published, or unplaced
    *     exams without confirm
-   * PATCH /:id/exams/:examId/status { status: "NoExam" | "Unplaced", confirm? } (Administrator) -> the exam;
-   *     409 Published without confirm, or NoExam while students are on its second-chance list
+   * PATCH /:id/exams/:examId/status { status: "NoExam" | "Unplaced" } (Coordinator) -> the exam; 409 Published
    */
   timetable: (id, options) => api.get(`/examPeriods/${id}/timetable`, options),
   downloadTimetable: (id, filter = {}, options) => api.download(`/examPeriods/${id}/timetable/download${query(filter)}`, options),
@@ -60,10 +61,10 @@ export const examPeriodsApi = {
 
   /*
    * Screen 4, the clash report (Administrator, Coordinator). Computed live from the current enrolments.
-   * GET /:id/clashes?type=clash|overload|backToBack|secondChanceLoad|unplaced|seats (no type: every list) ->
-   *   { summary: { clashes, overloads, backToBack, secondChanceLoad, unplaced, seatShortfalls, rostersChangedSinceGeneration },
+   * GET /:id/clashes?type=clash|overload|backToBack|unplaced|seats (no type: every list) ->
+   *   { summary: { clashes, overloads, backToBack, unplaced, seatShortfalls, rostersChangedSinceGeneration },
    *     clashes: [{ student: { _id, fullName, studentId }, date, session, exams: [{ _id, courseCode, type }] }],
-   *     overloads / backToBack: [{ student, date, exams }], secondChanceLoad: [{ student, date, sittings: [{ _id, courseCode, type }] }],
+   *     overloads / backToBack: [{ student, date, exams }],
    *     unplaced: [{ _id, courseCode, unplacedReason }], seatShortfalls: [{ date, session, needed, available }] }
    */
   clashes: (id, options) => api.get(`/examPeriods/${id}/clashes`, options),
@@ -71,13 +72,13 @@ export const examPeriodsApi = {
   /*
    * Screen 5, move an exam (Coordinator moves; both roles read the options and the history).
    * GET /:id/exams?status= -> [{ _id, course, groups, status, date, weekday, session, startTime, endTime, rooms, studentCount,
-   *     unplacedReason, pinned, secondChanceCount }]
+   *     unplacedReason, pinned }]
    * GET /:id/exams/:examId/options -> { exam: { _id, courseCode, courseName, status, date, session, startTime, pinned,
-   *     studentCount, secondChanceCount }, options: [{ date, weekday, session, startTime, endTime, secondChanceSession,
+   *     studentCount }, options: [{ date, weekday, session, startTime, endTime, secondChanceSession,
    *     isCurrent, clashes, newClashes, resolvedClashes, overloads, newOverloads, resolvedOverloads, newBackToBack,
-   *     resolvedBackToBack, newSecondChanceLoad, roomFit, seatsFree }] }   400 for a NoExam exam.
+   *     resolvedBackToBack, roomFit, seatsFree }] }   400 for a NoExam exam.
    * GET /:id/exams/:examId/preview?date=&session= -> { exam, option, affectedStudents: [{ _id, fullName, studentId,
-   *     issues: ["clash" | "overload" | "backToBack" | "secondChanceLoad"] }], affectedCount }   (at most 100 named)
+   *     issues: ["clash" | "overload" | "backToBack"] }], affectedCount }   (at most 100 named)
    * PATCH /:id/exams/:examId { date, session, reason, confirm? } (Coordinator) -> { exam, impact }
    *   409 { data: { impact } } new clashes / overloads / not enough seats without confirm: true; 409 someone else moved it.
    * GET /:id/exams/:examId/history -> [{ _id, by: { _id, fullName }, from, to: { date, weekday, session, startTime, endTime,
@@ -87,19 +88,5 @@ export const examPeriodsApi = {
   moveOptions: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/options`, options),
   previewMove: (id, examId, date, session, options) => api.get(`/examPeriods/${id}/exams/${examId}/preview${query({ date, session: String(session) })}`, options),
   move: (id, examId, body, options) => api.patch(`/examPeriods/${id}/exams/${examId}`, body, options),
-  history: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/history`, options),
-
-  /*
-   * Screen 6, the second-chance list of one exam (Coordinator, Administrator). Winter / Spring Final periods only.
-   * GET /:id/exams/:examId/secondChance -> { examId, course: { _id, courseCode, courseName }, finalStatus, date, weekday,
-   *     session, label, startTime, endTime, rooms: [{ room: { _id, code, building }, seats }], students: [{ _id, fullName,
-   *     studentId, reason, addedAt, addedBy: { _id, fullName } }] }   date..endTime are null while the final is not placed
-   *     or nobody is on the list.
-   * POST /:id/exams/:examId/secondChance { student: <user id>, reason? (200 chars) } -> as GET
-   *   400 not a Winter/Spring Final, a NoExam course, not a student, not enrolled in the course · 404 · 409 already on it
-   * DELETE /:id/exams/:examId/secondChance/:studentId -> as GET · 404 not on the list
-   */
-  secondChance: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/secondChance`, options),
-  addSecondChance: (id, examId, body, options) => api.post(`/examPeriods/${id}/exams/${examId}/secondChance`, body, options),
-  removeSecondChance: (id, examId, studentId, options) => api.delete(`/examPeriods/${id}/exams/${examId}/secondChance/${studentId}`, options)
+  history: (id, examId, options) => api.get(`/examPeriods/${id}/exams/${examId}/history`, options)
 };

@@ -76,7 +76,8 @@ const minutes = (time) => {
 
 // The SecondChance session paired with an Exam session: the closest in time (the gap between the two), the earlier
 // on a tie. With the default Final sessions an 11:00 final pairs with 08:30 and a 14:30 final with 18:00. null when
-// the period has no SecondChance session or examSession is not an Exam session.
+// the period has no SecondChance session or examSession is not an Exam session. Every placed final of a Winter or
+// Spring Final period has its second-chance midterm there, on the same day and in the same rooms: nobody is listed.
 function pairSession(sessions, examSession) {
   const exam = sessions[examSession];
   if (!exam || exam.kind !== "Exam") return null;
@@ -140,7 +141,7 @@ function displacedExams(exams, oldSessions, next) {
   });
 }
 
-// The fields that take an exam out of the timetable (with its second-chance sitting).
+// The fields that take an exam out of the timetable (its second-chance sitting goes with it).
 const UNPLACED = (reason) => ({
   status: "Unplaced",
   unplacedReason: reason || null,
@@ -148,8 +149,6 @@ const UNPLACED = (reason) => ({
   session: null,
   rooms: [],
   pinned: false,
-  "secondChance.session": null,
-  "secondChance.rooms": [],
 });
 
 // Adds an Unplaced exam for every published offering of the period's term that has none yet. Exams already there are
